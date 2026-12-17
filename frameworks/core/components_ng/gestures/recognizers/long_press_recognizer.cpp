@@ -462,6 +462,7 @@ GestureEvent LongPressRecognizer::BuildGestureEventInfo(bool isRepeat, GestureCa
     if (lastTouchEvent_.rollAngle.has_value()) {
         info.SetRollAngle(lastTouchEvent_.rollAngle.value());
     }
+    info.SetPointerId(lastTouchEvent_.id);
     info.SetSourceTool(lastTouchEvent_.sourceTool);
     info.SetIsScreenLocked(lastTouchEvent_.isScreenLocked);
     info.SetPointerEvent(lastPointEvent_);

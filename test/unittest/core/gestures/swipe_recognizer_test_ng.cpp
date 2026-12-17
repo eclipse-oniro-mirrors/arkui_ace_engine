@@ -19,6 +19,7 @@ using namespace testing;
 using namespace testing::ext;
 
 namespace OHOS::Ace::NG {
+constexpr int32_t AXIS_EVENT_ID = 22;
 class SwipeRecognizerTestNg : public GesturesCommonTestNg {
 public:
     static void SetUpTestSuite();
@@ -1676,5 +1677,32 @@ HWTEST_F(SwipeRecognizerTestNg, SwipeRecognizerTriggerGestureJudgeCallbackDispos
     swipeRecognizer->gestureInfo_ = nullptr;
     auto result = swipeRecognizer->TriggerGestureJudgeCallback();
     EXPECT_EQ(result, GestureJudgeResult::CONTINUE);
+}
+
+/**
+ * @tc.name: SwipeRecognizerGetGestureEventInfoPointerId001
+ * @tc.desc: Test SwipeRecognizer GetGestureEventInfo sets pointerId for TOUCH and AXIS
+ * @tc.type: FUNC
+ */
+HWTEST_F(SwipeRecognizerTestNg, SwipeRecognizerGetGestureEventInfoPointerId001, TestSize.Level1)
+{
+    SwipeDirection swipeDirection;
+    RefPtr<SwipeRecognizer> swipeRecognizerPtr =
+        AceType::MakeRefPtr<SwipeRecognizer>(SINGLE_FINGER_NUMBER, swipeDirection, SWIPE_SPEED);
+
+    TouchEvent touchEvent;
+    touchEvent.id = TEST_EVENT_ID;
+    swipeRecognizerPtr->lastTouchEvent_ = touchEvent;
+    swipeRecognizerPtr->inputEventType_ = InputEventType::TOUCH_SCREEN;
+    GestureEvent info;
+    swipeRecognizerPtr->GetGestureEventInfo(info);
+    EXPECT_EQ(info.GetPointerId(), TEST_EVENT_ID);
+
+    AxisEvent axisEvent;
+    axisEvent.id = AXIS_EVENT_ID;
+    swipeRecognizerPtr->lastAxisEvent_ = axisEvent;
+    swipeRecognizerPtr->inputEventType_ = InputEventType::AXIS;
+    swipeRecognizerPtr->GetGestureEventInfo(info);
+    EXPECT_EQ(info.GetPointerId(), AXIS_EVENT_ID);
 }
 } // namespace OHOS::Ace::NG

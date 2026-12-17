@@ -22,6 +22,7 @@ using namespace testing::ext;
 namespace OHOS::Ace::NG {
 constexpr float GESTURE_EVENT_PROPERTY_DEFAULT_VALUE = 0.0;
 constexpr float GESTURE_EVENT_PROPERTY_VALUE = 10.0;
+constexpr int32_t AXIS_EVENT_ID = 22;
 struct MockRotationRecognizerCase {
     int32_t fingers;
     double angle;
@@ -2508,5 +2509,33 @@ HWTEST_F(RotationRecognizerTestNg, RotationRecognizerTriggerGestureJudgeCallback
     rotationRecognizer->gestureInfo_ = nullptr;
     auto result = rotationRecognizer->TriggerGestureJudgeCallback();
     EXPECT_EQ(result, GestureJudgeResult::CONTINUE);
+}
+
+/**
+ * @tc.name: RotationRecognizerGetGestureEventInfoPointerId001
+ * @tc.desc: Test RotationRecognizer GetGestureEventInfo sets pointerId for TOUCH and AXIS
+ * @tc.type: FUNC
+ */
+HWTEST_F(RotationRecognizerTestNg, RotationRecognizerGetGestureEventInfoPointerId001, TestSize.Level1)
+{
+    RefPtr<RotationRecognizer> rotationRecognizerPtr =
+        AceType::MakeRefPtr<RotationRecognizer>(SINGLE_FINGER_NUMBER, ROTATION_GESTURE_ANGLE);
+    auto frameNode = FrameNode::CreateFrameNode("myButton", 100, AceType::MakeRefPtr<Pattern>());
+    rotationRecognizerPtr->AttachFrameNode(frameNode);
+
+    TouchEvent touchEvent;
+    touchEvent.id = TEST_EVENT_ID;
+    rotationRecognizerPtr->touchPoints_[touchEvent.id] = touchEvent;
+    rotationRecognizerPtr->inputEventType_ = InputEventType::TOUCH_SCREEN;
+    GestureEvent info;
+    rotationRecognizerPtr->GetGestureEventInfo(info);
+    EXPECT_EQ(info.GetPointerId(), TEST_EVENT_ID);
+
+    AxisEvent axisEvent;
+    axisEvent.id = AXIS_EVENT_ID;
+    rotationRecognizerPtr->lastAxisEvent_ = axisEvent;
+    rotationRecognizerPtr->inputEventType_ = InputEventType::AXIS;
+    rotationRecognizerPtr->GetGestureEventInfo(info);
+    EXPECT_EQ(info.GetPointerId(), AXIS_EVENT_ID);
 }
 } // namespace OHOS::Ace::NG

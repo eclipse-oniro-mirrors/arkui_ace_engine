@@ -2586,4 +2586,21 @@ HWTEST_F(LongPressRecognizerTestNg, LongPressRecognizerTriggerGestureJudgeCallba
     auto result = longPressRecognizer->TriggerGestureJudgeCallback();
     EXPECT_EQ(result, GestureJudgeResult::CONTINUE);
 }
+
+/**
+ * @tc.name: LongPressRecognizerBuildGestureEventInfoPointerId001
+ * @tc.desc: Test LongPressRecognizer BuildGestureEventInfo sets pointerId from lastTouchEvent id
+ * @tc.type: FUNC
+ */
+HWTEST_F(LongPressRecognizerTestNg, LongPressRecognizerBuildGestureEventInfoPointerId001, TestSize.Level1)
+{
+    RefPtr<LongPressRecognizer> longPressRecognizer =
+        AceType::MakeRefPtr<LongPressRecognizer>(LONG_PRESS_DURATION, FINGER_NUMBER, true);
+    TouchEvent touchEvent;
+    touchEvent.id = TEST_EVENT_ID;
+    longPressRecognizer->lastTouchEvent_ = touchEvent;
+
+    GestureEvent info = longPressRecognizer->BuildGestureEventInfo(false, GestureCallbackType::START);
+    EXPECT_EQ(info.GetPointerId(), TEST_EVENT_ID);
+}
 } // namespace OHOS::Ace::NG
