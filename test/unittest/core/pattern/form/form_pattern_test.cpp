@@ -2417,7 +2417,7 @@ HWTEST_F(FormPatternTest, FormPatternTest_HandleDetachSnapshot_001, TestSize.Lev
 
 /**
  * @tc.name: FormPatternTest_ProcDeleteImageNode_001
- * @tc.desc: Drop the snapshot image in the same frame only when the host opted in
+ * @tc.desc: An opted-in host drops the snapshot image on a plain surface arrival
  * @tc.type: FUNC
  */
 HWTEST_F(FormPatternTest, FormPatternTest_ProcDeleteImageNode_001, TestSize.Level1)
@@ -2433,14 +2433,12 @@ HWTEST_F(FormPatternTest, FormPatternTest_ProcDeleteImageNode_001, TestSize.Leve
     pattern->AddFormChildNode(FormChildNodeType::FORM_STATIC_IMAGE_NODE, childNode);
     EXPECT_EQ(pattern->formChildrenNodeMap_.size(), 1);
 
-    // Not opted in: a plain arrival keeps the delayed choreography, the node stays.
-    pattern->enableSnapshotOnDetach_ = false;
-    AAFwk::Want want;
-    pattern->ProcDeleteImageNode(want);
-    EXPECT_EQ(pattern->formChildrenNodeMap_.size(), 1);
-
-    // Opted in: the snapshot image drops in the same frame.
+    // Opted in: a plain arrival (no recover / size-update flags) drops the image in
+    // the same frame. No not-opted-in contrast here: the shared mock task executor
+    // runs posted UI tasks synchronously (OnPostTask executes with delayRun_ = false),
+    // so the delayed path removes the node as well and cannot be told apart here.
     pattern->enableSnapshotOnDetach_ = true;
+    AAFwk::Want want;
     pattern->ProcDeleteImageNode(want);
     EXPECT_EQ(pattern->formChildrenNodeMap_.size(), 0);
 }
