@@ -37,6 +37,7 @@
 #include <sys/time.h>
 #include <thread>
 #include <unistd.h>
+#include <utility>
 
 #include "ipc_skeleton.h"
 #include "iremote_object.h"
@@ -1708,6 +1709,36 @@ void UiSaService::HandleGetSpecifiedContentOffsets(
     }
 }
 
+static void AppendHighlightTargets(const std::string& targets, std::vector<std::string>& nodeIds)
+{
+    std::string item;
+    std::istringstream targetStream(targets);
+    while (std::getline(targetStream, item, ',')) {
+        if (!item.empty()) {
+            nodeIds.push_back(item);
+        }
+    }
+}
+
+static void ParseHighlightJsonParams(const std::string& payload, std::string& content,
+    std::string& configs, std::vector<std::string>& nodeIds)
+{
+    auto json = InspectorJsonUtil::ParseJsonString(payload);
+    if (!json || !json->IsObject()) {
+        // Invalid JSON payload is not rejected here: SA is a forwarding layer,
+        // the renderer-owned type=1 check (invalid highlight parameters) must
+        // stay reachable.
+        content.clear();
+        return;
+    }
+    content = json->GetString("content");
+    configs = json->GetString("configs");
+    auto targets = json->GetValue("nodeIds");
+    if (targets && targets->IsString()) {
+        AppendHighlightTargets(targets->GetString(), nodeIds);
+    }
+}
+
 void UiSaService::HandleHighlightSpecifiedContent(
     sptr<IUiContentService> service, std::vector<std::string> params)
 {
@@ -1718,34 +1749,14 @@ void UiSaService::HandleHighlightSpecifiedContent(
         std::string configs;
         if (!content.empty() && content.front() == '{') {
             // JSON form (single token): {"content":"text","nodeIds":"1,2","configs":"..."}
-            auto json = InspectorJsonUtil::ParseJsonString(content);
-            if (!json || !json->IsObject()) {
-                LOGW("[HighlightSpecifiedContent] invalid json payload, id=%{public}d", id);
-                return;
-            }
-            content = json->GetString("content");
-            configs = json->GetString("configs");
-            auto targets = json->GetValue("nodeIds");
-            if (targets && targets->IsString()) {
-                std::string item;
-                std::istringstream targetStream(targets->GetString());
-                while (std::getline(targetStream, item, ',')) {
-                    if (!item.empty()) {
-                        nodeIds.push_back(item);
-                    }
-                }
-            }
+            std::string parsedContent;
+            ParseHighlightJsonParams(content, parsedContent, configs, nodeIds);
+            content = std::move(parsedContent);
         } else if (params.size() >= HIGHLIGHT_SPECIFIED_CONTENT_PARAMS + 1) {
             // Optional third argument: comma-separated highlight targets. Numeric
             // items are DOM node ids resolved by WebPattern; anything else is used
             // as a raw XPath.
-            std::string item;
-            std::istringstream targetStream(params[3]);
-            while (std::getline(targetStream, item, ',')) {
-                if (!item.empty()) {
-                    nodeIds.push_back(item);
-                }
-            }
+            AppendHighlightTargets(params[3], nodeIds);
         }
         // Empty content is not rejected here: SA is a forwarding layer, the
         // renderer-owned type=1 check (invalid highlight parameters) must stay
