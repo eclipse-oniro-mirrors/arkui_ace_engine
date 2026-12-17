@@ -302,4 +302,42 @@ HWTEST_F(WebAgentUtilsTest, IsValidHighlightErrorType_AllValues, TestSize.Level0
     EXPECT_FALSE(WebAgentUtils::IsValidHighlightErrorType(100));
 }
 
+/**
+ * @tc.name: ValidateHighlightResultJson_BareArrayAndNonArrayInputs
+ * @tc.desc: A bare non-empty JSON array from the kernel is accepted; an empty array, a JSON object
+ *           and a non-JSON payload are still rejected.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebAgentUtilsTest, ValidateHighlightResultJson_BareArrayAndNonArrayInputs, TestSize.Level0)
+{
+    auto bareArray = WebAgentUtils::ValidateHighlightResultJson(R"([{"type":0,"index":1,"content":"a"}])");
+    ASSERT_NE(bareArray, nullptr);
+    EXPECT_TRUE(bareArray->IsArray());
+    EXPECT_EQ(bareArray->GetArraySize(), 1);
+
+    auto bareEmptyArray = WebAgentUtils::ValidateHighlightResultJson("[]");
+    EXPECT_EQ(bareEmptyArray, nullptr);
+
+    auto jsonObject = WebAgentUtils::ValidateHighlightResultJson(R"({"type":0})");
+    EXPECT_EQ(jsonObject, nullptr);
+
+    auto wrappedArray = WebAgentUtils::ValidateHighlightResultJson(R"("[{\"type\":0}]")");
+    ASSERT_NE(wrappedArray, nullptr);
+    EXPECT_TRUE(wrappedArray->IsArray());
+}
+
+/**
+ * @tc.name: ParseHighlightResult_BareArrayForm
+ * @tc.desc: ParseHighlightResult consumes the bare-array form, keeps skipping null items and
+ *           rejects an empty array.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebAgentUtilsTest, ParseHighlightResult_BareArrayForm, TestSize.Level0)
+{
+    std::vector<std::string> xpaths = {"/html/body/div[1]"};
+    EXPECT_TRUE(WebAgentUtils::ParseHighlightResult(R"([{"type":0,"index":0}])", xpaths));
+    EXPECT_TRUE(WebAgentUtils::ParseHighlightResult(R"([null, {"type":1,"index":1}])", xpaths));
+    EXPECT_FALSE(WebAgentUtils::ParseHighlightResult("[]", xpaths));
+}
+
 } // namespace OHOS::Ace::NG
