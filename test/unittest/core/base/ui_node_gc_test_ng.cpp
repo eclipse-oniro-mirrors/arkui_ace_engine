@@ -12,7 +12,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
- 
+
 #include "gtest/gtest.h"
 #define private public
 #define protected public
@@ -35,7 +35,7 @@ public:
     void SetUp() {};
     void TearDown() {};
 };
- 
+
 /**
  * @tc.name: IsTooLateTest
  * @tc.desc: IsTooLate test
@@ -45,7 +45,7 @@ HWTEST_F(UINodeGCTestNg, IsTooLateTest, TestSize.Level1)
 {
     auto ret = UiNodeGc::IsTooLate(-1);
     EXPECT_EQ(ret, false);
- 
+
     ret = UiNodeGc::IsTooLate(0);
     EXPECT_EQ(ret, true);
 }
@@ -77,20 +77,20 @@ HWTEST_F(UINodeGCTestNg, JudgeGCLevelTest, TestSize.Level1)
 {
     auto ret = UiNodeGc::JudgeGCLevel(10, -1);
     EXPECT_EQ(ret, PriorityType::IDLE);
- 
+
     ret = UiNodeGc::JudgeGCLevel(10, 0);
     EXPECT_EQ(ret, PriorityType::LOW);
- 
+
     ret = UiNodeGc::JudgeGCLevel(80, 0);
     EXPECT_EQ(ret, PriorityType::HIGH);
- 
+
     ret = UiNodeGc::JudgeGCLevel(300, 0);
     EXPECT_EQ(ret, PriorityType::IMMEDIATE);
- 
+
     ret = UiNodeGc::JudgeGCLevel(600, 0);
     EXPECT_EQ(ret, PriorityType::VIP);
 }
- 
+
 /**
  * @tc.name: ReleaseNodeRawBucketTest
  * @tc.desc: ReleaseNodeRawBucket test
@@ -101,27 +101,27 @@ HWTEST_F(UINodeGCTestNg, ReleaseNodeRawBucketTest, TestSize.Level1)
     auto& nodeRawBucket = UiNodeGc::MockGetNodeRawBucket();
     UiNodeGc::ReleaseNodeRawBucket();
     EXPECT_EQ(nodeRawBucket.size(), 0);
- 
+
     RefPtr<Pattern> pattern;
     auto frameNode1 = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG,
                 ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(true));
     frameNode1->uiNodeGcEnable_ = true;
     frameNode1 = nullptr;
     EXPECT_EQ(nodeRawBucket.size(), 1);
- 
+
     auto frameNode2 = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG,
                 ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(true));
     frameNode2->uiNodeGcEnable_ = true;
     frameNode2 = nullptr;
     EXPECT_EQ(nodeRawBucket.size(), 1);
- 
+
     auto& bucket = nodeRawBucket.back();
     EXPECT_EQ(bucket.size(), 2);
- 
+
     UiNodeGc::ReleaseNodeRawBucket();
     EXPECT_EQ(nodeRawBucket.size(), 0);
 }
- 
+
 /**
  * @tc.name: ReleaseNodeRawMemoryInnerTest
  * @tc.desc: ReleaseNodeRawMemoryInner test
@@ -131,7 +131,7 @@ HWTEST_F(UINodeGCTestNg, ReleaseNodeRawMemoryInnerTest, TestSize.Level1)
 {
     auto& nodeRawBucket = UiNodeGc::MockGetNodeRawBucket();
     UiNodeGc::ReleaseNodeRawMemoryInner(nullptr);
- 
+
     RefPtr<Pattern> pattern;
     auto frameNode1 = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG,
                 ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(true));
@@ -141,6 +141,38 @@ HWTEST_F(UINodeGCTestNg, ReleaseNodeRawMemoryInnerTest, TestSize.Level1)
     UiNodeGc::ReleaseNodeRawMemory(1, nullptr);
     EXPECT_EQ(nodeRawBucket.size(), 1);
 
+    UiNodeGc::ReleaseNodeRawMemory(-1, nullptr);
+    EXPECT_EQ(nodeRawBucket.size(), 0);
+}
+HWTEST_F(UINodeGCTestNg, UINode_BUCKET_MAX_SIZE, TestSize.Level1)
+{
+    constexpr size_t PER_BUCKET_MAX_SIZE = 10;
+    constexpr size_t BUCKET_MAX_SIZE = 250;
+    constexpr size_t TEST_SIZE = 5;
+    auto& nodeRawBucket = UiNodeGc::MockGetNodeRawBucket();
+
+    // Step1: Create (250 + 5) * 10 = 2550 nodes, which will fill 255 buckets
+    // After release, 2510 nodes remain idle in bucket queue
+    for (int i = 0; i < (BUCKET_MAX_SIZE + TEST_SIZE) * PER_BUCKET_MAX_SIZE; i++) {
+        auto tmpNode = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(true));
+        tmpNode->uiNodeGcEnable_ = true;
+    }
+    EXPECT_EQ(nodeRawBucket.size(), 251);
+
+    // Step2: Release one bucket (250 nodes), 250 buckets remain with 2500 nodes idle
+    UiNodeGc::ReleaseNodeRawBucket();
+    EXPECT_EQ(nodeRawBucket.size(), 250);
+
+    // Step3: Add 1 more node (10 nodes in bucket), total becomes 251 buckets with 2510 nodes
+    for (int i = 0; i < PER_BUCKET_MAX_SIZE; i++) {
+        auto tmpNode = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(true));
+        tmpNode->uiNodeGcEnable_ = true;
+    }
+    EXPECT_EQ(nodeRawBucket.size(), 251);
+
+    // Step4: Release all remaining nodes from bucket queue
     UiNodeGc::ReleaseNodeRawMemory(-1, nullptr);
     EXPECT_EQ(nodeRawBucket.size(), 0);
 }
@@ -224,6 +256,34 @@ HWTEST_F(UINodeGCTestNg, UINode_OnDelete_OnMainTree_True_NodeStatus_True, TestSi
 
     // actually released in ReleaseNodeRawMemory
     UiNodeGc::ReleaseNodeRawMemory(-1, nullptr);
+}
+HWTEST_F(UINodeGCTestNg, UINodeGcSyncScopeTest, TestSize.Level1)
+{
+    auto& nodeRawBucket = UiNodeGc::MockGetNodeRawBucket();
+    UiNodeGc::ReleaseNodeRawMemoryInner(nullptr);
+    EXPECT_EQ(nodeRawBucket.size(), 0);
+
+    RefPtr<Pattern> pattern;
+    auto frameNode1 = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG,
+                ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    frameNode1->uiNodeGcEnable_ = true;
+    UINodeGcSyncScope scope;
+    frameNode1 = nullptr;
+    EXPECT_EQ(nodeRawBucket.size(), 0);
+}
+HWTEST_F(UINodeGCTestNg, ReleaseNodeRawMemoryTaskTest, TestSize.Level1)
+{
+    auto& nodeRawBucket = UiNodeGc::MockGetNodeRawBucket();
+    UiNodeGc::ReleaseNodeRawMemoryInner(nullptr);
+
+    RefPtr<Pattern> pattern;
+    auto frameNode1 = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG,
+                ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    frameNode1->uiNodeGcEnable_ = true;
+    frameNode1 = nullptr;
+    EXPECT_EQ(nodeRawBucket.size(), 1);
+    UiNodeGc::ReleaseNodeRawMemoryTask();
+    EXPECT_EQ(nodeRawBucket.size(), 0);
 }
 
 

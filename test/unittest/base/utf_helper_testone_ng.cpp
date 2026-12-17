@@ -198,6 +198,21 @@ HWTEST_F(UtfHelperTestOneNg, Str8DebugToStr16_004, TestSize.Level1)
     std::u16string result = Str8DebugToStr16(str);
     EXPECT_NE(result, DEFAULT_U16STR);
 }
+HWTEST_F(UtfHelperTestOneNg, Str8DebugToStr16_005, TestSize.Level1)
+{
+    ASSERT_EQ(UtfUtils::Str8DebugToStr16(TEST_INPUT_U8_STRING), TEST_INPUT_U16_STRING);
+}
+HWTEST_F(UtfHelperTestOneNg, Str8DebugToStr16_006, TestSize.Level1)
+{
+    ASSERT_EQ(UtfUtils::Str8DebugToStr16(UtfUtils::DEFAULT_STR), UtfUtils::DEFAULT_U16STR);
+}
+HWTEST_F(UtfHelperTestOneNg, Str8DebugToStr16_007, TestSize.Level1)
+{
+    std::string emojiStr = "环境😁";
+    std::string subEmojiStr = emojiStr.substr(0, 9);
+    std::u16string excpectSubEmojiStr = u"环境\uFFFD"; /* \uFFFD is emoji ? */
+    ASSERT_EQ(UtfUtils::Str8DebugToStr16(subEmojiStr), excpectSubEmojiStr);
+}
 
 /**
  * @tc.name: Str16DebugToStr8_001
@@ -257,6 +272,21 @@ HWTEST_F(UtfHelperTestOneNg, Str16DebugToStr8_005, TestSize.Level1)
     std::u16string str = u"Word";
     std::string result = Str16DebugToStr8(str);
     EXPECT_EQ(result, "Word");
+}
+HWTEST_F(UtfHelperTestOneNg, Str16DebugToStr8_006, TestSize.Level1)
+{
+    ASSERT_EQ(UtfUtils::Str16DebugToStr8(TEST_INPUT_U16_STRING), TEST_INPUT_U8_STRING);
+}
+HWTEST_F(UtfHelperTestOneNg, Str16DebugToStr8_007, TestSize.Level1)
+{
+    ASSERT_EQ(UtfUtils::Str16DebugToStr8(UtfUtils::DEFAULT_U16STR), UtfUtils::DEFAULT_STR);
+}
+HWTEST_F(UtfHelperTestOneNg, Str16DebugToStr8_008, TestSize.Level1)
+{
+    std::u16string emojiStr = u"哈哈😁";
+    std::u16string subEmojiStr = emojiStr.substr(0, 3);
+    std::string excpectSubEmojiStr = "哈哈\uFFFD"; /* \uFFFD is emoji ? */
+    ASSERT_EQ(UtfUtils::Str16DebugToStr8(subEmojiStr), excpectSubEmojiStr);
 }
 
 /**
@@ -706,6 +736,26 @@ HWTEST_F(UtfHelperTestOneNg, Str16ToStr32_003, TestSize.Level1)
     excpectSubEmojiStr[2] = 0xD83D; /* D83D DC01 is utf-16 encoding for emoji 😁 */
     ASSERT_EQ(UtfUtils::Str16ToStr32(subEmojiStr), excpectSubEmojiStr);
 }
+HWTEST_F(UtfHelperTestOneNg, Str16ToStr32_004, TestSize.Level1)
+{
+    ASSERT_EQ(UtfUtils::Str16ToStr32(UtfUtils::DEFAULT_U16STR), UtfUtils::DEFAULT_U32STR);
+}
+HWTEST_F(UtfHelperTestOneNg, Str16ToStr32_005, TestSize.Level1)
+{
+    std::u16string emojiStr = u"😁";
+    std::u16string subEmojiStr = emojiStr.substr(0, 1);
+    std::u32string excpectSubEmojiStr = U"哈";
+    excpectSubEmojiStr[0] = 0xD83D; /* D83D DC01 is utf-16 encoding for emoji 😁 */
+    ASSERT_EQ(UtfUtils::Str16ToStr32(subEmojiStr), excpectSubEmojiStr);
+}
+HWTEST_F(UtfHelperTestOneNg, Str16ToStr32_006, TestSize.Level1)
+{
+    std::u16string emojiStr = u"哈哈😁";
+    std::u16string subEmojiStr = emojiStr.substr(0, 3);
+    std::u32string excpectSubEmojiStr = U"哈哈哈";
+    excpectSubEmojiStr[2] = 0xD83D; /* D83D DC01 is utf-16 encoding for emoji 😁 */
+    ASSERT_EQ(UtfUtils::Str16ToStr32(subEmojiStr), excpectSubEmojiStr);
+}
 
 /**
  * @tc.name: Str32ToStr16_001
@@ -748,4 +798,65 @@ HWTEST_F(UtfHelperTestOneNg, Str32ToStr16_003, TestSize.Level1)
     ASSERT_EQ(UtfUtils::Str32ToStr16(UtfUtils::Str16ToStr32(subEmojiStr)), subEmojiStr);
 }
 
+
+
+HWTEST_F(UtfHelperTestOneNg, Str32ToStr16_004, TestSize.Level1)
+{
+    ASSERT_EQ(UtfUtils::Str32ToStr16(UtfUtils::DEFAULT_U32STR), UtfUtils::DEFAULT_U16STR);
+}
+
+HWTEST_F(UtfHelperTestOneNg, Str32ToStr16_005, TestSize.Level1)
+{
+    std::u16string emojiStr = u"😁";
+    std::u16string subEmojiStr = emojiStr.substr(0, 1);
+    std::u32string excpectSubEmojiStr = U"哈";
+    excpectSubEmojiStr[0] = 0xD83D; /* D83D DC01 is utf-16 encoding for emoji 😁 */
+    ASSERT_EQ(UtfUtils::Str32ToStr16(UtfUtils::Str16ToStr32(subEmojiStr)), subEmojiStr);
+}
+
+HWTEST_F(UtfHelperTestOneNg, Str32ToStr16_006, TestSize.Level1)
+{
+    std::u16string emojiStr = u"哈哈😁";
+    std::u16string subEmojiStr = emojiStr.substr(0, 3);
+    std::u32string excpectSubEmojiStr = U"哈哈哈";
+    excpectSubEmojiStr[2] = 0xD83D; /* D83D DC01 is utf-16 encoding for emoji 😁 */
+    ASSERT_EQ(UtfUtils::Str32ToStr16(UtfUtils::Str16ToStr32(subEmojiStr)), subEmojiStr);
+}
+
+HWTEST_F(UtfHelperTestOneNg, Str16ToStr8_001, TestSize.Level1)
+{
+    ASSERT_EQ(UtfUtils::Str16ToStr8(TEST_INPUT_U16_STRING), TEST_INPUT_U8_STRING);
+}
+
+HWTEST_F(UtfHelperTestOneNg, Str16ToStr8_002, TestSize.Level1)
+{
+    ASSERT_EQ(UtfUtils::Str16ToStr8(UtfUtils::DEFAULT_U16STR), UtfUtils::DEFAULT_STR);
+}
+
+HWTEST_F(UtfHelperTestOneNg, Str8ToStr16_001, TestSize.Level1)
+{
+    ASSERT_EQ(UtfUtils::Str8ToStr16(TEST_INPUT_U8_STRING), TEST_INPUT_U16_STRING);
+}
+
+HWTEST_F(UtfHelperTestOneNg, Str8ToStr16_002, TestSize.Level1)
+{
+    ASSERT_EQ(UtfUtils::Str8ToStr16(UtfUtils::DEFAULT_STR), UtfUtils::DEFAULT_U16STR);
+}
+
+HWTEST_F(UtfHelperTestOneNg, HandleInvalidUTF16_001, TestSize.Level1)
+{
+    std::u16string emojiStr = u"哈哈😁";
+    std::u16string subEmojiStr = emojiStr.substr(0, 3);
+    std::u16string excpectSubEmojiStr = u"哈哈\uFFFD"; /* \uFFFD is emoji ? */
+    UtfUtils::HandleInvalidUTF16(reinterpret_cast<uint16_t*>(subEmojiStr.data()), subEmojiStr.length(), 0);
+    ASSERT_EQ(subEmojiStr, excpectSubEmojiStr);
+}
+
+HWTEST_F(UtfHelperTestOneNg, HandleInvalidUTF16_002, TestSize.Level1)
+{
+    std::u16string emojiStr = u"哈哈😁";
+    std::u16string excpectEmojiStr = emojiStr;
+    UtfUtils::HandleInvalidUTF16(reinterpret_cast<uint16_t*>(emojiStr.data()), emojiStr.length(), 0);
+    ASSERT_EQ(emojiStr, excpectEmojiStr);
+}
 } // namespace OHOS::Ace::UtfUtils

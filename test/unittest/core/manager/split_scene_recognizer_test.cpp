@@ -667,6 +667,94 @@ HWTEST_F(SplitSceneRecognizerTest, SplitScene_ShiftedWindowUsesClippedHeightAtSt
     EXPECT_TRUE(SplitSceneRecognizer::Recognize(rule, { left, right }, OFFSET_WINDOW).matched);
 }
 
+/**
+ * @tc.name: SplitSceneRecognizerGap_IsValidWindow
+ * @tc.desc: IsValidWindow accepts only finite, positive-area windows; zero/negative/NaN edges are rejected.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SplitSceneRecognizerTest, SplitSceneRecognizerGap_IsValidWindow, TestSize.Level1)
+{
+    EXPECT_TRUE(SplitSceneRecognizer::IsValidWindow(WINDOW_RECT));
+    EXPECT_FALSE(SplitSceneRecognizer::IsValidWindow(RectF(0.0f, 0.0f, 0.0f, WINDOW_HEIGHT)));
+    EXPECT_FALSE(SplitSceneRecognizer::IsValidWindow(RectF(0.0f, 0.0f, -100.0f, WINDOW_HEIGHT)));
+    EXPECT_FALSE(SplitSceneRecognizer::IsValidWindow(
+        RectF(std::numeric_limits<float>::quiet_NaN(), 0.0f, WINDOW_WIDTH, WINDOW_HEIGHT)));
+    EXPECT_FALSE(SplitSceneRecognizer::IsValidWindow(
+        RectF(0.0f, 0.0f, WINDOW_WIDTH, std::numeric_limits<float>::infinity())));
+}
+
+/**
+ * @tc.name: SplitSceneRecognizerGap_IsCustomCandidate
+ * @tc.desc: IsCustomCandidate requires a visible/active/uncovered candidate whose component name is listed.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SplitSceneRecognizerTest, SplitSceneRecognizerGap_IsCustomCandidate, TestSize.Level1)
+{
+    SplitSceneRuleSpec rule;
+    rule.compNames = { "Pane" };
+    EXPECT_TRUE(SplitSceneRecognizer::IsCustomCandidate(rule, MakeCandidate(1, "Pane", WINDOW_RECT)));
+
+    // Exact-name lookup: a differently cased name is not a match.
+    EXPECT_FALSE(SplitSceneRecognizer::IsCustomCandidate(rule, MakeCandidate(2, "pane", WINDOW_RECT)));
+
+    auto hidden = MakeCandidate(3, "Pane", WINDOW_RECT);
+    hidden.visible = false;
+    EXPECT_FALSE(SplitSceneRecognizer::IsCustomCandidate(rule, hidden));
+
+    auto inactive = MakeCandidate(4, "Pane", WINDOW_RECT);
+    inactive.active = false;
+    EXPECT_FALSE(SplitSceneRecognizer::IsCustomCandidate(rule, inactive));
+
+    auto covered = MakeCandidate(5, "Pane", WINDOW_RECT);
+    covered.fullyCovered = true;
+    EXPECT_FALSE(SplitSceneRecognizer::IsCustomCandidate(rule, covered));
+}
+
+/**
+ * @tc.name: SplitSceneRecognizerGap_IsNavigationMatch
+ * @tc.desc: IsNavigationMatch requires an allowed, visible SPLIT Navigation whose clipped rect stays finite.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SplitSceneRecognizerTest, SplitSceneRecognizerGap_IsNavigationMatch, TestSize.Level1)
+{
+    SplitSceneRuleSpec rule;
+    auto nav = MakeCandidate(1, "Navigation", WINDOW_RECT);
+    nav.navigation = true;
+    nav.navigationSplit = true;
+    nav.navBarVisible = true;
+    EXPECT_TRUE(SplitSceneRecognizer::IsNavigationMatch(rule, nav, WINDOW_RECT));
+
+    // Navigation disabled in the rule short-circuits the candidate check.
+    rule.allowNavigation = false;
+    EXPECT_FALSE(SplitSceneRecognizer::IsNavigationMatch(rule, nav, WINDOW_RECT));
+    rule.allowNavigation = true;
+
+    auto notSplit = nav;
+    notSplit.navigationSplit = false;
+    EXPECT_FALSE(SplitSceneRecognizer::IsNavigationMatch(rule, notSplit, WINDOW_RECT));
+
+    auto notNav = nav;
+    notNav.navigation = false;
+    EXPECT_FALSE(SplitSceneRecognizer::IsNavigationMatch(rule, notNav, WINDOW_RECT));
+
+    auto noNavBar = nav;
+    noNavBar.navBarVisible = false;
+    EXPECT_FALSE(SplitSceneRecognizer::IsNavigationMatch(rule, noNavBar, WINDOW_RECT));
+
+    auto hidden = nav;
+    hidden.visible = false;
+    EXPECT_FALSE(SplitSceneRecognizer::IsNavigationMatch(rule, hidden, WINDOW_RECT));
+
+    auto covered = nav;
+    covered.fullyCovered = true;
+    EXPECT_FALSE(SplitSceneRecognizer::IsNavigationMatch(rule, covered, WINDOW_RECT));
+
+    // A visible SPLIT Navigation fully outside the window clips to an empty rect and must not match.
+    auto offWindow = nav;
+    offWindow.rect = RectF(WINDOW_WIDTH, 0.0f, 100.0f, WINDOW_HEIGHT);
+    EXPECT_FALSE(SplitSceneRecognizer::IsNavigationMatch(rule, offWindow, WINDOW_RECT));
+}
+
 HWTEST_F(SplitSceneRecognizerTest, SplitScene_NonFiniteGeometryCannotContributeToMatch, TestSize.Level1)
 {
     const auto rule = ShortBandRule(true);

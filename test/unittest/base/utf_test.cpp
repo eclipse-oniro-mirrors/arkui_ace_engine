@@ -104,7 +104,7 @@ HWTEST_F(UtfTestNg, ConvertRegionUtf8ToUtf16_001, TestSize.Level1)
     uint8_t mutf8In[] = {0x48, 0x65, 0x6C, 0x6C, 0x6F};
     uint16_t utf16Out[5] = {0};
     size_t result = ConvertRegionUtf8ToUtf16(mutf8In, utf16Out, sizeof(mutf8In), sizeof(utf16Out)/sizeof(uint16_t), 0);
-    
+
     EXPECT_EQ(result, 5);
     EXPECT_EQ(utf16Out[0], 0x0048);
     EXPECT_EQ(utf16Out[1], 0x0065);
@@ -177,7 +177,7 @@ HWTEST_F(UtfTestNg, ConvertIllegalStr_001, TestSize.Level1)
     std::string str = "Hello世界";
     std::string originalStr = str;
     ConvertIllegalStr(str);
-    
+
     EXPECT_EQ(str, originalStr);
 }
 
@@ -190,7 +190,7 @@ HWTEST_F(UtfTestNg, ConvertIllegalStr_002, TestSize.Level1)
 {
     std::string str = "Hello\xC3\x28";
     ConvertIllegalStr(str);
-    
+
     EXPECT_TRUE(IsUTF8(str));
     EXPECT_NE(str, "Hello\xC3\x28");
 }
@@ -204,7 +204,7 @@ HWTEST_F(UtfTestNg, ConvertIllegalStr_003, TestSize.Level1)
 {
     std::string str = "";
     ConvertIllegalStr(str);
-    
+
     EXPECT_TRUE(str.empty());
 }
 
@@ -217,7 +217,7 @@ HWTEST_F(UtfTestNg, SplitUtf16Pair_001, TestSize.Level1)
 {
     uint32_t pair = 0xD83DDE00;
     auto result = SplitUtf16Pair(pair);
-    
+
     EXPECT_EQ(result.first, 0xD83D);
     EXPECT_EQ(result.second, 0xDE00);
 }
@@ -231,7 +231,7 @@ HWTEST_F(UtfTestNg, SplitUtf16Pair_002, TestSize.Level1)
 {
     uint32_t pair = 0x00410042;
     auto result = SplitUtf16Pair(pair);
-    
+
     EXPECT_EQ(result.first, 0x0041);
     EXPECT_EQ(result.second, 0x0042);
 }
@@ -354,5 +354,143 @@ HWTEST_F(UtfGapTest, UtfGapRemoveInvalidUft8Bytes001, TestSize.Level1)
     EXPECT_EQ(RemoveInvalidUft8Bytes("a\xC3" "b"), "ab");
     // invalid lead byte 0xFF and orphan continuation 0x80
     EXPECT_EQ(RemoveInvalidUft8Bytes(std::string("a\xFF" "b\x80" "c", 5)), "abc");
+}
+
+/**
+ * @tc.name: UtfGapConvertMUtf8Truncated2Byte001
+ * @tc.desc: ConvertMUtf8ToUtf16Pair returns the lead byte when a 2-byte lead is truncated.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UtfGapTest, UtfGapConvertMUtf8Truncated2Byte001, TestSize.Level1)
+{
+    const uint8_t lead[] = { 0xC3 };
+    auto result = ConvertMUtf8ToUtf16Pair(lead, 1); // maxBytes < 2
+    EXPECT_EQ(result.first, 0xC3u);
+    EXPECT_EQ(result.second, 1U);
+}
+
+/**
+ * @tc.name: UtfGapConvertMUtf8Truncated3Byte001
+ * @tc.desc: ConvertMUtf8ToUtf16Pair returns the lead byte when a 3-byte lead has too few bytes.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UtfGapTest, UtfGapConvertMUtf8Truncated3Byte001, TestSize.Level1)
+{
+    const uint8_t lead[] = { 0xE4, 0xB8 };
+    auto result = ConvertMUtf8ToUtf16Pair(lead, 2); // maxBytes < 3
+    EXPECT_EQ(result.first, 0xE4u);
+    EXPECT_EQ(result.second, 1U);
+}
+
+/**
+ * @tc.name: UtfGapConvertMUtf8Truncated4Byte001
+ * @tc.desc: ConvertMUtf8ToUtf16Pair returns the lead byte when a 4-byte lead has too few bytes.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UtfGapTest, UtfGapConvertMUtf8Truncated4Byte001, TestSize.Level1)
+{
+    const uint8_t lead[] = { 0xF0, 0x9F, 0x98 };
+    auto result = ConvertMUtf8ToUtf16Pair(lead, 3); // maxBytes < 4
+    EXPECT_EQ(result.first, 0xF0u);
+    EXPECT_EQ(result.second, 1U);
+}
+
+/**
+ * @tc.name: UtfGapConvertMUtf8Surrogate4Byte001
+ * @tc.desc: ConvertMUtf8ToUtf16Pair decodes a full 4-byte sequence into a UTF-16 surrogate pair.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UtfGapTest, UtfGapConvertMUtf8Surrogate4Byte001, TestSize.Level1)
+{
+    const uint8_t emoji[] = { 0xF0, 0x9F, 0x98, 0x80 }; // U+1F600
+    auto result = ConvertMUtf8ToUtf16Pair(emoji, 4);
+    EXPECT_EQ(result.second, 4U);
+    auto pair = SplitUtf16Pair(result.first);
+    EXPECT_EQ(pair.first, 0xD83DU);
+    EXPECT_EQ(pair.second, 0xDE00U);
+}
+
+/**
+ * @tc.name: UtfGapConvertRegionStartOffset001
+ * @tc.desc: ConvertRegionUtf8ToUtf16 skips bytes consumed by the start offset before writing output.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UtfGapTest, UtfGapConvertRegionStartOffset001, TestSize.Level1)
+{
+    uint8_t input[] = { 'a', 'b', 'c' };
+    uint16_t output[4] = { 0 };
+    size_t result = ConvertRegionUtf8ToUtf16(input, output, sizeof(input), 4, 1);
+    EXPECT_EQ(result, 2U);
+    EXPECT_EQ(output[0], static_cast<uint16_t>('b'));
+    EXPECT_EQ(output[1], static_cast<uint16_t>('c'));
+}
+
+/**
+ * @tc.name: UtfGapConvertRegionOutputOverflow001
+ * @tc.desc: ConvertRegionUtf8ToUtf16 stops when the output buffer cannot hold the next unit(s).
+ * @tc.type: FUNC
+ */
+HWTEST_F(UtfGapTest, UtfGapConvertRegionOutputOverflow001, TestSize.Level1)
+{
+    // Surrogate pair needs two units but only one slot remains -> nothing written.
+    uint8_t emoji[] = { 0xF0, 0x9F, 0x98, 0x80 };
+    uint16_t pairOut[2] = { 0 };
+    size_t pairResult = ConvertRegionUtf8ToUtf16(emoji, pairOut, sizeof(emoji), 1, 0);
+    EXPECT_EQ(pairResult, 0U);
+
+    // Zero-length output buffer -> the low unit cannot be placed.
+    uint8_t ascii[] = { 'a' };
+    uint16_t asciiOut[1] = { 0 };
+    size_t asciiResult = ConvertRegionUtf8ToUtf16(ascii, asciiOut, sizeof(ascii), 0, 0);
+    EXPECT_EQ(asciiResult, 0U);
+}
+
+/**
+ * @tc.name: UtfGapHandleLoneHighSurrogate001
+ * @tc.desc: DebuggerConvertRegionUtf16ToUtf8 replaces an unpaired high surrogate with U+FFFD.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UtfGapTest, UtfGapHandleLoneHighSurrogate001, TestSize.Level1)
+{
+    uint16_t input[] = { 0xD83D };
+    uint8_t output[8] = { 0 };
+    size_t result = DebuggerConvertRegionUtf16ToUtf8(input, output, 1, sizeof(output), 0);
+    EXPECT_EQ(result, 3U);
+    EXPECT_EQ(output[0], 0xEF);
+    EXPECT_EQ(output[1], 0xBF);
+    EXPECT_EQ(output[2], 0xBD);
+}
+
+/**
+ * @tc.name: UtfGapHandleLoneLowSurrogate001
+ * @tc.desc: DebuggerConvertRegionUtf16ToUtf8 replaces an unpaired low surrogate with U+FFFD.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UtfGapTest, UtfGapHandleLoneLowSurrogate001, TestSize.Level1)
+{
+    uint16_t input[] = { 0xDE00 };
+    uint8_t output[8] = { 0 };
+    size_t result = DebuggerConvertRegionUtf16ToUtf8(input, output, 1, sizeof(output), 0);
+    EXPECT_EQ(result, 3U);
+    EXPECT_EQ(output[0], 0xEF);
+    EXPECT_EQ(output[1], 0xBF);
+    EXPECT_EQ(output[2], 0xBD);
+}
+
+/**
+ * @tc.name: UtfGapHandleHighNotFollowedByLow001
+ * @tc.desc: DebuggerConvertRegionUtf16ToUtf8 replaces a high surrogate not followed by a low surrogate.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UtfGapTest, UtfGapHandleHighNotFollowedByLow001, TestSize.Level1)
+{
+    uint16_t input[] = { 0xD83D, 0x0041 };
+    uint8_t output[8] = { 0 };
+    size_t result = DebuggerConvertRegionUtf16ToUtf8(input, output, 2, sizeof(output), 0);
+    EXPECT_EQ(result, 4U);
+    EXPECT_EQ(output[0], 0xEF);
+    EXPECT_EQ(output[1], 0xBF);
+    EXPECT_EQ(output[2], 0xBD);
+    EXPECT_EQ(output[3], 0x41);
 }
 }
