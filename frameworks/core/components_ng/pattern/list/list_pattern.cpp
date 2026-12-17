@@ -4360,7 +4360,7 @@ float ListPattern::UpdateTotalOffset(const RefPtr<ListLayoutAlgorithm>& listLayo
     return currentOffset_ - prevOffset - preparationCorrection;
 }
 
-void ListPattern::CheckAndUpdateAnimateTo(float relativeOffset, float prevOffset)
+void ListPattern::CheckAndUpdateAnimateTo(float relativeOffset, double prevOffset)
 {
     if (const auto* request = GetFastScrollRequest()) {
         if (Positive(request->viewportSize)) {
@@ -4382,7 +4382,7 @@ void ListPattern::CheckAndUpdateAnimateTo(float relativeOffset, float prevOffset
         target.align, targetPos);
     targetPos += currentOffset_;
     const float epsilon = 0.1f;
-    if (!NearEqual(relativeOffset + prevOffset, currentOffset_, epsilon) ||
+    if (!NearEqual(relativeOffset + static_cast<float>(prevOffset), currentOffset_, epsilon) ||
         !NearEqual(target.targetOffset, targetPos, epsilon)) {
         target.targetOffset = targetPos;
         if (NearEqual(currentOffset_, targetPos)) {

@@ -728,7 +728,7 @@ private:
     void CalculateCrossAxisPosition(int32_t lane, float listCrossSize, float& crossPos, float& crossSize) const;
     void ApplyRtlTransform(float& mainPos, float mainSize) const;
     RectF GetItemRectWithItemPosition(int32_t index, const std::map<int32_t, ListItemInfo>& itemPosition) const;
-    void CheckAndUpdateAnimateTo(float relativeOffset, float prevOffset);
+    void CheckAndUpdateAnimateTo(float relativeOffset, double prevOffset);
     void ResetScrollToIndexParams();
     void OnScrollEndCallback() override;
     void FireOnReachStart(const OnReachEvent& onReachStart, const OnReachEvent& onJSFrameNodeReachStart) override;
