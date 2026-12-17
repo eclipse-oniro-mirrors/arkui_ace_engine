@@ -2193,6 +2193,10 @@ void FrameNode::ToTreeJson(std::unique_ptr<JsonValue>& json, const InspectorConf
         if (eventHub) {
             json->Put(TreeKey::CLICKABLE, eventHub->IsAccessibilityClickable());
             json->Put(TreeKey::LONG_CLICKABLE, eventHub->IsAccessibilityLongClickable());
+            json->Put("isTouchBinded", eventHub->HasTouchEvent());
+            json->Put("isTappable", eventHub->HasTapGesture());
+            auto inputEventHub = eventHub_->GetInputEventHub();
+            json->Put("isMouseBinded", inputEventHub && inputEventHub->HasMouseEvent());
         }
         if (renderContext_) {
             json->Put("opacity", renderContext_->GetOpacityValue(1.0));

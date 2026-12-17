@@ -316,6 +316,12 @@ public:
         userJSFrameNodeMouseFunc_ = nullptr;
     }
 
+    bool HasMouseEvent() const
+    {
+        return userMouseFunc_ || userJSFrameNodeMouseFunc_ || !mouseInputEvents_.empty() ||
+               (mouseEventActuator_ && mouseEventActuator_->HasInputEvent());
+    }
+
     void ClearUserOnAxisEvent()
     {
         if (axisEventActuator_) {
