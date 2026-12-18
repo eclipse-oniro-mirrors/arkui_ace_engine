@@ -489,6 +489,49 @@ HWTEST_F(GestureEventHubTestNg, GetDragCallback001, TestSize.Level1)
     MockContainer::TearDown();
 }
 
+HWTEST_F(GestureEventHubTestNg, DragEndAfterSourceRelease, TestSize.Level1)
+{
+    auto context = PipelineContext::GetCurrentContext();
+    ASSERT_NE(context, nullptr);
+    auto manager = context->GetDragDropManager();
+    ASSERT_NE(manager, nullptr);
+    auto mock = AceType::DynamicCast<MockInteractionInterface>(InteractionInterface::GetInstance());
+    ASSERT_NE(mock, nullptr);
+    auto node = FrameNode::CreateFrameNode(NODE_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(node, nullptr);
+    auto eventHub = node->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    auto gestureHub = node->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureHub, nullptr);
+    int32_t customerCalls = 0;
+    int32_t innerCalls = 0;
+    eventHub->SetCustomerOnDragFunc(DragFuncType::DRAG_END,
+        [&customerCalls](const RefPtr<OHOS::Ace::DragEvent>&) { ++customerCalls; });
+    eventHub->SetOnDragEnd([&innerCalls](const RefPtr<OHOS::Ace::DragEvent>&) { ++innerCalls; });
+    MockContainer::SetUp(context);
+    auto previousExecutor = context->taskExecutor_;
+    context->taskExecutor_ = AceType::MakeRefPtr<MockTaskExecutor>();
+    MockContainer::Current()->SetTaskExecutor(context->taskExecutor_);
+    auto callback = gestureHub->GetDragCallback(context, eventHub);
+    WeakPtr<EventHub> weakHub(eventHub);
+    WeakPtr<FrameNode> weakNode(node);
+    gestureHub.Reset();
+    eventHub.Reset();
+    node.Reset();
+    EXPECT_TRUE(weakNode.Invalid());
+    EXPECT_FALSE(weakHub.Invalid());
+    EXPECT_CALL(*mock, UnRegisterCoordinationListener()).Times(1).WillOnce(Return(0));
+    callback(DragNotifyMsgCore {});
+    callback(DragNotifyMsgCore {});
+    EXPECT_EQ(customerCalls, 1);
+    EXPECT_EQ(innerCalls, 1);
+    EXPECT_TRUE(weakHub.Invalid());
+    EXPECT_EQ(manager->GetDragEndSession(), nullptr);
+    context->taskExecutor_ = previousExecutor;
+    MockContainer::TearDown();
+}
+
 /**
  * @tc.name: CopyGestures001
  * @tc.desc: Test CopyGestures from another guestureEventHub.

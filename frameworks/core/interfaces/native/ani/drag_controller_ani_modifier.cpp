@@ -101,7 +101,8 @@ struct DragControllerAsyncCtx {
 void DragControllerAsyncCtx::TriggerDestroyCallBack()
 {
     if (destroyJsFunction) {
-        destroyJsFunction();
+        auto destroyCallback = destroyJsFunction;
+        destroyCallback();
         destroyJsFunction = nullptr;
     }
 }
@@ -424,14 +425,17 @@ bool CreatePreviewNodeAndScale(std::shared_ptr<DragControllerAsyncCtx> asyncCtx,
 void HandleOnDragStart(std::shared_ptr<DragControllerAsyncCtx> asyncCtx)
 {
     ContainerScope scope(asyncCtx->instanceId);
-    auto container = Ace::AceEngine::Get().GetContainer(Ace::Container::CurrentIdSafely());
+    auto container = Ace::AceEngine::Get().GetContainer(asyncCtx->instanceId);
     CHECK_NULL_VOID(container);
     auto pipelineContext = container->GetPipelineContext();
     CHECK_NULL_VOID(pipelineContext);
     auto taskExecutor = container->GetTaskExecutor();
     CHECK_NULL_VOID(taskExecutor);
     taskExecutor->PostTask(
-        [ctx = asyncCtx, context = pipelineContext]() {
+        [ctx = asyncCtx, weak = WeakPtr(pipelineContext)]() {
+            ContainerScope scope(ctx->instanceId);
+            auto context = weak.Upgrade();
+            CHECK_NULL_VOID(context && !context->IsDestroyed());
             context->OnDragEvent({ ctx->dragPointerEvent.displayX, ctx->dragPointerEvent.displayY },
                 DragEventAction::DRAG_EVENT_START_FOR_CONTROLLER);
             DragDropFuncWrapper::DecideWhetherToStopDragging(

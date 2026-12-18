@@ -143,7 +143,7 @@ struct PreparedAsyncCtxForAnimate {
 
 struct DragframeNodeInfo {
     WeakPtr<FrameNode> frameNode;
-    std::vector<RefPtr<FrameNode>> gatherFrameNode;
+    std::vector<WeakPtr<FrameNode>> gatherFrameNode;
     std::vector<WeakPtr<FrameNode>> autoHideFrameNodes;
     bool autoHideExecuted = false;
 };

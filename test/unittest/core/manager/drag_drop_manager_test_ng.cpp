@@ -36,6 +36,19 @@ void DragDropManagerTestNg::TearDownTestCase()
     MockContainer::TearDown();
 }
 
+HWTEST_F(DragDropManagerTestNg, PullListenerRemovesItself, TestSize.Level1)
+{
+    auto manager = AceType::MakeRefPtr<DragDropManager>();
+    int32_t calls = 0;
+    manager->RegisterPullEventListener(1, [&](const DragPointerEvent&) {
+        ++calls;
+        manager->UnRegisterPullEventListener(1);
+    });
+    manager->NotifyPullEventListener(DragPointerEvent {});
+    manager->NotifyPullEventListener(DragPointerEvent {});
+    EXPECT_EQ(calls, 1);
+}
+
 /**
  * @tc.name: DragDropManagerTest001
  * @tc.desc: CreateAndShowItemDragOverlay via pixelMap and gestureEvent

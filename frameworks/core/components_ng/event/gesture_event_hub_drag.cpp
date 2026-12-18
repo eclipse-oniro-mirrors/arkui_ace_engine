@@ -57,6 +57,11 @@
 #include "core/components/common/properties/placement.h"
 #endif
 namespace OHOS::Ace::NG {
+struct DragEndSession {
+    RefPtr<EventHub> eventHub;
+    RefPtr<GestureEventHub> gestureHub;
+};
+
 struct DragStartContext {
     GestureEvent info;
     RefPtr<FrameNode> frameNode;
@@ -120,7 +125,33 @@ RefPtr<FrameNode> CreateRelativeContainerFrameNode(int32_t nodeId)
     CHECK_NULL_RETURN(arkUINodeHandle, nullptr);
     auto frameNode = reinterpret_cast<FrameNode*>(arkUINodeHandle);
     CHECK_NULL_RETURN(frameNode, nullptr);
-    return Referenced::Claim<FrameNode>(frameNode);
+    auto node = Referenced::Claim(frameNode);
+    frameNode->DecRefCount();
+    return node;
+}
+
+void RestoreDragOpacity(const DragframeNodeInfo& info, const RefPtr<DragDropManager>& manager)
+{
+    if (!manager->GetGrayedState()) {
+        return;
+    }
+    auto frameNode = info.frameNode.Upgrade();
+    if (frameNode && !frameNode->GetDragPreviewOption().isDefaultDragItemGrayEffectEnabled) {
+        return;
+    }
+    if (info.gatherFrameNode.empty()) {
+        if (frameNode) {
+            DragAnimationHelper::SetPreOpacity(frameNode);
+        }
+    } else {
+        const auto nodes = info.gatherFrameNode;
+        for (const auto& weakNode : nodes) {
+            if (auto node = weakNode.Upgrade()) {
+                DragAnimationHelper::SetPreOpacity(node);
+            }
+        }
+    }
+    manager->SetGrayedState(false);
 }
 } // namespace
 const std::string DEFAULT_MOUSE_DRAG_IMAGE { "/system/etc/device_status/drag_icon/Copy_Drag.svg" };
@@ -615,7 +646,7 @@ void GestureEventHub::HandleDragThroughMouse(const RefPtr<FrameNode> frameNode)
     auto size = GetSelectItemSize();
     if (size) {
         auto children = SelectableUtils::GetVisibleSelectedItems(frameNode);
-        dragframeNodeInfo_.gatherFrameNode = children;
+        dragframeNodeInfo_.gatherFrameNode.assign(children.begin(), children.end());
         for (const auto& itemFrameNode : children) {
             DragAnimationHelper::DoDragStartGrayedAnimation(itemFrameNode);
         }
@@ -1293,6 +1324,7 @@ bool GestureEventHub::TryStartSystemDrag(DragStartContext& ctx, int32_t windowId
     ReportDragStartData(ctx, dragData);
     ctx.dragDropManager->GetGatherPixelMap(dragData, ctx.scale, ctx.width, ctx.height);
     ACE_BENCH_MARK_TRACE("onDragStart_end");
+    auto previousSession = ctx.dragDropManager->GetDragEndSession();
     {
         ACE_SCOPED_TRACE("drag: call msdp start drag");
         ctx.ret = InteractionInterface::GetInstance()->StartDrag(dragData, GetDragCallback(ctx.pipeline, ctx.eventHub));
@@ -1300,6 +1332,7 @@ bool GestureEventHub::TryStartSystemDrag(DragStartContext& ctx, int32_t windowId
     if (ctx.ret == DRAG_START_SUCCESS_CODE) {
         return true;
     }
+    ctx.dragDropManager->SetDragEndSession(std::move(previousSession));
     HandleStartDragFailure(ctx);
     return false;
 }
@@ -1581,15 +1614,19 @@ int32_t GestureEventHub::RegisterCoordinationListener(const RefPtr<PipelineBase>
 {
     auto pipeline = AceType::DynamicCast<PipelineContext>(context);
     CHECK_NULL_RETURN(pipeline, -1);
-    auto callback = [id = Container::CurrentId(), weak = WeakClaim(RawPtr(pipeline))]() {
-        ContainerScope scope(id);
-        auto context = weak.Upgrade();
-        CHECK_NULL_VOID(context);
-        auto dragDropManager = context->GetDragDropManager();
-        CHECK_NULL_VOID(dragDropManager);
-        auto taskScheduler = context->GetTaskExecutor();
+    auto callback = [id = pipeline->GetInstanceId(), weak = WeakPtr(pipeline),
+                        executor = WeakPtr(pipeline->GetTaskExecutor())]() {
+        auto taskScheduler = executor.Upgrade();
         CHECK_NULL_VOID(taskScheduler);
-        taskScheduler->PostTask([dragDropManager]() { dragDropManager->HideDragPreviewOverlay(); },
+        taskScheduler->PostTask(
+            [id, weak]() {
+                ContainerScope scope(id);
+                auto context = weak.Upgrade();
+                CHECK_NULL_VOID(context && !context->IsDestroyed());
+                auto dragDropManager = context->GetDragDropManager();
+                CHECK_NULL_VOID(dragDropManager);
+                dragDropManager->HideDragPreviewOverlay();
+            },
             TaskExecutor::TaskType::UI, "ArkUIGestureHideDragPreviewOverlay");
     };
     return InteractionInterface::GetInstance()->RegisterCoordinationListener(callback);
@@ -1602,30 +1639,13 @@ void GestureEventHub::HandleOnDragUpdate(const GestureEvent& info)
 
 void GestureEventHub::HandleDragEndAction(const DragframeNodeInfo& info)
 {
-    auto weakFrameNode = info.frameNode;
-    auto frameNode = weakFrameNode.Upgrade();
+    auto frameNode = info.frameNode.Upgrade();
     CHECK_NULL_VOID(frameNode);
-    auto dragPreviewOptions = frameNode->GetDragPreviewOption();
-    if (!dragPreviewOptions.isDefaultDragItemGrayEffectEnabled) {
-        return;
-    }
     auto pipeline = frameNode->GetContextRefPtr();
     CHECK_NULL_VOID(pipeline);
     auto dragDropManager = pipeline->GetDragDropManager();
     CHECK_NULL_VOID(dragDropManager);
-    auto state = dragDropManager->GetGrayedState();
-    if (!state) {
-        return;
-    }
-    if (!info.gatherFrameNode.empty()) {
-        auto gatherFrameNode = info.gatherFrameNode;
-        for (const auto& itemFrameNode : gatherFrameNode) {
-            DragAnimationHelper::SetPreOpacity(itemFrameNode);
-        }
-    } else {
-        DragAnimationHelper::SetPreOpacity(frameNode);
-    }
-    dragDropManager->SetGrayedState(false);
+    RestoreDragOpacity(info, dragDropManager);
 }
 
 void GestureEventHub::CancelDragSnapshot()
@@ -1696,22 +1716,33 @@ OnDragCallbackCore GestureEventHub::GetDragCallback(const RefPtr<PipelineBase>& 
     CHECK_NULL_RETURN(pipeline, ret);
     auto taskScheduler = pipeline->GetTaskExecutor();
     CHECK_NULL_RETURN(taskScheduler, ret);
-    auto dragDropManager = pipeline->GetDragDropManager();
-    CHECK_NULL_RETURN(dragDropManager, ret);
-    auto eventManager = pipeline->GetEventManager();
-    RefPtr<OHOS::Ace::DragEvent> dragEvent = AceType::MakeRefPtr<OHOS::Ace::DragEvent>();
-    auto callback = [id = Container::CurrentId(), eventHub, dragEvent, taskScheduler, dragDropManager, eventManager,
-                        dragframeNodeInfo = dragframeNodeInfo_,
-                        gestureEventHubPtr = AceType::Claim(this)](const DragNotifyMsgCore& notifyMessage) {
+    auto manager = pipeline->GetDragDropManager();
+    CHECK_NULL_RETURN(manager, ret);
+    auto session = std::make_shared<DragEndSession>();
+    session->eventHub = std::move(eventHub);
+    session->gestureHub = AceType::Claim(this);
+    manager->SetDragEndSession(session);
+    auto callback = [id = pipeline->GetInstanceId(), taskScheduler, weakPipeline = WeakPtr(pipeline),
+                        dragframeNodeInfo = dragframeNodeInfo_, weakSession = std::weak_ptr(session)](
+                        const DragNotifyMsgCore& notifyMessage) {
         ContainerScope scope(id);
         taskScheduler->PostTask(
-            [eventHub, dragEvent, dragDropManager, eventManager, notifyMessage, id, dragframeNodeInfo,
-                gestureEventHubPtr]() {
+            [weakSession, weakPipeline, notifyMessage, id, dragframeNodeInfo]() {
+                ContainerScope scope(id);
+                auto pipeline = weakPipeline.Upgrade();
+                CHECK_NULL_VOID(pipeline && !pipeline->IsDestroyed());
+                auto dragDropManager = pipeline->GetDragDropManager();
+                CHECK_NULL_VOID(dragDropManager);
+                auto session = weakSession.lock();
+                CHECK_NULL_VOID(session && session == dragDropManager->GetDragEndSession());
+                dragDropManager->SetDragEndSession(nullptr);
                 auto container = Container::GetContainer(id);
                 if (!container) {
                     TAG_LOGE(AceLogTag::ACE_DRAG, "handle drag end callback, can not get container.");
                     return;
                 }
+                auto eventManager = pipeline->GetEventManager();
+                auto dragEvent = AceType::MakeRefPtr<OHOS::Ace::DragEvent>();
                 DragDropGlobalController::GetInstance().ResetDragDropInitiatingStatus();
                 TAG_LOGI(
                     AceLogTag::ACE_DRAG, "handle drag end callback, windowId is %{public}d.", container->GetWindowId());
@@ -1723,13 +1754,15 @@ OnDragCallbackCore GestureEventHub::GetDragCallback(const RefPtr<PipelineBase>& 
                 if (eventManager) {
                     eventManager->DoMouseActionRelease();
                 }
+                const auto& eventHub = session->eventHub;
+                const auto& gestureEventHubPtr = session->gestureHub;
                 if (notifyMessage.isInnerAndOuterTriggerBothNeeded) {
                     eventHub->FireCustomerOnDragFunc(DragFuncType::DRAG_END, dragEvent);
                 }
                 if (eventHub->HasOnDragEnd()) {
                     (eventHub->GetOnDragEnd())(dragEvent);
                 }
-                gestureEventHubPtr->HandleDragEndAction(dragframeNodeInfo);
+                RestoreDragOpacity(dragframeNodeInfo, dragDropManager);
                 gestureEventHubPtr->ResetAutoHideDragInfo();
                 auto dragEventActuator = gestureEventHubPtr->GetDragEventActuator();
                 CHECK_NULL_VOID(dragEventActuator);
