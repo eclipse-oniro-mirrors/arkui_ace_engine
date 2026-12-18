@@ -29,13 +29,43 @@ export default namespace mediaquery {
            this.media = media;
         }
     }
+    class MediaQueryListenerCleaner {
+        private ptr: long = 0;
+        constructor(ptr: long) {
+            this.ptr = ptr;
+        }
+        clean(): void {
+            if (this.ptr != 0) {
+                MediaQueryListener.nativeDestroy(this.ptr);
+                this.ptr = 0;
+            }
+        }
+    }
+    export function callback(cleaner: MediaQueryListenerCleaner): void {
+        cleaner.clean()
+    }
+
+    let destroyRegister: FinalizationRegistry<MediaQueryListenerCleaner> =
+        new FinalizationRegistry<MediaQueryListenerCleaner>(callback)
+    let unregisterToken: object = new object()
+
     export class MediaQueryListener {
         private nativeSerializerResult:long = 0;
+        private cleaner: MediaQueryListenerCleaner | null = null;
         constructor(serializerResult:long) {
             if(this.nativeSerializerResult == 0){
                 this.nativeSerializerResult = serializerResult;
+                this.registerCleaner(serializerResult);
             }
         }
+        registerCleaner(ptr: long): void {
+            this.cleaner = new MediaQueryListenerCleaner(ptr);
+            destroyRegister.register(this, this.cleaner!, unregisterToken);
+        }
+        unregisterCleaner(): void {
+            destroyRegister.unregister(unregisterToken);
+        }
+        static native nativeDestroy(ptr: long): void;
         public native onChange(callback: Callback<MediaQueryResult>): void;
         public native offChange(callback?: Callback<MediaQueryResult>): void
     }

@@ -2275,6 +2275,20 @@ class SimpleSegmentButtonV2 extends ViewV2 {
     Stack.pop();
     PUV2ViewBase.contextStack && PUV2ViewBase.contextStack.pop();
   }
+  onItemsChange() {
+    this.logInvalidItems();
+  }
+  aboutToAppear() {
+    this.logInvalidItems();
+  }
+  logInvalidItems() {
+    const items = this.items ?? EMPTY_ITEMS;
+    const firstInvalidIndex = items.findIndex((item) => item === undefined || item === null);
+    if (firstInvalidIndex !== -1) {
+      console.error(`[SegmentButtonV2][Simple] items contains invalid (undefined/null) entry ` +
+        `at index ${firstInvalidIndex}, total length ${items.length}`);
+    }
+  }
   getItems() {
     return this.items ?? EMPTY_ITEMS;
   }
@@ -2668,6 +2682,9 @@ __decorate([Param], SimpleSegmentButtonV2.prototype, 'buttonBorderRadius', void 
 __decorate([Param], SimpleSegmentButtonV2.prototype, 'buttonMinHeight', void 0);
 __decorate([Param], SimpleSegmentButtonV2.prototype, 'buttonPadding', void 0);
 __decorate([Param], SimpleSegmentButtonV2.prototype, 'languageDirection', void 0);
+__decorate([
+  Monitor('items')
+], SimpleSegmentButtonV2.prototype, 'onItemsChange', null);
 __decorate([Param], SimpleSegmentButtonV2.prototype, 'backgroundSystemMaterial', void 0);
 __decorate([Param], SimpleSegmentButtonV2.prototype, 'interactionMode', void 0);
 __decorate([Local], SimpleSegmentButtonV2.prototype, 'itemRects', void 0);
@@ -3126,6 +3143,20 @@ export class MultiCapsuleSegmentButtonV2 extends ViewV2 {
     const selectedIndexes = this.selectedIndexes ?? [];
     return Math.min(...selectedIndexes) === repeatItem.index ? FocusPriority.PREVIOUS : FocusPriority.AUTO;
   }
+  onItemsChange() {
+    this.logInvalidItems();
+  }
+  aboutToAppear() {
+    this.logInvalidItems();
+  }
+  logInvalidItems() {
+    const items = this.items ?? EMPTY_ITEMS;
+    const firstInvalidIndex = items.findIndex((item) => item === undefined || item === null);
+    if (firstInvalidIndex !== -1) {
+      console.error(`[SegmentButtonV2][MultiCapsule] items contains invalid (undefined/null) entry ` +
+        `at index ${firstInvalidIndex}, total length ${items.length}`);
+    }
+  }
   getItems() {
     return this.items ?? EMPTY_ITEMS;
   }
@@ -3315,6 +3346,9 @@ __decorate([Param], MultiCapsuleSegmentButtonV2.prototype, 'itemSelectedSymbolFo
 __decorate([Param], MultiCapsuleSegmentButtonV2.prototype, 'itemMinHeight', void 0);
 __decorate([Param], MultiCapsuleSegmentButtonV2.prototype, 'itemPadding', void 0);
 __decorate([Param], MultiCapsuleSegmentButtonV2.prototype, 'languageDirection', void 0);
+__decorate([
+  Monitor('items')
+], MultiCapsuleSegmentButtonV2.prototype, 'onItemsChange', null);
 class SegmentButtonV2ItemContent extends ViewV2 {
   constructor(parent, params, __localStorage, elmtId = -1, paramsLambda, extraInfo) {
     super(parent, elmtId, extraInfo);
