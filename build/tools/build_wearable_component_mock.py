@@ -26,10 +26,14 @@ def main():
     parser.add_argument('--node-modules', required=True)
     parser.add_argument('--generator-dir', required=True)
     parser.add_argument('--component-manifest', required=True)
-    parser.add_argument('--output', required=True)
+    output = parser.add_mutually_exclusive_group(required=True)
+    # Dynamic writes one bootstrap file; Static writes one directory of generated modules.
+    output.add_argument('--output')
+    output.add_argument('--output-dir')
     parser.add_argument('--depfile', required=True)
     parser.add_argument('--source-root', required=True)
     parser.add_argument('--work-dir', required=True)
+    parser.add_argument('--entry', default='main.js', choices=['main.js', 'static-main.js'])
     options = parser.parse_args()
 
     node = Path(options.node_home) / 'bin/node'
@@ -51,9 +55,9 @@ def main():
 
     subprocess.run([str(node), str(compiler), '--project', str(work / 'tsconfig.json')], check=True)
     subprocess.run([
-        str(node), str(work / 'dist/main.js'),
+        str(node), str(work / 'dist' / options.entry),
         '--component-manifest', options.component_manifest,
-        '--output', options.output,
+        '--output' if options.output else '--output-dir', options.output or options.output_dir,
         '--depfile', options.depfile,
         '--source-root', options.source_root,
     ], check=True)

@@ -78,13 +78,12 @@ function emitCommonClass(commonBuffer: MockBuffer): string[] {
   }
   const lines = [
     'class JSWearableComponentMock {',
-    "  static mockComponent = 'Component';",
     ''
   ];
+  // Common attributes stay silent and chainable; only the component entry points warn.
   methodNames(commonMethod).forEach(method => {
     lines.push(
       `  static ${method}(...args) {`,
-      `    __wearableMockWarn(this.mockComponent, '${method}');`,
       '    return this;',
       '  }',
       ''
@@ -189,13 +188,11 @@ function generateGlobalContent(buffer: MockBuffer): string[] {
     if (methods.includes('create') || methods.includes('pop')) {
       throw new Error('Component methods conflict with create/pop runtime contract');
     }
-    lines.push(`class JS${component} extends JSWearableComponentMock {`);
-    lines.push(`  static mockComponent = '${component}';`, '');
+    lines.push(`class JS${component} extends JSWearableComponentMock {`, '');
     lines.push(...emitGlobalCreatePop(component));
     methods.forEach(method => {
       lines.push(
         `  static ${method}(...args) {`,
-        `    __wearableMockWarn('${component}', '${method}');`,
         '    return this;',
         '  }',
         ''

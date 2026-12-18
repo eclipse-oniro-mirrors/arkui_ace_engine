@@ -204,7 +204,7 @@ function writeLazyPayload(buffer: MockBuffer, outputDir: string): LazyPayloadArt
   if (!artifact) {
     throw new Error(`Missing lazy artifact for ${buffer.component}`);
   }
-  const content = (() => {
+  const content = ((): string => {
     try {
       return generateLazyPayload(buffer);
     } catch (error) {

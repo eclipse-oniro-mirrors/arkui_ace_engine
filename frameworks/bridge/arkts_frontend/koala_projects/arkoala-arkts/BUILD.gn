@@ -1,4 +1,4 @@
-# Copyright (c) 2025 Huawei Device Co., Ltd.
+# Copyright (c) 2025-2026 Huawei Device Co., Ltd.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -183,14 +183,59 @@ action("arkoala_process") {
   ]
 }
 
+if (ace_engine_feature_wearable) {
+  wearable_static_ng_dir = "$target_gen_dir/wearable_static_ng"
+  wearable_arkui_files = []
+  foreach(path, arkui_files) {
+    candidate = "$wearable_static_ng_dir/$path"
+    if (filter_exclude(wearable_arkui_files, [ candidate ]) == wearable_arkui_files) {
+      wearable_arkui_files += [ candidate ]
+    }
+  }
+  wearable_arkui_path_values = []
+  foreach(path, arkui_path_values) {
+    wearable_arkui_path_values += [
+      string_replace(path, "arkui-preprocessed", "$wearable_static_ng_dir/arkui-preprocessed"),
+    ]
+  }
+
+  action("wearable_static_ng_mock") {
+    # No inputs: arkui-preprocessed is generated into the source tree by arkoala_process and must
+    # not be declared as action inputs. The dependency below already puts the arkoala_process
+    # stamp into the action inputs and tracks its re-runs.
+    outputs = wearable_arkui_files + [ "$target_out_dir/wearable_static_ng_mock.stamp" ]
+
+    script = "//foundation/arkui/ace_engine/build/tools/wearable_static_component_mock.py"
+    args = [
+      "ng",
+      "--project-root",
+      rebase_path("."),
+      "--output-dir",
+      rebase_path(wearable_static_ng_dir),
+      "--stamp",
+      rebase_path("$target_out_dir/wearable_static_ng_mock.stamp", root_build_dir),
+    ]
+
+    deps = [ ":arkoala_process" ]
+  }
+}
+
 generate_static_abc("components_compile_abc") {
   base_url = "./arkui-preprocessed"
-  files = arkui_files
   paths_keys = arkui_path_keys
-  paths_values = arkui_path_values
   ui_enable = "True"
   only_memo = "True"
   dependencies = [ ":arkoala_process" ]
+  if (ace_engine_feature_wearable) {
+    base_url = "$wearable_static_ng_dir/arkui-preprocessed"
+    files = wearable_arkui_files
+    paths_values = wearable_arkui_path_values
+    in_puts = wearable_arkui_files
+    dependencies += [ ":wearable_static_ng_mock" ]
+  } else {
+    files = arkui_files
+    paths_values = arkui_path_values
+  }
   external_dependencies = [ 
     "window_manager:copy_window_env_static_ets"
    ]
