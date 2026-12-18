@@ -236,7 +236,11 @@ void FrameNodeFinder::CollectAttachedNodes(
     }
     GetFrameNodes(touchedNodes, hitGestures);
     // Same referee cleanup as FindAt so the probing TouchTest leaves no gesture state behind.
-    auto eventManager = context_.Upgrade()->GetEventManager();
+    auto context = context_.Upgrade();
+    if (!context) {
+        return;
+    }
+    auto eventManager = context->GetEventManager();
     if (eventManager) {
         auto ref = eventManager->GetGestureRefereeNG(nullptr);
         if (ref) {

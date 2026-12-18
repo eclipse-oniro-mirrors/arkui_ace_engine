@@ -721,7 +721,7 @@ private:
     std::set<std::pair<int64_t, int32_t>> relaxedRealTouches_;
     std::set<std::pair<int64_t, int32_t>> relaxedRealKeys_;
     std::set<std::pair<int64_t, int32_t>> relaxedRealAxes_;
-    std::unordered_map<int64_t, int32_t> relaxedRealMouseButtons_;
+    std::unordered_map<int64_t, uint32_t> relaxedRealMouseButtons_; // bitmask of pressed real mouse buttons
 };
 
 } // namespace OHOS::Ace
