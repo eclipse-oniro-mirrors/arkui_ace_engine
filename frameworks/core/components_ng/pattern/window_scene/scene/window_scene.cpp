@@ -607,9 +607,6 @@ void WindowScene::SetSubSessionVisible()
 {
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    auto mainSceneSession = Rosen::SceneSessionManager::GetInstance().GetSceneSession(session_->GetPersistentId());
-    bool hideByUIExtension =
-        mainSceneSession && !mainSceneSession->GetExtInfoWithHideNonSecureWindowFlag().empty();
     for (auto& weakSubSession : weakSubSessions_) {
         auto subSession = weakSubSession.promote();
         if (subSession) {
@@ -617,11 +614,6 @@ void WindowScene::SetSubSessionVisible()
             TAG_LOGI(AceLogTag::ACE_WINDOW_SCENE,
                 "SetSubSessionVisible id:%{public}d, nodeId:%{public}d, name:%{public}s",
                 subSession->GetPersistentId(), host->GetId(), subSession->GetSessionInfo().bundleName_.c_str());
-            if (hideByUIExtension) {
-                TAG_LOGI(AceLogTag::ACE_WINDOW_SCENE,
-                    "skip SetSubSessionVisible because UIExtension is modal");
-                continue;
-            }
             if (surfaceNode) {
                 surfaceNode->SetVisible(true);
             }
