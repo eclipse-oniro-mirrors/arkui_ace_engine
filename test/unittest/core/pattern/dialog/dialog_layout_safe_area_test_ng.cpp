@@ -17,7 +17,9 @@
 // DialogLayoutAlgorithm::SetAlignmentSwitch (popup/dialog/toast unified
 // avoidance fix). Verifies that left/right safe-area insets shrink the
 // horizontal layout span and shift the dialog into the safe region when the
-// window is in landscape, while preserving prior behavior when insets are zero.
+// window is in landscape, while preserving prior behavior when insets are
+// zero, and that customstyle (customSize_) dialogs opt out of the left/right
+// avoidance entirely (no shrink, no origin shift).
 // Related: SubwindowOhos::MarkDirtyDialogSafeArea drives the re-measure
 // trigger that feeds these branches on rotation / safe-area sync. When
 // multiple dialogs share one subwindow root (mounted via
@@ -84,7 +86,10 @@ public:
         auto pipeline = MockPipelineContext::GetCurrent();
         EXPECT_NE(pipeline, nullptr);
         algo.context_ = pipeline;
-        algo.customSize_ = true; // suppress CaculateMaxSize shrinking of maxSize
+        // Standard (non-customstyle) dialog: safe-area avoidance applies.
+        // safeAreaBottomLength_ defaults to 0 and isHoverMode_ to false, so
+        // CaculateMaxSize performs no shrinking either way.
+        algo.customSize_ = false;
     }
 
     static void SetLandscapeSafeArea(DialogLayoutAlgorithm& algo)
@@ -215,6 +220,56 @@ HWTEST_F(DialogLayoutSafeAreaTestNg, SetAlignmentSwitchSafeArea005, TestSize.Lev
     EXPECT_TRUE(algo.SetAlignmentSwitch(maxSize, childSize, topLeftPoint));
     // No insets: shrunkWidth = 600, safeAreaLeft = 0 => x = (600-200)/2 = 200.
     EXPECT_FLOAT_EQ(topLeftPoint.GetX(), 200.0f);
+    EXPECT_FLOAT_EQ(topLeftPoint.GetY(), 0.0f);
+}
+
+/**
+ * @tc.name: SetAlignmentSwitchSafeArea006
+ * @tc.desc: customstyle (customSize_ == true) dialog with landscape left/right
+ *           insets: no left/right safe-area avoidance — X is computed from the
+ *           full maxSize.Width() and no safeAreaLeft shift is applied.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogLayoutSafeAreaTestNg, SetAlignmentSwitchSafeArea006, TestSize.Level1)
+{
+    DialogLayoutAlgorithm algo;
+    CreateAlgorithm(algo);
+    algo.customSize_ = true; // customstyle dialog: skip left/right avoidance
+    algo.alignment_ = DialogAlignment::TOP;
+    SetLandscapeSafeArea(algo);
+
+    // maxSize.Width() == rootWidth (720) would set rightInsetNotPreExcluded,
+    // but customstyle zeroes both insets: shrunkWidth stays 720.
+    SizeF maxSize(static_cast<float>(ROOT_WIDTH), MAX_HEIGHT);
+    SizeF childSize(CHILD_WIDTH, CHILD_HEIGHT);
+    OffsetF topLeftPoint;
+    EXPECT_TRUE(algo.SetAlignmentSwitch(maxSize, childSize, topLeftPoint));
+    // TOP: x = (720-200)/2 + 0 = 260 (would be 255 if avoidance applied).
+    EXPECT_FLOAT_EQ(topLeftPoint.GetX(), 260.0f);
+    EXPECT_FLOAT_EQ(topLeftPoint.GetY(), 0.0f);
+}
+
+/**
+ * @tc.name: SetAlignmentSwitchSafeArea007
+ * @tc.desc: customstyle dialog with TOP_START alignment: topLeftPoint stays at
+ *           (0,0) — the SetX(+safeAreaLeft) shift must not move a customstyle
+ *           dialog into the safe region.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogLayoutSafeAreaTestNg, SetAlignmentSwitchSafeArea007, TestSize.Level1)
+{
+    DialogLayoutAlgorithm algo;
+    CreateAlgorithm(algo);
+    algo.customSize_ = true; // customstyle dialog: skip left/right avoidance
+    algo.alignment_ = DialogAlignment::TOP_START;
+    SetLandscapeSafeArea(algo);
+
+    SizeF maxSize(static_cast<float>(ROOT_WIDTH), MAX_HEIGHT);
+    SizeF childSize(CHILD_WIDTH, CHILD_HEIGHT);
+    OffsetF topLeftPoint;
+    EXPECT_TRUE(algo.SetAlignmentSwitch(maxSize, childSize, topLeftPoint));
+    // TOP_START: (0,0), no safeAreaLeft shift => x stays 0 (would be 50).
+    EXPECT_FLOAT_EQ(topLeftPoint.GetX(), 0.0f);
     EXPECT_FLOAT_EQ(topLeftPoint.GetY(), 0.0f);
 }
 } // namespace OHOS::Ace::NG

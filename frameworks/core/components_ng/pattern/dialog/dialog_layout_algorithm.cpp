@@ -1399,8 +1399,11 @@ bool DialogLayoutAlgorithm::SetAlignmentSwitch(SizeF& maxSize, const SizeF& chil
     // so a TOP/CENTER/BOTTOM dialog could overlap the side cutouts. Shrinking
     // the layout span by the left/right safe-area insets and then shifting the
     // result by safeAreaLeft keeps the dialog inside the safe region.
-    float safeAreaLeft = static_cast<float>(safeAreaInsets_.left_.Length());
-    float safeAreaRight = static_cast<float>(safeAreaInsets_.right_.Length());
+    // Exception: customstyle (customSize_) dialogs do not avoid the left/right
+    // safe area — their size and position are fully developer-defined, so the
+    // insets must neither shrink the horizontal span nor shift the origin.
+    float safeAreaLeft = customSize_ ? 0.0f : static_cast<float>(safeAreaInsets_.left_.Length());
+    float safeAreaRight = customSize_ ? 0.0f : static_cast<float>(safeAreaInsets_.right_.Length());
     float rootWidth = 0.0f;
     auto pipelineContext = GetPipelineContext();
     if (pipelineContext) {
@@ -1417,8 +1420,8 @@ bool DialogLayoutAlgorithm::SetAlignmentSwitch(SizeF& maxSize, const SizeF& chil
     }
     TAG_LOGD(AceLogTag::ACE_DIALOG,
         "SetAlignmentSwitch safeArea left: %{public}f, right: %{public}f, "
-        "shrunkWidth: %{public}f, rightInsetNotPreExcluded: %{public}d",
-        safeAreaLeft, safeAreaRight, shrunkWidth, rightInsetNotPreExcluded);
+        "shrunkWidth: %{public}f, rightInsetNotPreExcluded: %{public}d, customStyle: %{public}d",
+        safeAreaLeft, safeAreaRight, shrunkWidth, rightInsetNotPreExcluded, customSize_);
     if (alignment_ != DialogAlignment::DEFAULT || Container::GreatOrEqualAPIVersion(PlatformVersion::VERSION_TWELVE)) {
         switch (alignment_) {
             case DialogAlignment::TOP:
