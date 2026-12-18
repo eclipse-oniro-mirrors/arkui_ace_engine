@@ -99,19 +99,22 @@ int32_t CounterPattern::OnInjectionEvent(const std::string& command)
 void CounterPattern::OnModifyDone()
 {
     LinearLayoutPattern::OnModifyDone();
-    UpdateInspectorId();
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    // Only empty hosts need BuildFinish auto-number; user-keyed hosts skip the scan.
-    if (!host->GetInspectorIdValue("").empty()) {
+    const auto& hostId = host->GetInspectorIdValue("");
+    if (!hostId.empty()) {
+        // Explicit .id()/.key(): always refresh children; leave auto-number set.
+        inspectorAutoNumberApplied_ = false;
+        UpdateInspectorId();
         return;
     }
-    // Do not gate on child Field strings: UpdateInspectorId() already stamps provisional
-    // __CounterField__Sub__ before Schedule. Use a pattern flag so first create / new peers
-    // still run UpdateAll, while property-only rebuilds keep existing numbers.
+    // Anonymous already numbered: keep __CounterFieldNN__Role__ on property updates.
+    // Calling UpdateInspectorId() with empty host would wipe them back to __CounterField__Role__.
     if (inspectorAutoNumberApplied_) {
         return;
     }
+    // First create / not yet numbered: provisional child Field ids, then BuildFinish UpdateAll.
+    UpdateInspectorId();
     InspectorIdHelper::ScheduleUpdateAllInspectorIdsOnBuildFinish(host, "Counter",
         [](const RefPtr<FrameNode>& rootNode) { UpdateAllCounterInspectorIds(rootNode); });
 }
