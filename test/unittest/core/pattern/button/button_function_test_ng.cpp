@@ -51,6 +51,8 @@
 #include "core/components/common/properties/ui_material.h"
 #include "base/json/json_util.h"
 #include "core/components_ng/base/inspector_filter.h"
+#include "core/components_ng/event/gesture_event_hub.h"
+#include "core/components_ng/gestures/recognizers/click_recognizer.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -76,6 +78,9 @@ const Dimension BORDER_RADIUS = 5.0_vp;
 const SizeF CONTAINER_SIZE(FULL_SCREEN_WIDTH, FULL_SCREEN_HEIGHT);
 const Dimension DEFAULT_HEIGTH = 40.0_vp;
 const char LABEL_TEXT[] = "button";
+constexpr int32_t TAP_FINGERS = 1;
+constexpr int32_t TAP_COUNT = 1;
+const std::string INJECTION_CMD_ON_BUTTON_CLICK = R"({"cmd":"onButtonClick"})";
 
 struct CreateWithPara createWithPara = { std::make_optional(true), std::make_optional(CREATE_VALUE),
     std::make_optional(true), std::make_optional(ButtonType::CAPSULE), std::make_optional(true), std::nullopt,
@@ -1650,15 +1655,19 @@ HWTEST_F(ButtonFunctionTestNg, ButtonOnInjectionEventTest001, TestSize.Level1)
     ASSERT_NE(frameNode, nullptr);
 
     /**
-     * @tc.steps: step2. get button pattern
-     * @tc.expected: step2. pattern is not null
+     * @tc.steps: step2. get button pattern and attach onClick handler
+     * @tc.expected: step2. pattern is not null and button is clickable via onClick
      */
     auto buttonPattern = frameNode->GetPattern<ButtonPattern>();
     ASSERT_NE(buttonPattern, nullptr);
+    auto gestureEventHub = frameNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureEventHub, nullptr);
+    gestureEventHub->SetUserOnClick([](GestureEvent& info) {}, Dimension());
+    EXPECT_TRUE(gestureEventHub->IsClickable());
 
     /**
      * @tc.steps: step3. test valid command with onButtonClick
-     * @tc.expected: step3. OnInjectionEvent returns RET_SUCCESS
+     * @tc.expected: step3. OnInjectionEvent returns RET_SUCCESS via onClick branch
      */
     std::string validCommand = R"({"cmd":"onButtonClick"})";
     int32_t result = buttonPattern->OnInjectionEvent(validCommand);
@@ -1676,7 +1685,7 @@ HWTEST_F(ButtonFunctionTestNg, ButtonOnInjectionEventTest001, TestSize.Level1)
      * @tc.steps: step5. call ReportButtonClickResult directly
      * @tc.expected: step5. function executes without crash
      */
-    buttonPattern->ReportButtonClickResult();
+    buttonPattern->ReportButtonClickResult(true);
 }
 
 /**
@@ -1767,7 +1776,7 @@ HWTEST_F(ButtonFunctionTestNg, ButtonOnInjectionEventTest003, TestSize.Level1)
      * @tc.steps: step4. call ReportButtonClickResult with null host
      * @tc.expected: step4. function returns early without crash
      */
-    buttonPattern->ReportButtonClickResult();
+    buttonPattern->ReportButtonClickResult(true);
 }
 
 /**
@@ -1798,6 +1807,8 @@ HWTEST_F(ButtonFunctionTestNg, ButtonOnInjectionEventTest004, TestSize.Level1)
     auto buttonPattern2 = frameNode2->GetPattern<ButtonPattern>();
     ASSERT_NE(buttonPattern1, nullptr);
     ASSERT_NE(buttonPattern2, nullptr);
+    frameNode1->GetOrCreateGestureEventHub()->SetUserOnClick([](GestureEvent& info) {}, Dimension());
+    frameNode2->GetOrCreateGestureEventHub()->SetUserOnClick([](GestureEvent& info) {}, Dimension());
 
     /**
      * @tc.steps: step4. test valid command on both buttons
@@ -1887,10 +1898,11 @@ HWTEST_F(ButtonFunctionTestNg, ButtonOnInjectionEventTest006, TestSize.Level1)
     ASSERT_NE(frameNode, nullptr);
 
     /**
-     * @tc.steps: step2. get button pattern
+     * @tc.steps: step2. get button pattern and attach onClick handler
      */
     auto buttonPattern = frameNode->GetPattern<ButtonPattern>();
     ASSERT_NE(buttonPattern, nullptr);
+    frameNode->GetOrCreateGestureEventHub()->SetUserOnClick([](GestureEvent& info) {}, Dimension());
 
     /**
      * @tc.steps: step3. set geometryNode to null
@@ -1904,6 +1916,93 @@ HWTEST_F(ButtonFunctionTestNg, ButtonOnInjectionEventTest006, TestSize.Level1)
     std::string validCmd = R"({"cmd":"onButtonClick"})";
     int32_t result = buttonPattern->OnInjectionEvent(validCmd);
     EXPECT_EQ(result, RET_SUCCESS);
+}
+
+/**
+ * @tc.name: ButtonOnInjectionEventTest007
+ * @tc.desc: Test ButtonPattern::OnInjectionEvent when click is registered by TapGesture (no onClick),
+ *           covering the GestureEventHub::ActClick fallback branch.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ButtonFunctionTestNg, ButtonOnInjectionEventTest007, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create button without onClick registered
+     */
+    TestProperty testProperty;
+    testProperty.typeValue = std::make_optional(ButtonType::CAPSULE);
+    testProperty.stateEffectValue = std::make_optional(STATE_EFFECT);
+    auto frameNode = CreateLabelButtonParagraph(CREATE_VALUE, testProperty);
+    ASSERT_NE(frameNode, nullptr);
+
+    /**
+     * @tc.steps: step2. get button pattern and gesture event hub
+     * @tc.expected: step2. pattern and gesture event hub are not null
+     */
+    auto buttonPattern = frameNode->GetPattern<ButtonPattern>();
+    ASSERT_NE(buttonPattern, nullptr);
+    auto gestureEventHub = frameNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureEventHub, nullptr);
+
+    /**
+     * @tc.steps: step3. attach a TapGesture recognizer (no onClick), so clickEvent is null and
+     *           the ActClick fallback traverses the gesture hierarchy to fire the tap action
+     * @tc.expected: step3. button is not clickable via onClick path before attaching recognizer
+     */
+    EXPECT_FALSE(gestureEventHub->IsClickable());
+    auto clickRecognizer = AceType::MakeRefPtr<ClickRecognizer>(TAP_FINGERS, TAP_COUNT);
+    clickRecognizer->SetOnAction([](GestureEvent& info) {});
+    gestureEventHub->gestureHierarchy_.emplace_back(clickRecognizer);
+
+    /**
+     * @tc.steps: step4. send injection command
+     * @tc.expected: step4. OnInjectionEvent returns RET_SUCCESS via the TapGesture branch
+     */
+    int32_t result = buttonPattern->OnInjectionEvent(INJECTION_CMD_ON_BUTTON_CLICK);
+    EXPECT_EQ(result, RET_SUCCESS);
+
+    gestureEventHub->gestureHierarchy_.clear();
+}
+
+/**
+ * @tc.name: ButtonOnInjectionEventTest008
+ * @tc.desc: Test ButtonPattern::OnInjectionEvent when no click handler is registered (neither onClick
+ *           nor TapGesture), covering the fallback branch that reports fail and returns RET_FAILED.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ButtonFunctionTestNg, ButtonOnInjectionEventTest008, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create button without any click handler
+     */
+    TestProperty testProperty;
+    testProperty.typeValue = std::make_optional(ButtonType::CAPSULE);
+    testProperty.stateEffectValue = std::make_optional(STATE_EFFECT);
+    auto frameNode = CreateLabelButtonParagraph(CREATE_VALUE, testProperty);
+    ASSERT_NE(frameNode, nullptr);
+
+    /**
+     * @tc.steps: step2. get button pattern and gesture event hub
+     * @tc.expected: step2. pattern and gesture event hub are not null
+     */
+    auto buttonPattern = frameNode->GetPattern<ButtonPattern>();
+    ASSERT_NE(buttonPattern, nullptr);
+    auto gestureEventHub = frameNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureEventHub, nullptr);
+
+    /**
+     * @tc.steps: step3. confirm no onClick and no TapGesture recognizer is registered
+     * @tc.expected: step3. button is not clickable and no ClickRecognizer is attached in hierarchy
+     */
+    EXPECT_FALSE(gestureEventHub->IsClickable());
+    EXPECT_TRUE(gestureEventHub->gestureHierarchy_.empty());
+
+    /**
+     * @tc.steps: step4. send injection command
+     * @tc.expected: step4. OnInjectionEvent returns RET_FAILED via the fallback branch
+     */
+    int32_t result = buttonPattern->OnInjectionEvent(INJECTION_CMD_ON_BUTTON_CLICK);
+    EXPECT_EQ(result, RET_FAILED);
 }
 
 /**
