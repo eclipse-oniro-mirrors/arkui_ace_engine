@@ -429,7 +429,6 @@ int32_t CollectPageText(int32_t instanceId, char** data, uint32_t* size, const c
     *reason = "Page text serialization, allocation or size check failed.";
     PageTextJson json;
     bool success = json.Append("{\"schemaVersion\":\"26.1.0.1\",\"texts\":[");
-#ifndef CROSS_PLATFORM
     success = success && AppendPageText(instanceId, pipeline, json);
     if (!success || !json.Append("]}")) {
         *reason = json.GetError();

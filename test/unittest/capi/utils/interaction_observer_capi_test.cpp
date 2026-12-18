@@ -349,7 +349,7 @@ TEST(InteractionJsonBuilderTest, tapClickAndTouchSchemas)
     ASSERT_NE(json, nullptr);
     auto point = json->GetValue("point");
     ASSERT_NE(point, nullptr);
-    EXPECT_EQ(json->GetInt("schemaVersion"), 1);
+    EXPECT_EQ(json->GetString("schemaVersion"), "26.1.0.1");
     EXPECT_EQ(json->GetString("type"), "Tap");
     EXPECT_EQ(json->GetInt("id"), 5);
     EXPECT_TRUE(point->IsArray());

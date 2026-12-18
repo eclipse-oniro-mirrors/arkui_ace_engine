@@ -391,7 +391,7 @@ HWTEST_F(UITreeCollectorTest, EmptyEnvelopeAndEscaping, TestSize.Level1)
     ASSERT_EQ(Serialize(node, false, output), ARKUI_ERROR_CODE_NO_ERROR);
     auto parsed = JsonUtil::ParseJsonString(output);
     ASSERT_TRUE(parsed->IsValid());
-    EXPECT_EQ(parsed->GetInt("schemaVersion"), 1);
+    EXPECT_EQ(parsed->GetString("schemaVersion"), "26.1.0.1");
     EXPECT_FALSE(parsed->Contains("nodeCount"));
     EXPECT_EQ(parsed->GetObject("treeInfo")->GetString("content"), "引号\"\n\t\\");
 }
