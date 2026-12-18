@@ -17,6 +17,7 @@
 
 #include <cinttypes>
 
+#include "base/log/ace_trace.h"
 #include "base/log/log.h"
 #include "core/components_ng/base/ui_node.h"
 #include "core/components_ng/pattern/custom/custom_measure_layout_node.h"
@@ -150,7 +151,7 @@ std::function<void()> AsyncLoadScheduler::MakeForceTask(const WeakPtr<UINode>& n
             // At most FORCE_LIMIT_PER_FRAME forced builds per frame. Requeue into
             // the (fresh) queue; AddAsyncLoadTask requests the next frame, the
             // ENDORSE_LAYOUT_COUNT count-and-carry-on pattern.
-            TAG_LOGI(AceLogTag::ACE_STATE_MGMT,
+            TAG_LOGD(AceLogTag::ACE_STATE_MGMT,
                 "AsyncLoad force limit reached (%{public}d/frame), requeue node %{public}d",
                 FORCE_LIMIT_PER_FRAME, customNode->GetId());
             self->owner_.AddAsyncLoadTask(self->MakeForceTask(weakNode));
@@ -196,7 +197,7 @@ void AsyncLoadScheduler::OnVsyncFlush(int64_t now)
         }
         // Negative: never force — idle-only completion.
         if (expired) {
-            TAG_LOGI(AceLogTag::ACE_STATE_MGMT,
+            TAG_LOGD(AceLogTag::ACE_STATE_MGMT,
                 "AsyncLoad timeout transfer: node %{public}d, resolvedTimeoutMs %{public}" PRId64,
                 customNode->GetId(), it->resolvedTimeoutMs);
             auto task = MakeForceTask(it->node);
@@ -213,6 +214,7 @@ void AsyncLoadScheduler::FlushIdleBuild(int64_t deadline)
     if (idleEntries_.empty()) {
         return;
     }
+    ACE_SCOPED_TRACE("AsyncLoadScheduler:FlushIdleBuild [%zu]", idleEntries_.size());
     // Unfinished slices must keep frames flowing: OnIdle and the vsync-flush
     // timeout transfer only run while vsync is scheduled, so a quiescent page
     // with pending work would stall until the next user input. Frozen-only sets

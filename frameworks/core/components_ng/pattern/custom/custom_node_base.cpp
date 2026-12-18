@@ -183,8 +183,10 @@ bool CustomNodeBase::TryStartAsyncLoad()
     CHECK_NULL_RETURN(config, false);
     resolvedTimeoutMs_ = static_cast<int64_t>(config->timeoutMs.value_or(DEFAULT_ASYNC_LOAD_TIMEOUT_MS));
     asyncLoadState_ = AsyncLoadState::PENDING;
-    TAG_LOGI(AceLogTag::ACE_STATE_MGMT,
+    TAG_LOGD(AceLogTag::ACE_STATE_MGMT,
         "AsyncLoad register: node %{public}d, placeholder configured %{public}d, resolvedTimeoutMs %{public}lld",
+        host->GetId(), config->HasPlaceholder(), static_cast<long long>(resolvedTimeoutMs_));
+    ACE_SCOPED_TRACE("AsyncLoad register: node %d, placeholder configured %d, resolvedTimeoutMs %lld",
         host->GetId(), config->HasPlaceholder(), static_cast<long long>(resolvedTimeoutMs_));
     // Register into the pipeline idle set; the entry snapshots the timer fields
     // (remounts re-register with a fresh timer).
@@ -216,7 +218,7 @@ void CustomNodeBase::ForceLoad()
     }
     asyncLoadState_ = AsyncLoadState::FORCED;
     auto host = GetAsyncLoadHost();
-    TAG_LOGI(AceLogTag::ACE_STATE_MGMT, "AsyncLoad force-load begin: node %{public}d",
+    TAG_LOGD(AceLogTag::ACE_STATE_MGMT, "AsyncLoad force-load begin: node %{public}d",
         host ? host->GetId() : 0);
     // deadline 0 means no budget limit: build the whole content synchronously so the
     // component is guaranteed to reach the screen (timeout backstop). The scheduler
@@ -242,8 +244,9 @@ void CustomNodeBase::SettleAsyncLoadDone(bool wasForced)
     // settle (nothing left to build) can still carry a parked partial subtree.
     ReleaseAsyncBuildState();
     auto host = GetAsyncLoadHost();
-    TAG_LOGI(AceLogTag::ACE_STATE_MGMT, "AsyncLoad done: node %{public}d, %{public}s",
+    TAG_LOGD(AceLogTag::ACE_STATE_MGMT, "AsyncLoad done: node %{public}d, %{public}s",
         host ? host->GetId() : 0, wasForced ? "forced" : "natural");
+    ACE_SCOPED_TRACE("AsyncLoad done: node %d, %s", host ? host->GetId() : 0, wasForced ? "forced" : "natural");
     if (!wasForced) {
         // Natural completion happens outside the layout pass (idle slice): the host
         // issues the structural flush so the swap reaches the screen automatically.

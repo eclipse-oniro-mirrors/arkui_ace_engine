@@ -121,7 +121,7 @@ void CustomMeasureLayoutNode::OnAttachToMainTree(bool recursive)
         auto context = GetContext();
         if (context) {
             context->RegisterAsyncLoadIdleEntry(WeakClaim(this));
-            TAG_LOGI(AceLogTag::ACE_STATE_MGMT,
+            TAG_LOGD(AceLogTag::ACE_STATE_MGMT,
                 "AsyncLoad resume on remount (measure host): node %{public}d, timer reset", GetId());
         }
     }
@@ -134,7 +134,7 @@ void CustomMeasureLayoutNode::OnDetachFromMainTree(bool recursive, PipelineConte
     // from the detaching instance's idle set; subtree and state are kept for resume.
     if (IsAsyncLoadPending() && context) {
         context->RemoveAsyncLoadIdleEntry(WeakClaim(this));
-        TAG_LOGI(AceLogTag::ACE_STATE_MGMT,
+        TAG_LOGD(AceLogTag::ACE_STATE_MGMT,
             "AsyncLoad suspend on detach (measure host): node %{public}d, state kept", GetId());
     }
 }
