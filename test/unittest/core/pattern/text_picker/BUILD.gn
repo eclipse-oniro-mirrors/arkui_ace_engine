@@ -70,6 +70,7 @@ if (is_host_product) {
     "text_picker_column_test_one_ng.cpp",
     "text_picker_column_test_three_ng.cpp",
     "text_picker_column_test_two_ng.cpp",
+    "textpicker_coverage_test.cpp",
   ]
 
   ace_unittest("text_picker_test_ng") {
