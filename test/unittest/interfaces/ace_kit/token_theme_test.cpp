@@ -272,28 +272,24 @@ HWTEST_F(TokenThemeStorageInstanceTest, GetDefaultThemeWithInstance_InMap_Return
 }
 
 /**
- * @tc.name: TokenThemeStorageInstance_UpdateInstanceDefaultTheme_NoSkipWhenAbsent
- * @tc.desc: UpdateInstanceDefaultTheme rebuilds the instance theme even when the instanceId was
- *           not previously present in the map (the skip-when-absent early return was removed).
+ * @tc.name: TokenThemeStorageInstance_UpdateInstanceDefaultTheme_SkipWhenAbsent
+ * @tc.desc: UpdateInstanceDefaultTheme skips rebuilding when the instanceId is
+ *           not previously present in the map (skip-when-absent early return).
  * @tc.type: FUNC
  */
-HWTEST_F(TokenThemeStorageInstanceTest, UpdateInstanceDefaultTheme_NoSkipWhenAbsent, TestSize.Level1)
+HWTEST_F(TokenThemeStorageInstanceTest, UpdateInstanceDefaultTheme_SkipWhenAbsent, TestSize.Level1)
 {
     auto storage = NG::TokenThemeStorage::GetInstance();
     auto customDefault = MakeTestTheme(CUSTOM_DEFAULT_THEME_ID);
     storage->SetDefaultTheme(customDefault, ColorMode::LIGHT);
 
-    // Before update, the instance is absent from the map, so the default theme is returned.
     const auto& before = storage->GetDefaultThemeWithInstance(INSTANCE_ID_FIRST);
     EXPECT_EQ(before, customDefault);
 
-    // Update must rebuild (not skip) even when the instance is absent.
     storage->UpdateInstanceDefaultTheme(INSTANCE_ID_FIRST);
 
-    // After update, a freshly built system token theme is stored and returned instead of the default.
     const auto& after = storage->GetDefaultThemeWithInstance(INSTANCE_ID_FIRST);
-    EXPECT_TRUE(after);
-    EXPECT_NE(after, customDefault);
+    EXPECT_EQ(after, customDefault);
 }
 
 /**
