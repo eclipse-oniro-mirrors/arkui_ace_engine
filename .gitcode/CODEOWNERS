@@ -4409,6 +4409,8 @@ test/tools/event_tree_to_graph/src/utils/ @ArkUI_Event
 test/unittest/adapter/ @arkui_framework_xnode
 test/unittest/adapter/ohos/entrance/listener/ @arkui_navigation
 test/unittest/adapter/ohos/capability/html_to_spanstring_test.cpp @huawei_g_five
+test/unittest/adapter/ohos/entrance/ui_session/ui_session_window_id_ipc_test.cpp @arkui_framework_xnode
+test/unittest/adapter/ohos/entrance/ui_session/ui_session_window_route_test.cpp @arkui_framework_xnode
 test/unittest/bridge/card_frontend/ @form_framework
 test/unittest/bridge/common/media_query @arkuilayout1
 test/unittest/bridge/jsi/jsi_native_event_test.cpp @ArkUI_Event

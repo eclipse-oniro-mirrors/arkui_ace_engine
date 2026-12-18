@@ -109,8 +109,8 @@ TEST(InspectorTreeTask06, FullAndVisibleForwardConfigToExistingManager)
     };
     {
         testing::InSequence sequence;
-        EXPECT_CALL(*manager, GetInspectorTree(testing::Truly(matchesConfig))).Times(1);
-        EXPECT_CALL(*manager, GetVisibleInspectorTree(testing::Truly(matchesConfig))).Times(1);
+        EXPECT_CALL(*manager, GetInspectorTree(testing::Truly(matchesConfig), -1)).Times(1);
+        EXPECT_CALL(*manager, GetVisibleInspectorTree(testing::Truly(matchesConfig), -1)).Times(1);
     }
     EXPECT_EQ(service.GetInspectorTree(nullptr, config), NO_ERROR);
     EXPECT_EQ(service.GetVisibleInspectorTree(nullptr, config), NO_ERROR);

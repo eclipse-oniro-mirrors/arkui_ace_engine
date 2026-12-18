@@ -569,6 +569,16 @@ UiSessionManagerOhos::ReportObjects UiSessionManagerOhos::TakePendingReportObjec
     return reportObjects;
 }
 
+std::string UiSessionManagerOhos::AddReportWindowId(const std::string& data, int32_t windowId)
+{
+    auto json = InspectorJsonUtil::ParseJsonString(data);
+    if (!json || !json->IsObject() || json->Contains("windowId") || !json->Put("windowId", windowId)) {
+        return data;
+    }
+    auto result = json->ToString();
+    return result.empty() ? data : result;
+}
+
 void UiSessionManagerOhos::ReportClickEvent(const std::string& data)
 {
     for (const auto& pair : GetReportObjects()) {
@@ -2016,7 +2026,7 @@ bool UiSessionManagerOhos::GetSelectTextEventRegistered()
     return selectTextEventRegistered_.load();
 }
 
-void UiSessionManagerOhos::GetInspectorTree(ParamConfig config)
+void UiSessionManagerOhos::GetInspectorTree(ParamConfig config, int32_t windowId)
 {
     InspectorFunction inspectorFunction;
     {
@@ -2024,11 +2034,13 @@ void UiSessionManagerOhos::GetInspectorTree(ParamConfig config)
         inspectorFunction = inspectorFunction_;
     }
     if (inspectorFunction) {
-        inspectorFunction(false, config);
+        inspectorFunction(false, config, windowId);
+    } else {
+        ReportInspectorTreeValue("{}");
     }
 }
 
-void UiSessionManagerOhos::GetVisibleInspectorTree(ParamConfig config)
+void UiSessionManagerOhos::GetVisibleInspectorTree(ParamConfig config, int32_t windowId)
 {
     InspectorFunction inspectorFunction;
     {
@@ -2036,7 +2048,9 @@ void UiSessionManagerOhos::GetVisibleInspectorTree(ParamConfig config)
         inspectorFunction = inspectorFunction_;
     }
     if (inspectorFunction) {
-        inspectorFunction(true, config);
+        inspectorFunction(true, config, windowId);
+    } else {
+        ReportInspectorTreeValue("{}");
     }
 }
 
@@ -2083,7 +2097,7 @@ void UiSessionManagerOhos::NotifyAllWebPattern(bool isRegister)
 }
 
 void UiSessionManagerOhos::NotifySendCommandPattern(
-    int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth)
+    int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth, int32_t windowId)
 {
     NotifySendCommandFunction notifySendCommandFunction;
     {
@@ -2091,12 +2105,12 @@ void UiSessionManagerOhos::NotifySendCommandPattern(
         notifySendCommandFunction = notifySendCommandFunction_;
     }
     if (notifySendCommandFunction) {
-        notifySendCommandFunction(id, command, securityAuth);
+        notifySendCommandFunction(id, command, securityAuth, windowId);
     }
 }
 
 void UiSessionManagerOhos::NotifySendCommandPatternWithResult(int32_t id, const std::string& command,
-    const CommandResultCallback& finishCallback, const SecurityAuthInfo& securityAuth)
+    const CommandResultCallback& finishCallback, const SecurityAuthInfo& securityAuth, int32_t windowId)
 {
     NotifySendCommandWithResultFunction notifyFunction;
     {
@@ -2104,16 +2118,17 @@ void UiSessionManagerOhos::NotifySendCommandPatternWithResult(int32_t id, const 
         notifyFunction = notifySendCommandWithResultFunction_;
     }
     if (notifyFunction) {
-        notifyFunction(id, command, finishCallback, securityAuth);
+        notifyFunction(id, command, finishCallback, securityAuth, windowId);
         return;
     }
     if (finishCallback) {
-        finishCallback(R"({"result":"FAILED","errorType":"EXECUTE_FAIL","errorMessage":""})");
+        finishCallback(AddReportWindowId(
+            R"({"result":"FAILED","errorType":"EXECUTE_FAIL","errorMessage":""})", windowId));
     }
 }
 
 int32_t UiSessionManagerOhos::NotifySendCommandSyncPattern(
-    int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth)
+    int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth, int32_t windowId)
 {
     NotifySendCommandSyncFunction notifySendCommandSyncFunction;
     {
@@ -2123,7 +2138,7 @@ int32_t UiSessionManagerOhos::NotifySendCommandSyncPattern(
     if (!notifySendCommandSyncFunction) {
         return 11; // 11 is the error code for no callback
     }
-    return notifySendCommandSyncFunction(id, command, securityAuth);
+    return notifySendCommandSyncFunction(id, command, securityAuth, windowId);
 }
 
 void UiSessionManagerOhos::SaveRegisterForWebFunction(NotifyAllWebFunction&& function)
@@ -2809,7 +2824,8 @@ void UiSessionManagerOhos::SendPixelMap(const std::vector<std::pair<int32_t, std
     }
 }
 
-void UiSessionManagerOhos::SendCommand(const std::string& command, const SecurityAuthInfo& securityAuth)
+void UiSessionManagerOhos::SendCommand(
+    const std::string& command, const SecurityAuthInfo& securityAuth, int32_t windowId)
 {
     auto json = InspectorJsonUtil::ParseJsonString(command);
     if (!json || json->IsNull()) {
@@ -2832,23 +2848,26 @@ void UiSessionManagerOhos::SendCommand(const std::string& command, const Securit
         // Keycode injection targets the focused node; run the security gate against
         // it when the caller requested security auth (see the keycode callback).
         int32_t cmdNumber = value->GetInt();
-        sendCommandFunction(cmdNumber, securityAuth);
-    } else if (relaxedCommandFunction) {
-        relaxedCommandFunction(command, securityAuth);
-    } else {
-        LOGW("SendCommand failed");
+        sendCommandFunction(cmdNumber, securityAuth, windowId);
+        return;
     }
+    if (relaxedCommandFunction) {
+        relaxedCommandFunction(command, securityAuth, windowId);
+        return;
+    }
+    LOGW("SendCommand failed");
 }
 
 void UiSessionManagerOhos::SendCommandWithResult(const std::string& command,
-    const CommandResultCallback& finishCallback, const SecurityAuthInfo& securityAuth)
+    const CommandResultCallback& finishCallback, const SecurityAuthInfo& securityAuth, int32_t windowId)
 {
     if (!finishCallback) {
         return;
     }
     auto json = InspectorJsonUtil::ParseJsonString(command);
     if (!json || !json->IsObject()) {
-        finishCallback(R"({"result":"FAILED","errorType":"INVALID_PARAM","errorMessage":""})");
+        finishCallback(AddReportWindowId(
+            R"({"result":"FAILED","errorType":"INVALID_PARAM","errorMessage":""})", windowId));
         return;
     }
     auto value = json->GetValue("cmd");
@@ -2862,12 +2881,13 @@ void UiSessionManagerOhos::SendCommandWithResult(const std::string& command,
         }
     }
     if (sendFunction) {
-        sendFunction(command, finishCallback, securityAuth);
+        sendFunction(command, finishCallback, securityAuth, windowId);
         return;
     }
-    finishCallback(IsPcGlobalCommand(command)
+    const auto error = IsPcGlobalCommand(command)
         ? R"({"result":"FAILED","errorType":"CONTEXT_UNAVAILABLE","errorMessage":"UI context is unavailable"})"
-        : R"({"result":"FAILED","errorType":"EXECUTE_FAIL","errorMessage":""})");
+        : R"({"result":"FAILED","errorType":"EXECUTE_FAIL","errorMessage":""})";
+    finishCallback(AddReportWindowId(error, windowId));
 }
 
 void UiSessionManagerOhos::SaveSendCommandFunction(SendCommandFunction&& function)

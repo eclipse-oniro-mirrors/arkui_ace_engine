@@ -33,7 +33,8 @@ public:
     explicit UIContentServiceProxy(const sptr<IRemoteObject>& impl) : IRemoteProxy<IUiContentService>(impl) {};
     int32_t GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId) override;
     virtual int32_t GetInspectorTree(const std::function<void(std::string, int32_t, bool)>& eventCallback,
-        ParamConfig config = ParamConfig(), int32_t timeout = DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS) override;
+        ParamConfig config = ParamConfig(), int32_t timeout = DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS,
+        int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID) override;
     virtual int32_t Connect(const EventCallback& eventCallback,
         std::shared_ptr<AppExecFwk::EventHandler> eventHandler = nullptr) override;
     virtual int32_t RegisterClickEventCallback(const EventCallback& eventCallback) override;
@@ -52,10 +53,13 @@ public:
     virtual int32_t HighlightSpecifiedContent(int32_t id, const std::string& content,
         const std::vector<std::string>& nodeIds, const std::string& configs) override;
     virtual int32_t SendCommand(
-        int32_t id, const std::string& command, SecurityAuthInfo securityAuth = {}) override;
+        int32_t id, const std::string& command, SecurityAuthInfo securityAuth = {},
+        int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID) override;
     virtual int32_t SendCommandSync(
-        int32_t id, const std::string& command, SecurityAuthInfo securityAuth = {}) override;
-    virtual int32_t SendCommand(const std::string command, SecurityAuthInfo securityAuth = {}) override;
+        int32_t id, const std::string& command, SecurityAuthInfo securityAuth = {},
+        int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID) override;
+    virtual int32_t SendCommand(const std::string command, SecurityAuthInfo securityAuth = {},
+        int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID) override;
     virtual int32_t UnregisterClickEventCallback() override;
     virtual int32_t UnregisterSearchEventCallback() override;
     virtual int32_t UnregisterTextChangeEventCallback() override;
@@ -89,7 +93,8 @@ public:
         const std::function<void(int32_t, const std::map<int32_t, std::map<int32_t,
             std::shared_ptr<Media::PixelMap>>>&, MultiImageQueryErrorCode)>& arkWebfinishCallback) override;
     virtual int32_t GetVisibleInspectorTree(const std::function<void(std::string, int32_t, bool)>& eventCallback,
-        ParamConfig config = ParamConfig(), int32_t timeout = DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS) override;
+        ParamConfig config = ParamConfig(), int32_t timeout = DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS,
+        int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID) override;
     virtual int32_t GetLatestHitTestNodeInfosForTouch(
         const std::function<void(std::string, int32_t, bool)>& eventCallback,
         InteractionParamConfig config = InteractionParamConfig()) override;
@@ -131,10 +136,10 @@ public:
         int32_t timeout = DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS) override;
     int32_t SendCommand(
         int32_t id, const std::string& command, const SendCommandFinishCallback& finishCallback,
-        SecurityAuthInfo securityAuth = {}) override;
+        SecurityAuthInfo securityAuth = {}, int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID) override;
     int32_t SendCommand(
         const std::string command, const SendCommandFinishCallback& finishCallback,
-        SecurityAuthInfo securityAuth = {}) override;
+        SecurityAuthInfo securityAuth = {}, int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID) override;
 
     // Effective callback-removal window for one PC command: the default window extended by a
     // declared press_key hold_ms (invalid or missing input keeps the default). Exposed for tests.
@@ -142,7 +147,8 @@ public:
 
 private:
     int32_t SendCommandWithFinishCallback(uint32_t code, const int32_t* id, const std::string& command,
-        const SendCommandFinishCallback& finishCallback, const SecurityAuthInfo& securityAuth);
+        const SendCommandFinishCallback& finishCallback, const SecurityAuthInfo& securityAuth,
+        int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID);
     int32_t SendPageTranslateRequest(uint32_t code, const char* caller, const std::string& request,
         const PageTranslateTextCallback* eventCallback, bool isContinuous);
     int32_t SendPageTranslateControlRequest(uint32_t code, const char* caller, int32_t nodeId = -1);

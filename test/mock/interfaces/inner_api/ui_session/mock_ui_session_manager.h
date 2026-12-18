@@ -27,10 +27,10 @@ public:
     MockUiSessionManager() = default;
     ~MockUiSessionManager() override = default;
 
-    MOCK_METHOD4(NotifySendCommandPatternWithResult,
-        void(int32_t, const std::string&, const CommandResultCallback&, const SecurityAuthInfo&));
-    MOCK_METHOD3(SendCommandWithResult, void(const std::string&, const CommandResultCallback&,
-        const SecurityAuthInfo&));
+    MOCK_METHOD5(NotifySendCommandPatternWithResult,
+        void(int32_t, const std::string&, const CommandResultCallback&, const SecurityAuthInfo&, int32_t));
+    MOCK_METHOD4(SendCommandWithResult, void(const std::string&, const CommandResultCallback&,
+        const SecurityAuthInfo&, int32_t));
     MOCK_METHOD2(MakeCommandResultCallback, CommandResultCallback(int32_t, uint64_t));
     MOCK_METHOD2(OnRouterChange, void(const std::string& path, const std::string& event));
     MOCK_METHOD0(GetSelectTextEventRegistered, bool());
@@ -49,9 +49,15 @@ public:
     MOCK_METHOD1(SendPageTranslateResult, void(const std::string& result));
     MOCK_METHOD2(GetCurrentAbilityLanguageInfo, int32_t(std::string&, std::string&));
     MOCK_METHOD2(SaveProcessId, void(std::string key, int32_t id));
-    MOCK_METHOD1(GetInspectorTree, void(ParamConfig config));
-    MOCK_METHOD1(GetVisibleInspectorTree, void(ParamConfig config));
+    MOCK_METHOD2(GetInspectorTree, void(ParamConfig config, int32_t windowId));
+    MOCK_METHOD2(GetVisibleInspectorTree, void(ParamConfig config, int32_t windowId));
     MOCK_METHOD1(ComponentTreeQuery, void(const ComponentTreeQueryRequest& request));
+    MOCK_METHOD4(NotifySendCommandPattern,
+        void(int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth, int32_t windowId));
+    MOCK_METHOD4(NotifySendCommandSyncPattern,
+        int32_t(int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth, int32_t windowId));
+    MOCK_METHOD3(SendCommand,
+        void(const std::string& command, const SecurityAuthInfo& securityAuth, int32_t windowId));
 };
 }
 #endif

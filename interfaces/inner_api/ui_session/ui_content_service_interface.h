@@ -48,6 +48,9 @@ constexpr int32_t DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS = 1500;
 constexpr int32_t DEFAULT_PAGE_TRANSLATE_CALLBACK_TIMEOUT_MS = 5000;
 constexpr int32_t DEFAULT_SEND_COMMAND_CALLBACK_TIMEOUT_MS = 5000;
 constexpr int32_t DEFAULT_EXE_APP_AI_FUNCTION_CALLBACK_TIMEOUT_MS = 5000;
+// Use -1 to keep the original routing of each method. Other values identify a window
+// in the same ID space as PipelineContext::GetWindowId.
+constexpr int32_t DEFAULT_UI_SESSION_WINDOW_ID = -1;
 
 class ACE_FORCE_EXPORT IUiContentService : public OHOS::IRemoteBroker {
 public:
@@ -118,15 +121,20 @@ public:
 
     /**
      * @description: define get the current page inspector tree info interface
+     * @param windowId: -1 (default) uses the current UI context when the collection task runs.
+     *        If an explicitly requested window is missing, both tree queries deliver one final
+     *        COLLECTION_FAILED response with reason WINDOW_NOT_FOUND and the requested windowId.
      * @return: result number
      */
     // Input interruption completes the callback once with isLastPart=true and JSON
     // {"result":1,"error":"INPUT_INTERRUPTED","visitedNodes":N}; no partial tree is returned.
     // The immediate return code still describes request submission, not collection completion.
     virtual int32_t GetInspectorTree(const std::function<void(std::string, int32_t, bool)>& eventCallback,
-        ParamConfig config = ParamConfig(), int32_t timeout = DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS) = 0;
+        ParamConfig config = ParamConfig(), int32_t timeout = DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS,
+        int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID) = 0;
     virtual int32_t GetVisibleInspectorTree(const std::function<void(std::string, int32_t, bool)>& eventCallback,
-        ParamConfig config = ParamConfig(), int32_t timeout = DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS) = 0;
+        ParamConfig config = ParamConfig(), int32_t timeout = DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS,
+        int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID) = 0;
 
     /**
      * @description: define get the node info for touch test interface
@@ -217,32 +225,37 @@ public:
      * @description: define register a callback on SendCommand event occur to execute interface
      * @param securityAuth: security auth request, see SecurityAuthInfo. Default keeps
      *        the legacy behavior for existing callers.
-     * @return: result number
-     *          0: Node execution is successful.
+     * @param windowId: -1 keeps the default routing. A missing target window drops the command.
+     * @return: NO_ERROR on submission. Window lookup and execution results are unavailable.
      */
     virtual int32_t SendCommand(
-        int32_t id, const std::string& command, SecurityAuthInfo securityAuth = {}) = 0;
+        int32_t id, const std::string& command, SecurityAuthInfo securityAuth = {},
+        int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID) = 0;
 
     /**
      * @description: define register a callback on SendCommand Sync event occur to execute interface
      * @param securityAuth: security auth request, see SendCommand(id, command).
+     * @param windowId: optional routing target, see GetInspectorTree.
      * @return: result number
      *          0: Node execution is successful.
      *          10: SendCommand Pipeline context is null.
      *          11: SendCommand Task executor is null.
      *          12: Error occurred during self handling of SendCommand (also returned
-     *              when the security gate refuses the injection).
+     *              when the target window is missing or the security gate refuses the injection).
      *          13: Failure due to no nodes.
      */
     virtual int32_t SendCommandSync(
-        int32_t id, const std::string& command, SecurityAuthInfo securityAuth = {}) = 0;
+        int32_t id, const std::string& command, SecurityAuthInfo securityAuth = {},
+        int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID) = 0;
 
     /**
      * @description: define register a callback on Send keycode command occur to execute interface
      * @param securityAuth: security auth request, see SendCommand(id, command).
-     * @return: result number
+     * @param windowId: -1 keeps the default routing. A missing target window drops the command.
+     * @return: NO_ERROR when the one-way IPC is sent. Window lookup and execution results are unavailable.
      */
-    virtual int32_t SendCommand(const std::string command, SecurityAuthInfo securityAuth = {}) = 0;
+    virtual int32_t SendCommand(const std::string command, SecurityAuthInfo securityAuth = {},
+        int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID) = 0;
 
     /**
      * @description: define unregister the click event occur callback last register interface
@@ -498,6 +511,9 @@ public:
      *        and the control-component permission check succeeds, the injection is refused
      *        and the finish callback reports errorType "SECURITY_DENIED".
      *        Default keeps the legacy behavior.
+     * @param windowId: -1 keeps the default routing. If the target window is missing, the
+     *        finish callback reports FAILED with errorType EXECUTE_FAIL, errorMessage "Window not found"
+     *        and the requested windowId.
      * @return: NO_ERROR for accepted, PARAM_INVALID for an empty callback,
      * LAST_UNFINISH when a callback command is pending, FAILED or REPLY_ERROR for send failure.
      * Waiting expires after 5000ms without calling back or cancelling UI execution.
@@ -509,13 +525,13 @@ public:
      */
     virtual int32_t SendCommand(
         int32_t id, const std::string& command, const SendCommandFinishCallback& finishCallback,
-        SecurityAuthInfo securityAuth = {})
+        SecurityAuthInfo securityAuth = {}, int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID)
     {
         return FAILED;
     }
     virtual int32_t SendCommand(
         const std::string command, const SendCommandFinishCallback& finishCallback,
-        SecurityAuthInfo securityAuth = {})
+        SecurityAuthInfo securityAuth = {}, int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID)
     {
         // See the note on the node-id callback overload above before passing a braced {}
         // or a bare captureless lambda as the callback.

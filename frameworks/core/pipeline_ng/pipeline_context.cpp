@@ -8076,7 +8076,12 @@ void PipelineContext::SetInspectorWindowSnapshotCallback(
 
 void PipelineContext::GetInspectorTree(bool onlyNeedVisible, const ParamConfig& config)
 {
-    CHECK_NULL_VOID(taskExecutor_);
+    if (!taskExecutor_) {
+#ifndef CROSS_PLATFORM
+        UiSessionManager::GetInstance()->ReportInspectorTreeValue("{}");
+#endif
+        return;
+    }
     std::function<bool()> inputChecker = []() { return InputManager::HasPendingInputEvent(); };
     InspectorTreeInputGuard inputGuard(config.inputCheckInterval, std::move(inputChecker));
     bool interrupted = inputGuard.IsInterrupted();
@@ -8115,20 +8120,27 @@ void PipelineContext::GetInspectorTree(bool onlyNeedVisible, const ParamConfig& 
             root = context.FinalizeResult(std::move(root));
         }
         if ((!root && !interrupted) || errors.HasError()) {
-            TAG_LOGE(AceLogTag::ACE_UIEVENT, "GetInspectorTree finalize failed, no result callback");
+            TAG_LOGE(AceLogTag::ACE_UIEVENT, "GetInspectorTree finalize failed");
+#ifndef CROSS_PLATFORM
+            UiSessionManager::GetInstance()->ReportInspectorTreeValue("{}");
+#endif
             return;
         }
     }
     interrupted = inputGuard.CheckNow();
     const auto visitedNodes = inputGuard.GetVisitedNodes();
-    auto cb = [root = std::move(root), interrupted, visitedNodes]() {
+    const auto windowId = static_cast<int32_t>(GetWindowId());
+    auto cb = [root = std::move(root), interrupted, visitedNodes, windowId]() {
         if (interrupted) {
+#ifndef CROSS_PLATFORM
+            JsonWriteErrorScope errors;
             auto res = JsonUtil::Create(true);
             res->Put("result", 1);
             res->Put("error", "INPUT_INTERRUPTED");
             res->Put("visitedNodes", static_cast<double>(visitedNodes));
-#ifndef CROSS_PLATFORM
-            UiSessionManager::GetInstance()->ReportInspectorTreeValue(res->ToString());
+            res->Put("windowId", windowId);
+            auto result = errors.HasError() ? std::string {} : res->ToString();
+            UiSessionManager::GetInstance()->ReportInspectorTreeValue(result.empty() ? "{}" : result);
 #endif
             return;
         }
@@ -8137,15 +8149,22 @@ void PipelineContext::GetInspectorTree(bool onlyNeedVisible, const ParamConfig& 
         char* data = nullptr;
         size_t size = 0;
         if (WriteJsonBounded(*root, false, MAX_REPORT_BYTES, &data, &size) != JsonWriteResult::SUCCESS) {
-            TAG_LOGE(AceLogTag::ACE_UIEVENT, "GetInspectorTree serialize failed, no result callback");
+            TAG_LOGE(AceLogTag::ACE_UIEVENT, "GetInspectorTree serialize failed");
+#ifndef CROSS_PLATFORM
+            UiSessionManager::GetInstance()->ReportInspectorTreeValue("{}");
+#endif
             return;
         }
         auto res = JsonUtil::Create(true);
         res->Put("0", data);
+        res->Put("windowId", windowId);
         std::free(data);
         if (errors.HasError() ||
             WriteJsonBounded(*res, false, MAX_REPORT_BYTES, &data, &size) != JsonWriteResult::SUCCESS) {
-            TAG_LOGE(AceLogTag::ACE_UIEVENT, "GetInspectorTree wrap result failed, no result callback");
+            TAG_LOGE(AceLogTag::ACE_UIEVENT, "GetInspectorTree wrap result failed");
+#ifndef CROSS_PLATFORM
+            UiSessionManager::GetInstance()->ReportInspectorTreeValue("{}");
+#endif
             return;
         }
         std::string result(data, size);
@@ -8159,7 +8178,7 @@ void PipelineContext::GetInspectorTree(bool onlyNeedVisible, const ParamConfig& 
 #ifndef CROSS_PLATFORM
         UiSessionManager::GetInstance()->ReportInspectorTreeValue(
             R"({"result":1,"error":"COLLECTION_FAILED","reason":"BACKGROUND_POST_FAILED",)"
-            R"("phase":"AFTER_UI_COLLECTION","visitedNodes":0})");
+            R"("phase":"AFTER_UI_COLLECTION","visitedNodes":0,"windowId":)" + std::to_string(windowId) + "}");
 #endif
     }
 }
