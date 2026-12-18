@@ -273,6 +273,7 @@ public:
     void DumpInfo(std::unique_ptr<JsonValue>& json) override;
     void DumpOthers();
     void DumpDpiFollowInfo();
+    void DumpDpiFollowInfo(std::unique_ptr<JsonValue>& json);
     void AddExtraInfoWithParamConfig(
         std::shared_ptr<JsonValue>& json, ParamConfig config = ParamConfig()) override;
     void ExecuteDumpTask(
