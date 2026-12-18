@@ -103,18 +103,14 @@ void CounterPattern::OnModifyDone()
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     // Only empty hosts need BuildFinish auto-number; user-keyed hosts skip the scan.
-    // New empty siblings still register and renumber anonymous peers via UpdateAll.
     if (!host->GetInspectorIdValue("").empty()) {
         return;
     }
-    // Property-only rebuild: children already carry Field ids — skip rescan.
-    // A newly added empty Counter still schedules and renumbers the whole set.
-    auto subNode = GetSubNode();
-    if (subNode) {
-        const auto& childId = subNode->GetInspectorIdValue("");
-        if (childId.rfind("__CounterField", 0) == 0) {
-            return;
-        }
+    // Do not gate on child Field strings: UpdateInspectorId() already stamps provisional
+    // __CounterField__Sub__ before Schedule. Use a pattern flag so first create / new peers
+    // still run UpdateAll, while property-only rebuilds keep existing numbers.
+    if (inspectorAutoNumberApplied_) {
+        return;
     }
     InspectorIdHelper::ScheduleUpdateAllInspectorIdsOnBuildFinish(host, "Counter",
         [](const RefPtr<FrameNode>& rootNode) { UpdateAllCounterInspectorIds(rootNode); });
@@ -156,6 +152,7 @@ void CounterPattern::UpdateAllCounterInspectorIds(const RefPtr<FrameNode>& rootN
         [](RefPtr<CounterPattern> pattern, const std::string& key) {
             if (pattern) {
                 pattern->UpdateChildNodesInspectorId(key);
+                pattern->MarkInspectorAutoNumberApplied();
             }
         });
 }

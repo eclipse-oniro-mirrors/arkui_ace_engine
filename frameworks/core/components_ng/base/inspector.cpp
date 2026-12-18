@@ -954,14 +954,9 @@ RefPtr<UINode> Inspector::GetInspectorByKey(const RefPtr<FrameNode>& root, const
         if (!id) {
             return keyIsNull;
         }
-        if (want == *id || wantNorm == *id) {
-            return true;
-        }
-        // Named NavDestination keys in tests sometimes add a trailing "__"
-        // (e.g. landscape__ vs landscape); accept either form.
-        const std::string idStr = *id;
-        return stripTrailingDoubleUnderscore(want) == stripTrailingDoubleUnderscore(idStr) ||
-               stripTrailingDoubleUnderscore(wantNorm) == stripTrailingDoubleUnderscore(idStr);
+        // Exact match only. Trailing "__" aliases belong in dedicated Field/Nav paths below,
+        // not here — otherwise item vs item__ collide by tree walk order.
+        return want == *id || wantNorm == *id;
     };
     auto findByKeys = [&](const std::string& want, const std::string& wantNorm) -> RefPtr<UINode> {
         if (idMatches(root->GetInspectorId(), want, wantNorm)) {

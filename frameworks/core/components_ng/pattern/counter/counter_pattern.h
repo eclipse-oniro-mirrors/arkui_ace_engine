@@ -264,6 +264,13 @@ private:
     void UpdateInspectorId();
     void UpdateChildNodesInspectorId(const std::string& key);
     static void UpdateAllCounterInspectorIds(const RefPtr<FrameNode>& rootNode);
+    void MarkInspectorAutoNumberApplied()
+    {
+        inspectorAutoNumberApplied_ = true;
+    }
+
+    // Set after BuildFinish UpdateAll; skips reschedule on property-only OnModifyDone.
+    bool inspectorAutoNumberApplied_ = false;
 
     void UpdateTextColor(const RefPtr<FrameNode>& frameNode, const Color& value)
     {
