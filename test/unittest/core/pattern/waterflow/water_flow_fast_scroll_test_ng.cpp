@@ -455,6 +455,70 @@ HWTEST_F(WaterFlowScrollerTestNg, WFFastScrollEstimateAcrossSectionMargins, Test
 }
 
 /**
+ * @tc.name: WFFastScrollEstimateFloorsPartialRow
+ * @tc.desc: A mid-row target estimates from its row index, not a fractional row count.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollerTestNg, WFFastScrollEstimateFloorsPartialRow, TestSize.Level1)
+{
+    constexpr int32_t target = 501;
+    CreateWaterFlow();
+    CreateItemsInLazyForEach(FAST_SCROLL_ITEM_COUNT, [](int32_t) { return 100.0f; });
+    std::vector<WaterFlowSections::Section> data(1);
+    data[0].itemsCount = FAST_SCROLL_ITEM_COUNT;
+    data[0].crossCount = 2;
+    data[0].rowsGap = 10.0_vp;
+    pattern_->GetOrCreateWaterFlowSections()->ChangeData(0, 0, data);
+    CreateDone();
+    auto info = AceType::DynamicCast<WaterFlowLayoutInfoSW>(pattern_->layoutInfo_);
+    ASSERT_NE(info, nullptr);
+    const auto estimated = info->EstimateFastScrollPosition(target);
+    ASSERT_TRUE(estimated.has_value());
+    // 501 preceding items on 2 columns leave the target at the top of row 250
+    // (floor(501 / 2)); the half-filled row above it must not shift its top.
+    const float expected = 250.0f * (100.0f + 10.0f);
+    EXPECT_NEAR(*estimated, expected, 1.0f);
+}
+
+/**
+ * @tc.name: WFFastScrollEstimateSectionAndTargetRounding
+ * @tc.desc: A fully passed section includes its trailing half row while the target row floors.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollerTestNg, WFFastScrollEstimateSectionAndTargetRounding, TestSize.Level1)
+{
+    constexpr int32_t firstCount = 201;
+    constexpr int32_t target = 503;
+    CreateWaterFlow();
+    CreateItemsInLazyForEach(FAST_SCROLL_ITEM_COUNT, [](int32_t) { return 100.0f; });
+    MarginProperty first;
+    first.top = CalcLength(30.0f);
+    first.bottom = CalcLength(20.0f);
+    MarginProperty second;
+    second.top = CalcLength(70.0f);
+    second.bottom = CalcLength(20.0f);
+    std::vector<WaterFlowSections::Section> data(2);
+    data[0].itemsCount = firstCount;
+    data[0].crossCount = 2;
+    data[0].rowsGap = 10.0_vp;
+    data[0].margin = first;
+    data[1].itemsCount = FAST_SCROLL_ITEM_COUNT - firstCount;
+    data[1].crossCount = 3;
+    data[1].rowsGap = 10.0_vp;
+    data[1].margin = second;
+    pattern_->GetOrCreateWaterFlowSections()->ChangeData(0, 0, data);
+    CreateDone();
+    auto info = AceType::DynamicCast<WaterFlowLayoutInfoSW>(pattern_->layoutInfo_);
+    ASSERT_NE(info, nullptr);
+    const auto estimated = info->EstimateFastScrollPosition(target);
+    ASSERT_TRUE(estimated.has_value());
+    // The first section ends after ceil(201 / 2) = 101 rows plus both margins;
+    // the target's 302 preceding items on 3 columns give only floor(302 / 3) = 100 rows.
+    const float expected = 101.0f * 110.0f + 30.0f + 20.0f + 70.0f + 100.0f * 110.0f;
+    EXPECT_NEAR(*estimated, expected, 1.0f);
+}
+
+/**
  * @tc.name: WFFastScrollNonFiniteOffsetStopsPrior
  * @tc.desc: A non-finite extraOffset is rejected like an invalid index and stops the running request.
  * @tc.type: FUNC
