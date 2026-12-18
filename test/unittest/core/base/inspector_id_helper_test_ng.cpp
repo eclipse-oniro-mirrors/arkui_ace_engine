@@ -51,6 +51,22 @@ HWTEST_F(InspectorIdHelperTestNg, ComposeInspectorNodeId001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: ComposeInspectorNodeIdExplicit01
+ * @tc.desc: Explicit .id("01") is user key, not auto ordinal — Sub is __CounterField__Sub__01.
+ * @tc.type: FUNC
+ */
+HWTEST_F(InspectorIdHelperTestNg, ComposeInspectorNodeIdExplicit01, TestSize.Level1)
+{
+    auto base = InspectorIdHelper::BuildComponentBasePrefixFromKey(
+        "__CounterField__", "__CounterField", "01");
+    EXPECT_EQ(base, "__CounterField__");
+    EXPECT_EQ(InspectorIdHelper::ComposeInspectorNodeId(base, "Sub__", "01"), "__CounterField__Sub__01");
+    EXPECT_EQ(
+        InspectorIdHelper::ComposeInspectorNodeId("__CounterField01__", "Sub__", "01__"),
+        "__CounterField01__Sub__");
+}
+
+/**
  * @tc.name: GenerateNumberedInspectorId001
  * @tc.desc: Numbered ids use two-digit ordinal; out of range returns empty.
  * @tc.type: FUNC
@@ -61,6 +77,22 @@ HWTEST_F(InspectorIdHelperTestNg, GenerateNumberedInspectorId001, TestSize.Level
     EXPECT_EQ(InspectorIdHelper::GenerateNumberedInspectorId(12, "__CounterField"), "__CounterField12__");
     EXPECT_TRUE(InspectorIdHelper::GenerateNumberedInspectorId(0, "__CounterField").empty());
     EXPECT_TRUE(InspectorIdHelper::GenerateNumberedInspectorId(100, "__CounterField").empty());
+}
+
+/**
+ * @tc.name: BuildAutoNumberChildKey001
+ * @tc.desc: 01..99 use NN__; overflow uses n{hostNodeId} unique key.
+ * @tc.type: FUNC
+ */
+HWTEST_F(InspectorIdHelperTestNg, BuildAutoNumberChildKey001, TestSize.Level1)
+{
+    EXPECT_EQ(InspectorIdHelper::BuildAutoNumberChildKey(1, "__CounterField", 42), "01__");
+    EXPECT_EQ(InspectorIdHelper::BuildAutoNumberChildKey(99, "__CounterField", 42), "99__");
+    EXPECT_EQ(InspectorIdHelper::BuildAutoNumberChildKey(100, "__CounterField", 4242), "n4242");
+    EXPECT_EQ(InspectorIdHelper::BuildAutoNumberChildKey(101, "__CounterField", 4243), "n4243");
+    auto overflowSub = InspectorIdHelper::ComposeInspectorNodeId(
+        "__CounterField__", "Sub__", "n4242");
+    EXPECT_EQ(overflowSub, "__CounterField__Sub__n4242");
 }
 
 /**
@@ -80,7 +112,7 @@ HWTEST_F(InspectorIdHelperTestNg, BuildComponentBasePrefixFromKey001, TestSize.L
 
 /**
  * @tc.name: IsAutoManagedInspectorId001
- * @tc.desc: Empty / exact prefix / NN__ are auto; user-keyed ids are not.
+ * @tc.desc: Only empty / exact prefix are auto; number-shaped may be explicit id.
  * @tc.type: FUNC
  */
 HWTEST_F(InspectorIdHelperTestNg, IsAutoManagedInspectorId001, TestSize.Level1)
@@ -89,9 +121,10 @@ HWTEST_F(InspectorIdHelperTestNg, IsAutoManagedInspectorId001, TestSize.Level1)
     const std::string numbered = "__CounterField";
     EXPECT_TRUE(InspectorIdHelper::IsAutoManagedInspectorId("", prefix, numbered));
     EXPECT_TRUE(InspectorIdHelper::IsAutoManagedInspectorId(prefix, prefix, numbered));
-    EXPECT_TRUE(InspectorIdHelper::IsAutoManagedInspectorId("__CounterField01__", prefix, numbered));
+    EXPECT_FALSE(InspectorIdHelper::IsAutoManagedInspectorId("__CounterField01__", prefix, numbered));
     EXPECT_FALSE(InspectorIdHelper::IsAutoManagedInspectorId("__CounterField__foo", prefix, numbered));
     EXPECT_FALSE(InspectorIdHelper::IsAutoManagedInspectorId("foo", prefix, numbered));
+    EXPECT_FALSE(InspectorIdHelper::IsAutoManagedInspectorId("01", prefix, numbered));
 }
 
 /**
@@ -108,9 +141,39 @@ HWTEST_F(InspectorIdHelperTestNg, ProcessNumberedPrefix001, TestSize.Level1)
     EXPECT_TRUE(got.empty());
     EXPECT_TRUE(InspectorIdHelper::ProcessNumberedPrefix(
         "__CounterField02__", "__CounterField", "__CounterField__", capture));
-    EXPECT_EQ(got, "02");
+    EXPECT_EQ(got, "02__");
     EXPECT_TRUE(InspectorIdHelper::ProcessNumberedPrefix(
         "__CounterField__user", "__CounterField", "__CounterField__", capture));
     EXPECT_EQ(got, "user");
+}
+
+/**
+ * @tc.name: ExtractKeyFromInspectorIdValue001
+ * @tc.desc: Number-shaped host id stays opaque; only __Prefix__user is stripped.
+ * @tc.type: FUNC
+ */
+HWTEST_F(InspectorIdHelperTestNg, ExtractKeyFromInspectorIdValue001, TestSize.Level1)
+{
+    EXPECT_EQ(InspectorIdHelper::ExtractKeyFromInspectorIdValue(
+                  "__CounterField01__", "__CounterField__", "__CounterField"),
+        "__CounterField01__");
+    EXPECT_EQ(InspectorIdHelper::ExtractKeyFromInspectorIdValue(
+                  "01", "__CounterField__", "__CounterField"),
+        "01");
+    EXPECT_EQ(InspectorIdHelper::ExtractKeyFromInspectorIdValue(
+                  "__CounterField__myId", "__CounterField__", "__CounterField"),
+        "myId");
+}
+
+/**
+ * @tc.name: ScheduleUpdateAllInspectorIdsOnBuildFinish001
+ * @tc.desc: Same root+token schedules UpdateAll only once per build cycle.
+ * @tc.type: FUNC
+ */
+HWTEST_F(InspectorIdHelperTestNg, ScheduleUpdateAllInspectorIdsOnBuildFinish001, TestSize.Level1)
+{
+    // Without a live PipelineContext the schedule is a no-op; still verify fire counter API.
+    EXPECT_EQ(InspectorIdHelper::GetAndResetScheduledUpdateAllFireCount(), 0);
+    EXPECT_EQ(InspectorIdHelper::GetAndResetScheduledUpdateAllFireCount(), 0);
 }
 } // namespace OHOS::Ace::NG

@@ -172,18 +172,10 @@ bool InspectorIdHelper::UpdateMainNodeInspectorId(const RefPtr<FrameNode>& host,
 bool InspectorIdHelper::IsAutoManagedInspectorId(const std::string& inspectorId, const std::string& inspectorPrefix,
     const std::string& numberedPrefix)
 {
-    if (inspectorId.empty() || inspectorId == inspectorPrefix) {
-        return true;
-    }
-    const size_t expectLen = numberedPrefix.length() + C::ORDINAL_FOUR_CHAR_LEN;
-    if (inspectorId.size() != expectLen || inspectorId.rfind(numberedPrefix, 0) != 0) {
-        return false;
-    }
-    std::string suffix = inspectorId.substr(numberedPrefix.length());
-    return std::isdigit(static_cast<unsigned char>(suffix[C::UNDERSCORE_OFFSET_1])) &&
-           std::isdigit(static_cast<unsigned char>(suffix[C::UNDERSCORE_OFFSET_2])) &&
-           suffix[C::UNDERSCORE_OFFSET_1_SIZE_T] == '_' &&
-           suffix[C::UNDERSCORE_OFFSET_2_SIZE_T] == '_';
+    // Empty-host policy: only unset / legacy exact prefix are framework-managed.
+    // Number-shaped values such as "__CounterField01__" may be explicit .id()/.key().
+    (void)numberedPrefix;
+    return inspectorId.empty() || inspectorId == inspectorPrefix;
 }
 
 void InspectorIdHelper::CollectComponentNodes(
@@ -238,7 +230,7 @@ void InspectorIdHelper::CollectAllFrameNodesWithTag(
 
 std::string InspectorIdHelper::GenerateNumberedInspectorId(int32_t index, const std::string& numberedPrefix)
 {
-    // Two-digit ordinal only; out of range yields empty (callers skip).
+    // Two-digit ordinal only; out of range yields empty (callers use overflow key).
     if (index < InspectorIdConstants::MIN_TWO_DIGIT_ORDINAL_INDEX ||
         index > InspectorIdConstants::MAX_TWO_DIGIT_ORDINAL_INDEX) {
         return "";
@@ -246,6 +238,17 @@ std::string InspectorIdHelper::GenerateNumberedInspectorId(int32_t index, const 
     std::ostringstream oss;
     oss << std::setfill('0') << std::setw(InspectorIdConstants::EXPECTED_FORMAT_LENGTH) << index;
     return numberedPrefix + oss.str() + "__";
+}
+
+std::string InspectorIdHelper::BuildAutoNumberChildKey(
+    int32_t index, const std::string& numberedPrefix, int32_t hostNodeId)
+{
+    std::string inspectorId = GenerateNumberedInspectorId(index, numberedPrefix);
+    if (!inspectorId.empty()) {
+        return inspectorId.substr(numberedPrefix.length(), C::EXPECTED_FORMAT_LENGTH) + "__";
+    }
+    // Beyond 01..99: opaque unique user-style key so Role ids stay unique.
+    return std::string("n") + std::to_string(hostNodeId);
 }
 
 bool InspectorIdHelper::ProcessNumberedPrefix(const std::string& inspectorId, const std::string& numberedPrefix,
@@ -267,7 +270,8 @@ bool InspectorIdHelper::ProcessNumberedPrefix(const std::string& inspectorId, co
             std::string key = suffix.substr(0, InspectorIdConstants::INSPECTOR_KEY_LENGTH);
             if (key.length() == InspectorIdConstants::INSPECTOR_KEY_LENGTH && key[0] >= '0' && key[0] <= '9' &&
                 key[1] >= '0' && key[1] <= '9') {
-                updateCallback(key);
+                // Pass "NN__" so SplitOrdinalAndUserKey does not treat bare "NN" as user id.
+                updateCallback(key + "__");
                 return true;
             }
         }
@@ -311,11 +315,7 @@ std::pair<std::string, std::string> InspectorIdHelper::SplitOrdinalAndUserKey(co
     if (IsAutoNumberKey(key)) {
         return {key, {}};
     }
-    if (key.length() == static_cast<size_t>(C::INSPECTOR_KEY_LENGTH) &&
-        std::isdigit(static_cast<unsigned char>(key[C::UNDERSCORE_OFFSET_1])) &&
-        std::isdigit(static_cast<unsigned char>(key[C::UNDERSCORE_OFFSET_2]))) {
-        return {key + "__", {}};
-    }
+    // Bare "01" is an explicit user id/key, not an auto ordinal (auto keys use "01__").
     return {{}, key};
 }
 
@@ -356,19 +356,17 @@ void InspectorIdHelper::ApplyStandardPatternHostInspectorUpdate(const RefPtr<Fra
 {
     CHECK_NULL_VOID(host);
     auto currentId = host->GetInspectorIdValue("");
-    if (currentId.empty()) {
+    // Unset / legacy exact prefix: children use unnumbered Field base.
+    if (currentId.empty() || currentId == inspectorPrefix) {
         updateChildNodesInspectorId("");
         return;
     }
-    // Already auto-numbered / exact prefix: refresh children only (idempotent on OnModifyDone).
-    if (ProcessNumberedPrefix(currentId, numberedPrefix, inspectorPrefix, updateChildNodesInspectorId)) {
-        return;
-    }
+    // "__XxxField__userKey" only (not number-shaped "__XxxField01__", which is opaque user id).
     if (currentId.rfind(inspectorPrefix, 0) == 0) {
         updateChildNodesInspectorId(currentId.substr(inspectorPrefix.length()));
         return;
     }
-    // Raw user id/key: keep host id unchanged; Field prefix applies to children only.
+    // Raw user id/key (including "01" / "__XxxField01__"): host unchanged; Field on children only.
     std::string childKey = extractParentInspectorKey
                                ? ExtractKeyFromInspectorId(host, inspectorPrefix, numberedPrefix)
                                : currentId;
@@ -453,24 +451,13 @@ std::string InspectorIdHelper::NormalizeInspectorKey(const std::string& key)
 std::string InspectorIdHelper::ExtractKeyFromInspectorIdValue(
     const std::string& inspectorId, const std::string& inspectorPrefix, const std::string& numberedPrefix)
 {
+    (void)numberedPrefix;
     if (inspectorId.empty()) {
         return "";
     }
+    // Only strip exact "__XxxField__" + userKey. Number-shaped host ids stay opaque user keys.
     if (inspectorId.rfind(inspectorPrefix, 0) == 0) {
         return inspectorId.substr(inspectorPrefix.length());
-    }
-    if (inspectorId.rfind(numberedPrefix, 0) == 0 &&
-        inspectorId.length() > numberedPrefix.length() + InspectorIdConstants::EXPECTED_FORMAT_LENGTH) {
-        std::string suffix = inspectorId.substr(numberedPrefix.length());
-        size_t digits = 0;
-        while (digits < suffix.size() && std::isdigit(static_cast<unsigned char>(suffix[digits]))) {
-            ++digits;
-        }
-        if (digits == InspectorIdConstants::EXPECTED_FORMAT_LENGTH &&
-            suffix.size() >= digits + InspectorIdConstants::UNDERSCORE_OFFSET_2 + 1 && suffix[digits] == '_' &&
-            suffix[digits + 1] == '_') {
-            return suffix.substr(0, digits + InspectorIdConstants::UNDERSCORE_OFFSET_2 + 1);
-        }
     }
     return inspectorId;
 }

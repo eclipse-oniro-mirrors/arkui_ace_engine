@@ -102,10 +102,19 @@ void CounterPattern::OnModifyDone()
     UpdateInspectorId();
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    // Only empty hosts need BuildFinish auto-number; already-prefixed / user-keyed skip the scan.
-    // New empty siblings still register and renumber existing auto-managed hosts via UpdateAll.
+    // Only empty hosts need BuildFinish auto-number; user-keyed hosts skip the scan.
+    // New empty siblings still register and renumber anonymous peers via UpdateAll.
     if (!host->GetInspectorIdValue("").empty()) {
         return;
+    }
+    // Property-only rebuild: children already carry Field ids — skip rescan.
+    // A newly added empty Counter still schedules and renumbers the whole set.
+    auto subNode = GetSubNode();
+    if (subNode) {
+        const auto& childId = subNode->GetInspectorIdValue("");
+        if (childId.rfind("__CounterField", 0) == 0) {
+            return;
+        }
     }
     InspectorIdHelper::ScheduleUpdateAllInspectorIdsOnBuildFinish(host, "Counter",
         [](const RefPtr<FrameNode>& rootNode) { UpdateAllCounterInspectorIds(rootNode); });

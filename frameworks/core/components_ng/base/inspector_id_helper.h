@@ -155,16 +155,16 @@ public:
         const RefPtr<UINode>& node, const std::string& tag, std::vector<RefPtr<FrameNode>>& collectedNodes);
 
     /**
-     * Collect tag hosts that still need auto-numbering: empty id, exact inspectorPrefix, or
-     * numberedPrefix+NN__ . User-keyed ids (inspectorPrefix+userKey) are skipped so BuildFinish
-     * can renumber when a sibling Counter is added later without overwriting .id()/.key().
+     * Collect tag hosts that still need auto-numbering: empty id or exact inspectorPrefix.
+     * Explicit .id()/.key() (including number-shaped strings) are skipped so BuildFinish
+     * can renumber anonymous siblings without overwriting caller-owned host ids.
      */
     static void CollectComponentNodesForAutoNumbering(const RefPtr<UINode>& node, const std::string& tag,
         const std::string& inspectorPrefix, const std::string& numberedPrefix,
         std::vector<RefPtr<FrameNode>>& collectedNodes);
 
     /**
-     * True for empty, exact inspectorPrefix, or numberedPrefix+NN__ host ids.
+     * True for empty or exact inspectorPrefix host ids (empty-host auto-managed set).
      */
     static bool IsAutoManagedInspectorId(const std::string& inspectorId, const std::string& inspectorPrefix,
         const std::string& numberedPrefix);
@@ -184,6 +184,12 @@ public:
      * @return The generated Inspector ID, or empty string on error
      */
     static std::string GenerateNumberedInspectorId(int32_t index, const std::string& numberedPrefix);
+
+    /**
+     * Child callback key for auto instances: "NN__" for 01..99; "n{hostNodeId}" when index overflows.
+     */
+    static std::string BuildAutoNumberChildKey(
+        int32_t index, const std::string& numberedPrefix, int32_t hostNodeId);
 
     /** [Do not change]
      * Update all Inspector IDs for components of a specific type.
@@ -253,7 +259,7 @@ public:
         const std::string& numberedPrefix, const std::string& key);
 
     /**
-     * Standard host inspector update for components: parent chain, empty, ProcessNumberedPrefix, or raw suffix.
+     * Standard host inspector update: empty / exact prefix, __Prefix__userKey, or opaque raw id/key.
      * @param updateChildNodesInspectorId Called with the key segment used for child IDs
      * @param extractParentInspectorKey If false (default), parent chain value is appended to host ID as-is.
      *        If true, uses ExtractKeyFromInspectorId(host, inspectorPrefix, numberedPrefix) for both host ID
@@ -411,13 +417,7 @@ public:
                 host->UpdateInspectorId("");
             }
             ++autoIndex;
-            std::string inspectorId = GenerateNumberedInspectorId(autoIndex, numberedPrefix);
-            if (inspectorId.empty()) {
-                continue;
-            }
-            std::string key =
-                inspectorId.substr(numberedPrefix.length(), InspectorIdConstants::EXPECTED_FORMAT_LENGTH);
-            key += "__";
+            std::string key = BuildAutoNumberChildKey(autoIndex, numberedPrefix, host->GetId());
             if (pattern && updateChildNodesCallback) {
                 updateChildNodesCallback(pattern, host, key);
             }
@@ -490,18 +490,12 @@ private:
                 }
                 continue;
             }
-            // Auto-managed host stays empty; ordinal key only drives child Field ids.
+            // Auto-managed host stays empty; ordinal / overflow key only drives child Field ids.
             if (!currentId.empty()) {
                 host->UpdateInspectorId("");
             }
             ++autoIndex;
-            std::string inspectorId = GenerateNumberedInspectorId(autoIndex, numberedPrefix);
-            if (inspectorId.empty()) {
-                continue;
-            }
-            std::string key =
-                inspectorId.substr(numberedPrefix.length(), InspectorIdConstants::EXPECTED_FORMAT_LENGTH);
-            key += "__";
+            std::string key = BuildAutoNumberChildKey(autoIndex, numberedPrefix, host->GetId());
             if (pattern && updateChildNodesCallback) {
                 updateChildNodesCallback(pattern, key);
             }
