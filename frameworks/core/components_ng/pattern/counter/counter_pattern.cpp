@@ -124,27 +124,27 @@ void CounterPattern::UpdateInspectorId()
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     InspectorIdHelper::ApplyStandardPatternHostInspectorUpdate(host, "__CounterField__", "__CounterField",
-        [this](const std::string& key) { UpdateChildNodesInspectorId(key); });
+        [this](const std::string& key) { UpdateChildNodesInspectorId(key, false); });
 }
 
-void CounterPattern::UpdateChildNodesInspectorId(const std::string& key)
+void CounterPattern::UpdateChildNodesInspectorId(const std::string& key, bool fromAutoNumber)
 {
     const std::string prefix = "__CounterField__";
-    std::string basePrefix =
-        InspectorIdHelper::BuildComponentBasePrefixFromKey(prefix, "__CounterField", key);
-    auto subNode = GetSubNode();
-    if (subNode) {
-        subNode->UpdateInspectorId(InspectorIdHelper::ComposeInspectorNodeId(basePrefix, "Sub__", key));
-    }
-    auto contentNode = GetContentNode();
-    if (contentNode) {
-        contentNode->UpdateInspectorId(
-            InspectorIdHelper::ComposeInspectorNodeId(basePrefix, "Content__", key));
-    }
-    auto addNode = GetAddNode();
-    if (addNode) {
-        addNode->UpdateInspectorId(InspectorIdHelper::ComposeInspectorNodeId(basePrefix, "Add__", key));
-    }
+    auto stamp = [&](const RefPtr<FrameNode>& node, const char* role) {
+        if (!node) {
+            return;
+        }
+        std::string id = fromAutoNumber
+                             ? InspectorIdHelper::ComposeInspectorNodeId(
+                                   InspectorIdHelper::BuildComponentBasePrefixFromKey(
+                                       prefix, "__CounterField", key),
+                                   role, key)
+                             : InspectorIdHelper::ComposeInspectorNodeIdWithUserKey(prefix, role, key);
+        node->UpdateInspectorId(id);
+    };
+    stamp(GetSubNode(), "Sub__");
+    stamp(GetContentNode(), "Content__");
+    stamp(GetAddNode(), "Add__");
 }
 
 void CounterPattern::UpdateAllCounterInspectorIds(const RefPtr<FrameNode>& rootNode)
@@ -154,7 +154,7 @@ void CounterPattern::UpdateAllCounterInspectorIds(const RefPtr<FrameNode>& rootN
         "__CounterField__", "__CounterField",
         [](RefPtr<CounterPattern> pattern, const std::string& key) {
             if (pattern) {
-                pattern->UpdateChildNodesInspectorId(key);
+                pattern->UpdateChildNodesInspectorId(key, true);
                 pattern->MarkInspectorAutoNumberApplied();
             }
         });

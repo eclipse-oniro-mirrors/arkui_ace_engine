@@ -252,6 +252,12 @@ public:
         const std::string& callbackKey);
 
     /**
+     * Child id for explicit .id()/.key(): always inspectorPrefix + role + opaque userKey (no ordinal split).
+     */
+    static std::string ComposeInspectorNodeIdWithUserKey(
+        const std::string& inspectorPrefix, const std::string& roleSuffix, const std::string& userKey);
+
+    /**
      * Structural base only (ordinal / auto-number); user-defined id/key is not embedded here — use
      * ComposeInspectorNodeId(..., callbackKey) for full child ids.
      */
@@ -387,9 +393,6 @@ public:
                 if (pattern && updateChildNodesCallback) {
                     updateChildNodesCallback(pattern, componentNodes[0], "");
                 }
-            } else if (pattern && updateChildNodesCallback) {
-                updateChildNodesCallback(pattern, componentNodes[0],
-                    ExtractKeyFromInspectorIdValue(currentId, inspectorPrefix, numberedPrefix));
             }
             return;
         }
@@ -407,10 +410,7 @@ public:
             auto currentId = host->GetInspectorIdValue("");
             auto pattern = host->GetPattern<PatternType>();
             if (!IsAutoManagedInspectorId(currentId, inspectorPrefix, numberedPrefix)) {
-                if (pattern && updateChildNodesCallback) {
-                    updateChildNodesCallback(pattern, host,
-                        ExtractKeyFromInspectorIdValue(currentId, inspectorPrefix, numberedPrefix));
-                }
+                // Explicit host id/key: children refreshed by OnModifyDone / ApplyStandard only.
                 continue;
             }
             if (!currentId.empty()) {
@@ -463,11 +463,8 @@ private:
                 if (pattern && updateChildNodesCallback) {
                     updateChildNodesCallback(pattern, "");
                 }
-            } else if (pattern && updateChildNodesCallback) {
-                // User id/key on host: refresh child role ids only.
-                updateChildNodesCallback(pattern,
-                    ExtractKeyFromInspectorIdValue(currentId, inspectorPrefix, numberedPrefix));
             }
+            // Explicit host id/key: children refreshed by OnModifyDone / ApplyStandard only.
             return;
         }
         std::vector<std::pair<int32_t, RefPtr<FrameNode>>> nodePairs;
@@ -484,10 +481,6 @@ private:
             auto currentId = host->GetInspectorIdValue("");
             auto pattern = host->GetPattern<PatternType>();
             if (!IsAutoManagedInspectorId(currentId, inspectorPrefix, numberedPrefix)) {
-                if (pattern && updateChildNodesCallback) {
-                    updateChildNodesCallback(pattern,
-                        ExtractKeyFromInspectorIdValue(currentId, inspectorPrefix, numberedPrefix));
-                }
                 continue;
             }
             // Auto-managed host stays empty; ordinal / overflow key only drives child Field ids.

@@ -338,6 +338,16 @@ std::string InspectorIdHelper::ComposeInspectorNodeId(const std::string& structu
     return mid + FormatInspectorUserIdentityTail(user);
 }
 
+std::string InspectorIdHelper::ComposeInspectorNodeIdWithUserKey(
+    const std::string& inspectorPrefix, const std::string& roleSuffix, const std::string& userKey)
+{
+    std::string mid = inspectorPrefix + roleSuffix;
+    if (userKey.empty()) {
+        return mid;
+    }
+    return mid + FormatInspectorUserIdentityTail(userKey);
+}
+
 std::string InspectorIdHelper::BuildComponentBasePrefixFromKey(const std::string& inspectorPrefix,
     const std::string& numberedPrefix, const std::string& key)
 {
@@ -361,12 +371,8 @@ void InspectorIdHelper::ApplyStandardPatternHostInspectorUpdate(const RefPtr<Fra
         updateChildNodesInspectorId("");
         return;
     }
-    // "__XxxField__userKey" only (not number-shaped "__XxxField01__", which is opaque user id).
-    if (currentId.rfind(inspectorPrefix, 0) == 0) {
-        updateChildNodesInspectorId(currentId.substr(inspectorPrefix.length()));
-        return;
-    }
-    // Raw user id/key (including "01" / "__XxxField01__"): host unchanged; Field on children only.
+    // Explicit host id/key is always opaque for children (including "01__", "__XxxField__01__").
+    // Do not strip "__XxxField__" — that would map "__XxxField__01__" and "01__" to the same child ids.
     std::string childKey = extractParentInspectorKey
                                ? ExtractKeyFromInspectorId(host, inspectorPrefix, numberedPrefix)
                                : currentId;

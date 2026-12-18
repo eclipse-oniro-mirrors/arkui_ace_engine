@@ -57,10 +57,13 @@ HWTEST_F(InspectorIdHelperTestNg, ComposeInspectorNodeId001, TestSize.Level1)
  */
 HWTEST_F(InspectorIdHelperTestNg, ComposeInspectorNodeIdExplicit01, TestSize.Level1)
 {
-    auto base = InspectorIdHelper::BuildComponentBasePrefixFromKey(
-        "__CounterField__", "__CounterField", "01");
-    EXPECT_EQ(base, "__CounterField__");
-    EXPECT_EQ(InspectorIdHelper::ComposeInspectorNodeId(base, "Sub__", "01"), "__CounterField__Sub__01");
+    EXPECT_EQ(InspectorIdHelper::ComposeInspectorNodeIdWithUserKey("__CounterField__", "Sub__", "01"),
+        "__CounterField__Sub__01");
+    EXPECT_EQ(InspectorIdHelper::ComposeInspectorNodeIdWithUserKey("__CounterField__", "Sub__", "01__"),
+        "__CounterField__Sub__01__");
+    EXPECT_EQ(InspectorIdHelper::ComposeInspectorNodeIdWithUserKey(
+                  "__CounterField__", "Sub__", "__CounterField__01__"),
+        "__CounterField__Sub____CounterField__01__");
     EXPECT_EQ(
         InspectorIdHelper::ComposeInspectorNodeId("__CounterField01__", "Sub__", "01__"),
         "__CounterField01__Sub__");

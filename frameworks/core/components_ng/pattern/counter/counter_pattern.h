@@ -262,7 +262,7 @@ public:
 
 private:
     void UpdateInspectorId();
-    void UpdateChildNodesInspectorId(const std::string& key);
+    void UpdateChildNodesInspectorId(const std::string& key, bool fromAutoNumber);
     static void UpdateAllCounterInspectorIds(const RefPtr<FrameNode>& rootNode);
     void MarkInspectorAutoNumberApplied()
     {
