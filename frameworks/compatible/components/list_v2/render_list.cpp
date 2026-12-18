@@ -2565,7 +2565,10 @@ void RenderList::CreateDragDropRecognizer()
                    renderList->FindTargetRenderNode<V2::RenderList>(pipelineContext, info));
         auto targetRenderlist = renderList->GetPreTargetRenderList();
         if (!targetRenderlist) {
-            (renderList->GetOnItemDrop())(dragInfo, static_cast<int32_t>(renderList->selectedItemIndex_), -1, true);
+            const auto& onItemDrop = renderList->GetOnItemDrop();
+            if (onItemDrop) {
+                onItemDrop(dragInfo, static_cast<int32_t>(renderList->selectedItemIndex_), -1, true);
+            }
             renderList->SetPreTargetRenderList(nullptr);
             renderList->selectedDragItem_->SetHidden(false);
             renderList->MarkNeedLayout();
