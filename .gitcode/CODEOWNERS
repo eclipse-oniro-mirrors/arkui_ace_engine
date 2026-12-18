@@ -290,7 +290,7 @@ advanced_ui_component/swiperefresherv2/ @arkuiadvancedcomponent
 advanced_ui_component/tabtitlebar/ @arkuiadvancedcomponent
 advanced_ui_component/toolbar/ @arkuiadvancedcomponent
 advanced_ui_component/toolbarcontainer/ @arkuilayout1
-advanced_ui_component/toolbarv2/ @arkuiadvancedcomponent @arkuilayout1
+advanced_ui_component/toolbarv2/ @arkuilayout1
 advanced_ui_component/treeview/ @arkuiadvancedcomponent
 advanced_ui_component/treeviewv2/ @arkuiadvancedcomponent
 advanced_ui_component_static/arcbutton/ @arkuipopupwindow_all
