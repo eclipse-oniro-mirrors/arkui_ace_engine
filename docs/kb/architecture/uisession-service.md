@@ -148,7 +148,7 @@ UISession 是框架内部 IPC 通道，没有独立 SDK API。IPC 接口通过 `
 
 ### 本地回归环境核对
 
-- relaxed/Slide测试依赖根Geometry：`test/mock/frameworks/core/pipeline/mock_pipeline_context.cpp:2252`的`GetRootRect`应读取rootNode的frame rect。空实现会让已设置根尺寸的用例进入错误分支；先核对mock与正式实现，再判断业务回归。vector结果先ASSERT长度再索引，避免断言失败后越界中止。
+- relaxed/Slide测试依赖根Geometry：`test/mock/frameworks/core/pipeline/mock_pipeline_context.cpp`的`GetRootRect`应读取rootNode的frame rect。空实现会让已设置根尺寸的用例进入错误分支；先核对mock与正式实现，再判断业务回归。vector结果先ASSERT长度再索引，避免断言失败后越界中止。
 - ARM用户态QEMU的动态库搜索目录不能仅按basename任选同名库。`libutils.z.so`同时存在于`commonlibrary/c_utils`和`commonlibrary/ets_utils`；Binder/RefBase所需的是前者。记录每个软链接的来源及实际loader错误，修复运行环境后再采集XML。
 - TimePicker成功测试需通过Model初始化主题和列节点。裸Pattern没有hour列，不能作为可执行成功场景。TextField/Search的requestKeyboard完成结果需检查真实焦点请求bool；无焦点能力时不能因旧parser返回成功而判定执行成功。
 
