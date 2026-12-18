@@ -1663,7 +1663,6 @@ HWTEST_F(UINodeTestNg, UINodeTestNg045, TestSize.Level1)
 
     parent->GetPageNodeCountAndDepth(&count, &depth);
     EXPECT_EQ(parent->depth_, Infinity<int32_t>());
-    EXPECT_EQ(parent->depth_, Infinity<int32_t>());
 
     auto child1 = FrameNode::CreateFrameNode(
         "child1", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>(), true);
@@ -2000,9 +1999,10 @@ HWTEST_F(UINodeTestNg, UINodeTestNg057, TestSize.Level1)
     testNode3->AddChild(nullptr, 1, false);
     testNode3->AddChild(testNodePage, 1, false);
     auto viewDataWrap2 = ViewDataWrap::CreateViewDataWrap();
+    DumpLog::GetInstance().result_.clear();
     testNode3->DumpViewDataPageNodes(viewDataWrap2, true);
     ZERO->Clean();
-    EXPECT_TRUE(DumpLog::GetInstance().result_.find("testNode2"));
+    EXPECT_NE(DumpLog::GetInstance().result_.find("testNode2"), std::string::npos);
 }
 HWTEST_F(UINodeTestNg, UINodeTestNg058, TestSize.Level1)
 {
@@ -2024,9 +2024,10 @@ HWTEST_F(UINodeTestNg, UINodeTestNg058, TestSize.Level1)
     ZERO->AddDisappearingChild(testNode1, 0);
     testNode1->SetOverlayNode(testNode3);
     testNode1->AddDisappearingChild(testNode4, 0);
+    DumpLog::GetInstance().result_.clear();
     testNode1->DumpTree(0);
     ZERO->Clean();
-    EXPECT_TRUE(DumpLog::GetInstance().result_.find("testNode1"));
+    EXPECT_NE(DumpLog::GetInstance().result_.find("testNode1"), std::string::npos);
 }
 HWTEST_F(UINodeTestNg, UINodeTestNg059, TestSize.Level1)
 {
@@ -2049,9 +2050,10 @@ HWTEST_F(UINodeTestNg, UINodeTestNg059, TestSize.Level1)
     testNode1->AddChild(testNode3, 0);
     testNode1->AddDisappearingChild(testNode4, 0);
     testNode1->DumpTreeById(0, "3");
+    DumpLog::GetInstance().result_.clear();
     testNode1->DumpTreeById(0, "4");
     ZERO->Clean();
-    EXPECT_TRUE(DumpLog::GetInstance().result_.find("testNode1"));
+    EXPECT_NE(DumpLog::GetInstance().result_.find("testNode1"), std::string::npos);
 }
 HWTEST_F(UINodeTestNg, UINodeTestNg060, TestSize.Level1)
 {
@@ -2846,9 +2848,10 @@ HWTEST_F(UINodeTestNg, AddFunc_API13, TestSize.Level1)
     /**
      * @tc.steps: step2. test DumpTreeJsonForDiff and DumpTree.
      */
+    DumpLog::GetInstance().result_.clear();
     testNode->DumpTreeJsonForDiff(json);
     testNode->DumpTree(0, true);
-    EXPECT_TRUE(DumpLog::GetInstance().result_.find("_"));
+    EXPECT_NE(DumpLog::GetInstance().result_.find("_"), std::string::npos);
 }
 HWTEST_F(UINodeTestNg, AddFunc_API14, TestSize.Level1)
 {
@@ -3040,6 +3043,7 @@ HWTEST_F(UINodeTestNg, AddFunc_API19, TestSize.Level1)
     /**
      * @tc.steps: step1. prepare the environment variables for the function and test LessThanAPITargetVersion.
      */
+    const int32_t originApiVersion = AceApplicationInfo::GetInstance().GetApiTargetVersion();
     const RefPtr<FrameNode> testNode =
         FrameNode::CreateFrameNode("testNode", 1, AceType::MakeRefPtr<Pattern>(), true);
     bool res = testNode->LessThanAPITargetVersion(PlatformVersion::VERSION_THIRTEEN);
@@ -3064,6 +3068,7 @@ HWTEST_F(UINodeTestNg, AddFunc_API19, TestSize.Level1)
     testNode3->TraversingCheck(testNode4, withAbort);
     testNode3->TraversingCheck(nullptr, withAbort);
     EXPECT_TRUE(res);
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(originApiVersion);
 }
 HWTEST_F(UINodeTestNg, GetInteractionEventBindingInfo001, TestSize.Level1)
 {

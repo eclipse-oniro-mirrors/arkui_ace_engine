@@ -2933,10 +2933,13 @@ HWTEST_F(FrameNodeTestNg, FrameNodeGeometryNodeToJsonValue, TestSize.Level1)
      * @tc.steps: step5. set selfIdealSize and call GeometryNodeToJsonValue.
      * @tc.expected: expect cover branch selfIdealSize has value.
      */
-    std::optional<CalcLength> len = CalcLength("auto");
-    frameNode->layoutProperty_->calcLayoutConstraint_->selfIdealSize = CalcSize(len, len);
+    std::optional<CalcLength> idealWidth = CalcLength(20.0_vp);
+    std::optional<CalcLength> idealHeight = CalcLength(30.0_vp);
+    frameNode->layoutProperty_->calcLayoutConstraint_->selfIdealSize = CalcSize(idealWidth, idealHeight);
+    value = JsonUtil::Create(true);
     frameNode->GeometryNodeToJsonValue(value, filter);
-    EXPECT_NE(frameNode->renderContext_, nullptr);
+    EXPECT_EQ(value->GetString("width"), "");
+    EXPECT_EQ(value->GetString("height"), "");
 }
 
 /**
