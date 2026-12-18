@@ -140,21 +140,15 @@ bool WindowScene::IsMainSessionRecent()
 bool WindowScene::IsUIExtensionHideNonSecureWindow()
 {
     CHECK_NULL_RETURN(session_, false);
-    auto selfPid = session_->GetPersistentId();
-    auto selfSceneSession = Rosen::SceneSessionManager::GetInstance().GetSceneSession(selfPid);
-    if (!selfSceneSession) {
-        return false;
-    }
-    // Get the direct parent main window via the server-side session relation, not traversing FrameNode parents.
+    auto selfSceneSession = Rosen::SceneSessionManager::GetInstance().GetSceneSession(session_->GetPersistentId());
+    CHECK_NULL_RETURN(selfSceneSession, false);
     int32_t mainPid = selfSceneSession->GetParentPersistentId();
     if (mainPid < 0) {
         return false;
     }
     auto mainSceneSession = Rosen::SceneSessionManager::GetInstance().GetSceneSession(mainPid);
-    if (!mainSceneSession) {
-        return false;
-    }
-    return !mainSceneSession->GetExtInfoWithHideNonSecureWindowFlag().empty();
+    CHECK_NULL_RETURN(mainSceneSession, false);
+    return mainSceneSession->GetCombinedExtWindowFlags().hideNonSecureWindowsFlag;
 }
 
 void WindowScene::SubWindowAttachToFrameNode(sptr<Rosen::Session>& session)
