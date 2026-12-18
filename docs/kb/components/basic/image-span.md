@@ -67,8 +67,8 @@ ImageSpan 已部分组件化：创建仍走 JSView，但 ArkTS-native 属性与 
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 图片/PixelMap | `frameworks/core/components_ng/render/adapter/pixelmap_image.*`、`pattern/image/image_layout_algorithm.*` | `foundation/multimedia/image_framework` | `interfaces/innerkits/include/pixel_map.h` | ImageSpan 图像源解码与 PixelMap 承载 |
-| 排版/占位符 | `frameworks/core/components_ng/render/paragraph.h`、`render/adapter/txt_paragraph.*` | `foundation/graphic/graphic_2d` | `frameworks/text/interface/export/rosen_text/export/rosen_text/typography*.h` | `Paragraph::AddPlaceholder` 预留图像占位符槽位 |
+| 图片/PixelMap | `frameworks/core/components_ng/render/adapter/pixelmap_image.*`、`pattern/image/image_layout_algorithm.*` | `<OH_ROOT>/foundation/multimedia/image_framework` | `interfaces/innerkits/include/pixel_map.h` | ImageSpan 图像源解码与 PixelMap 承载|
+| 排版/占位符 | `frameworks/core/components_ng/render/paragraph.h`、`render/adapter/txt_paragraph.*` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `frameworks/text/interface/export/rosen_text/export/rosen_text/typography*.h` | `Paragraph::AddPlaceholder` 预留图像占位符槽位 |
 
 ### 测试入口
 

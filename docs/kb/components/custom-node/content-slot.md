@@ -56,7 +56,7 @@ ContentSlot 为 UINode 语法节点（非 FrameNode Pattern 组件），**不走
 |------|----------|------|
 | UT | `test/unittest/core/syntax/content_slot_syntax_test_ng.cpp` | ContentSlotNode / NodeContent 内容管理、所有权守卫、脏标记 |
 | 扩展自定义节点 UT | `test/unittest/interfaces/extension_custom_node_test_ng.cpp` | 命令式扩展节点 |
-| XTS | `test/xts` | ContentSlot + NodeContent 端到端 |
+| XTS | `<OH_ROOT>/test/xts` | ContentSlot + NodeContent 端到端 |
 | Spec 功能域 | `specs/05-ui-components/16-custom-placeholder-components/02-content-slot/` | 设计与验收契约 |
 | Spec 总索引 | `specs/index.md` | `05-16-02` 功能域注册入口 |
 

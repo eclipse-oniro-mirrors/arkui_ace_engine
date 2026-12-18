@@ -63,8 +63,8 @@ Span 无独立布局/渲染层，外部依赖经父级 Text/RichEditor 段落管
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 排版/段落构建 | `frameworks/core/components_ng/pattern/text/multiple_paragraph_layout_algorithm.*` | `foundation/graphic/graphic_2d` | `frameworks/text/interface/export/rosen_text/export/rosen_text/typography*.h` | Span 文本经父级 Paragraph 排版 |
-| 绘制 | `frameworks/core/components_ng/render/adapter/txt_paragraph.*` | `foundation/graphic/graphic_2d` | `frameworks/text/interface/export/rosen_text/export/rosen_text/typography*.h` | TxtParagraph 适配层绘制 span 文本 |
+| 排版/段落构建 | `frameworks/core/components_ng/pattern/text/multiple_paragraph_layout_algorithm.*` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `frameworks/text/interface/export/rosen_text/export/rosen_text/typography*.h` | Span 文本经父级 Paragraph 排版|
+| 绘制 | `frameworks/core/components_ng/render/adapter/txt_paragraph.*` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `frameworks/text/interface/export/rosen_text/export/rosen_text/typography*.h` | TxtParagraph 适配层绘制 span 文本 |
 
 ### 测试入口
 

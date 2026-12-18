@@ -57,7 +57,7 @@
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|-----------|-------------------------------|------|
-| Rosen / RenderService | `frameworks/core/components_ng/render/adapter/rosen_render_context.cpp` | `foundation/graphic/graphic_2d` | `rosen/modules/render_service_client/core/`、`rosen/modules/render_service_base/include/` | `RebuildFrame` → `ReCreateRsNodeTree` → RS 节点树 diff-and-rebuild；`ReCreateRsNodeTreeByTargetList` 调用 `rsNode_->AddChild`/`RemoveChildByNodeSelf`/`MoveChild` |
+| Rosen / RenderService | `frameworks/core/components_ng/render/adapter/rosen_render_context.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/render_service_client/core/`、`rosen/modules/render_service_base/include/` | `RebuildFrame` → `ReCreateRsNodeTree` → RS 节点树 diff-and-rebuild；`ReCreateRsNodeTreeByTargetList` 调用 `rsNode_->AddChild`/`RemoveChildByNodeSelf`/`MoveChild` |
 
 ### 测试入口
 

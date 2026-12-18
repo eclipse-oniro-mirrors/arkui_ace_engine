@@ -64,8 +64,8 @@ SymbolSpan 已部分组件化：创建走 ArkTS direct component（非 JSView）
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 排版/段落构建 | `frameworks/core/components_ng/pattern/text/multiple_paragraph_layout_algorithm.*` | `foundation/graphic/graphic_2d` | `frameworks/text/interface/export/rosen_text/export/rosen_text/typography*.h` | SymbolSpan 经父级 Paragraph 排版 |
-| 符号字体/字形 | `frameworks/core/components_ng/pattern/symbol/` | `foundation/graphic/graphic_2d` | `rosen/modules/2d_engine/rosen_text/` | 符号资源解析与字形渲染 |
+| 排版/段落构建 | `frameworks/core/components_ng/pattern/text/multiple_paragraph_layout_algorithm.*` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `frameworks/text/interface/export/rosen_text/export/rosen_text/typography*.h` | SymbolSpan 经父级 Paragraph 排版|
+| 符号字体/字形 | `frameworks/core/components_ng/pattern/symbol/` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/2d_engine/rosen_text/` | 符号资源解析与字形渲染 |
 
 ### 测试入口
 

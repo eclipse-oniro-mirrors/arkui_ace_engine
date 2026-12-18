@@ -48,7 +48,7 @@ API 检索建议：在 SDK 中搜索 `LazyForEach`、`IDataSource`、`DataChange
 | UT | `test/unittest/core/syntax/lazy_for_each_utils_test_ng.cpp` | 全局工具 |
 | UT（C-API/Arkoala） | `test/unittest/core/syntax/arkoala_lazy_test_ng.cpp`、`arkoala_lazy_test_ng_advanced.cpp`、`arkoala_lazy_two_test_ng.cpp`、`arkoala_lazy_test_ng_ai.cpp` | static 范式路径 |
 | Benchmark | `test/benchmark`（长列表滚动） | 帧率 / 内存 |
-| XTS | `test/xts` | dynamic/static 双范式端到端 |
+| XTS | `<OH_ROOT>/test/xts` | dynamic/static 双范式端到端 |
 | Spec 功能域 | `specs/07-frontend/05-render-control/02-lazy-foreach/` | 设计与验收契约 |
 | Spec 总索引 | `specs/index.md` | `07-05-02` 功能域注册入口 |
 

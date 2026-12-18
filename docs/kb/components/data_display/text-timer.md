@@ -56,7 +56,7 @@ TextTimer **已组件化**（有 bridge/ 子目录、DynamicModule、统一 Brid
 
 | 类型 | 稳定路径 | 用途 |
 |------|----------|------|
-| 单元测试 | `test/unittest/core/pattern/texttimer/` | Pattern/Model 单元测试 |
+| 单元测试 | `test/unittest/core/pattern/text_timer/` | Pattern/Model 单元测试|
 | C API Modifier 测试 | `test/unittest/capi/modifiers/` | C API 属性修改器测试 |
 
 ### 相关 Spec

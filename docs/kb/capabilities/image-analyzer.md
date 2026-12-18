@@ -45,7 +45,7 @@ API 检索建议：在 SDK 与源码中搜索 `enableAnalyzer`、`analyzerConfig
 | 依赖方向 | 本仓入口 | 外部接口 | 说明 |
 |----------|----------|----------|------|
 | 平台 AI 分析引擎 | `adapter/ohos/osal/image_analyzer_loader.cpp`、`adapter/ohos/osal/image_analyzer_mgr.cpp` | `interfaces/inner_api/ace/ai/image_analyzer_interface.h` | 通过平台动态实现创建分析引擎，缺失时走 ACE 默认实现 |
-| PixelMap 数据 | `adapter/ohos/osal/image_analyzer_adapter_impl.cpp`、`adapter/ohos/osal/image_analyzer_manager.cpp` | `foundation/multimedia/image_framework` | 将 Image 像素数据转换后交给分析引擎 |
+| PixelMap 数据 | `adapter/ohos/osal/image_analyzer_adapter_impl.cpp`、`adapter/ohos/osal/image_analyzer_manager.cpp` | `<OH_ROOT>/foundation/multimedia/image_framework` | 将 Image 像素数据转换后交给分析引擎 |
 
 ### 测试入口
 

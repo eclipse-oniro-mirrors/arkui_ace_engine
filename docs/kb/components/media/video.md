@@ -40,7 +40,7 @@ Video 组件采用 Pattern + Model + Controller + 状态机 架构：`VideoPatte
 | 无障碍属性 | `frameworks/core/components_ng/pattern/video/video_accessibility_property.*` | 无障碍读屏文案 |
 | Video 主题 | `frameworks/core/components_ng/pattern/video/video_theme.h` | 内置控制条的颜色、字号、图标资源 |
 | Video 样式与工具 | `frameworks/core/components_ng/pattern/video/video_styles.h`、`video_utils.h` | 属性组 / 工具方法 |
-| Video 资源 | `frameworks/core/components_ng/pattern/video/resource/` | 控制条 SVG 图标等内置资源 |
+| Video 资源 | `frameworks/core/components_ng/pattern/video/resource/`（目录不存在，图标通过 InternalResource 资源 ID 引用） | 控制条 SVG 图标等内置资源 |
 | MediaPlayer 抽象 | `frameworks/core/components_ng/render/media_player.h` | Video 使用的 MediaPlayer 抽象接口 |
 | MediaPlayer 适配实现 | `frameworks/core/components_ng/render/adapter/media_player_impl.*` | MediaPlayer 抽象的适配层实现 |
 | MediaPlayer 工厂 | `frameworks/core/components_ng/render/media_player_creator.cpp` | `MediaPlayer::Create()` 实例化入口 |
@@ -105,11 +105,11 @@ Video 组件已完成组件动态模块化：`adapter/ohos/osal/dynamic_module_h
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|-------------------------------|------|
-| 媒体播放框架 | `frameworks/core/components_ng/render/media_player.h` 抽象 → `frameworks/core/components_ng/render/adapter/media_player_impl.cpp`；`frameworks/core/components_ng/pattern/video/BUILD.gn` | `foundation/multimedia/player_framework` | `interfaces/inner_api/native/player.h`、`media_errors.h`、`player_framework:media_client` | Video 通过 `MediaPlayer` 抽象接入 `Media::Player`，负责解码、音视频同步、Seek、事件回调 |
-| 图形渲染 / 合成 | `frameworks/core/components_ng/render/render_surface.h` 抽象 → `frameworks/core/components_ng/render/adapter/render_surface_impl.cpp`；`video_pattern*.cpp` 中的 `renderContextForMediaPlayer_` | `foundation/graphic/graphic_2d` | `rosen/modules/render_service_base/include/`、`rosen/modules/render_service_client/` | Video 画面通过 `RenderSurface` / RenderContext 绑定到 Rosen Surface/Texture 参与合成 |
-| JS 栈事件上报 | `frameworks/core/components_ng/pattern/video/bridge/arkts_native_video_bridge.cpp`；`frameworks/core/components_ng/pattern/video/BUILD.gn` | `base/hiviewdfx/hiview` | `hiview:libxpower_event_js` | `SUPPORT_JSSTACK` 场景下桥接层引用 `xpower_event_jsvm.h` |
+| 媒体播放框架 | `frameworks/core/components_ng/render/media_player.h` 抽象 → `frameworks/core/components_ng/render/adapter/media_player_impl.cpp`；`frameworks/core/components_ng/pattern/video/BUILD.gn` | `<OH_ROOT>/foundation/multimedia/player_framework` | `interfaces/inner_api/native/player.h`、`media_errors.h`、`player_framework:media_client` | Video 通过 `MediaPlayer` 抽象接入 `Media::Player`，负责解码、音视频同步、Seek、事件回调|
+| 图形渲染 / 合成 | `frameworks/core/components_ng/render/render_surface.h` 抽象 → `frameworks/core/components_ng/render/adapter/render_surface_impl.cpp`；`video_pattern*.cpp` 中的 `renderContextForMediaPlayer_` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/render_service_base/include/`、`rosen/modules/render_service_client/` | Video 画面通过 `RenderSurface` / RenderContext 绑定到 Rosen Surface/Texture 参与合成 |
+| JS 栈事件上报 | `frameworks/core/components_ng/pattern/video/bridge/arkts_native_video_bridge.cpp`；`frameworks/core/components_ng/pattern/video/BUILD.gn` | `<OH_ROOT>/base/hiviewdfx/hiview` | `hiview:libxpower_event_js` | `SUPPORT_JSSTACK` 场景下桥接层引用 `xpower_event_jsvm.h` |
 | AI 图像分析 | `frameworks/core/components_ng/pattern/video/video_pattern.cpp`、`video_state_machine_pattern.cpp` → `core/common/ai/image_analyzer_manager.h` | 本仓 `interfaces/inner_api/ace/ai/`，底层由 ImageAnalyzer loader/adapter 接入 | `interfaces/inner_api/ace/ai/image_analyzer.h`、`image_analyzer_interface.h` | AI overlay / 内容分析（Feat-03） |
-| UI Session（本仓 inner_api） | `frameworks/core/components_ng/pattern/video/video_pattern.cpp`、`video_state_machine_pattern.cpp`；`frameworks/core/components_ng/pattern/video/BUILD.gn` | `foundation/arkui/ace_engine` | `interfaces/inner_api/ui_session/ui_session_manager.h` | Video 事件与会话状态上报，属于本仓 inner_api 依赖 |
+| UI Session（本仓 inner_api） | `frameworks/core/components_ng/pattern/video/video_pattern.cpp`、`video_state_machine_pattern.cpp`；`frameworks/core/components_ng/pattern/video/BUILD.gn` | `<OH_ROOT>/foundation/arkui/ace_engine` | `interfaces/inner_api/ui_session/ui_session_manager.h` | Video 事件与会话状态上报，属于本仓 inner_api 依赖 |
 
 ### 测试入口
 

@@ -68,8 +68,8 @@ TimePicker 已完成组件化改造，Bridge 和动态属性路径统一到 `pat
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 触觉反馈 | `frameworks/core/components_ng/pattern/time_picker/timepicker_column_pattern.cpp` | `foundation/multimedia/player_framework` | `audio_haptic` | 通过 `PickerAudioHapticFactory` 获取音频触觉控制器 |
-| 触觉适配 | `adapter/ohos/entrance/picker/`、`adapter/ohos/entrance/vibrator/` | `base/sensors/miscdevice` | `vibrator_interface_native` | 平台侧触觉和 vibrator 适配 |
+| 触觉反馈 | `frameworks/core/components_ng/pattern/time_picker/timepicker_column_pattern.cpp` | `<OH_ROOT>/foundation/multimedia/player_framework` | `audio_haptic` | 通过 `PickerAudioHapticFactory` 获取音频触觉控制器|
+| 触觉适配 | `adapter/ohos/entrance/picker/`、`adapter/ohos/entrance/vibrator/` | `<OH_ROOT>/base/sensors/miscdevice` | `vibrator_interface_native` | 平台侧触觉和 vibrator 适配 |
 
 ### 测试入口
 

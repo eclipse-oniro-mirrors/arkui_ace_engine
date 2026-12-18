@@ -55,7 +55,7 @@ DynamicComponent 暂无独立的 ArkTS Bridge 文件；属性解析主要通过 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件/目标路径 | 说明 |
 |----------|----------|------------|----------------------------|------|
 | Session / Window | `DynamicComponentManager`（窗口避障区回调）、`SurfaceProxyNode` | `<OH_ROOT>/foundation/window/window_manager` | `interfaces/innerkits/include/`、`OHOS::Rosen::AvoidArea` | 窗口避障区与尺寸变化回调分发到所有已注册的动态组件（机制层 `04-17-01` 共用） |
-| Ability Manager | `DynamicPattern::InitializeDynamicComponent`（Want 拉起 Dynamic Ability） | `<OH_ROOT>/foundation/arkui/appexecfwk_standard` | `interfaces/innerkits/include/` | 动态 Ability 连接与生命周期 |
+| Ability Manager | `DynamicPattern::InitializeDynamicComponent`（Want 拉起 Dynamic Ability） | `<OH_ROOT>/foundation/ability/ability_runtime` | `interfaces/innerkits/include/` | 动态 Ability 连接与生命周期 |
 | 无障碍服务桥接 | `AccessibilitySessionAdapterIsolatedComponent`（动态组件复用） | `<OH_ROOT>/foundation/barrierfree/accessibility` | `interfaces/innerkits/include/` | 动态组件无障碍子树回调与会话传递 |
 
 ### 测试入口
