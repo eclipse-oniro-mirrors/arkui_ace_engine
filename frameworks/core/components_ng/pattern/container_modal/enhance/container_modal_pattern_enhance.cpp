@@ -372,7 +372,12 @@ void ContainerModalPatternEnhance::UpdateTitleInTargetPos(bool isShow, int32_t h
 
     const bool isSupportedWindowMode =
         windowMode_ == WindowMode::WINDOW_MODE_FULLSCREEN || windowMode_ == WindowMode::WINDOW_MODE_SPLIT_PRIMARY ||
-        windowMode_ == WindowMode::WINDOW_MODE_SPLIT_SECONDARY;
+        windowMode_ == WindowMode::WINDOW_MODE_SPLIT_SECONDARY || windowMode_ == WindowMode::WINDOW_MODE_FLOATING;
+    if (windowMode_ == WindowMode::WINDOW_MODE_FLOATING) {
+        AddPanEvent(floatingTitleNode);
+    } else {
+        RemovePanEvent(floatingTitleNode);
+    }
     const bool interruptHiding = isShow && GetIsFloatingTitleHiding();
     if (isShow && isSupportedWindowMode && (interruptHiding || CanShowFloatingTitle())) {
         SetFloatingTitleAnimationToken(GetFloatingTitleAnimationToken() + 1);
@@ -891,6 +896,12 @@ void ContainerModalPatternEnhance::OnContainerModalEvent(const std::string& name
     auto customTitleNode = GetCustomTitleNode();
     CHECK_NULL_VOID(customTitleNode);
     customTitleNode->FireCustomCallback(name, value);
+    //Only floating window supports floating title, so events go to it only in floating mode.
+    if (windowMode_ == WindowMode::WINDOW_MODE_FLOATING) {
+        auto floatingTitleNode = GetFloatingTitleNode();
+        CHECK_NULL_VOID(floatingTitleNode);
+        floatingTitleNode->FireCustomCallback(name, value);
+    }
 }
 
 CalcLength ContainerModalPatternEnhance::GetControlButtonRowWidth()
