@@ -1210,6 +1210,44 @@ ohos_unittest("inspector_ani_test") {
   ]
 }
 
+ohos_unittest("mediaquery_ani_test") {
+  module_out_path = interface_test_output_path
+
+  sources = [
+    "$ace_root/frameworks/bridge/common/media_query/media_query_info.cpp",
+    "$ace_root/frameworks/bridge/common/media_query/media_queryer.cpp",
+    "mediaquery_ani_test.cpp",
+  ]
+
+  configs = [ "$ace_root/test/unittest:ace_unittest_config" ]
+
+  deps = [
+    "$ace_root/test/unittest:ace_base",
+    "$ace_root/test/unittest:ace_components_base",
+    "$ace_root/test/unittest:ace_components_event",
+    "$ace_root/test/unittest:ace_components_gestures",
+    "$ace_root/test/unittest:ace_components_layout",
+    "$ace_root/test/unittest:ace_components_manager",
+    "$ace_root/test/unittest:ace_components_mock",
+    "$ace_root/test/unittest:ace_components_pattern",
+    "$ace_root/test/unittest:ace_components_property",
+    "$ace_root/test/unittest:ace_components_render",
+    "$ace_root/test/unittest:ace_components_syntax",
+    "$ace_root/test/unittest:ace_core_animation",
+    "$ace_root/test/unittest:ace_core_extra",
+  ]
+
+  external_deps = [
+    "ets_runtime:libark_jsruntime",
+    "googletest:gmock_main",
+    "hilog:libhilog",
+    "init:libbegetutil",
+    "libuv:uv",
+    "napi:ace_napi",
+    "runtime_core:ani",
+  ]
+}
+
 ohos_unittest("native_render_node_test") {
   module_out_path = interface_test_output_path
   defines = [ "RS_MODIFIERS_DRAW_ENABLE" ]
@@ -1920,6 +1958,7 @@ group("interfaces_unittest") {
       ":viewport_config_test",
       ":xcomponent_controller_test",
       ":inspector_ani_test",
+      ":mediaquery_ani_test",
       ":scrollable_option_test",
       ":capi_textpicker_option_test",
       ":capi_container_picker_option_test",
