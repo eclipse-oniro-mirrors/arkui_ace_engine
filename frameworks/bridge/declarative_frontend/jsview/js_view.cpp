@@ -1582,6 +1582,7 @@ void JSViewPartialUpdate::JSGetDialogController(const JSCallbackInfo& info)
     info.SetReturnValue(jsVal);
 }
 
+// Keep this flag in sync with ObserveV2.ENV_TREE_STATE_NOTIFY_ENABLED in v2_change_observation.ts.
 constexpr bool ENV_TREE_STATE_NOTIFY_ENABLED = false;
 
 void JSViewPartialUpdate::EnsureEnvTreeStateChangeCallback()

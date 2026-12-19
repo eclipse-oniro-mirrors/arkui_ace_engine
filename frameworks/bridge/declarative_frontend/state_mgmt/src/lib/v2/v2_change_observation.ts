@@ -80,6 +80,7 @@ class ObserveV2 {
   public static readonly IS_CUSTOM_ENV_INIT = '_isCustomEnvConstructionFinalized__Internal';
   public static readonly CUSTOM_ENV_LOCAL_PREFIX = '__custom_env_local_';
   public static readonly CUSTOM_ENV_RESOLVED_PREFIX = '__custom_env_resolved_';
+  // Keep this flag in sync with ENV_TREE_STATE_NOTIFY_ENABLED in js_view.cpp.
   public static readonly ENV_TREE_STATE_NOTIFY_ENABLED = false;
   public static readonly OB_PREFIX_LEN = 5;
   public static readonly NO_REUSE = -1; // mark no reuse on-going

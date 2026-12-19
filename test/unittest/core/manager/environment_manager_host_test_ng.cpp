@@ -534,16 +534,15 @@ HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostReaderReparent001, 
     auto attachCount = std::make_shared<int32_t>(0);
     auto detachCount = std::make_shared<int32_t>(0);
     WeakPtr<CustomNode> weakReader = reader;
-    reader->SetOnEnvTreeStateChangeFunc(
-        [weakReader, attachCount, detachCount](bool isAttached) {
-            auto reader = weakReader.Upgrade();
-            ASSERT_NE(reader, nullptr);
-            if (!isAttached) {
-                ++(*detachCount);
-                return;
-            }
-            ++(*attachCount);
-        });
+    reader->SetOnEnvTreeStateChangeFunc([weakReader, attachCount, detachCount](bool isAttached) {
+        auto reader = weakReader.Upgrade();
+        ASSERT_NE(reader, nullptr);
+        if (!isAttached) {
+            ++(*detachCount);
+            return;
+        }
+        ++(*attachCount);
+    });
 
     ownerA->AddChild(reader);
     ownerA->AttachToMainTree(true, AceType::RawPtr(context));
