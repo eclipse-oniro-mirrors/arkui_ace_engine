@@ -176,8 +176,7 @@ public:
 
     bool WriteInt32(int32_t value)
     {
-        (void)value;
-        return true;
+        return WriteUint32(static_cast<uint32_t>(value));
     }
 
     bool WriteInt64(int64_t value)
@@ -198,9 +197,18 @@ public:
         return true;
     }
 
+    // Opt in to preserving 32-bit fields in configuration parcel tests.
+    void EnableWordStorage()
+    {
+        storeWords_ = true;
+    }
+
     bool WriteUint32(uint32_t value)
     {
-        (void)value;
+        if (storeWords_) {
+            words_.push_back(value);
+            dataSize_ += sizeof(value);
+        }
         return true;
     }
 
@@ -395,8 +403,10 @@ public:
 
     bool ReadInt32(int32_t& value)
     {
-        value = 0;
-        return true;
+        uint32_t word = 0;
+        bool ok = ReadUint32(word);
+        value = static_cast<int32_t>(word);
+        return ok;
     }
 
     bool ReadInt64(int64_t& value)
@@ -419,6 +429,14 @@ public:
 
     bool ReadUint32(uint32_t& value)
     {
+        if (storeWords_) {
+            if (readCursor_ / sizeof(value) >= words_.size()) {
+                return false;
+            }
+            value = words_[readCursor_ / sizeof(value)];
+            readCursor_ += sizeof(value);
+            return true;
+        }
         value = 0;
         return true;
     }
@@ -920,6 +938,8 @@ private:
     std::vector<sptr<Parcelable>> objectHolder_;
     bool parcelableReadEnabled_ = false;
     bool writable_;
+    bool storeWords_ = false;
+    std::vector<uint32_t> words_;
 };
 
 template<typename T>

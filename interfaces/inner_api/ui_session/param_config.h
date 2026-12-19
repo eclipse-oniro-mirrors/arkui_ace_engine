@@ -25,6 +25,9 @@ class InspectorTreeRequestContext;
 
 namespace OHOS::Ace {
 
+enum InspectorTreeScope : uint32_t { ONLY_TOP = 1U << 0, NEED_NAV_BAR = 1U << 1, WITH_NEIGHBOR = 1U << 2 };
+constexpr uint32_t INSPECTOR_TREE_SCOPE_DEFAULT = InspectorTreeScope::NEED_NAV_BAR;
+
 struct TreeCollectionState;
 
 enum class TreeDumpMode {
@@ -58,6 +61,9 @@ struct ParamConfig {
     // responsiveness benefit. The recommendation does not restrict valid values. Zero is invalid.
     // This option does not disable the window UI-activity precheck.
     uint32_t inputCheckInterval = UINT32_MAX;
+
+    // Visible tree only. The low three bits select roots. Zero selects multiple layers without the entry.
+    uint32_t navigationScope = INSPECTOR_TREE_SCOPE_DEFAULT;
 
     bool IsPublicTree() const
     {

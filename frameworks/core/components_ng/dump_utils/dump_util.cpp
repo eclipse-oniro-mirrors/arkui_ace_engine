@@ -92,20 +92,9 @@ void CollectOverlayNodes(const RefPtr<FrameNode>& rootNode, std::vector<RefPtr<F
         }
     }
 }
-} // namespace
 
-bool DumpUtil::IsTagInOverlay(const std::string& tag)
-{
-    static const std::unordered_set<std::string> targetTags = { V2::TOAST_ETS_TAG, V2::POPUP_ETS_TAG,
-        V2::DIALOG_ETS_TAG, V2::ACTION_SHEET_DIALOG_ETS_TAG, V2::ALERT_DIALOG_ETS_TAG, V2::MENU_ETS_TAG,
-        V2::MENU_WRAPPER_ETS_TAG, V2::SHEET_PAGE_TAG, V2::MODAL_PAGE_TAG, V2::SHEET_WRAPPER_TAG,
-        V2::OVERLAY_ETS_TAG, V2::ORDER_OVERLAY_ETS_TAG };
-    return targetTags.find(tag) != targetTags.end();
-}
-
-DumpStartNodeSet DumpUtil::CollectInspectorStartNodes(const RefPtr<FrameNode>& rootNode,
-    const RefPtr<FrameNode>& containerModalNode, const RefPtr<FrameNode>& lastPageNode,
-    const RefPtr<OverlayManager>& overlayManager)
+DumpStartNodeSet CollectInspectorBranchNodes(const RefPtr<FrameNode>& rootNode,
+    const RefPtr<FrameNode>& containerModalNode, const RefPtr<OverlayManager>& overlayManager)
 {
     DumpStartNodeSet result;
     result.containerModalTitleRow = GetContainerModalTitleRow(containerModalNode);
@@ -134,8 +123,26 @@ DumpStartNodeSet DumpUtil::CollectInspectorStartNodes(const RefPtr<FrameNode>& r
                 overlayManager->FindChildNodeByKey(result.atomicServiceRoot, ATOMIC_SERVICE_MENUBAR_KEY));
         }
     }
+    return result;
+}
+} // namespace
 
+bool DumpUtil::IsTagInOverlay(const std::string& tag)
+{
+    static const std::unordered_set<std::string> targetTags = { V2::TOAST_ETS_TAG, V2::POPUP_ETS_TAG,
+        V2::DIALOG_ETS_TAG, V2::ACTION_SHEET_DIALOG_ETS_TAG, V2::ALERT_DIALOG_ETS_TAG, V2::MENU_ETS_TAG,
+        V2::MENU_WRAPPER_ETS_TAG, V2::SHEET_PAGE_TAG, V2::MODAL_PAGE_TAG, V2::SHEET_WRAPPER_TAG,
+        V2::OVERLAY_ETS_TAG, V2::ORDER_OVERLAY_ETS_TAG };
+    return targetTags.find(tag) != targetTags.end();
+}
+
+DumpStartNodeSet DumpUtil::CollectInspectorStartNodes(const RefPtr<FrameNode>& rootNode,
+    const RefPtr<FrameNode>& containerModalNode, const RefPtr<FrameNode>& lastPageNode,
+    const RefPtr<OverlayManager>& overlayManager)
+{
+    auto result = CollectInspectorBranchNodes(rootNode, containerModalNode, overlayManager);
     CollectPageStartNodes(lastPageNode, result.pageStartNodes);
     return result;
 }
+
 } // namespace OHOS::Ace::NG

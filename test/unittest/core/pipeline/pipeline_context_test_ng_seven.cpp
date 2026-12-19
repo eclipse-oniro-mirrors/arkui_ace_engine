@@ -17,6 +17,8 @@
 #include "core/common/font_loader.h"
 
 #include "core/components_ng/base/ui_tree_collector.h"
+#include "core/components_ng/base/inspector_tree_request_context.h"
+#include "core/components_ng/dump_utils/inspector_tree_selection.h"
 // Add the following two macro definitions to test the private and protected method.
 #define private public
 #define protected public
@@ -37,6 +39,8 @@
 #include "core/components_ng/pattern/button/button_event_hub.h"
 #include "core/components_ng/pattern/container_modal/container_modal_pattern.h"
 #include "core/components_ng/pattern/container_modal/container_modal_theme.h"
+#include "core/components_ng/pattern/navigation/navigation_group_node.h"
+#include "core/components_ng/pattern/navigation/navigation_pattern.h"
 #include "core/components_ng/pattern/overlay/overlay_manager.h"
 #include "core/components_ng/pattern/root/root_pattern.h"
 #include "core/components_ng/pattern/stage/stage_manager.h"
@@ -2180,7 +2184,7 @@ HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest079, TestSize.Level1
     auto root = JsonUtil::CreateSharedPtrJson(true);
     ParamConfig config;
     std::vector<RefPtr<NG::FrameNode>> navNodes;
-    context_->DumpSimplifyTreeJsonEntrance(root, startNode, navNodes, config);
+    context_->DumpSimplifyTreeJsonEntrance(root, startNode, navNodes, config, {});
     EXPECT_FALSE(root->Contains("$children"));
 }
 
@@ -2201,7 +2205,7 @@ HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest080, TestSize.Level1
     ParamConfig config;
     std::vector<RefPtr<NG::FrameNode>> navNodes;
     navNodes.push_back(pageNode);
-    EXPECT_NO_FATAL_FAILURE(context_->DumpSimplifyTreeJsonEntrance(root, startNode, navNodes, config));
+    EXPECT_NO_FATAL_FAILURE(context_->DumpSimplifyTreeJsonEntrance(root, startNode, navNodes, config, {}));
 }
 
 /**
@@ -2457,6 +2461,41 @@ HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest089, TestSize.Level1
     context_->rootNode_ = originalRootNode;
     context_->windowModal_ = originalWindowModal;
 }
+
+HWTEST_F(PipelineContextFourTestNg, NavigationScopeExclusionsApplyOnlyToNeighbors, TestSize.Level1)
+{
+    AssertValidContext();
+    std::vector<RefPtr<FrameNode>> roots;
+    for (const auto& tag : { "primary", "covered", "front" }) {
+        auto node = FrameNode::CreateFrameNode(
+            tag, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+        SetInspectorNodeRect(node, PUBLIC_OVERLAY_CHILD_RECT);
+        roots.emplace_back(node);
+    }
+    auto expectRoots = [&roots](const InspectorTreeSelectionContext& selection,
+                           const std::vector<std::string>& expected) {
+        auto root = JsonUtil::CreateSharedPtrJson();
+        context_->DumpSimplifyTreeJsonFromTopNavNode(root, roots, {}, selection);
+        auto children = root->GetValue("$children");
+        ASSERT_NE(children, nullptr);
+        ASSERT_EQ(children->GetArraySize(), expected.size());
+        for (size_t i = 0; i < expected.size(); ++i) {
+            EXPECT_EQ(children->GetArrayItem(i)->GetString("$type"), expected[i]);
+        }
+    };
+
+    InspectorTreeSelectionContext occlusion;
+    occlusion.neighborBegin = 1;
+    occlusion.occludedNeighborIds = { roots[0]->GetId(), roots[1]->GetId() };
+    expectRoots(occlusion, { "primary", "front" });
+
+    InspectorTreeSelectionContext exclusion;
+    exclusion.neighborBegin = 1;
+    exclusion.excludedIds = occlusion.occludedNeighborIds;
+    expectRoots(exclusion, { "front" });
+    expectRoots({}, { "primary", "covered", "front" });
+}
+
 HWTEST_F(PipelineContextFourTestNg, PublicVisibleBudgetIncludesOverlayAndPageBranches, TestSize.Level1)
 {
     AssertValidContext();
@@ -2483,7 +2522,7 @@ HWTEST_F(PipelineContextFourTestNg, PublicVisibleBudgetIncludesOverlayAndPageBra
     auto root = JsonUtil::CreateSharedPtrJson();
     context_->GetComponentOverlayInspector(root, startNode, config, false);
     CheckCompactTreeBudget(state, root);
-    context_->DumpSimplifyTreeJsonFromTopNavNode(root, pages, config);
+    context_->DumpSimplifyTreeJsonFromTopNavNode(root, pages, config, {});
     CheckCompactTreeBudget(state, root);
     constexpr size_t ROOT_AND_OVERLAY_WRAPPERS = 2;
     EXPECT_EQ(state.nodes, ROOT_AND_OVERLAY_WRAPPERS + BRANCH_COUNT + pages.size());

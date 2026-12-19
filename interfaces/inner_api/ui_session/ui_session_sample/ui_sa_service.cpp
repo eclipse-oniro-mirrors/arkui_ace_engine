@@ -19,6 +19,7 @@
 #include <atomic>
 #include <chrono>
 #include <cerrno>
+#include <charconv>
 #include <cctype>
 #include <cinttypes>
 #include <cmath>
@@ -983,6 +984,13 @@ void UiSaService::HandleInspectorTree(
             *flag->second = value == "true" || value == "1";
         } else if (key == "--minOpacity") {
             config.minOpacity = ParseMinOpacityParam(value);
+        } else if (key == "--navigationScope") {
+            const auto end = value.data() + value.size();
+            const auto parsed = std::from_chars(value.data(), end, config.navigationScope);
+            if (parsed.ec != std::errc() || parsed.ptr != end) {
+                LOGW("[InspectorTree] invalid navigationScope, expected an unsigned 32-bit integer");
+                return;
+            }
         } else if (key == "--inputCheckInterval") {
             char* end = nullptr;
             errno = 0;
@@ -1036,10 +1044,12 @@ void UiSaService::HandleInspectorTree(
         }
     };
     LOGI("[InspectorTree] caseId=%{public}s api=%{public}s config=%{public}d,%{public}d,%{public}d,"
-        "%{public}d,%{public}d,%{public}d,%{public}f,%{public}d,%{public}d,%{public}d timeout=%{public}d",
+        "%{public}d,%{public}d,%{public}d,%{public}f,%{public}d,%{public}d,%{public}u timeout=%{public}d "
+        "navigationScope=%{public}u",
         caseId.c_str(), api.c_str(), config.interactionInfo, config.accessibilityInfo, config.cacheNodes,
         config.withWeb, config.withUIExtension, config.rectCulling, config.minOpacity,
-        config.withResponseRegion, config.withCustomContent, config.inputCheckInterval, timeout);
+        config.withResponseRegion, config.withCustomContent, config.inputCheckInterval, timeout,
+        config.navigationScope);
     const auto result = visible ? service->GetVisibleInspectorTree(callback, config, timeout, windowId) :
         service->GetInspectorTree(callback, config, timeout, windowId);
     LOGI("[InspectorTree] caseId=%{public}s api=%{public}s returnCode=%{public}d windowId=%{public}d "

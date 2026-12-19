@@ -16,6 +16,7 @@
 #ifndef FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_DUMP_UTILS_DUMP_UTIL_H
 #define FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_DUMP_UTILS_DUMP_UTIL_H
 
+#include <cstdint>
 #include <list>
 #include <string>
 #include <vector>
@@ -26,6 +27,7 @@
 namespace OHOS::Ace::NG {
 
 class OverlayManager;
+struct InspectorTreeStartNodes;
 
 // Starting nodes collected in Inspector-visible style. Each field carries an
 // implicit branch marker so Inspector dump can build per-branch JSON, while
@@ -63,6 +65,10 @@ public:
     static DumpStartNodeSet CollectInspectorStartNodes(const RefPtr<FrameNode>& rootNode,
         const RefPtr<FrameNode>& containerModalNode, const RefPtr<FrameNode>& lastPageNode,
         const RefPtr<OverlayManager>& overlayManager);
+
+    static InspectorTreeStartNodes CollectInspectorStartNodes(const RefPtr<FrameNode>& rootNode,
+        const RefPtr<FrameNode>& containerModalNode, const RefPtr<FrameNode>& lastPageNode,
+        const RefPtr<OverlayManager>& overlayManager, uint32_t navigationScope);
 
     // Single source of truth for the overlay tag set shared by Inspector dump
     // and PageScene.

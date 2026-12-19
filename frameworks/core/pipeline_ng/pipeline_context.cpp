@@ -34,6 +34,7 @@
 #include "base/input_manager/input_manager.h"
 #include "base/resource/data_provider_manager.h"
 #include "core/components_ng/base/inspector_tree_request_context.h"
+#include "core/components_ng/dump_utils/inspector_tree_selection.h"
 #include "base/json/json_util_internal.h"
 #include "base/subwindow/subwindow_manager.h"
 #include "core/common/draw_delegate.h"
@@ -7809,6 +7810,13 @@ DumpStartNodeSet PipelineContext::GetDumpStartNodes() const
         rootNode_, GetContainerModalNode(), lastPage ? lastPage : rootNode_, overlayManager_);
 }
 
+InspectorTreeStartNodes PipelineContext::GetDumpStartNodes(const ParamConfig& config) const
+{
+    auto lastPage = stageManager_ ? stageManager_->GetLastPage() : nullptr;
+    return DumpUtil::CollectInspectorStartNodes(
+        rootNode_, GetContainerModalNode(), lastPage ? lastPage : rootNode_, overlayManager_, config.navigationScope);
+}
+
 bool PipelineContext::ProcessOverlayChildrenDumpInfo(const RefPtr<FrameNode>& rootNode,
     std::unique_ptr<JsonValue>& overlayChildrenArray, std::unique_ptr<JsonValue>& subWindowOverlayArray,
     bool isInSubWindow, const ParamConfig& config, double rootNodeFinalOpacity) const
@@ -7933,7 +7941,8 @@ void PipelineContext::GetOverlayInspector(std::shared_ptr<JsonValue>& root, RefP
 }
 
 void PipelineContext::DumpSimplifyTreeJsonFromTopNavNode(std::shared_ptr<JsonValue>& root,
-    const std::vector<RefPtr<NG::FrameNode>>& navNodeList, const ParamConfig& config) const
+    const std::vector<RefPtr<NG::FrameNode>>& navNodeList, const ParamConfig& config,
+    const InspectorTreeSelectionContext& selection) const
 {
     if (config.collectionState && config.collectionState->GetError()) {
         return;
@@ -7948,7 +7957,8 @@ void PipelineContext::DumpSimplifyTreeJsonFromTopNavNode(std::shared_ptr<JsonVal
         root->PutRef("$children", std::move(array));
     }
     auto childrenJson = root->GetValue("$children");
-    for (const auto& navNode : navNodeList) {
+    for (size_t i = 0; i < navNodeList.size(); ++i) {
+        const auto& navNode = navNodeList[i];
         if (InspectorTreeInputGuard::IsInterrupted() ||
             (config.collectionState && config.collectionState->GetError())) {
             return;
@@ -7964,7 +7974,14 @@ void PipelineContext::DumpSimplifyTreeJsonFromTopNavNode(std::shared_ptr<JsonVal
             }
         }
         auto navNodeJson = JsonUtil::CreateSharedPtrJson();
-        navNode->DumpSimplifyTreeWithParamConfig(0, navNodeJson, true, config, nullptr, navNodeParentFinalOpacity);
+        std::function<std::pair<bool, bool>(const RefPtr<UINode>&)> checker;
+        const bool neighbor = selection.IsNeighborRoot(i);
+        if (selection.HasNodeFilter(neighbor)) {
+            checker = [&selection, neighbor](const RefPtr<UINode>& node) {
+                return std::make_pair(node && selection.IncludesNode(node->GetId(), neighbor), false);
+            };
+        }
+        navNode->DumpSimplifyTreeWithParamConfig(0, navNodeJson, true, config, checker, navNodeParentFinalOpacity);
         if (!navNodeJson->Contains("$type")) {
             continue;
         }
@@ -7978,7 +7995,8 @@ void PipelineContext::DumpSimplifyTreeJsonFromTopNavNode(std::shared_ptr<JsonVal
 
 void PipelineContext::DumpSimplifyTreeJsonEntrance(std::shared_ptr<JsonValue> root,
     RefPtr<NG::FrameNode> startNode, const std::vector<RefPtr<NG::FrameNode>>& navNodes,
-    const ParamConfig& config) const
+    const ParamConfig& config,
+    const InspectorTreeSelectionContext& selection) const
 {
     CHECK_NULL_VOID(startNode);
     if (InspectorTreeInputGuard::IsInterrupted()) {
@@ -7990,7 +8008,7 @@ void PipelineContext::DumpSimplifyTreeJsonEntrance(std::shared_ptr<JsonValue> ro
     }
     // navNodes are pre-narrowed by DumpUtil::CollectInspectorStartNodes
     // (lastPage + FindTopNavDestination). Only the per-branch JSON dump remains here.
-    DumpSimplifyTreeJsonFromTopNavNode(root, navNodes, config);
+    DumpSimplifyTreeJsonFromTopNavNode(root, navNodes, config, selection);
 }
 
 void PipelineContext::DumpVisibleInspectorTree(std::shared_ptr<JsonValue>& rootJson, const ParamConfig& config) const
@@ -8007,15 +8025,37 @@ void PipelineContext::DumpVisibleInspectorTree(std::shared_ptr<JsonValue>& rootJ
     if (!NearZero(requestConfig.minOpacity) && LessNotEqual(GetNodeOpacityValue(rootNode_), requestConfig.minOpacity)) {
         return;
     }
-    auto startNodes = GetDumpStartNodes();
-    auto dumpBeginNode = startNodes.dumpBeginNode ? startNodes.dumpBeginNode : rootNode_;
+    // Only UISession wires an InspectorTreeRequestContext. Debug and public dumps keep their old roots.
+    auto startNodes = requestConfig.inspectorContext ? GetDumpStartNodes(requestConfig)
+                                                     : InspectorTreeStartNodes { GetDumpStartNodes(), {} };
+    auto& roots = startNodes.startNodes;
+    auto& selection = startNodes.selection;
+    if (selection.neighborBegin < roots.pageStartNodes.size()) {
+        auto& occluded = selection.occludedNeighborIds;
+        InspectorOcclusionCollector::CollectOccludedNeighbors(rootNode_, occluded);
+        // A selected destination starts below its NavigationContent clipping boundary.
+        for (size_t i = selection.neighborBegin; i < roots.pageStartNodes.size() && !occluded.empty(); ++i) {
+            const auto& root = roots.pageStartNodes[i];
+            CHECK_NULL_CONTINUE(root);
+            for (auto parent = root->GetParentFrameNode(); parent; parent = parent->GetParentFrameNode()) {
+                if (occluded.count(parent->GetId())) {
+                    occluded.emplace(root->GetId());
+                    break;
+                }
+            }
+        }
+    }
+    if (InspectorTreeInputGuard::IsInterrupted()) {
+        return;
+    }
+    auto dumpBeginNode = roots.dumpBeginNode ? roots.dumpBeginNode : rootNode_;
     // pseudoRootJson deals with containerModal case, containerModalStack will be the actual root.
     std::shared_ptr<JsonValue> pseudoRootJson = rootJson;
     std::shared_ptr<JsonValue> containerModalTitleJson = nullptr;
     if (dumpBeginNode != rootNode_) {
         // ContainerModal case
         containerModalTitleJson = JsonUtil::CreateSharedPtrJson();
-        auto titleRow = startNodes.containerModalTitleRow;
+        auto titleRow = roots.containerModalTitleRow;
         auto titleRowParentFinalOpacity = DEFAULT_NODE_OPACITY;
         auto titleRowBelowMinOpacity = false;
         if (titleRow && !NearZero(requestConfig.minOpacity)) {
@@ -8038,10 +8078,10 @@ void PipelineContext::DumpVisibleInspectorTree(std::shared_ptr<JsonValue>& rootJ
         dumpBeginParentFinalOpacity = GetAncestorOpacityBeforeNode(dumpBeginNode);
     }
     GetOverlayInspector(pseudoRootJson, dumpBeginNode, requestConfig, dumpBeginParentFinalOpacity);
-    if (startNodes.atomicServiceRoot) {
+    if (roots.atomicServiceRoot) {
         auto atomicRootJson = JsonUtil::CreateSharedPtrJson(true);
         auto atomicMenuBarJson = JsonUtil::CreateSharedPtrJson(true);
-        auto atomicServiceRoot = startNodes.atomicServiceRoot;
+        auto atomicServiceRoot = roots.atomicServiceRoot;
         auto atomicServiceRootParentFinalOpacity = DEFAULT_NODE_OPACITY;
         auto atomicServiceRootBelowMinOpacity = false;
         if (!NearZero(requestConfig.minOpacity)) {
@@ -8053,8 +8093,9 @@ void PipelineContext::DumpVisibleInspectorTree(std::shared_ptr<JsonValue>& rootJ
             // dump component-overlay only, sub-window overlay has been dumped in rootJson
             GetComponentOverlayInspector(atomicRootJson, atomicServiceRoot, requestConfig, false,
                 atomicServiceRootParentFinalOpacity);
-            DumpSimplifyTreeJsonEntrance(atomicRootJson, atomicServiceRoot, startNodes.pageStartNodes, requestConfig);
-            auto atomicServiceMenuBar = startNodes.atomicServiceMenuBar;
+            DumpSimplifyTreeJsonEntrance(atomicRootJson, atomicServiceRoot,
+                roots.pageStartNodes, requestConfig, selection);
+            auto atomicServiceMenuBar = roots.atomicServiceMenuBar;
             auto menuBarParentFinalOpacity = DEFAULT_NODE_OPACITY;
             auto atomicServiceMenuBarBelowMinOpacity = false;
             if (atomicServiceMenuBar && !NearZero(requestConfig.minOpacity)) {
@@ -8075,7 +8116,8 @@ void PipelineContext::DumpVisibleInspectorTree(std::shared_ptr<JsonValue>& rootJ
             }
         }
     } else {
-        DumpSimplifyTreeJsonEntrance(pseudoRootJson, dumpBeginNode, startNodes.pageStartNodes, requestConfig);
+        DumpSimplifyTreeJsonEntrance(pseudoRootJson, dumpBeginNode,
+            roots.pageStartNodes, requestConfig, selection);
     }
     if (pseudoRootJson != rootJson) {
         if (HasDumpedJsonContent(containerModalTitleJson)) {

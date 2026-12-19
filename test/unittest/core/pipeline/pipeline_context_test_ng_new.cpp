@@ -25,6 +25,7 @@
 #include "test/unittest/core/pattern/scroll/mock_task_executor.h"
 
 #include "base/log/dump_log.h"
+#include "core/components_ng/dump_utils/inspector_tree_selection.h"
 #include "core/components_ng/manager/full_screen/full_screen_manager.h"
 #include "core/components_ng/manager/post_event/post_event_manager.h"
 #include "core/components_ng/manager/select_overlay/select_overlay_manager.h"
@@ -4802,7 +4803,7 @@ HWTEST_F(PipelineContextTestNg, DumpSimplifyTreeJsonFromTopNavNode001, TestSize.
      * @tc.steps2: call DumpSimplifyTreeJsonFromTopNavNode with empty list.
      * @tc.expect: root should contain $children even with empty list.
      */
-    context_->DumpSimplifyTreeJsonFromTopNavNode(root, navNodeList, config);
+    context_->DumpSimplifyTreeJsonFromTopNavNode(root, navNodeList, config, {});
     EXPECT_TRUE(root->Contains("$children"));
 }
 

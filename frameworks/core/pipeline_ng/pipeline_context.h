@@ -37,7 +37,6 @@
 #include "core/components/common/layout/constants.h"
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/manager/scroll_placeholder/scroll_placeholder_manager.h"
-#include "core/components_ng/dump_utils/dump_util.h"
 #include "core/components_ng/pattern/custom/custom_node.h"
 
 #include "core/common/ace_translate_manager.h"
@@ -59,6 +58,9 @@ namespace OHOS::Ace::NG {
     class AsyncLoadScheduler;
     class RecycleManager;
     class RenderContext;
+    struct DumpStartNodeSet;
+    struct InspectorTreeSelectionContext;
+    struct InspectorTreeStartNodes;
     struct RelaxedCommandResult;
     struct UITreeRequestState;
 }
@@ -1096,6 +1098,7 @@ public:
     // share one starting-node resolution path (eliminating the redundant
     // full-tree traversal that previously started from rootNode_).
     DumpStartNodeSet GetDumpStartNodes() const;
+    InspectorTreeStartNodes GetDumpStartNodes(const ParamConfig& config) const;
 
     void GetComponentOverlayInspector(std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode,
         const ParamConfig& config, bool isInSubWindow, double parentFinalOpacity = 1.0) const;
@@ -1471,7 +1474,8 @@ private:
     void FlushWindowSizeChangeCallback(int32_t width, int32_t height, WindowSizeChangeReason type);
 
     void DumpSimplifyTreeJsonFromTopNavNode(std::shared_ptr<JsonValue>& root,
-        const std::vector<RefPtr<NG::FrameNode>>& navNodeList, const ParamConfig& config) const;
+        const std::vector<RefPtr<NG::FrameNode>>& navNodeList, const ParamConfig& config,
+        const InspectorTreeSelectionContext& selection) const;
 
     bool ProcessOverlayChildrenDumpInfo(const RefPtr<FrameNode>& rootNode,
         std::unique_ptr<JsonValue>& overlayChildrenArray, std::unique_ptr<JsonValue>& subWindowOverlayArray,
@@ -1481,7 +1485,8 @@ private:
         const ParamConfig& config, double parentFinalOpacity = 1.0) const;
 
     void DumpSimplifyTreeJsonEntrance(std::shared_ptr<JsonValue> root, RefPtr<NG::FrameNode> startNode,
-        const std::vector<RefPtr<NG::FrameNode>>& navNodes, const ParamConfig& config) const;
+        const std::vector<RefPtr<NG::FrameNode>>& navNodes, const ParamConfig& config,
+        const InspectorTreeSelectionContext& selection) const;
 
     void DumpVisibleInspectorTree(std::shared_ptr<JsonValue>& rootJson, const ParamConfig& config) const;
 

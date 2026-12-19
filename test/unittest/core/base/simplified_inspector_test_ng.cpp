@@ -34,6 +34,9 @@
 #include "core/components_ng/base/inspector_filter.h"
 #include "core/components_ng/base/simplified_inspector.h"
 #include "core/components_ng/base/ui_node.h"
+#include "core/components_ng/dump_utils/inspector_tree_selection.h"
+#include "core/components_ng/pattern/navigation/navigation_group_node.h"
+#include "core/components_ng/pattern/navigation/navigation_pattern.h"
 #include "core/components_ng/pattern/stage/stage_manager.h"
 #include "core/components_ng/pattern/stage/stage_pattern.h"
 #include "core/components_ng/pattern/stage/page_pattern.h"
@@ -76,6 +79,213 @@ public:
         MockPipelineContext::TearDown();
     }
 };
+
+namespace {
+RefPtr<FrameNode> ScopeNode(const std::string& tag)
+{
+    auto node = FrameNode::CreateFrameNode(tag, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<Pattern>());
+    node->SetActive(true);
+    return node;
+}
+
+RefPtr<NavigationGroupNode> ScopeNavigation(const NavPathList& paths)
+{
+    auto nav = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), [] { return AceType::MakeRefPtr<NavigationPattern>(); });
+    nav->SetActive(true);
+    auto stack = AceType::MakeRefPtr<NavigationStack>();
+    stack->SetNavPathList(paths);
+    nav->GetPattern<NavigationPattern>()->SetNavigationStack(stack);
+    auto bar = ScopeNode("bar");
+    nav->SetNavBarNode(bar);
+    nav->AddChild(bar);
+    return nav;
+}
+
+InspectorTreeStartNodes SelectScope(const RefPtr<FrameNode>& page, uint32_t mask)
+{
+    return DumpUtil::CollectInspectorStartNodes(page, nullptr, page, nullptr, mask);
+}
+} // namespace
+
+HWTEST_F(SimplifiedInspectorTestNg, NavigationScopeMatrix, TestSize.Level1)
+{
+    auto page = ScopeNode(V2::PAGE_ETS_TAG);
+    auto container = ScopeNode("stack");
+    auto bottom = ScopeNode(V2::NAVDESTINATION_VIEW_ETS_TAG);
+    auto top = ScopeNode(V2::NAVDESTINATION_VIEW_ETS_TAG);
+    auto nav = ScopeNavigation({ { "bottom", bottom }, { "top", top } });
+    auto sibling = ScopeNode("sibling");
+    auto outer = ScopeNode("outer");
+    page->AddChild(container);
+    page->AddChild(outer);
+    container->AddChild(nav);
+    container->AddChild(sibling);
+    for (uint32_t mask = 0; mask < 8; ++mask) {
+        SCOPED_TRACE(mask);
+        std::vector<RefPtr<FrameNode>> expected;
+        if (mask & 2U) {
+            expected.push_back(AceType::DynamicCast<FrameNode>(nav->GetNavBarNode()));
+        }
+        if (!(mask & 1U)) {
+            expected.push_back(bottom);
+        }
+        expected.push_back(top);
+        if (mask & 4U) {
+            expected.push_back(sibling);
+            expected.push_back(outer);
+        }
+        EXPECT_EQ(SelectScope(page, mask).startNodes.pageStartNodes, expected);
+    }
+    nav->lastStandardIndex_ = 1;
+    EXPECT_EQ(SelectScope(page, 0).startNodes.pageStartNodes, (std::vector<RefPtr<FrameNode>> { top }));
+    nav->customHomeDestination_ = bottom;
+    nav->SetUseHomeDestination(true);
+    EXPECT_EQ(SelectScope(page, 8U).startNodes.pageStartNodes, SelectScope(page, 0U).startNodes.pageStartNodes);
+    EXPECT_EQ(SelectScope(page, 13U).startNodes.pageStartNodes, SelectScope(page, 5U).startNodes.pageStartNodes);
+    EXPECT_EQ(SelectScope(page, UINT32_MAX).startNodes.pageStartNodes, SelectScope(page, 7U).startNodes.pageStartNodes);
+    nav->lastStandardIndex_ = -1;
+    EXPECT_EQ(SelectScope(page, 2).startNodes.pageStartNodes, (std::vector<RefPtr<FrameNode>> { bottom, top }));
+    auto legacy = DumpUtil::CollectInspectorStartNodes(page, nullptr, page, nullptr);
+    ASSERT_FALSE(legacy.pageStartNodes.empty());
+    EXPECT_EQ(legacy.pageStartNodes.front(), nav->GetNavBarNode());
+}
+
+HWTEST_F(SimplifiedInspectorTestNg, NavigationScopeEmptyAndMixedNeighbors, TestSize.Level1)
+{
+    auto page = ScopeNode(V2::PAGE_ETS_TAG);
+    EXPECT_EQ(SelectScope(page, 7).startNodes.pageStartNodes, (std::vector<RefPtr<FrameNode>> { page }));
+    auto first = ScopeNavigation({});
+    page->AddChild(first);
+    auto mixed = ScopeNode("column");
+    auto label = ScopeNode("label");
+    auto bottom = ScopeNode(V2::NAVDESTINATION_VIEW_ETS_TAG);
+    auto top = ScopeNode(V2::NAVDESTINATION_VIEW_ETS_TAG);
+    auto nav = ScopeNavigation({ { "bottom", bottom }, { "top", top } });
+    nav->AddChild(bottom);
+    nav->AddChild(top);
+    mixed->AddChild(label);
+    mixed->AddChild(nav);
+    page->AddChild(mixed);
+    auto another = ScopeNode(V2::NAVDESTINATION_VIEW_ETS_TAG);
+    page->AddChild(ScopeNavigation({ { "other", another } }));
+    EXPECT_TRUE(SelectScope(page, 0).startNodes.pageStartNodes.empty());
+    auto selection = SelectScope(page, 5);
+    EXPECT_EQ(selection.startNodes.pageStartNodes, (std::vector<RefPtr<FrameNode>> { mixed, another }));
+    EXPECT_EQ(selection.selection.neighborBegin, 0U);
+    EXPECT_EQ(selection.selection.excludedIds.count(bottom->GetId()), 1U);
+    EXPECT_EQ(selection.selection.excludedIds.count(top->GetId()), 0U);
+    EXPECT_EQ(selection.selection.excludedIds.count(label->GetId()), 0U);
+}
+
+HWTEST_F(SimplifiedInspectorTestNg, NavigationScopeBoundariesAndInterrupt, TestSize.Level1)
+{
+    EXPECT_TRUE(SelectScope(nullptr, 7).startNodes.pageStartNodes.empty());
+    auto page = ScopeNode(V2::PAGE_ETS_TAG);
+    auto inactive = ScopeNavigation({});
+    page->AddChild(inactive);
+    inactive->SetActive(false);
+    auto before = ScopeNode("before");
+    page->AddChild(before);
+    auto ancestor = ScopeNode(V2::NAVDESTINATION_VIEW_ETS_TAG);
+    auto child = ScopeNode(V2::NAVDESTINATION_VIEW_ETS_TAG);
+    ancestor->AddChild(child);
+    auto nav = ScopeNavigation({ { "child", child }, { "ancestor", ancestor } });
+    page->AddChild(nav);
+    auto wrapper = CustomNode::CreateCustomNode(ElementRegister::GetInstance()->MakeUniqueId(), "wrapper");
+    auto extra = ScopeNode("extra");
+    wrapper->AddChild(extra);
+    page->AddChild(wrapper);
+    auto mixed = ScopeNode("mixed");
+    auto empty = ScopeNavigation({});
+    mixed->AddChild(empty);
+    page->AddChild(mixed);
+    auto selection = SelectScope(page, 4);
+    EXPECT_EQ(selection.startNodes.pageStartNodes, (std::vector<RefPtr<FrameNode>> { ancestor, before, extra, mixed }));
+    EXPECT_EQ(selection.selection.excludedIds.count(empty->GetId()), 1U);
+    nav->GetPattern<NavigationPattern>()->SetNavigationStack(nullptr);
+    EXPECT_TRUE(SelectScope(nav, 4).startNodes.pageStartNodes.empty());
+    EXPECT_EQ(SelectScope(nav, 6).startNodes.pageStartNodes.size(), 1U);
+    nav->GetPattern<NavigationPattern>()->SetNavigationStack(AceType::MakeRefPtr<NavigationStack>());
+    for (int limit = 1; limit <= 10; ++limit) {
+        int checks = 0;
+        InspectorTreeInputGuard guard(1, [&]() { return ++checks >= limit; });
+        SelectScope(page, 6);
+        EXPECT_TRUE(guard.IsInterrupted());
+    }
+}
+
+HWTEST_F(SimplifiedInspectorTestNg, NavigationScopeNestedNeighborSelection, TestSize.Level1)
+{
+    auto page = ScopeNode(V2::PAGE_ETS_TAG);
+    auto first = ScopeNavigation({});
+    page->AddChild(first);
+
+    auto wrapper = ScopeNode("column");
+    auto lower = ScopeNode(V2::NAVDESTINATION_VIEW_ETS_TAG);
+    auto upper = ScopeNode(V2::NAVDESTINATION_VIEW_ETS_TAG);
+    auto second = ScopeNavigation({ { "lower", lower }, { "upper", upper } });
+    second->lastStandardIndex_ = 0;
+    second->AddChild(lower);
+    second->AddChild(upper);
+
+    auto nestedWrapper = ScopeNode("nestedWrapper");
+    auto nestedLower = ScopeNode(V2::NAVDESTINATION_VIEW_ETS_TAG);
+    auto nestedUpper = ScopeNode(V2::NAVDESTINATION_VIEW_ETS_TAG);
+    auto nested = ScopeNavigation({ { "nestedLower", nestedLower }, { "nestedUpper", nestedUpper } });
+    nested->lastStandardIndex_ = 0;
+    nestedWrapper->AddChild(nested);
+    nested->AddChild(nestedLower);
+    nested->AddChild(nestedUpper);
+    upper->AddChild(nestedWrapper);
+    wrapper->AddChild(second);
+    page->AddChild(wrapper);
+
+    auto allPages = SelectScope(page, 4);
+    EXPECT_EQ(allPages.selection.excludedIds.count(nestedLower->GetId()), 0U);
+    EXPECT_EQ(allPages.selection.excludedIds.count(nestedUpper->GetId()), 0U);
+    EXPECT_EQ(allPages.selection.excludedIds.count(nested->GetNavBarNode()->GetId()), 1U);
+
+    auto topOnly = SelectScope(page, 5);
+    EXPECT_EQ(topOnly.selection.excludedIds.count(nestedLower->GetId()), 1U);
+    EXPECT_EQ(topOnly.selection.excludedIds.count(nestedUpper->GetId()), 0U);
+    EXPECT_EQ(topOnly.selection.excludedIds.count(nested->GetNavBarNode()->GetId()), 1U);
+}
+
+HWTEST_F(SimplifiedInspectorTestNg, NavigationScopeDirectSiblingNestedNavigation, TestSize.Level1)
+{
+    auto page = ScopeNode(V2::PAGE_ETS_TAG);
+    page->AddChild(ScopeNavigation({}));
+
+    auto lower = ScopeNode(V2::NAVDESTINATION_VIEW_ETS_TAG);
+    auto upper = ScopeNode(V2::NAVDESTINATION_VIEW_ETS_TAG);
+    auto siblingNavigation = ScopeNavigation({ { "lower", lower }, { "upper", upper } });
+    siblingNavigation->lastStandardIndex_ = 0;
+    siblingNavigation->AddChild(lower);
+    siblingNavigation->AddChild(upper);
+
+    auto nestedLower = ScopeNode(V2::NAVDESTINATION_VIEW_ETS_TAG);
+    auto nestedUpper = ScopeNode(V2::NAVDESTINATION_VIEW_ETS_TAG);
+    auto nestedNavigation = ScopeNavigation({ { "nestedLower", nestedLower }, { "nestedUpper", nestedUpper } });
+    nestedNavigation->lastStandardIndex_ = 0;
+    nestedNavigation->AddChild(nestedLower);
+    nestedNavigation->AddChild(nestedUpper);
+    upper->AddChild(nestedNavigation);
+    page->AddChild(siblingNavigation);
+
+    auto allPages = SelectScope(page, 4);
+    EXPECT_EQ(allPages.startNodes.pageStartNodes, (std::vector<RefPtr<FrameNode>> { lower, upper }));
+    EXPECT_EQ(allPages.selection.excludedIds.count(nestedLower->GetId()), 0U);
+    EXPECT_EQ(allPages.selection.excludedIds.count(nestedUpper->GetId()), 0U);
+    EXPECT_EQ(allPages.selection.excludedIds.count(nestedNavigation->GetNavBarNode()->GetId()), 1U);
+
+    auto topOnly = SelectScope(page, 5);
+    EXPECT_EQ(topOnly.startNodes.pageStartNodes, (std::vector<RefPtr<FrameNode>> { upper }));
+    EXPECT_EQ(topOnly.selection.excludedIds.count(nestedLower->GetId()), 1U);
+    EXPECT_EQ(topOnly.selection.excludedIds.count(nestedUpper->GetId()), 0U);
+    EXPECT_EQ(topOnly.selection.excludedIds.count(nestedNavigation->GetNavBarNode()->GetId()), 1U);
+}
 
 /**
  * @tc.name: SimplifiedInspectorTestNg001
