@@ -52,12 +52,10 @@ RSRecordingPath SvgPolygon::AsPath(const Size& viewPort) const
     if (polyAttr_.points.empty()) {
         return path;
     }
-    std::vector<RSPoint> rsPoints;
-    RosenSvgPainter::StringToPoints(polyAttr_.points.c_str(), rsPoints);
-    if (rsPoints.empty()) {
+    if (pointsCache_.empty()) {
         return RSRecordingPath();
     }
-    path.AddPoly(rsPoints, rsPoints.size(), isClose_);
+    path.AddPoly(pointsCache_, pointsCache_.size(), isClose_);
     if (attributes_.clipState.IsEvenodd()) {
         path.SetFillStyle(RSPathFillType::EVENTODD);
     }
@@ -80,11 +78,10 @@ RSRecordingPath SvgPolygon::AsPath(const SvgLengthScaleRule& lengthRule)
         if (polyAttr_.points.empty()) {
             return path;
         }
-        std::vector<RSPoint> rsPoints;
-        RosenSvgPainter::StringToPoints(polyAttr_.points.c_str(), rsPoints);
-        if (rsPoints.empty()) {
+        if (pointsCache_.empty()) {
             return RSRecordingPath();
         }
+        std::vector<RSPoint> rsPoints = pointsCache_;
         ConvertPoints(rsPoints, lengthRule);
         //isClose_ cannot be modified
         path.AddPoly(rsPoints, rsPoints.size(), isClose_);
@@ -105,6 +102,14 @@ bool SvgPolygon::ParseAndSetSpecializedAttr(const std::string& name, const std::
 {
     if (name == SVG_POINTS) {
         polyAttr_.points = value;
+        // Parse at attribute-set time so the const AsPath() query stays free of
+        // side effects; re-parsing the string on every draw is wasted CPU.
+        pointsCache_.clear();
+        if (!polyAttr_.points.empty()) {
+            RosenSvgPainter::StringToPoints(polyAttr_.points.c_str(), pointsCache_);
+        }
+        // Invalidate the clip-path (lengthRule) path cache for the new value.
+        path_.reset();
         return true;
     }
     return false;

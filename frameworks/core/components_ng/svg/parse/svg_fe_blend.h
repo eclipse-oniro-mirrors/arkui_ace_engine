@@ -31,7 +31,7 @@ public:
     RSBlendMode GetBlendMode(SvgFeBlendMode mode) const;
     void OnAsImageFilter(std::shared_ptr<RSImageFilter>& imageFilter,
         const SvgColorInterpolationType& srcColor, SvgColorInterpolationType& currentColor,
-        std::unordered_map<std::string, std::shared_ptr<RSImageFilter>>& resultHash,
+        SvgFeResultHash& resultHash,
         bool cropRect = false) const override;
     bool ParseAndSetSpecializedAttr(const std::string& name, const std::string& value) override;
 

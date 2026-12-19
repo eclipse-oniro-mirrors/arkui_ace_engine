@@ -335,7 +335,7 @@ const std::string IMAGE_LABEL =
 constexpr float IMAGE_COMPONENT_WIDTH = 100.0f;
 constexpr float IMAGE_COMPONENT_HEIGHT = 100.0f;
 
-std::unordered_map<std::string, std::shared_ptr<RSImageFilter>> resultHash;
+SvgFeResultHash resultHash;
 } // namespace
 class ParseTestTwoNg : public testing::Test {
 public:
@@ -781,7 +781,7 @@ HWTEST_F(ParseTestTwoNg, SvgFeGaussianBlurTest001, TestSize.Level1)
     std::shared_ptr<RSImageFilter> imageFilter = nullptr;
     SvgColorInterpolationType type = SvgColorInterpolationType::SRGB;
     SvgColorInterpolationType colorInterpolationType = SvgColorInterpolationType::SRGB;
-    std::unordered_map<std::string, std::shared_ptr<RSImageFilter>> resultHash;
+    SvgFeResultHash resultHash;
     feGaussianBlur->OnAsImageFilter(imageFilter, type, colorInterpolationType, resultHash, false);
 
     feGaussianBlur->filterContext_.primitiveRule_.lengthScaleUnit_ = SvgLengthScaleUnit::USER_SPACE_ON_USE;
@@ -1969,8 +1969,8 @@ HWTEST_F(ParseTestTwoNg, ParseFeTest002, TestSize.Level1)
      * @tc.steps: step3. call RegisterResult
      * @tc.expected: Register Successfully
      */
-    svgFe->RegisterResult("test", imageFilter, resultHash);
-    EXPECT_TRUE(resultHash.find("test") != resultHash.end());
+    svgFe->RegisterResult("test", 1, imageFilter, resultHash);
+    EXPECT_TRUE(resultHash.filters.find("test") != resultHash.filters.end());
 
     SvgColorInterpolationType colorInterpolationType = SvgColorInterpolationType::SRGB;
     svgFe->feAttr_.in.in = SvgFeInType::SOURCE_GRAPHIC;

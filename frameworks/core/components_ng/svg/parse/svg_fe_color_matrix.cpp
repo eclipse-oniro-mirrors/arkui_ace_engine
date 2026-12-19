@@ -165,7 +165,7 @@ void SvgFeColorMatrix::OnInitStyle()
 
 void SvgFeColorMatrix::OnAsImageFilter(std::shared_ptr<RSImageFilter>& imageFilter,
     const SvgColorInterpolationType& srcColor, SvgColorInterpolationType& currentColor,
-    std::unordered_map<std::string, std::shared_ptr<RSImageFilter>>& resultHash, bool cropRect) const
+    SvgFeResultHash& resultHash, bool cropRect) const
 {
     imageFilter = MakeImageFilter(feAttr_.in, imageFilter, resultHash);
 
@@ -182,7 +182,8 @@ void SvgFeColorMatrix::OnAsImageFilter(std::shared_ptr<RSImageFilter>& imageFilt
         imageFilter = RSRecordingImageFilter::CreateColorFilterImageFilter(*colorFilter, imageFilter);
     }
     ConverImageFilterColor(imageFilter, srcColor, currentColor);
-    RegisterResult(feAttr_.result, imageFilter, resultHash);
+    uint64_t newSize = 1 + resultHash.SizeOf(feAttr_.in);
+    RegisterResult(feAttr_.result, newSize, imageFilter, resultHash);
 }
 
 bool SvgFeColorMatrix::ParseAndSetSpecializedAttr(const std::string& name, const std::string& value)
