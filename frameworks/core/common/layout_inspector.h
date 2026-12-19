@@ -17,6 +17,8 @@
 #define FOUNDATION_ACE_FRAMEWORKS_CORE_COMMON_LAYOUT_INSPECTOR_H
 
 #include <atomic>
+#include <chrono>
+#include <functional>
 #include <mutex>
 #include <shared_mutex>
 
@@ -84,6 +86,11 @@ public:
 private:
     static void SendEmpty3DSnapJson();
     static std::vector<PixelMapPair> Filter3DSnapshot(const std::vector<PixelMapPair>& snapinfos);
+    // Collects solo node pixelmaps of the whole tree, resuming from the first uncaptured
+    // node while the solo capture round stops at timeout or pixel memory limit.
+    // now is injectable for tests to fake the wall clock budget.
+    static std::vector<PixelMapPair> GetSoloNodeSnapshots(const RefPtr<NG::FrameNode>& node,
+        const std::function<std::chrono::steady_clock::time_point()>& now = std::chrono::steady_clock::now);
     static void Get3DSnapshotJson(const RefPtr<NG::FrameNode>& node);
     static void BuildInfoForIDE(uint64_t id, const std::shared_ptr<Media::PixelMap>& pixelMap,
         std::unique_ptr<JsonValue>& message);
