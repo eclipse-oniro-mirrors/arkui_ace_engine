@@ -51,9 +51,6 @@ public:
     void SetContentOffset(OffsetF& value);
     float GetContentOffsetY();
     void SetContentSize(SizeF& value);
-    void SetTextValue(std::u16string& value);
-    void SetErrorTextValue(const std::u16string& value);
-    void SetPlaceholderValue(std::u16string&& value);
     void SetTextRectY(const float value);
     float GetTextRectX();
     void SetTextObscured(bool value);
@@ -63,7 +60,6 @@ public:
     void SetTextAlign(const TextAlign value);
     bool NeedMeasureUpdate(PropertyChangeFlag& flag);
     void SetShowErrorState(bool value);
-    void SetShowUnderlineState(bool value);
     void SetFontReady(bool value);
     void SetTextOverflow(const TextOverflow value);
     void SetTextDecoration(const TextDecoration& value, const Color& color, const TextDecorationStyle& style,
@@ -132,14 +128,10 @@ private:
     RefPtr<PropertyFloat> textRectY_;
     RefPtr<PropertyOffsetF> contentOffset_;
     RefPtr<PropertySizeF> contentSize_;
-    RefPtr<PropertyU16String> textValue_;
-    RefPtr<PropertyU16String> errorTextValue_;
-    RefPtr<PropertyU16String> placeholderValue_;
     RefPtr<PropertyBool> textObscured_;
     RefPtr<PropertyBool> dragStatus_;
     RefPtr<PropertyInt> textAlign_;
     RefPtr<PropertyBool> showErrorState_;
-    RefPtr<PropertyBool> showUnderline_;
     RefPtr<PropertyBool> contentChange_;
     RefPtr<PropertyInt> fontStyle_;
     RefPtr<PropertyBool> fontReady_;

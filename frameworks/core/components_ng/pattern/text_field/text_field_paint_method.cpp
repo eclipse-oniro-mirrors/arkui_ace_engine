@@ -54,23 +54,10 @@ void TextFieldPaintMethod::UpdateContentModifier(PaintWrapper* paintWrapper)
         textFieldPattern->ResetContChange();
     }
 
-    auto textFieldLayoutProperty = textFieldPattern->GetLayoutProperty<TextFieldLayoutProperty>();
-    CHECK_NULL_VOID(textFieldLayoutProperty);
-    auto textValue = textFieldPattern->GetTextUtf16Value();
-    auto isPasswordType = textFieldPattern->IsInPasswordMode();
-    auto showPlaceHolder = textFieldLayoutProperty->GetValueValue(u"").empty();
-    auto needObscureText = isPasswordType && textFieldPattern->GetTextObscured() && !showPlaceHolder;
     auto frameNode = textFieldPattern->GetHost();
     CHECK_NULL_VOID(frameNode);
-    auto pipeline = frameNode->GetContext();
-    CHECK_NULL_VOID(pipeline);
-    auto theme = pipeline->GetTheme<TextFieldTheme>();
-    CHECK_NULL_VOID(theme);
-    auto text = TextFieldPattern::CreateDisplayText(
-        textValue, textFieldPattern->GetNakedCharPosition(), needObscureText, theme->IsShowPasswordDirectly());
-    auto displayText = text;
-    textFieldContentModifier_->SetTextValue(displayText);
-    textFieldContentModifier_->SetPlaceholderValue(textFieldPattern->GetPlaceHolder());
+    auto layoutProperty = frameNode->GetLayoutProperty<TextFieldLayoutProperty>();
+    CHECK_NULL_VOID(layoutProperty);
 
     auto currentTextRectOffsetX = textFieldPattern->GetTextRect().GetX();
     auto currentTextRectOffsetY =
@@ -96,13 +83,9 @@ void TextFieldPaintMethod::UpdateContentModifier(PaintWrapper* paintWrapper)
     textFieldContentModifier_->SetTextRectY(textFieldPattern->GetTextRect().GetY());
     textFieldContentModifier_->SetTextRectX(textFieldPattern->GetTextRect().GetX());
     textFieldContentModifier_->SetTextAlign(textFieldPattern->GetTextAlign());
-    auto layoutProperty = frameNode->GetLayoutProperty<TextFieldLayoutProperty>();
-    CHECK_NULL_VOID(layoutProperty);
     textFieldContentModifier_->SetTextObscured(textFieldPattern->GetTextObscured());
     textFieldContentModifier_->SetShowErrorState(
         layoutProperty->GetShowErrorTextValue(false) && !textFieldPattern->IsNormalInlineState());
-    textFieldContentModifier_->SetErrorTextValue(layoutProperty->GetErrorTextValue(u""));
-    textFieldContentModifier_->SetShowUnderlineState(layoutProperty->GetShowUnderlineValue(false));
     DoTextFadeoutIfNeed(paintWrapper);
     PropertyChangeFlag flag = 0;
     if (textFieldContentModifier_->NeedMeasureUpdate(flag)) {
