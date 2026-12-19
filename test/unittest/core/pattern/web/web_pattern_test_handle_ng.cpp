@@ -33,6 +33,7 @@
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 #include "ui/properties/ui_material.h"
 
+#include "base/resource/data_provider_manager.h"
 #include "core/components_v2/inspector/inspector_constants.h"
 #include "core/pipeline_ng/pipeline_context.h"
 
@@ -1094,6 +1095,115 @@ HWTEST_F(WebPatternTestHandle, HandleBlurEvent004, TestSize.Level1)
     webPattern->isMenuShownFromWeb_ = false;
     webPattern->HandleBlurEvent(BlurReason::VIEW_SWITCH);
     EXPECT_EQ(webPattern->delegate_->blurReason_, OHOS::NWeb::BlurReason::VIEW_SWITCH);
+#endif
+}
+
+/**
+ * @tc.name: HandleBlurEvent005
+ * @tc.desc: HandleBlurEvent with QuerySmartEdgeState true and IsQuickMenuShow true
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternTestHandle, HandleBlurEvent005, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto* stack = ViewStackProcessor::GetInstance();
+    EXPECT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    EXPECT_NE(frameNode, nullptr);
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    webPattern->OnModifyDone();
+    EXPECT_NE(webPattern->delegate_, nullptr);
+    webPattern->isDragStartFromWeb_ = false;
+    webPattern->isMenuShownFromWeb_ = false;
+    webPattern->selectPopupMenuShowing_ = false;
+    webPattern->isVisible_ = true;
+    webPattern->isActive_ = false;
+    auto pipeline = webPattern->GetContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto dataProviderManager = AceType::MakeRefPtr<DataProviderManager>(nullptr);
+    pipeline->SetDataProviderManager(dataProviderManager);
+    webPattern->HandleBlurEvent(BlurReason::WINDOW_BLUR);
+    EXPECT_FALSE(webPattern->IsDialogNested());
+#endif
+}
+
+/**
+ * @tc.name: HandleBlurEvent006
+ * @tc.desc: HandleBlurEvent with QuerySmartEdgeState false
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternTestHandle, HandleBlurEvent006, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto* stack = ViewStackProcessor::GetInstance();
+    EXPECT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    EXPECT_NE(frameNode, nullptr);
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    webPattern->OnModifyDone();
+    EXPECT_NE(webPattern->delegate_, nullptr);
+    webPattern->isDragStartFromWeb_ = false;
+    webPattern->isMenuShownFromWeb_ = false;
+    webPattern->selectPopupMenuShowing_ = false;
+    webPattern->isVisible_ = true;
+    webPattern->isActive_ = false;
+    webPattern->HandleBlurEvent(BlurReason::WINDOW_BLUR);
+    EXPECT_FALSE(webPattern->IsDialogNested());
+#endif
+}
+
+/**
+ * @tc.name: QuerySmartEdgeState001
+ * @tc.desc: QuerySmartEdgeState with null pipeline
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternTestHandle, QuerySmartEdgeState001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto* stack = ViewStackProcessor::GetInstance();
+    EXPECT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    EXPECT_NE(frameNode, nullptr);
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    EXPECT_NE(webPattern, nullptr);
+    auto result = webPattern->QuerySmartEdgeState();
+    EXPECT_FALSE(result);
+#endif
+}
+
+/**
+ * @tc.name: QuerySmartEdgeState002
+ * @tc.desc: QuerySmartEdgeState with DataProviderManager
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternTestHandle, QuerySmartEdgeState002, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto* stack = ViewStackProcessor::GetInstance();
+    EXPECT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    EXPECT_NE(frameNode, nullptr);
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    EXPECT_NE(webPattern, nullptr);
+    webPattern->OnModifyDone();
+    auto pipeline = webPattern->GetContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto dataProviderManager = AceType::MakeRefPtr<DataProviderManager>(nullptr);
+    pipeline->SetDataProviderManager(dataProviderManager);
+    auto result = webPattern->QuerySmartEdgeState();
+    EXPECT_FALSE(result);
 #endif
 }
 
