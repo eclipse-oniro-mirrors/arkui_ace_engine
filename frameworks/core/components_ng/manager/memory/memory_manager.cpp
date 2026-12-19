@@ -79,12 +79,56 @@ void MemoryManager::RecycleImage(const RefPtr<UINode>& node, int& recycleNum)
     }
 }
 
-void MemoryManager::RecycleImageByPage(const RefPtr<FrameNode>& node)
+void MemoryManager::TraverseImageAndDynamicComponent(const RefPtr<UINode>& node, int& recycleNum)
+{
+    CHECK_NULL_VOID(node);
+    const auto& children = node->GetChildren(true);
+    if (children.empty()) {
+        return;
+    }
+    for (const auto& child : children) {
+        auto childNode = AceType::DynamicCast<FrameNode>(child);
+        // Keep traversing after the image count limit is reached, so that dynamic components placed
+        // after the limit are still notified.
+        if (childNode && (childNode->GetTag() == V2::IMAGE_ETS_TAG)) {
+            if (recycleNum <= 0) {
+                continue;
+            }
+            auto imagePattern = childNode->GetPattern<ImagePattern>();
+            if ((!imagePattern) || (!imagePattern->DoRecycleImageData("recycleImageData", "OnRecycleImageData"))) {
+                continue;
+            }
+            recycleNum--;
+        } else if (childNode && (childNode->GetTag() == V2::DYNAMIC_COMPONENT_ETS_TAG)) {
+            HandleDynamicComponentNode(childNode, false);
+        } else {
+            TraverseImageAndDynamicComponent(child, recycleNum);
+        }
+    }
+}
+
+void MemoryManager::RecycleImageByPage(const RefPtr<FrameNode>& node, bool isPurgable)
 {
     CHECK_NULL_VOID(node);
     node->SetTrimMemRecycle(true);
     int32_t recycleNum = RECYCLE_PAGE_IMAGE_NUM;
+    if (isPurgable) {
+        TraverseImageAndDynamicComponent(node, recycleNum);
+        return;
+    }
     RecycleImage(node, recycleNum);
+}
+
+void MemoryManager::RecycleImageByPageForPurgable(const RefPtr<FrameNode>& node)
+{
+    CHECK_NULL_VOID(node);
+    if (node->IsTrimMemRecycle()) {
+        TAG_LOGI(AceLogTag::ACE_IMAGE, "images already recycled, skip recycle for purgable, nodeId: %{public}d",
+            node->GetId());
+        return;
+    }
+    ACE_SCOPED_TRACE("memory manager recycle image by page for purgable");
+    RecycleImageByPage(node, true);
 }
 
 void MemoryManager::RebuildImageByPage(const RefPtr<FrameNode>& node)
@@ -94,6 +138,19 @@ void MemoryManager::RebuildImageByPage(const RefPtr<FrameNode>& node)
         return;
     }
     ACE_SCOPED_TRACE("memory manager rebuild image by page");
+    node->SetTrimMemRecycle(false);
+    RebuildImage(node);
+}
+
+void MemoryManager::RebuildImageByPageForPurgable(const RefPtr<FrameNode>& node)
+{
+    CHECK_NULL_VOID(node);
+    if (!node->IsTrimMemRecycle()) {
+        TAG_LOGI(AceLogTag::ACE_IMAGE, "images not recycled, skip rebuild for purgable, nodeId: %{public}d",
+            node->GetId());
+        return;
+    }
+    ACE_SCOPED_TRACE("memory manager rebuild image by page for purgable");
     node->SetTrimMemRecycle(false);
     RebuildImage(node);
 }
@@ -115,10 +172,56 @@ void MemoryManager::RebuildImage(const RefPtr<UINode>& node)
             TAG_LOGI(AceLogTag::ACE_IMAGE, "start rebuild image: %{public}d", childNode->GetId());
             imagePattern->LoadImageDataIfNeed();
             childNode->SetTrimMemRecycle(false);
+        } else if (childNode && (childNode->GetTag() == V2::DYNAMIC_COMPONENT_ETS_TAG)) {
+            HandleDynamicComponentNode(childNode, true);
         } else {
             RebuildImage(child);
         }
     }
+}
+
+void MemoryManager::HandleDynamicComponentNode(const RefPtr<FrameNode>& node, bool pin)
+{
+    CHECK_NULL_VOID(node);
+    // The ui tree of dynamic component is not reachable from the host tree, notify it through the pattern.
+    auto pattern = node->GetPattern();
+    CHECK_NULL_VOID(pattern);
+    TAG_LOGI(AceLogTag::ACE_IMAGE, "find dynamic component, notify window purgable change, pin: %{public}d, "
+        "nodeId: %{public}d", pin, node->GetId());
+    pattern->OnWindowPurgableChange(pin);
+}
+
+void MemoryManager::OnWindowPurgableChange(bool pin, const RefPtr<FrameNode>& node)
+{
+    CHECK_NULL_VOID(node);
+    auto pipelineContext = node->GetContext();
+    CHECK_NULL_VOID(pipelineContext);
+    int32_t instanceId = pipelineContext->GetInstanceId();
+    TAG_LOGI(AceLogTag::ACE_IMAGE, "OnWindowPurgableChange, pin: %{public}d, instanceId: %{public}d, "
+        "nodeId: %{public}d", pin, instanceId, node->GetId());
+    auto task =
+        [weak = WeakClaim(this), weakNode = WeakClaim(RawPtr(node)), pin, instanceId]() {
+            auto manager = weak.Upgrade();
+            CHECK_NULL_VOID(manager);
+            auto frameNode = weakNode.Upgrade();
+            CHECK_NULL_VOID(frameNode);
+            ContainerScope scope(instanceId);
+            if (pin) {
+                manager->RebuildImageByPageForPurgable(frameNode);
+            } else {
+                manager->RecycleImageByPageForPurgable(frameNode);
+            }
+        };
+    
+#ifndef ACE_UNITTEST
+    auto taskExecutor = pipelineContext->GetTaskExecutor();
+    CHECK_NULL_VOID(taskExecutor);
+    if (pipelineContext->IsCurrentThreadSafe()) {
+        task();
+        return;
+    }
+    taskExecutor->PostTask(std::move(task), TaskExecutor::TaskType::UI, "ArkUIWindowPurgableChange");
+#endif // ACE_UNITTEST
 }
 
 void MemoryManager::PostMemRecycleTask()

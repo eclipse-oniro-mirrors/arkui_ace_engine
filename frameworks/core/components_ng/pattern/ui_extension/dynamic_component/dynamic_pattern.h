@@ -80,6 +80,7 @@ public:
     void TransferAccessibilityRectInfo(bool isForce = false);
     void OnFrameNodeChanged(FrameNodeChangeInfoFlag flag) override;
     void OnAccessibilityParentRectInfoUpdate() override;
+    void OnWindowPurgableChange(bool pin) override;
 
     void InitializeAccessibility() override;
     void ResetAccessibilityChildTreeCallback();

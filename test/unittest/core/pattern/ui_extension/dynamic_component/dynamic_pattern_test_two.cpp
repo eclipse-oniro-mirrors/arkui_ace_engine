@@ -36,6 +36,8 @@
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 #include "test/mock/frameworks/core/common/mock_frontend.h"
+#include "core/components_ng/manager/memory/memory_manager.h"
+#include "core/components_ng/pattern/image/image_pattern.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -1130,5 +1132,575 @@ HWTEST_F(DynamicPatternTestNgTwo, WorkerRefCountDecrementTest001, TestSize.Level
     ASSERT_EQ(usingWorkers[workerId], 1);
     deleteWorkerUsing();
     ASSERT_EQ(usingWorkers.count(workerId), 0);
+}
+
+namespace {
+    RefPtr<FrameNode> CreateWindowPurgableHostTree(
+        const RefPtr<Pattern>& dynamicPattern, RefPtr<FrameNode>& dynamicNode)
+    {
+        auto rootNode = FrameNode::GetOrCreateFrameNode(TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+            []() { return AceType::MakeRefPtr<Pattern>(); });
+        auto containerNode = FrameNode::GetOrCreateFrameNode(TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+            []() { return AceType::MakeRefPtr<Pattern>(); });
+        dynamicNode = FrameNode::GetOrCreateFrameNode(DYNAMIC_COMPONENT_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), [dynamicPattern]() { return dynamicPattern; });
+        if (!rootNode || !containerNode || !dynamicNode) {
+            return nullptr;
+        }
+        containerNode->AddChild(dynamicNode);
+        rootNode->AddChild(containerNode);
+        return rootNode;
+    }
+
+    class WindowPurgableRecorderPattern : public Pattern {
+    public:
+        int32_t callCount = 0;
+        bool lastPin = false;
+
+        void OnWindowPurgableChange(bool pin) override
+        {
+            callCount++;
+            lastPin = pin;
+        }
+    };
+
+    class WindowPurgableRecorderRenderer : public DynamicComponentRendererImpl {
+    public:
+        explicit WindowPurgableRecorderRenderer(const RefPtr<FrameNode>& host)
+            : DynamicComponentRendererImpl(host, nullptr, IsolatedInfo())
+        {
+        }
+
+        int32_t callCount = 0;
+        bool lastPin = false;
+
+        void OnWindowPurgableChange(bool pin) override
+        {
+            callCount++;
+            lastPin = pin;
+        }
+    };
+} // namespace
+
+/**
+ * @tc.name: DynamicPatternWindowPurgableChangeTest001
+ * @tc.desc: MemoryManager traversal notifies the DynamicComponent node when window purgable state changes
+ * @tc.type: FUNC
+ */
+HWTEST_F(DynamicPatternTestNgTwo, DynamicPatternWindowPurgableChangeTest001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. build host tree root -> container -> dynamic component
+     */
+    auto recorderPattern = AceType::MakeRefPtr<WindowPurgableRecorderPattern>();
+    ASSERT_NE(recorderPattern, nullptr);
+    RefPtr<FrameNode> dynamicNode;
+    auto rootNode = CreateWindowPurgableHostTree(recorderPattern, dynamicNode);
+    ASSERT_NE(rootNode, nullptr);
+    auto memoryManager = AceType::MakeRefPtr<MemoryManager>();
+    ASSERT_NE(memoryManager, nullptr);
+
+    /**
+     * @tc.steps: step2. recycle images of the host tree
+     * @tc.expected: dynamic component node is notified with pin false
+     */
+    memoryManager->RecycleImageByPageForPurgable(rootNode);
+    EXPECT_EQ(recorderPattern->callCount, 1);
+    EXPECT_FALSE(recorderPattern->lastPin);
+
+    /**
+     * @tc.steps: step3. rebuild images of the host tree
+     * @tc.expected: dynamic component node is notified with pin true
+     */
+    memoryManager->RebuildImageByPageForPurgable(rootNode);
+    EXPECT_EQ(recorderPattern->callCount, 2);
+    EXPECT_TRUE(recorderPattern->lastPin);
+}
+
+/**
+ * @tc.name: DynamicPatternWindowPurgableChangeTest002
+ * @tc.desc: DynamicPattern forwards window purgable change to its renderer
+ * @tc.type: FUNC
+ */
+HWTEST_F(DynamicPatternTestNgTwo, DynamicPatternWindowPurgableChangeTest002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. build host tree with a real DynamicPattern which has no renderer yet
+     */
+    auto dynamicPattern = AceType::MakeRefPtr<DynamicPattern>();
+    ASSERT_NE(dynamicPattern, nullptr);
+    RefPtr<FrameNode> dynamicNode;
+    auto rootNode = CreateWindowPurgableHostTree(dynamicPattern, dynamicNode);
+    ASSERT_NE(rootNode, nullptr);
+    auto memoryManager = AceType::MakeRefPtr<MemoryManager>();
+    ASSERT_NE(memoryManager, nullptr);
+
+    /**
+     * @tc.steps: step2. notify before the renderer is created
+     * @tc.expected: no crash
+     */
+    memoryManager->RecycleImageByPageForPurgable(rootNode);
+
+    /**
+     * @tc.steps: step3. notify recycle after the renderer is created
+     * @tc.expected: renderer is called with pin false
+     */
+    auto renderer = AceType::MakeRefPtr<WindowPurgableRecorderRenderer>(dynamicNode);
+    ASSERT_NE(renderer, nullptr);
+    dynamicPattern->dynamicComponentRenderer_ = renderer;
+    memoryManager->RecycleImageByPageForPurgable(rootNode);
+    EXPECT_EQ(renderer->callCount, 1);
+    EXPECT_FALSE(renderer->lastPin);
+
+    /**
+     * @tc.steps: step4. notify rebuild after the renderer is created
+     * @tc.expected: renderer is called with pin true
+     */
+    memoryManager->RebuildImageByPageForPurgable(rootNode);
+    EXPECT_EQ(renderer->callCount, 2);
+    EXPECT_TRUE(renderer->lastPin);
+}
+
+/**
+ * @tc.name: DynamicPatternWindowPurgableChangeTest003
+ * @tc.desc: MemoryManager does not notify the DynamicComponent node when recycle is not for purgable
+ * @tc.type: FUNC
+ */
+HWTEST_F(DynamicPatternTestNgTwo, DynamicPatternWindowPurgableChangeTest003, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. build host tree root -> container -> dynamic component
+     */
+    auto recorderPattern = AceType::MakeRefPtr<WindowPurgableRecorderPattern>();
+    ASSERT_NE(recorderPattern, nullptr);
+    RefPtr<FrameNode> dynamicNode;
+    auto rootNode = CreateWindowPurgableHostTree(recorderPattern, dynamicNode);
+    ASSERT_NE(rootNode, nullptr);
+    auto memoryManager = AceType::MakeRefPtr<MemoryManager>();
+    ASSERT_NE(memoryManager, nullptr);
+
+    /**
+     * @tc.steps: step2. recycle images of the host tree without purgable change
+     * @tc.expected: dynamic component node is not notified
+     */
+    memoryManager->RecycleImageByPage(rootNode);
+    EXPECT_EQ(recorderPattern->callCount, 0);
+
+    /**
+     * @tc.steps: step3. rebuild images of the host tree without purgable change
+     * @tc.expected: dynamic component node is notified with pin true, rebuild has no image count limit
+     */
+    memoryManager->isTrimMemWork_ = true;
+    memoryManager->RebuildImageByPage(rootNode);
+    EXPECT_EQ(recorderPattern->callCount, 1);
+    EXPECT_TRUE(recorderPattern->lastPin);
+}
+
+/**
+ * @tc.name: DynamicPatternWindowPurgableChangeTest004
+ * @tc.desc: MemoryManager notifies the DynamicComponent node even if the image recycle count reaches the limit
+ * @tc.type: FUNC
+ */
+HWTEST_F(DynamicPatternTestNgTwo, DynamicPatternWindowPurgableChangeTest004, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. build host tree root -> images -> dynamic component, images are more than the page limit
+     */
+    auto recorderPattern = AceType::MakeRefPtr<WindowPurgableRecorderPattern>();
+    ASSERT_NE(recorderPattern, nullptr);
+    RefPtr<FrameNode> dynamicNode;
+    auto rootNode = CreateWindowPurgableHostTree(recorderPattern, dynamicNode);
+    ASSERT_NE(rootNode, nullptr);
+    auto containerNode = rootNode->GetChildAtIndex(0);
+    ASSERT_NE(containerNode, nullptr);
+    std::vector<RefPtr<FrameNode>> imageNodes;
+    for (int32_t i = 0; i <= 20; ++i) { // RECYCLE_PAGE_IMAGE_NUM is 20
+        auto imageNode = FrameNode::GetOrCreateFrameNode(V2::IMAGE_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<ImagePattern>(); });
+        ASSERT_NE(imageNode, nullptr);
+        containerNode->AddChild(imageNode, i);
+        imageNodes.push_back(imageNode);
+    }
+    auto memoryManager = AceType::MakeRefPtr<MemoryManager>();
+    ASSERT_NE(memoryManager, nullptr);
+
+    /**
+     * @tc.steps: step2. recycle images of the host tree for purgable
+     * @tc.expected: the image count limit is reached before the dynamic component, which is still notified
+     */
+    memoryManager->RecycleImageByPageForPurgable(rootNode);
+    auto firstImagePattern = imageNodes.front()->GetPattern<ImagePattern>();
+    auto lastImagePattern = imageNodes.back()->GetPattern<ImagePattern>();
+    ASSERT_NE(firstImagePattern, nullptr);
+    ASSERT_NE(lastImagePattern, nullptr);
+    EXPECT_TRUE(firstImagePattern->isRecycledImage_);
+    EXPECT_FALSE(lastImagePattern->isRecycledImage_);
+    EXPECT_EQ(recorderPattern->callCount, 1);
+    EXPECT_FALSE(recorderPattern->lastPin);
+}
+
+namespace {
+    RefPtr<FrameNode> CreateWindowPurgableImageNode()
+    {
+        auto imageNode = FrameNode::GetOrCreateFrameNode(V2::IMAGE_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<ImagePattern>(); });
+        if (imageNode) {
+            // do not load image data when the image is rebuilt in test
+            imageNode->GetPattern<ImagePattern>()->decodeCacheActive_ = false;
+        }
+        return imageNode;
+    }
+
+    void AddWindowPurgableImages(const RefPtr<UINode>& parent, int32_t count)
+    {
+        for (int32_t i = 0; i < count; ++i) {
+            parent->AddChild(CreateWindowPurgableImageNode());
+        }
+    }
+
+    bool IsWindowPurgableImageRecycled(const RefPtr<FrameNode>& imageNode)
+    {
+        auto imagePattern = imageNode->GetPattern<ImagePattern>();
+        return imagePattern && imagePattern->isRecycledImage_;
+    }
+
+    RefPtr<FrameNode> CreateWindowPurgableContainer()
+    {
+        return FrameNode::GetOrCreateFrameNode(TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+            []() { return AceType::MakeRefPtr<Pattern>(); });
+    }
+
+    RefPtr<FrameNode> CreateWindowPurgableDynamicNode(const RefPtr<Pattern>& dynamicPattern)
+    {
+        return FrameNode::GetOrCreateFrameNode(DYNAMIC_COMPONENT_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), [dynamicPattern]() { return dynamicPattern; });
+    }
+} // namespace
+
+/**
+ * @tc.name: DynamicPatternWindowPurgableChangeTest005
+ * @tc.desc: MemoryManager handles null node and node without children for the window purgable change interfaces
+ * @tc.type: FUNC
+ */
+HWTEST_F(DynamicPatternTestNgTwo, DynamicPatternWindowPurgableChangeTest005, TestSize.Level1)
+{
+    auto memoryManager = AceType::MakeRefPtr<MemoryManager>();
+    ASSERT_NE(memoryManager, nullptr);
+
+    /**
+     * @tc.steps: step1. notify with a null node
+     * @tc.expected: no crash
+     */
+    memoryManager->RecycleImageByPageForPurgable(nullptr);
+    memoryManager->RebuildImageByPageForPurgable(nullptr);
+    memoryManager->OnWindowPurgableChange(true, nullptr);
+    memoryManager->HandleDynamicComponentNode(nullptr, true);
+
+    /**
+     * @tc.steps: step2. recycle and rebuild a node without children
+     * @tc.expected: no crash
+     */
+    auto leafNode = CreateWindowPurgableContainer();
+    ASSERT_NE(leafNode, nullptr);
+    memoryManager->RecycleImageByPage(leafNode);
+    memoryManager->RebuildImageByPageForPurgable(leafNode);
+}
+
+/**
+ * @tc.name: DynamicPatternWindowPurgableChangeTest006
+ * @tc.desc: MemoryManager skips the purgable recycle when images of the node are already recycled
+ * @tc.type: FUNC
+ */
+HWTEST_F(DynamicPatternTestNgTwo, DynamicPatternWindowPurgableChangeTest006, TestSize.Level1)
+{
+    auto recorderPattern = AceType::MakeRefPtr<WindowPurgableRecorderPattern>();
+    ASSERT_NE(recorderPattern, nullptr);
+    RefPtr<FrameNode> dynamicNode;
+    auto rootNode = CreateWindowPurgableHostTree(recorderPattern, dynamicNode);
+    ASSERT_NE(rootNode, nullptr);
+    auto memoryManager = AceType::MakeRefPtr<MemoryManager>();
+    ASSERT_NE(memoryManager, nullptr);
+
+    /**
+     * @tc.steps: step1. recycle images for purgable twice
+     * @tc.expected: dynamic component node is notified only once, the second recycle is skipped
+     */
+    memoryManager->RecycleImageByPageForPurgable(rootNode);
+    memoryManager->RecycleImageByPageForPurgable(rootNode);
+    EXPECT_EQ(recorderPattern->callCount, 1);
+}
+
+/**
+ * @tc.name: DynamicPatternWindowPurgableChangeTest007
+ * @tc.desc: MemoryManager skips the purgable rebuild when images of the node are not recycled
+ * @tc.type: FUNC
+ */
+HWTEST_F(DynamicPatternTestNgTwo, DynamicPatternWindowPurgableChangeTest007, TestSize.Level1)
+{
+    auto recorderPattern = AceType::MakeRefPtr<WindowPurgableRecorderPattern>();
+    ASSERT_NE(recorderPattern, nullptr);
+    RefPtr<FrameNode> dynamicNode;
+    auto rootNode = CreateWindowPurgableHostTree(recorderPattern, dynamicNode);
+    ASSERT_NE(rootNode, nullptr);
+    auto memoryManager = AceType::MakeRefPtr<MemoryManager>();
+    ASSERT_NE(memoryManager, nullptr);
+
+    /**
+     * @tc.steps: step1. rebuild images for purgable without recycle
+     * @tc.expected: dynamic component node is not notified
+     */
+    memoryManager->RebuildImageByPageForPurgable(rootNode);
+    EXPECT_EQ(recorderPattern->callCount, 0);
+}
+
+/**
+ * @tc.name: DynamicPatternWindowPurgableChangeTest008
+ * @tc.desc: MemoryManager stops the traversal once the image count limit is reached when not for purgable
+ * @tc.type: FUNC
+ */
+HWTEST_F(DynamicPatternTestNgTwo, DynamicPatternWindowPurgableChangeTest008, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. build tree root -> container -> (child container -> 20 images, child container ->
+     * 1 image and dynamic component)
+     */
+    auto recorderPattern = AceType::MakeRefPtr<WindowPurgableRecorderPattern>();
+    ASSERT_NE(recorderPattern, nullptr);
+    auto rootNode = CreateWindowPurgableContainer();
+    ASSERT_NE(rootNode, nullptr);
+    auto containerNode = CreateWindowPurgableContainer();
+    ASSERT_NE(containerNode, nullptr);
+    auto imageContainerNode = CreateWindowPurgableContainer();
+    ASSERT_NE(imageContainerNode, nullptr);
+    auto lastImageContainerNode = CreateWindowPurgableContainer();
+    ASSERT_NE(lastImageContainerNode, nullptr);
+    auto lastImageNode = CreateWindowPurgableImageNode();
+    ASSERT_NE(lastImageNode, nullptr);
+    auto dynamicNode = CreateWindowPurgableDynamicNode(recorderPattern);
+    ASSERT_NE(dynamicNode, nullptr);
+    rootNode->AddChild(containerNode);
+    containerNode->AddChild(imageContainerNode);
+    AddWindowPurgableImages(imageContainerNode, 20); // RECYCLE_PAGE_IMAGE_NUM is 20
+    lastImageContainerNode->AddChild(lastImageNode);
+    lastImageContainerNode->AddChild(dynamicNode);
+    containerNode->AddChild(lastImageContainerNode);
+    auto memoryManager = AceType::MakeRefPtr<MemoryManager>();
+    ASSERT_NE(memoryManager, nullptr);
+
+    /**
+     * @tc.steps: step2. recycle images without purgable
+     * @tc.expected: the last image is not recycled, the dynamic component after it is not notified
+     */
+    memoryManager->RecycleImageByPage(rootNode);
+    EXPECT_FALSE(IsWindowPurgableImageRecycled(lastImageNode));
+    EXPECT_EQ(recorderPattern->callCount, 0);
+}
+
+/**
+ * @tc.name: DynamicPatternWindowPurgableChangeTest009
+ * @tc.desc: MemoryManager keeps traversing nested nodes to notify dynamic component after the image count limit
+ * @tc.type: FUNC
+ */
+HWTEST_F(DynamicPatternTestNgTwo, DynamicPatternWindowPurgableChangeTest009, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. build tree root -> container -> (20 images, child container -> 1 image and dynamic component)
+     */
+    auto recorderPattern = AceType::MakeRefPtr<WindowPurgableRecorderPattern>();
+    ASSERT_NE(recorderPattern, nullptr);
+    auto rootNode = CreateWindowPurgableContainer();
+    ASSERT_NE(rootNode, nullptr);
+    auto containerNode = CreateWindowPurgableContainer();
+    ASSERT_NE(containerNode, nullptr);
+    auto lastContainerNode = CreateWindowPurgableContainer();
+    ASSERT_NE(lastContainerNode, nullptr);
+    auto lastImageNode = CreateWindowPurgableImageNode();
+    ASSERT_NE(lastImageNode, nullptr);
+    auto dynamicNode = CreateWindowPurgableDynamicNode(recorderPattern);
+    ASSERT_NE(dynamicNode, nullptr);
+    rootNode->AddChild(containerNode);
+    AddWindowPurgableImages(containerNode, 20); // RECYCLE_PAGE_IMAGE_NUM is 20
+    lastContainerNode->AddChild(lastImageNode);
+    lastContainerNode->AddChild(dynamicNode);
+    containerNode->AddChild(lastContainerNode);
+    auto memoryManager = AceType::MakeRefPtr<MemoryManager>();
+    ASSERT_NE(memoryManager, nullptr);
+
+    /**
+     * @tc.steps: step2. recycle images for purgable
+     * @tc.expected: the last image is skipped, but the dynamic component node is still notified
+     */
+    memoryManager->RecycleImageByPageForPurgable(rootNode);
+    EXPECT_FALSE(IsWindowPurgableImageRecycled(lastImageNode));
+    EXPECT_EQ(recorderPattern->callCount, 1);
+    EXPECT_FALSE(recorderPattern->lastPin);
+}
+/**
+ * @tc.name: DynamicPatternWindowPurgableChangeTest010
+ * @tc.desc: Images which can not be recycled do not consume the image count of MemoryManager
+ * @tc.type: FUNC
+ */
+HWTEST_F(DynamicPatternTestNgTwo, DynamicPatternWindowPurgableChangeTest010, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. build tree root -> container -> (image without ImagePattern, image without render
+     * context, 20 images)
+     */
+    auto rootNode = CreateWindowPurgableContainer();
+    ASSERT_NE(rootNode, nullptr);
+    auto containerNode = CreateWindowPurgableContainer();
+    ASSERT_NE(containerNode, nullptr);
+    auto imageNodeWithoutPattern = FrameNode::GetOrCreateFrameNode(V2::IMAGE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<Pattern>(); });
+    ASSERT_NE(imageNodeWithoutPattern, nullptr);
+    auto failedImageNode = CreateWindowPurgableImageNode();
+    ASSERT_NE(failedImageNode, nullptr);
+    failedImageNode->renderContext_ = nullptr;
+    rootNode->AddChild(containerNode);
+    containerNode->AddChild(imageNodeWithoutPattern);
+    containerNode->AddChild(failedImageNode);
+    std::vector<RefPtr<FrameNode>> imageNodes;
+    for (int32_t i = 0; i < 20; ++i) { // RECYCLE_PAGE_IMAGE_NUM is 20
+        auto imageNode = CreateWindowPurgableImageNode();
+        ASSERT_NE(imageNode, nullptr);
+        containerNode->AddChild(imageNode);
+        imageNodes.push_back(imageNode);
+    }
+    auto memoryManager = AceType::MakeRefPtr<MemoryManager>();
+    ASSERT_NE(memoryManager, nullptr);
+
+    /**
+     * @tc.steps: step2. recycle images without purgable
+     * @tc.expected: images which can not be recycled do not consume the count, the others are recycled
+     */
+    memoryManager->RecycleImageByPage(rootNode);
+    EXPECT_TRUE(IsWindowPurgableImageRecycled(imageNodes.back()));
+}
+
+/**
+ * @tc.name: DynamicPatternWindowPurgableChangeTest011
+ * @tc.desc: MemoryManager skips the image node without ImagePattern or without recycle flag in recycle and rebuild
+ * @tc.type: FUNC
+ */
+HWTEST_F(DynamicPatternTestNgTwo, DynamicPatternWindowPurgableChangeTest011, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. build tree root -> container -> (image node without ImagePattern, 2 image nodes)
+     */
+    auto rootNode = CreateWindowPurgableContainer();
+    ASSERT_NE(rootNode, nullptr);
+    auto containerNode = CreateWindowPurgableContainer();
+    ASSERT_NE(containerNode, nullptr);
+    auto imageNodeWithoutPattern = FrameNode::GetOrCreateFrameNode(V2::IMAGE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<Pattern>(); });
+    ASSERT_NE(imageNodeWithoutPattern, nullptr);
+    auto recycledImageNode = CreateWindowPurgableImageNode();
+    ASSERT_NE(recycledImageNode, nullptr);
+    auto unrecycledImageNode = CreateWindowPurgableImageNode();
+    ASSERT_NE(unrecycledImageNode, nullptr);
+    rootNode->AddChild(containerNode);
+    containerNode->AddChild(imageNodeWithoutPattern);
+    containerNode->AddChild(recycledImageNode);
+    containerNode->AddChild(unrecycledImageNode);
+    auto memoryManager = AceType::MakeRefPtr<MemoryManager>();
+    ASSERT_NE(memoryManager, nullptr);
+
+    /**
+     * @tc.steps: step2. recycle images for purgable
+     * @tc.expected: the image node without ImagePattern is skipped, the other one is recycled
+     */
+    unrecycledImageNode->renderContext_ = nullptr;
+    memoryManager->RecycleImageByPageForPurgable(rootNode);
+    EXPECT_TRUE(IsWindowPurgableImageRecycled(recycledImageNode));
+
+    /**
+     * @tc.steps: step3. rebuild images for purgable
+     * @tc.expected: only the image with ImagePattern and recycle flag is rebuilt
+     */
+    recycledImageNode->SetTrimMemRecycle(true);
+    imageNodeWithoutPattern->SetTrimMemRecycle(true);
+    memoryManager->RebuildImageByPageForPurgable(rootNode);
+    EXPECT_FALSE(recycledImageNode->IsTrimMemRecycle());
+    EXPECT_TRUE(imageNodeWithoutPattern->IsTrimMemRecycle());
+    EXPECT_FALSE(unrecycledImageNode->IsTrimMemRecycle());
+}
+
+/**
+ * @tc.name: DynamicPatternWindowPurgableChangeTest012
+ * @tc.desc: MemoryManager notifies dynamic component nodes one by one and skips the node without pattern
+ * @tc.type: FUNC
+ */
+HWTEST_F(DynamicPatternTestNgTwo, DynamicPatternWindowPurgableChangeTest012, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. build tree root -> container -> (dynamic component without pattern, with default pattern,
+     * with recorder pattern)
+     */
+    auto recorderPattern = AceType::MakeRefPtr<WindowPurgableRecorderPattern>();
+    ASSERT_NE(recorderPattern, nullptr);
+    auto rootNode = CreateWindowPurgableContainer();
+    ASSERT_NE(rootNode, nullptr);
+    auto containerNode = CreateWindowPurgableContainer();
+    ASSERT_NE(containerNode, nullptr);
+    auto dynamicNodeWithoutPattern = CreateWindowPurgableDynamicNode(AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(dynamicNodeWithoutPattern, nullptr);
+    auto dynamicNodeWithDefaultPattern = CreateWindowPurgableDynamicNode(AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(dynamicNodeWithDefaultPattern, nullptr);
+    auto recordedDynamicNode = CreateWindowPurgableDynamicNode(recorderPattern);
+    ASSERT_NE(recordedDynamicNode, nullptr);
+    rootNode->AddChild(containerNode);
+    containerNode->AddChild(dynamicNodeWithoutPattern);
+    containerNode->AddChild(dynamicNodeWithDefaultPattern);
+    containerNode->AddChild(recordedDynamicNode);
+    RefPtr<Pattern> originPattern = dynamicNodeWithoutPattern->pattern_;
+    ASSERT_NE(originPattern, nullptr);
+    auto memoryManager = AceType::MakeRefPtr<MemoryManager>();
+    ASSERT_NE(memoryManager, nullptr);
+    dynamicNodeWithoutPattern->pattern_ = nullptr;
+
+    /**
+     * @tc.steps: step2. recycle and rebuild images for purgable
+     * @tc.expected: nodes without pattern and with default pattern are skipped, the recorder is notified
+     */
+    memoryManager->RecycleImageByPageForPurgable(rootNode);
+    memoryManager->RebuildImageByPageForPurgable(rootNode);
+    dynamicNodeWithoutPattern->pattern_ = originPattern;
+    EXPECT_EQ(recorderPattern->callCount, 2);
+    EXPECT_TRUE(recorderPattern->lastPin);
+}
+
+/**
+ * @tc.name: DynamicPatternWindowPurgableChangeTest013
+ * @tc.desc: MemoryManager handles the node attached to pipeline or not when window purgable state changes
+ * @tc.type: FUNC
+ */
+HWTEST_F(DynamicPatternTestNgTwo, DynamicPatternWindowPurgableChangeTest013, TestSize.Level1)
+{
+    auto recorderPattern = AceType::MakeRefPtr<WindowPurgableRecorderPattern>();
+    ASSERT_NE(recorderPattern, nullptr);
+    RefPtr<FrameNode> dynamicNode;
+    auto rootNode = CreateWindowPurgableHostTree(recorderPattern, dynamicNode);
+    ASSERT_NE(rootNode, nullptr);
+    auto memoryManager = AceType::MakeRefPtr<MemoryManager>();
+    ASSERT_NE(memoryManager, nullptr);
+
+    /**
+     * @tc.steps: step1. notify a node which is not attached to pipeline
+     * @tc.expected: no crash and no notify
+     */
+    memoryManager->OnWindowPurgableChange(true, rootNode);
+    memoryManager->OnWindowPurgableChange(false, rootNode);
+    EXPECT_EQ(recorderPattern->callCount, 0);
+
+    /**
+     * @tc.steps: step2. notify a node which is attached to pipeline
+     * @tc.expected: no crash, the task is not executed in unit test
+     */
+    auto context = PipelineContext::GetCurrentContext();
+    ASSERT_NE(context, nullptr);
+    rootNode->AttachContext(AceType::RawPtr(context), false);
+    memoryManager->OnWindowPurgableChange(true, rootNode);
+    memoryManager->OnWindowPurgableChange(false, rootNode);
+    EXPECT_EQ(recorderPattern->callCount, 0);
 }
 } // namespace OHOS::Ace::NG

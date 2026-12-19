@@ -121,6 +121,8 @@ void DynamicComponentRendererImpl::SetBackgroundTransparent(bool backgroundTrans
 
 void DynamicComponentRendererImpl::OnAccessibilityParentRectInfoUpdate() {}
 
+void DynamicComponentRendererImpl::OnWindowPurgableChange(bool pin) {}
+
 bool DynamicComponentRendererImpl::GetBackgroundTransparent() const
 {
     return true;

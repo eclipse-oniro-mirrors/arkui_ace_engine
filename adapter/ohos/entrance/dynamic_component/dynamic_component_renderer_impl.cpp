@@ -21,6 +21,7 @@
 #include "adapter/ohos/entrance/dynamic_component/uv_task_wrapper_impl.h"
 #include "adapter/ohos/entrance/ui_content_impl.h"
 #include "bridge/card_frontend/form_frontend_declarative.h"
+#include "core/components_ng/manager/memory/memory_manager.h"
 #include "core/components_ng/pattern/stage/page_pattern.h"
 #include "core/components_ng/pattern/ui_extension/dynamic_component/dynamic_component_manager.h"
 #include "core/components_ng/pattern/ui_extension/dynamic_component/dynamic_pattern.h"
@@ -291,6 +292,29 @@ void DynamicComponentRendererImpl::OnAccessibilityParentRectInfoUpdate()
         }, TaskExecutor::TaskType::UI, "OnAccessibilityParentRectInfoUpdate");
 }
 
+void DynamicComponentRendererImpl::OnWindowPurgableChange(bool pin)
+{
+    if (!uiContent_) {
+        TAG_LOGW(aceLogTag_, "uiContent is null, ignore window purgable change, pin: %{public}d", pin);
+        return;
+    }
+    auto instanceId = uiContent_->GetInstanceId();
+    auto taskExecutor = GetTaskExecutor();
+    CHECK_NULL_VOID(taskExecutor);
+    TAG_LOGI(aceLogTag_, "[%{public}d] post window purgable change task to worker, pin: %{public}d", instanceId,
+        pin);
+    // The ui tree of dynamic component lives in its own pipeline, handle the change on the worker thread.
+    taskExecutor->PostTask(
+        [instanceId, pin]() {
+            ContainerScope scope(instanceId);
+            auto pipelineContext = NG::PipelineContext::GetContextByContainerId(instanceId);
+            CHECK_NULL_VOID(pipelineContext);
+            auto memoryManager = pipelineContext->GetMemoryManager();
+            CHECK_NULL_VOID(memoryManager);
+            memoryManager->OnWindowPurgableChange(pin, pipelineContext->GetRootElement());
+        },
+        TaskExecutor::TaskType::UI, "ArkUIDynamicComponentWindowPurgableChange");
+}
 void DynamicComponentRendererImpl::InitUiContent(
     OHOS::AbilityRuntime::Context *abilityContext)
 {
