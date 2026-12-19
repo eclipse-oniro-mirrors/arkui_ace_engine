@@ -118,6 +118,7 @@ const DEFAULT_BUOY_SIZE: number = 48;
 const BUOY_ICON_SIZE: number = 24;
 const BUOY_TEXT_SIZE: number = 10;
 const BUOY_TEXT_SPACE: number = 2;
+const ADV_RESIZE_MIN_STEP: number = 0.5;
 
 interface ToolBarV2BuoyIconInfo {
   kind: 'symbol' | 'resource';
@@ -1149,6 +1150,8 @@ export struct ToolBarV2 {
   advAreaResizeIsStart: boolean = false;
   private advAreaResizeStartSize: number = 0;
   private advAreaResizeLimitedByToolbar: boolean = false;
+  private advAreaResizeBoundsCache: Map<ToolBarV2ItemPlacement, [number, number]> = new Map();
+  private advAreaResizeBoundsKey: string = '';
   @Local
   advTitleGone: boolean = false;
   @Local
@@ -1867,6 +1870,8 @@ export struct ToolBarV2 {
         x: this.isVertical() ? 0 : this.getBuoyGroupContentOffset(group),
         y: this.isVertical() ? this.getBuoyGroupContentOffset(group) : 0
       })
+      .width(this.getAdvEntryWidthHeight(group, true))
+      .height(this.getAdvEntryWidthHeight(group, false))
     }
     .id(`adv_group_bg`)
     .width(this.getAdvEntryWidthHeight(group, true))
@@ -1931,6 +1936,8 @@ export struct ToolBarV2 {
         x: this.isVertical() ? 0 : this.getBuoySingleItemContentOffset(item),
         y: this.isVertical() ? this.getBuoySingleItemContentOffset(item) : 0
       })
+      .width(this.getAdvEntryWidthHeight(item, true))
+      .height(this.getAdvEntryWidthHeight(item, false))
     }
     .id(`adv_single`)
     .width(this.getAdvEntryWidthHeight(item, true))
@@ -2148,9 +2155,6 @@ export struct ToolBarV2 {
               .margin({ top: $r('sys.float.padding_level1') })
           }
           .alignItems(HorizontalAlign.Start)
-          .onSizeChange((_oldValue: SizeOptions, newValue: SizeOptions) => {
-            this.onAdvTitleSizeChange(newValue);
-          })
         } else {
           Text(this.advTitleConfigs?.content)
             .fontSize(this.getEffectiveTitleFontSize())
@@ -2160,9 +2164,6 @@ export struct ToolBarV2 {
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .wordBreak(WordBreak.BREAK_ALL)
             .constraintSize(this.getAdvTitleConstraintSize())
-            .onSizeChange((_oldValue: SizeOptions, newValue: SizeOptions) => {
-              this.onAdvTitleSizeChange(newValue);
-            })
         }
       }
       .id(`adv_title`)
@@ -2369,8 +2370,7 @@ export struct ToolBarV2 {
   }
 
   private getAdvAreaResizeTargetEntry(placement: ToolBarV2ItemPlacement): AdvancedToolBarV2Entry | undefined {
-    if (this.advAreaResizePlacement !== placement ||
-      this.advAreaManualMainSizes.get(placement) === undefined) {
+    if (this.advAreaResizePlacement !== placement || !this.hasAdvAreaResizeManualSize(placement)) {
       return undefined;
     }
     const hidden = new Set(this.advHiddenItems);
@@ -3178,15 +3178,6 @@ export struct ToolBarV2 {
     }
     this.advTitleVisibleValue = visible;
     this.playAdvTitleVisibilityTransition(visible);
-  }
-
-  onAdvTitleLayoutInputChange(): void {
-    // 标题内容/样式/分区变化后按规则重新测量与收纳：清掉自然宽度与旧预算并重建布局
-    if (this.advTitleConfigs === undefined) {
-      return;
-    }
-    this.advTitleNaturalWidth = 0;
-    this.rebuildAdvState();
   }
 
   private playAdvTitleVisibilityTransition(visible: boolean): void {
@@ -4117,28 +4108,37 @@ export struct ToolBarV2 {
     return size;
   }
 
-  private onAdvTitleSizeChange(newValue: SizeOptions): void {
-    if (this.isVertical()) {
-      return;
+  private measureAdvTitleNaturalWidth(): number { //不依赖onSizeChange，而是提前计算标题的自然宽度，避免onSizeChange不触发的弊端
+    const configs = this.advTitleConfigs;
+    if (configs === undefined) {
+      return 0;
     }
-    const width = Number(newValue.width) || 0;
-    if (width <= 0) {
-      return;
-    }
-    // 标题被可用宽度截断时，Text 上报的是 render 宽度；只有明显小于 render 宽度，
-    // 才说明文本没撑满，可以安全地把自然宽度改小。
-    if (width < this.advTitleRenderWidth - ADV_FIT_EPSILON) {
-      if (Math.abs(width - this.advTitleNaturalWidth) > ADV_FIT_EPSILON) {
-        this.advTitleNaturalWidth = width;
-        this.computeAdvVisibility();
+    const measure = this.getUIContext().getMeasureUtils();
+    let widthVp = 0;
+    const content = configs.content;
+    if (typeof content === 'string' && content.length > 0) {
+      const size = measure.measureTextSize({
+        textContent: content,
+        fontSize: this.getEffectiveTitleFontSize(),
+        fontWeight: this.getEffectiveTitleFontWeight()
+      });
+      if (size !== undefined) {
+        // measureTextSize 返回单位为 px，需转 vp 与 advTitleNaturalWidth 口径一致
+        widthVp = Math.max(widthVp, this.getUIContext().px2vp(Number(size.width)));
       }
-      return;
     }
-    if (width <= this.advTitleNaturalWidth + ADV_FIT_EPSILON) {
-      return;
+    const subtitle = configs.subTitleContent;
+    if (typeof subtitle === 'string' && subtitle.length > 0) {
+      const size = measure.measureTextSize({
+        textContent: subtitle,
+        fontSize: this.getEffectiveSubtitleFontSize(),
+        fontWeight: this.getEffectiveSubtitleFontWeight()
+      });
+      if (size !== undefined) {
+        widthVp = Math.max(widthVp, this.getUIContext().px2vp(Number(size.width)));
+      }
     }
-    this.advTitleNaturalWidth = width;
-    this.computeAdvVisibility();
+    return widthVp;
   }
 
   private getAdvItemMainSize(item: AdvancedToolBarV2Item): number {
@@ -4280,7 +4280,7 @@ export struct ToolBarV2 {
 
   private applyAdvAreaManualWidth(placement: ToolBarV2ItemPlacement, naturalWidth: number,
     hidden: Set<AdvancedToolBarV2Item>, titleTextWidth: number): number {
-    const manual = this.advAreaManualMainSizes.get(placement);
+    const manual = this.getEffectiveManualSize(placement);
     if (manual === undefined) {
       return naturalWidth;
     }
@@ -4548,9 +4548,12 @@ export struct ToolBarV2 {
     this.advAreaManualMainSizes = next;
   }
 
-  private getAdvAreaNaturalTitleWidth(): number {
+  private getAdvTitleNaturalWidth(): number {
     if (!this.hasAdvTitle()) {
       return 0;
+    }
+    if (this.advTitleNaturalWidth <= 0) {
+      this.advTitleNaturalWidth = this.measureAdvTitleNaturalWidth();
     }
     const minLength = this.getEffectiveTitleMinLength();
     if (this.advTitleNaturalWidth > 0) {
@@ -4738,7 +4741,7 @@ export struct ToolBarV2 {
   }
 
   private getAdvAreaContentLength(placement: ToolBarV2ItemPlacement): Length | undefined {
-    if (this.advAreaManualMainSizes.get(placement) === undefined) {
+    if (!this.hasAdvAreaResizeManualSize(placement)) {
       return undefined;
     }
     const hidden = new Set(this.advHiddenItems);
@@ -4752,7 +4755,7 @@ export struct ToolBarV2 {
     if (naturalWidth <= 0) {
       return 0;
     }
-    const manual = this.advAreaManualMainSizes.get(placement);
+    const manual = this.getEffectiveManualSize(placement);
     if (manual === undefined) {
       return naturalWidth;
     }
@@ -4763,7 +4766,7 @@ export struct ToolBarV2 {
   }
 
   private getAdvAreaInnerJustifyContent(placement: ToolBarV2ItemPlacement): FlexAlign {
-    if (this.advAreaManualMainSizes.get(placement) === undefined) {
+    if (!this.hasAdvAreaResizeManualSize(placement)) {
       return FlexAlign.Start;
     }
     if (this.advAreaOverallAlign === ToolBarV2ItemPlacement.LEADING) {
@@ -4834,7 +4837,36 @@ export struct ToolBarV2 {
   }
 
   private getAdvAreaResizeBounds(placement: ToolBarV2ItemPlacement): [number, number] {
-    const titleNatural = this.getAdvAreaNaturalTitleWidth();
+    // bounds 不依赖 advAreaManualMainSizes，拖拽改宽期间缓存持续有效；
+    // 仅 entries 结构/全局收纳集合/标题/全局样式/方向/浮球态变化时失效。
+    // 返回值为缓存引用，调用方只读、不得修改。
+    const key = this.getAdvAreaResizeBoundsKey();
+    if (key !== this.advAreaResizeBoundsKey) {
+      this.advAreaResizeBoundsKey = key;
+      this.advAreaResizeBoundsCache = new Map();
+    }
+    const cached = this.advAreaResizeBoundsCache.get(placement);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const result = this.computeAdvAreaResizeBounds(placement);
+    this.advAreaResizeBoundsCache.set(placement, result);
+    return result;
+  }
+
+  private getAdvAreaResizeBoundsKey(): string {
+    const style = this.advancedToolBarModifier?.styleConfigsValue;
+    const itemSize = style?.itemSize;
+    return `${this.advEntriesRevision}_${this.advVisibilityRevision}_` +
+      `${Math.round(this.getAdvTitleNaturalWidth())}_${Math.round(this.getEffectiveTitleMinLength())}_` +
+      `${this.hasAdvTitle() ? this.getEffectiveTitlePlacement() : -1}_` +
+      `${Math.round(itemSize?.width ?? 0)}_${Math.round(itemSize?.height ?? 0)}_` +
+      `${Math.round(Util.lengthMetricsToVp(this.getEffectiveSpacing()))}_` +
+      `${this.isVertical() ? 1 : 0}_${this.isBuoyMode() ? 1 : 0}`;
+  }
+
+  private computeAdvAreaResizeBounds(placement: ToolBarV2ItemPlacement): [number, number] {
+    const titleNatural = this.getAdvTitleNaturalWidth();
     const otherHidden = this.getAdvOtherZoneHidden(placement);
     const maxSize = this.computeAdvAreaNaturalWidth(placement, otherHidden, titleNatural);
     const foldables = this.getAdvAreaFoldableEntries(placement);
@@ -4853,17 +4885,30 @@ export struct ToolBarV2 {
     return [Math.min(minSize, maxSize), maxSize];
   }
 
+  private hasAdvAreaResizeManualSize(placement: ToolBarV2ItemPlacement): boolean {
+    return this.advAreaManualMainSizes.get(placement) !== undefined;
+  }
+
+  private getEffectiveManualSize(placement: ToolBarV2ItemPlacement): number | undefined {
+    const manual = this.advAreaManualMainSizes.get(placement);
+    if (manual === undefined) {
+      return undefined;
+    }
+    const bounds = this.getAdvAreaResizeBounds(placement);
+    return Math.min(Math.max(manual, bounds[0]), bounds[1]);
+  }
+
   private getAdvAreaManualTitleWidth(hidden: Set<AdvancedToolBarV2Item>): number {
     if (!this.hasAdvTitle()) {
       return this.advTitleRenderWidth;
     }
     const placement = this.getEffectiveTitlePlacement();
-    const manual = this.advAreaManualMainSizes.get(placement);
+    const manual = this.getEffectiveManualSize(placement);
     if (manual === undefined) {
       return this.advTitleRenderWidth;
     }
     const minLength = this.getEffectiveTitleMinLength();
-    const naturalWidth = this.getAdvAreaNaturalTitleWidth();
+    const naturalWidth = this.getAdvTitleNaturalWidth();
     const otherWidth = this.computeAdvAreaNaturalWidth(placement, hidden, 0, false);
     const gap = otherWidth > 0 ? Util.lengthMetricsToVp(this.getEffectiveSpacing()) : 0;
     const available = Math.max(0, manual - otherWidth - 2 * ITEM_PADDING - gap);
@@ -4877,7 +4922,7 @@ export struct ToolBarV2 {
     const titlePlacement = this.getEffectiveTitlePlacement();
     for (let p = 0; p < placements.length; p++) {
       const placement = placements[p];
-      const manual = this.advAreaManualMainSizes.get(placement);
+      const manual = this.getEffectiveManualSize(placement);
       if (manual === undefined) {
         continue;
       }
@@ -4923,7 +4968,7 @@ export struct ToolBarV2 {
     this.advAreaResizePlacement = placement;
     this.advAreaResizeIsStart = isStart;
     const hidden = new Set(this.advHiddenItems);
-    this.advAreaResizeStartSize = this.advAreaManualMainSizes.get(placement) ??
+    this.advAreaResizeStartSize = this.getEffectiveManualSize(placement) ??
       this.computeAdvAreaNaturalWidth(placement, hidden, this.advTitleRenderWidth);
     this.advAreaResizeLimitedByToolbar = false;
   }
@@ -4935,10 +4980,20 @@ export struct ToolBarV2 {
     }
     const delta = this.isVertical() ? offsetY : offsetX;
     const rawSize = this.advAreaResizeStartSize + (isStart ? -delta : delta);
+    // 第一道：未钳制的 rawSize 与当前值差值过小（手指亚像素抖动），
+    // 连 bounds/maxSize 都不算，直接跳过
+    const current = this.advAreaManualMainSizes.get(placement);
+    if (current !== undefined && Math.abs(rawSize - current) < ADV_RESIZE_MIN_STEP) {
+      return;
+    }
     const bounds = this.getAdvAreaResizeBounds(placement);
     const maxSize = this.getAdvAreaResizeMaxSize(placement);
     const limitedByToolbar = rawSize > maxSize && maxSize < bounds[1] - ADV_FIT_EPSILON;
     const target = Math.min(Math.max(rawSize, bounds[0]), maxSize);
+    // 第二道：钳制后 target 与当前值相同（拖到极限/钳制饱和），跳过整套重算
+    if (current !== undefined && Math.abs(target - current) < ADV_FIT_EPSILON) {
+      return;
+    }
     this.advAreaResizeLimitedByToolbar = limitedByToolbar;
     this.setAdvAreaManualSize(placement, target);
     this.computeAdvVisibility();
@@ -4961,7 +5016,7 @@ export struct ToolBarV2 {
   }
 
   private snapAdvAreaWidthOnResizeEnd(placement: ToolBarV2ItemPlacement): void {
-    const manual = this.advAreaManualMainSizes.get(placement);
+    const manual = this.getEffectiveManualSize(placement);
     if (manual === undefined) {
       return;
     }
@@ -5063,12 +5118,11 @@ export struct ToolBarV2 {
         const minLength = this.getEffectiveTitleMinLength();
         const otherWidth = this.computeAdvOtherWidthExcludingTitle(hidden);
         const available = Math.max(0, budget - otherWidth);
-        const fallback = Math.max(minLength, Math.min(available, budget * 0.5));
-        const natural = this.advTitleNaturalWidth > 0 ? this.advTitleNaturalWidth : fallback;
+        const natural = this.getAdvTitleNaturalWidth();
         const maxTitleWidth = Math.max(minLength, Math.min(natural, available));
         titleTextWidth = maxTitleWidth;
         const titlePlacement = this.getEffectiveTitlePlacement();
-        const areaManual = this.advAreaManualMainSizes.get(titlePlacement);
+        const areaManual = this.getEffectiveManualSize(titlePlacement);
         if (areaManual !== undefined) {
           const otherAreaWidth = this.computeAdvAreaNaturalWidth(titlePlacement, hidden, 0, false);
           const titleGap = otherAreaWidth > 0 ? Util.lengthMetricsToVp(this.getEffectiveSpacing()) : 0;

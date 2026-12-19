@@ -125,6 +125,7 @@ const DEFAULT_BUOY_SIZE = 48;
 const BUOY_ICON_SIZE = 24;
 const BUOY_TEXT_SIZE = 10;
 const BUOY_TEXT_SPACE = 2;
+const ADV_RESIZE_MIN_STEP = 0.5;
 
 class Util {
     static isSymbolResource(resourceStr) {
@@ -1147,6 +1148,8 @@ export class ToolBarV2 extends ViewV2 {
         this.advAreaResizeIsStart = false;
         this.advAreaResizeStartSize = 0;
         this.advAreaResizeLimitedByToolbar = false;
+        this.advAreaResizeBoundsCache = new Map();
+        this.advAreaResizeBoundsKey = '';
         this.advTitleGone = false;
         this.advTitleBlur = 0;
         this.advTitleOpacity = 1;
@@ -2289,6 +2292,8 @@ export class ToolBarV2 extends ViewV2 {
                 x: this.isVertical() ? 0 : this.getBuoyGroupContentOffset(group),
                 y: this.isVertical() ? this.getBuoyGroupContentOffset(group) : 0
             });
+            DynamicLayout.width(this.getAdvEntryWidthHeight(group, true));
+            DynamicLayout.height(this.getAdvEntryWidthHeight(group, false));
         }, DynamicLayout);
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             ForEach.create();
@@ -2420,6 +2425,8 @@ export class ToolBarV2 extends ViewV2 {
                 x: this.isVertical() ? 0 : this.getBuoySingleItemContentOffset(item),
                 y: this.isVertical() ? this.getBuoySingleItemContentOffset(item) : 0
             });
+            DynamicLayout.width(this.getAdvEntryWidthHeight(item, true));
+            DynamicLayout.height(this.getAdvEntryWidthHeight(item, false));
         }, DynamicLayout);
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             If.create();
@@ -2738,9 +2745,6 @@ export class ToolBarV2 extends ViewV2 {
                                     this.observeComponentCreation2((elmtId, isInitialRender) => {
                                         Column.create();
                                         Column.alignItems(HorizontalAlign.Start);
-                                        Column.onSizeChange((_oldValue, newValue) => {
-                                            this.onAdvTitleSizeChange(newValue);
-                                        });
                                     }, Column);
                                     this.observeComponentCreation2((elmtId, isInitialRender) => {
                                         Text.create(this.advTitleConfigs?.content);
@@ -2786,9 +2790,6 @@ export class ToolBarV2 extends ViewV2 {
                                         Text.textOverflow({ overflow: TextOverflow.Ellipsis });
                                         Text.wordBreak(WordBreak.BREAK_ALL);
                                         Text.constraintSize(this.getAdvTitleConstraintSize());
-                                        Text.onSizeChange((_oldValue, newValue) => {
-                                            this.onAdvTitleSizeChange(newValue);
-                                        });
                                     }, Text);
                                     Text.pop();
                                 });
@@ -3054,8 +3055,7 @@ export class ToolBarV2 extends ViewV2 {
     }
 
     getAdvAreaResizeTargetEntry(placement) {
-        if (this.advAreaResizePlacement !== placement ||
-            this.advAreaManualMainSizes.get(placement) === undefined) {
+        if (this.advAreaResizePlacement !== placement || !this.hasAdvAreaResizeManualSize(placement)) {
             return undefined;
         }
         const hidden = new Set(this.advHiddenItems);
@@ -3860,14 +3860,6 @@ export class ToolBarV2 extends ViewV2 {
         }
         this.advTitleVisibleValue = visible;
         this.playAdvTitleVisibilityTransition(visible);
-    }
-
-    onAdvTitleLayoutInputChange() {
-        if (this.advTitleConfigs === undefined) {
-            return;
-        }
-        this.advTitleNaturalWidth = 0;
-        this.rebuildAdvState();
     }
 
     playAdvTitleVisibilityTransition(visible) {
@@ -4785,26 +4777,36 @@ export class ToolBarV2 extends ViewV2 {
         return size;
     }
 
-    onAdvTitleSizeChange(newValue) {
-        if (this.isVertical()) {
-            return;
+    measureAdvTitleNaturalWidth() {
+        const configs = this.advTitleConfigs;
+        if (configs === undefined) {
+            return 0;
         }
-        const width = Number(newValue.width) || 0;
-        if (width <= 0) {
-            return;
-        }
-        if (width < this.advTitleRenderWidth - ADV_FIT_EPSILON) {
-            if (Math.abs(width - this.advTitleNaturalWidth) > ADV_FIT_EPSILON) {
-                this.advTitleNaturalWidth = width;
-                this.computeAdvVisibility();
+        const measure = this.getUIContext().getMeasureUtils();
+        let widthVp = 0;
+        const content = configs.content;
+        if (typeof content === 'string' && content.length > 0) {
+            const size = measure.measureTextSize({
+                textContent: content,
+                fontSize: this.getEffectiveTitleFontSize(),
+                fontWeight: this.getEffectiveTitleFontWeight()
+            });
+            if (size !== undefined) {
+                widthVp = Math.max(widthVp, this.getUIContext().px2vp(Number(size.width)));
             }
-            return;
         }
-        if (width <= this.advTitleNaturalWidth + ADV_FIT_EPSILON) {
-            return;
+        const subtitle = configs.subTitleContent;
+        if (typeof subtitle === 'string' && subtitle.length > 0) {
+            const size = measure.measureTextSize({
+                textContent: subtitle,
+                fontSize: this.getEffectiveSubtitleFontSize(),
+                fontWeight: this.getEffectiveSubtitleFontWeight()
+            });
+            if (size !== undefined) {
+                widthVp = Math.max(widthVp, this.getUIContext().px2vp(Number(size.width)));
+            }
         }
-        this.advTitleNaturalWidth = width;
-        this.computeAdvVisibility();
+        return widthVp;
     }
 
     getAdvItemMainSize(item) {
@@ -4943,7 +4945,7 @@ export class ToolBarV2 extends ViewV2 {
     }
 
     applyAdvAreaManualWidth(placement, naturalWidth, hidden, titleTextWidth) {
-        const manual = this.advAreaManualMainSizes.get(placement);
+        const manual = this.getEffectiveManualSize(placement);
         if (manual === undefined) {
             return naturalWidth;
         }
@@ -5177,9 +5179,12 @@ export class ToolBarV2 extends ViewV2 {
         this.advAreaManualMainSizes = next;
     }
 
-    getAdvAreaNaturalTitleWidth() {
+    getAdvTitleNaturalWidth() {
         if (!this.hasAdvTitle()) {
             return 0;
+        }
+        if (this.advTitleNaturalWidth <= 0) {
+            this.advTitleNaturalWidth = this.measureAdvTitleNaturalWidth();
         }
         const minLength = this.getEffectiveTitleMinLength();
         if (this.advTitleNaturalWidth > 0) {
@@ -5361,7 +5366,7 @@ export class ToolBarV2 extends ViewV2 {
     }
 
     getAdvAreaContentLength(placement) {
-        if (this.advAreaManualMainSizes.get(placement) === undefined) {
+        if (!this.hasAdvAreaResizeManualSize(placement)) {
             return undefined;
         }
         const hidden = new Set(this.advHiddenItems);
@@ -5374,7 +5379,7 @@ export class ToolBarV2 extends ViewV2 {
         if (naturalWidth <= 0) {
             return 0;
         }
-        const manual = this.advAreaManualMainSizes.get(placement);
+        const manual = this.getEffectiveManualSize(placement);
         if (manual === undefined) {
             return naturalWidth;
         }
@@ -5385,7 +5390,7 @@ export class ToolBarV2 extends ViewV2 {
     }
 
     getAdvAreaInnerJustifyContent(placement) {
-        if (this.advAreaManualMainSizes.get(placement) === undefined) {
+        if (!this.hasAdvAreaResizeManualSize(placement)) {
             return FlexAlign.Start;
         }
         if (this.advAreaOverallAlign === ToolBarV2ItemPlacement.LEADING) {
@@ -5454,7 +5459,33 @@ export class ToolBarV2 extends ViewV2 {
     }
 
     getAdvAreaResizeBounds(placement) {
-        const titleNatural = this.getAdvAreaNaturalTitleWidth();
+        const key = this.getAdvAreaResizeBoundsKey();
+        if (key !== this.advAreaResizeBoundsKey) {
+            this.advAreaResizeBoundsKey = key;
+            this.advAreaResizeBoundsCache = new Map();
+        }
+        const cached = this.advAreaResizeBoundsCache.get(placement);
+        if (cached !== undefined) {
+            return cached;
+        }
+        const result = this.computeAdvAreaResizeBounds(placement);
+        this.advAreaResizeBoundsCache.set(placement, result);
+        return result;
+    }
+
+    getAdvAreaResizeBoundsKey() {
+        const style = this.advancedToolBarModifier?.styleConfigsValue;
+        const itemSize = style?.itemSize;
+        return `${this.advEntriesRevision}_${this.advVisibilityRevision}_` +
+            `${Math.round(this.getAdvTitleNaturalWidth())}_${Math.round(this.getEffectiveTitleMinLength())}_` +
+            `${this.hasAdvTitle() ? this.getEffectiveTitlePlacement() : -1}_` +
+            `${Math.round(itemSize?.width ?? 0)}_${Math.round(itemSize?.height ?? 0)}_` +
+            `${Math.round(Util.lengthMetricsToVp(this.getEffectiveSpacing()))}_` +
+            `${this.isVertical() ? 1 : 0}_${this.isBuoyMode() ? 1 : 0}`;
+    }
+
+    computeAdvAreaResizeBounds(placement) {
+        const titleNatural = this.getAdvTitleNaturalWidth();
         const otherHidden = this.getAdvOtherZoneHidden(placement);
         const maxSize = this.computeAdvAreaNaturalWidth(placement, otherHidden, titleNatural);
         const foldables = this.getAdvAreaFoldableEntries(placement);
@@ -5473,17 +5504,30 @@ export class ToolBarV2 extends ViewV2 {
         return [Math.min(minSize, maxSize), maxSize];
     }
 
+    hasAdvAreaResizeManualSize(placement) {
+        return this.advAreaManualMainSizes.get(placement) !== undefined;
+    }
+
+    getEffectiveManualSize(placement) {
+        const manual = this.advAreaManualMainSizes.get(placement);
+        if (manual === undefined) {
+            return undefined;
+        }
+        const bounds = this.getAdvAreaResizeBounds(placement);
+        return Math.min(Math.max(manual, bounds[0]), bounds[1]);
+    }
+
     getAdvAreaManualTitleWidth(hidden) {
         if (!this.hasAdvTitle()) {
             return this.advTitleRenderWidth;
         }
         const placement = this.getEffectiveTitlePlacement();
-        const manual = this.advAreaManualMainSizes.get(placement);
+        const manual = this.getEffectiveManualSize(placement);
         if (manual === undefined) {
             return this.advTitleRenderWidth;
         }
         const minLength = this.getEffectiveTitleMinLength();
-        const naturalWidth = this.getAdvAreaNaturalTitleWidth();
+        const naturalWidth = this.getAdvTitleNaturalWidth();
         const otherWidth = this.computeAdvAreaNaturalWidth(placement, hidden, 0, false);
         const gap = otherWidth > 0 ? Util.lengthMetricsToVp(this.getEffectiveSpacing()) : 0;
         const available = Math.max(0, manual - otherWidth - 2 * ITEM_PADDING - gap);
@@ -5497,7 +5541,7 @@ export class ToolBarV2 extends ViewV2 {
         const titlePlacement = this.getEffectiveTitlePlacement();
         for (let p = 0; p < placements.length; p++) {
             const placement = placements[p];
-            const manual = this.advAreaManualMainSizes.get(placement);
+            const manual = this.getEffectiveManualSize(placement);
             if (manual === undefined) {
                 continue;
             }
@@ -5543,7 +5587,7 @@ export class ToolBarV2 extends ViewV2 {
         this.advAreaResizePlacement = placement;
         this.advAreaResizeIsStart = isStart;
         const hidden = new Set(this.advHiddenItems);
-        this.advAreaResizeStartSize = this.advAreaManualMainSizes.get(placement) ??
+        this.advAreaResizeStartSize = this.getEffectiveManualSize(placement) ??
             this.computeAdvAreaNaturalWidth(placement, hidden, this.advTitleRenderWidth);
         this.advAreaResizeLimitedByToolbar = false;
     }
@@ -5554,10 +5598,17 @@ export class ToolBarV2 extends ViewV2 {
         }
         const delta = this.isVertical() ? offsetY : offsetX;
         const rawSize = this.advAreaResizeStartSize + (isStart ? -delta : delta);
+        const current = this.advAreaManualMainSizes.get(placement);
+        if (current !== undefined && Math.abs(rawSize - current) < ADV_RESIZE_MIN_STEP) {
+            return;
+        }
         const bounds = this.getAdvAreaResizeBounds(placement);
         const maxSize = this.getAdvAreaResizeMaxSize(placement);
         const limitedByToolbar = rawSize > maxSize && maxSize < bounds[1] - ADV_FIT_EPSILON;
         const target = Math.min(Math.max(rawSize, bounds[0]), maxSize);
+        if (current !== undefined && Math.abs(target - current) < ADV_FIT_EPSILON) {
+            return;
+        }
         this.advAreaResizeLimitedByToolbar = limitedByToolbar;
         this.setAdvAreaManualSize(placement, target);
         this.computeAdvVisibility();
@@ -5580,7 +5631,7 @@ export class ToolBarV2 extends ViewV2 {
     }
 
     snapAdvAreaWidthOnResizeEnd(placement) {
-        const manual = this.advAreaManualMainSizes.get(placement);
+        const manual = this.getEffectiveManualSize(placement);
         if (manual === undefined) {
             return;
         }
@@ -5678,12 +5729,11 @@ export class ToolBarV2 extends ViewV2 {
                 const minLength = this.getEffectiveTitleMinLength();
                 const otherWidth = this.computeAdvOtherWidthExcludingTitle(hidden);
                 const available = Math.max(0, budget - otherWidth);
-                const fallback = Math.max(minLength, Math.min(available, budget * 0.5));
-                const natural = this.advTitleNaturalWidth > 0 ? this.advTitleNaturalWidth : fallback;
+                const natural = this.getAdvTitleNaturalWidth();
                 const maxTitleWidth = Math.max(minLength, Math.min(natural, available));
                 titleTextWidth = maxTitleWidth;
                 const titlePlacement = this.getEffectiveTitlePlacement();
-                const areaManual = this.advAreaManualMainSizes.get(titlePlacement);
+                const areaManual = this.getEffectiveManualSize(titlePlacement);
                 if (areaManual !== undefined) {
                     const otherAreaWidth = this.computeAdvAreaNaturalWidth(titlePlacement, hidden, 0, false);
                     const titleGap = otherAreaWidth > 0 ? Util.lengthMetricsToVp(this.getEffectiveSpacing()) : 0;
@@ -6271,7 +6321,7 @@ export class ToolBarV2 extends ViewV2 {
                                     new BuoyCustomBuilderHost(this, { content: this.bridge.buoyBuilder }, undefined,
                                         elmtId, () => {
                                         },
-                                        { page: 'library/src/main/ets/components/toolbarV2.ets', line: 5599, col: 9 });
+                                        { page: 'library/src/main/ets/components/toolbarV2.ets', line: 5653, col: 9 });
                                 ViewV2.create(componentCall);
                                 let paramsLambda = () => {
                                     return {
