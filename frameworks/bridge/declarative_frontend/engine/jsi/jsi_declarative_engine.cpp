@@ -50,6 +50,7 @@
 #include "base/i18n/localization.h"
 #include "base/log/ace_trace.h"
 #include "base/log/event_report.h"
+#include "bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_application_shortcut_bridge.h"
 #include "bridge/declarative_frontend/engine/jsi/nativeModule/ui_context_helper.h"
 #include "core/common/ace_application_info.h"
 #include "core/common/ace_view.h"
@@ -1740,6 +1741,9 @@ void JsiDeclarativeEngine::Destroy()
     }
 
     if (!runtime_ && nativeEngine_ != nullptr) {
+        // Releasing the registrations of this VM before it is destroyed prevents the
+        // application shortcut callbacks from being invoked against a dangling VM.
+        NG::ApplicationShortcutBridge::CleanupForVM(nativeEngine_->GetEcmaVm());
 #if !defined(PREVIEW)
         nativeEngine_->CancelCheckUVLoop();
 #endif

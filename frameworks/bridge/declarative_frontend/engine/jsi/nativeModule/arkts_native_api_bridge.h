@@ -86,6 +86,7 @@ private:
     static void RegisterListItemAttributes(Local<panda::ObjectRef> object, EcmaVM* vm);
     static void RegisterFlexAttributes(Local<panda::ObjectRef> object, EcmaVM* vm);
     static void RegisterResourceAttributes(Local<panda::ObjectRef> object, EcmaVM* vm);
+    static void RegisterApplicationShortcutAttributes(Local<panda::ObjectRef> object, EcmaVM* vm);
     static void RegisterScrollBarAttributes(Local<panda::ObjectRef> object, EcmaVM *vm);
     static void RegisterWebAttributes(Local<panda::ObjectRef> object, EcmaVM* vm);
 #ifdef WINDOW_SCENE_SUPPORTED

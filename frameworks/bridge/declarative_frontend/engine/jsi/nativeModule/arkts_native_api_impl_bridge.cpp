@@ -28,6 +28,7 @@
 #endif
 
 #include "bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_api_bridge.h"
+#include "bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_application_shortcut_bridge.h"
 #include "bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_column_bridge.h"
 #include "bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_common_bridge.h"
 #ifdef MODEL_COMPONENT_SUPPORTED
@@ -926,6 +927,7 @@ ArkUINativeModuleValue ArkUINativeModule::GetArkUINativeModule(ArkUIRuntimeCallI
     RegisterWearableMockAttributes(object, vm);
 #endif
     RegisterResourceAttributes(object, vm);
+    RegisterApplicationShortcutAttributes(object, vm);
     RegisterFlexAttributes(object, vm);
     RegisterScrollBarAttributes(object, vm);
 #ifdef WEB_SUPPORTED
@@ -2192,6 +2194,16 @@ void ArkUINativeModule::RegisterResourceAttributes(Local<panda::ObjectRef> objec
         resource->Set(vm, panda::StringRef::NewFromUtf8(vm, "getResourceId"),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), ResourceBridge::GetResourceId));
     object->Set(vm, panda::StringRef::NewFromUtf8(vm, "resource"), resource);
+}
+
+void ArkUINativeModule::RegisterApplicationShortcutAttributes(Local<panda::ObjectRef> object, EcmaVM* vm)
+{
+    auto applicationShortcut = panda::ObjectRef::New(vm);
+    applicationShortcut->Set(vm, panda::StringRef::NewFromUtf8(vm, "register"),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), ApplicationShortcutBridge::Register));
+    applicationShortcut->Set(vm, panda::StringRef::NewFromUtf8(vm, "unregister"),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), ApplicationShortcutBridge::Unregister));
+    object->Set(vm, panda::StringRef::NewFromUtf8(vm, "applicationShortcut"), applicationShortcut);
 }
 
 void ArkUINativeModule::RegisterFlexAttributes(Local<panda::ObjectRef> object, EcmaVM* vm)
