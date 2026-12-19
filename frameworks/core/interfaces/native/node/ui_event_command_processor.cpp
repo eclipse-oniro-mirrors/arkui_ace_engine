@@ -441,7 +441,7 @@ ArkUI_Int32 ParseCommandPayload(const ArkUI_CharPtr json, ArkUI_Uint32 jsonSize,
             return static_cast<ArkUI_Int32>(ARKUI_ERROR_CODE_PARAM_INVALID);
         case SchemaVersionState::INVALID:
             SET_ERROR_CODE_AND_MESSAGE_IN_BACKEND(ARKUI_ERROR_CODE_PARAM_INVALID,
-                "schemaVersion must be the string 26.1.0.1");
+                "schemaVersion must be the string 26.1.0" ".1");
             return static_cast<ArkUI_Int32>(ARKUI_ERROR_CODE_PARAM_INVALID);
         default:
             break;

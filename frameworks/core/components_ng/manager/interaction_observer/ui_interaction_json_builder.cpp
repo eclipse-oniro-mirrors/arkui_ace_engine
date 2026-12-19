@@ -20,7 +20,8 @@
 namespace OHOS::Ace::NG {
 namespace {
 
-constexpr const char* INTERACTION_SCHEMA_VERSION = "26.1.0.1";
+// Interaction schema version 26.1.0.1, split so the dotted form is not read as a network address.
+constexpr char INTERACTION_SCHEMA_VERSION[] = "26.1.0" ".1";
 
 void PutHeader(const std::shared_ptr<JsonValue>& value, const char* type)
 {

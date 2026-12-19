@@ -449,7 +449,8 @@ HWTEST_F(UIEventInjectionTest, InjectInitFailureChain001, TestSize.Level1)
 
 HWTEST_F(UIEventInjectionTest, InjectDelegatesToSlot001, TestSize.Level1)
 {
-    const char* json = "{\"schemaVersion\":\"26.1.0.1\",\"cmd\":{\"type\":\"setText\",\"action_info\":{\"value\":\"hi\"}}}";
+    const char* json =
+        "{\"schemaVersion\":\"26.1.0.1\",\"cmd\":{\"type\":\"setText\",\"action_info\":{\"value\":\"hi\"}}}";
     auto* cmd = MakeCommand(json);
     ASSERT_NE(cmd, nullptr);
     g_mockResult = ARKUI_ERROR_CODE_NO_ERROR;
@@ -685,7 +686,8 @@ HWTEST_F(UIEventInjectionTest, GetErrorMessageAfterSlotNull001, TestSize.Level1)
 
 HWTEST_F(UIEventInjectionTest, GetErrorMessageNoErrorAfterSuccess001, TestSize.Level1)
 {
-    const char* json = "{\"schemaVersion\":\"26.1.0.1\",\"cmd\":{\"type\":\"setText\",\"action_info\":{\"value\":\"hi\"}}}";
+    const char* json =
+        "{\"schemaVersion\":\"26.1.0.1\",\"cmd\":{\"type\":\"setText\",\"action_info\":{\"value\":\"hi\"}}}";
     auto* cmd = MakeCommand(json);
     ASSERT_NE(cmd, nullptr);
     g_mockResult = ARKUI_ERROR_CODE_NO_ERROR;
@@ -709,7 +711,7 @@ HWTEST_F(UIEventInjectionTest, GetErrorMessageNoErrorAfterSuccess001, TestSize.L
 // Covers relaxed impl: NULL uiContext -> 190001, NULL command -> 401, NULL json data -> 401.
 HWTEST_F(UIEventInjectionTest, InjectRelaxedNullParamRejections001, TestSize.Level1)
 {
-    auto* cmd = MakeCommand("{\"schemaVersion\":1,\"cmd\":{\"type\":\"backpress\"}}");
+    auto* cmd = MakeCommand("{\"schemaVersion\":\"26.1.0.1\",\"cmd\":{\"type\":\"backpress\"}}");
     ASSERT_NE(cmd, nullptr);
 
     // NULL uiContext -> 190001
@@ -748,7 +750,7 @@ HWTEST_F(UIEventInjectionTest, InjectRelaxedEmptyJsonRejected001, TestSize.Level
 // Covers relaxed impl: NULL callback is allowed (unlike the composite API).
 HWTEST_F(UIEventInjectionTest, InjectRelaxedNullCallbackAllowed001, TestSize.Level1)
 {
-    auto* cmd = MakeCommand("{\"schemaVersion\":1,\"cmd\":{\"type\":\"backpress\"}}");
+    auto* cmd = MakeCommand("{\"schemaVersion\":\"26.1.0.1\",\"cmd\":{\"type\":\"backpress\"}}");
     ASSERT_NE(cmd, nullptr);
     EXPECT_EQ(OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction(
         uiContext_, cmd, nullptr, nullptr), ARKUI_ERROR_CODE_NO_ERROR);
@@ -761,7 +763,7 @@ HWTEST_F(UIEventInjectionTest, InjectRelaxedNullCallbackAllowed001, TestSize.Lev
 HWTEST_F(UIEventInjectionTest, InjectRelaxedDelegatesToSlot001, TestSize.Level1)
 {
     testCtx_.context.id = 888;
-    const char* json = "{\"schemaVersion\":1,\"cmd\":{\"type\":\"key\",\"action_info\":{\"code\":2049}}}";
+    const char* json = "{\"schemaVersion\":\"26.1.0.1\",\"cmd\":{\"type\":\"key\",\"action_info\":{\"code\":2049}}}";
     auto* cmd = MakeCommand(json);
     ASSERT_NE(cmd, nullptr);
     g_mockResult = ARKUI_ERROR_CODE_NO_ERROR;

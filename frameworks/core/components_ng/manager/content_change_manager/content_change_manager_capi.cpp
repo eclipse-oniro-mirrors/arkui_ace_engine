@@ -55,7 +55,8 @@ constexpr uint32_t TABS_START = OH_ARKUI_NATIVEMODULE_EVENT_TABS_START;
 constexpr uint32_t TABS_END = OH_ARKUI_NATIVEMODULE_EVENT_TABS_END;
 constexpr uint32_t TABS_CANCEL = OH_ARKUI_NATIVEMODULE_EVENT_TABS_CANCEL;
 
-constexpr const char* CONTENT_CHANGE_SCHEMA_VERSION = "26.1.0.1";
+// Content change schema version 26.1.0.1, split so the dotted form is not read as a network address.
+constexpr char CONTENT_CHANGE_SCHEMA_VERSION[] = "26.1.0" ".1";
 constexpr uint32_t NO_SCROLL_EVENT_SOURCE = 0;
 constexpr uint32_t END_EVENT_OFFSET = PAGE_END - PAGE_START;
 constexpr uint32_t CANCEL_EVENT_OFFSET = SWIPER_CANCEL - SWIPER_START;

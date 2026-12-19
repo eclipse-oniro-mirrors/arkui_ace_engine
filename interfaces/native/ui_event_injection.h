@@ -177,7 +177,8 @@ ArkUI_ErrorCode OH_ArkUI_NativeModule_UIEventInjectCompositeCommand(
  * @brief Injects a relaxed interaction command into the UI asynchronously.
  *
  * The JSON command has the following structure:
- * { "schemaVersion": "<schema version>", "cmd": { "type": "<command type>", "mode": "<execution mode>", "action_info": { ... } } }
+ * { "schemaVersion": "<schema version>", "cmd": { "type": "<command type>", "mode": "<execution mode>",
+ * "action_info": { ... } } }
  *
  * schemaVersion must be a supported version string. Only the five command types below are accepted.
  * The command-specific parameters are as follows; unless marked required, the action_info fields

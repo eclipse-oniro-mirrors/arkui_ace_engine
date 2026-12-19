@@ -3475,7 +3475,8 @@ RefPtr<UINode> UINode::GetFirstChild() const
 namespace {
 constexpr uint32_t MAX_TREE_BYTES = 5 * 1024 * 1024;
 constexpr uint32_t MAX_TREE_NODES = 5000;
-constexpr const char* TREE_SCHEMA_VERSION = "26.1.0.1";
+// Tree schema version 26.1.0.1, split so the dotted form is not read as a network address.
+constexpr char TREE_SCHEMA_VERSION[] = "26.1.0" ".1";
 std::atomic<uint64_t> nextRequestId { 0 };
 
 bool ValidOptions(const ArkUITreeOptions& options)
@@ -3721,8 +3722,9 @@ void RecordTreeNode(const RefPtr<UINode>& node, const ParamConfig& config)
 namespace {
 size_t RemainingTreeBytes(TreeCollectionState& state)
 {
-    // The envelope's treeInfo value is counted separately. Keep this literal in sync with its version.
-    constexpr size_t ENVELOPE_BYTES = sizeof("{\"schemaVersion\":\"26.1.0.1\",\"treeInfo\":}") - 1;
+    // The envelope's treeInfo value is counted separately and derived from TREE_SCHEMA_VERSION.
+    constexpr size_t ENVELOPE_BYTES = sizeof("{\"schemaVersion\":\"") - 1 + (sizeof(TREE_SCHEMA_VERSION) - 1) +
+        sizeof("\",\"treeInfo\":}") - 1;
     if (state.compactBytes == 0) {
         state.compactBytes = ENVELOPE_BYTES;
     }

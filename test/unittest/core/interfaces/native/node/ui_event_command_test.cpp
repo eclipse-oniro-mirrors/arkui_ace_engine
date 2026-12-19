@@ -332,7 +332,8 @@ protected:
     void RunComponentCommand(const RefPtr<FrameNode>& node, const RefPtr<DeferTaskExecutor>& executor,
         const std::string& type, const std::string& action)
     {
-        auto json = "{\"schemaVersion\":\"26.1.0.1\",\"cmd\":{\"type\":\"" + type + "\",\"action_info\":" + action + "}}";
+        auto json = "{\"schemaVersion\":\"26.1.0.1\",\"cmd\":{\"type\":\"" + type +
+            "\",\"action_info\":" + action + "}}";
         CallbackState result;
         EXPECT_EQ(RunInject(node->GetId(), json, &result), ARKUI_ERROR_CODE_NO_ERROR);
         executor->Drain();
@@ -852,7 +853,8 @@ HWTEST_F(UIEventCommandTest, CommandPayloadSnapshot001, TestSize.Level1)
     nodes_.push_back(node);
     CallbackState state;
     {
-        std::string input = R"({"schemaVersion":"26.1.0.1","cmd":{"type":"setText","action_info":{"value":"original"}}})";
+        std::string input =
+            R"({"schemaVersion":"26.1.0.1","cmd":{"type":"setText","action_info":{"value":"original"}}})";
         EXPECT_EQ(RunInject(uid, input, &state), ARKUI_ERROR_CODE_NO_ERROR);
         input.assign(input.size(), 'x'); // Caller storage is changed, then destroyed before dispatch.
     }
@@ -1362,7 +1364,8 @@ HWTEST_F(UIEventCommandTest, SwiperForwardBoundary001, TestSize.Level1)
     LayoutComponent(node);
     ASSERT_EQ(pattern->GetCurrentIndex(), 1);
     CallbackState result;
-    auto json = "{\"schemaVersion\":\"26.1.0.1\",\"cmd\":{\"type\":\"swiperSwitch\",\"action_info\":{\"direction\":\"forward\"}}}";
+    auto json =
+        R"({"schemaVersion":"26.1.0.1","cmd":{"type":"swiperSwitch","action_info":{"direction":"forward"}}})";
     EXPECT_EQ(RunInject(node->GetId(), json, &result), ARKUI_ERROR_CODE_NO_ERROR);
     executor->Drain();
     EXPECT_EQ(result.count, 1);

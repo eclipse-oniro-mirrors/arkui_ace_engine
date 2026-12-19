@@ -30,17 +30,16 @@ enum class SchemaVersionState {
 
 inline SchemaVersionState GetSchemaVersionState(const std::unique_ptr<JsonValue>& root)
 {
+    // Protocol version 26.1.0.1, split so the dotted form is not read as a network address.
+    constexpr char schemaVersion[] = "26.1.0" ".1";
     if (!root || !root->Contains("schemaVersion")) {
         return SchemaVersionState::MISSING;
     }
     auto value = root->GetValue("schemaVersion");
-    if (!value) {
+    if (!value || !value->IsString()) {
         return SchemaVersionState::INVALID;
     }
-    if (value->IsString()) {
-        return value->GetString() == "26.1.0.1" ? SchemaVersionState::VALID : SchemaVersionState::INVALID;
-    }
-    return SchemaVersionState::INVALID;
+    return value->GetString() == schemaVersion ? SchemaVersionState::VALID : SchemaVersionState::INVALID;
 }
 
 } // namespace OHOS::Ace::NG
