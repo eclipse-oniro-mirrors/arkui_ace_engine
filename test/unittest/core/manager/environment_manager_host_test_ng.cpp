@@ -69,6 +69,27 @@ void ExpectAnyString(const std::any& value, const std::string& expected)
     ASSERT_NE(stringValue, nullptr);
     EXPECT_EQ(*stringValue, expected);
 }
+
+void ExpectReaderValues(const RefPtr<EnvironmentManager>& envManager, const RefPtr<CustomNode>& reader,
+    TextDirection direction, const std::string& customValue)
+{
+    SystemEnvValue systemResult;
+    ASSERT_TRUE(envManager->FindSystemEnvValueByKey(reader, ENV_KEY_DIRECTION, systemResult));
+    ASSERT_TRUE(systemResult.GetDirection().has_value());
+    EXPECT_EQ(systemResult.GetDirection().value(), direction);
+    std::any customResult;
+    ASSERT_TRUE(envManager->FindCustomEnvValueByKey(reader, CUSTOM_ENV_TEST_KEY, customResult));
+    ExpectAnyString(customResult, customValue);
+}
+
+void ExpectReaderUnregistered(
+    const RefPtr<EnvironmentManager>& envManager, const RefPtr<CustomNode>& reader, const RefPtr<WithEnvNode>& owner)
+{
+    EXPECT_EQ(envManager->systemExplicitReaders_.count(reader->GetId()), 0U);
+    EXPECT_EQ(envManager->customExplicitReaders_.count(reader->GetId()), 0U);
+    EXPECT_EQ(envManager->systemExplicitScopes_.count(owner->GetId()), 0U);
+    EXPECT_EQ(envManager->customExplicitScopes_.count(owner->GetId()), 0U);
+}
 } // namespace
 
 class EnvironmentManagerHostTestNg : public testing::Test {
@@ -548,35 +569,19 @@ HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostReaderReparent001, 
     ownerA->AttachToMainTree(true, AceType::RawPtr(context));
     ownerB->AttachToMainTree(true, AceType::RawPtr(context));
     ASSERT_EQ(*attachCount, 1);
-    SystemEnvValue systemResult;
-    ASSERT_TRUE(envManager->FindSystemEnvValueByKey(reader, ENV_KEY_DIRECTION, systemResult));
-    ASSERT_TRUE(systemResult.GetDirection().has_value());
-    EXPECT_EQ(systemResult.GetDirection().value(), TextDirection::LTR);
-    std::any customResult;
-    ASSERT_TRUE(envManager->FindCustomEnvValueByKey(reader, CUSTOM_ENV_TEST_KEY, customResult));
-    ExpectAnyString(customResult, CUSTOM_ENV_TEST_VALUE);
+    ExpectReaderValues(envManager, reader, TextDirection::LTR, CUSTOM_ENV_TEST_VALUE);
 
     ownerA->RemoveChild(reader, true);
     EXPECT_EQ(*detachCount, 0);
-    EXPECT_EQ(envManager->systemExplicitReaders_.count(reader->GetId()), 0U);
-    EXPECT_EQ(envManager->customExplicitReaders_.count(reader->GetId()), 0U);
-    EXPECT_EQ(envManager->systemExplicitScopes_.count(ownerA->GetId()), 0U);
-    EXPECT_EQ(envManager->customExplicitScopes_.count(ownerA->GetId()), 0U);
-    ownerB->AddChild(reader);
+    ExpectReaderUnregistered(envManager, reader, ownerA);
 
+    ownerB->AddChild(reader);
     ASSERT_EQ(*attachCount, 2);
-    ASSERT_TRUE(envManager->FindSystemEnvValueByKey(reader, ENV_KEY_DIRECTION, systemResult));
-    ASSERT_TRUE(systemResult.GetDirection().has_value());
-    EXPECT_EQ(systemResult.GetDirection().value(), TextDirection::RTL);
-    ASSERT_TRUE(envManager->FindCustomEnvValueByKey(reader, CUSTOM_ENV_TEST_KEY, customResult));
-    ExpectAnyString(customResult, CUSTOM_ENV_TEST_VALUE_UPDATED);
+    ExpectReaderValues(envManager, reader, TextDirection::RTL, CUSTOM_ENV_TEST_VALUE_UPDATED);
 
     ownerB->RemoveChild(reader, true);
     EXPECT_EQ(*detachCount, 0);
-    EXPECT_EQ(envManager->systemExplicitReaders_.count(reader->GetId()), 0U);
-    EXPECT_EQ(envManager->customExplicitReaders_.count(reader->GetId()), 0U);
-    EXPECT_EQ(envManager->systemExplicitScopes_.count(ownerB->GetId()), 0U);
-    EXPECT_EQ(envManager->customExplicitScopes_.count(ownerB->GetId()), 0U);
+    ExpectReaderUnregistered(envManager, reader, ownerB);
     reader->SetOnEnvTreeStateChangeFunc(std::function<void(bool)>());
 }
 
