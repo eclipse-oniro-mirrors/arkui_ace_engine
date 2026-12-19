@@ -92,6 +92,8 @@ public:
         return tabListNode_;
     }
 
+    void RefreshScrollEffect();
+
     RefPtr<FrameNode> GetHeaderContainerMaskBlurNode() const
     {
         return headerContainerMaskBlurNode_;

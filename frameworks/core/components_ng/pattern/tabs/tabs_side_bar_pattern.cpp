@@ -1072,6 +1072,8 @@ void TabsSideBarPattern::OnModifyDone()
     bool isBottomBarScrollEffect = curBottomBarNode_ != nullptr;
     InitBottomBarScrollEffect(isBottomBarScrollEffect);
 
+    RefreshScrollEffect();
+
     // Refresh collapse button icon in case sidebarPosition or layout direction
     // changed without a collapse/expand action (e.g., developer updates
     // sidebarPosition at runtime). Without this, the icon stays stale until
@@ -1116,6 +1118,29 @@ void TabsSideBarPattern::OnTabListScroll(float totalOffset, float scrollableDist
         ? std::clamp(exceed / threshold, 0.0f, 1.0f)
         : 0.0f;
     UpdateBottomBarBlurStyle(bottomScrollScale);
+}
+
+void TabsSideBarPattern::RefreshScrollEffect()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto pipeline = host->GetContextRefPtr();
+    CHECK_NULL_VOID(pipeline);
+    auto weak = WeakClaim(this);
+    // Post-layout: scrollableDistance_/currentOffset_ are updated by the scroll
+    // layout pass, so the metrics are fresh only after it.
+    pipeline->AddAfterLayoutTask([weak]() {
+        auto pattern = weak.Upgrade();
+        CHECK_NULL_VOID(pattern);
+        CHECK_NULL_VOID(pattern->tabListNode_);
+        // tabListNode's only child is the Scroll, see CreateTabListIfNeeded.
+        auto scrollNode = AceType::DynamicCast<FrameNode>(pattern->tabListNode_->GetChildByIndex(0));
+        CHECK_NULL_VOID(scrollNode && scrollNode->GetTag() == V2::SCROLL_ETS_TAG);
+        auto scrollPattern = scrollNode->GetPattern<ScrollPattern>();
+        CHECK_NULL_VOID(scrollPattern);
+        pattern->OnTabListScroll(static_cast<float>(scrollPattern->GetTotalOffset()),
+            scrollPattern->GetScrollableDistance());
+    });
 }
 
 void TabsSideBarPattern::InitHeaderContainerScrollEffect(bool isScrollEffectEnabled)
@@ -1176,10 +1201,10 @@ void TabsSideBarPattern::UpdateBlurStyleImpl(float scrollScale, float& cachedSca
     if (NearEqual(cachedScale, scrollScale)) {
         return;
     }
-    cachedScale = scrollScale;
     if (!isEnabled) {
         return;
     }
+    cachedScale = scrollScale;
     UpdateBlurStyleImplInner(scrollScale, maskBlurNode, maskNode, direction);
 }
 

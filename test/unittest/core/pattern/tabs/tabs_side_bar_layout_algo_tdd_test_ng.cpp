@@ -108,6 +108,27 @@ struct SideBarAlgoCtx {
         return child;
     }
 
+    // Mount a grandchild to an existing container child (keeping node/wrapper child
+    // indexes in sync) so the container measure helper can sum real children heights
+    // when its frame height is clamped. The wrapper geometry height feeds the
+    // children-height accumulation in MeasureHeaderContainer.
+    SideBarChild AddGrandChild(SideBarChild& parent, const std::string& tag, float childHeight,
+        VisibleType visible = VisibleType::VISIBLE)
+    {
+        SideBarChild child;
+        child.node = FrameNode::CreateFrameNode(tag, ElementRegister::GetInstance()->MakeUniqueId(),
+            AceType::MakeRefPtr<Pattern>());
+        child.node->MountToParent(parent.node);
+        child.node->GetGeometryNode()->SetFrameSize(SizeF(SIDEBAR_WIDTH, childHeight));
+        child.node->GetLayoutProperty()->UpdateVisibility(visible);
+        auto geo = AceType::MakeRefPtr<GeometryNode>();
+        geo->SetFrameSize(SizeF(SIDEBAR_WIDTH, childHeight));
+        child.wrapper = AceType::MakeRefPtr<LayoutWrapperNode>(child.node, geo, child.node->GetLayoutProperty());
+        child.wrapper->SetLayoutAlgorithm(AceType::MakeRefPtr<LayoutAlgorithmWrapper>(nullptr));
+        parent.wrapper->AppendChild(child.wrapper);
+        return child;
+    }
+
     // Node referenced by the pattern but never mounted to the sidebar host.
     RefPtr<FrameNode> CreateUnattachedNode(const std::string& tag)
     {
@@ -200,6 +221,101 @@ HWTEST_F(TabsSideBarLayoutAlgoTddTestNg, SideBarMeasureHeaderTitleBarRow001, Tes
     EXPECT_FLOAT_EQ(ctx.algo->MeasureHeaderContainer(ctx.layoutWrapper.get(), ctx.size), HEADER_HEIGHT);
     ctx.pattern->titleBarRowNode_ = nullptr;
     EXPECT_FLOAT_EQ(ctx.algo->MeasureHeaderContainer(ctx.layoutWrapper.get(), ctx.size), HEADER_HEIGHT);
+}
+
+/**
+ * @tc.name: SideBarMeasureHeaderContainerOverflow001
+ * @tc.desc: MeasureHeaderContainer returns the real children height instead of the
+ *           frame height clamped to the sidebar height when header content overflows
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsSideBarLayoutAlgoTddTestNg, SideBarMeasureHeaderContainerOverflow001, TestSize.Level1)
+{
+    SideBarAlgoCtx ctx;
+    ctx.Build();
+    // Frame is pre-clamped to the sidebar height, as LinearLayout::SetFinalRealSize
+    // does when children (300 + 250) overflow the sidebar height (400).
+    auto header = ctx.AddChild("HeaderContainer", SIDEBAR_HEIGHT);
+    ctx.pattern->headerContainerNode_ = header.node;
+    ctx.AddGrandChild(header, "TitleBarRow", 300.0f);
+    ctx.AddGrandChild(header, "HeaderContent", 250.0f);
+    // The real occupied height is the sum of the children heights (550), not the
+    // clamped frame height (400), so safeAreaPadding.top covers the whole header area.
+    EXPECT_FLOAT_EQ(ctx.algo->MeasureHeaderContainer(ctx.layoutWrapper.get(), ctx.size), 550.0f);
+}
+
+/**
+ * @tc.name: SideBarMeasureHeaderContainerOverflow002
+ * @tc.desc: MeasureHeaderContainer skips GONE children when accumulating the children
+ *           height, mirroring FlexLayoutAlgorithm::PlaceChildren
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsSideBarLayoutAlgoTddTestNg, SideBarMeasureHeaderContainerOverflow002, TestSize.Level1)
+{
+    SideBarAlgoCtx ctx;
+    ctx.Build();
+    auto header = ctx.AddChild("HeaderContainer", SIDEBAR_HEIGHT);
+    ctx.pattern->headerContainerNode_ = header.node;
+    ctx.AddGrandChild(header, "TitleBarRow", 300.0f);
+    ctx.AddGrandChild(header, "HeaderContent", 250.0f, VisibleType::GONE);
+    // Only the visible child (300) counts, below the clamped frame height (400).
+    EXPECT_FLOAT_EQ(ctx.algo->MeasureHeaderContainer(ctx.layoutWrapper.get(), ctx.size), SIDEBAR_HEIGHT);
+}
+
+/**
+ * @tc.name: SideBarMeasureHeaderContainerOverflow003
+ * @tc.desc: MeasureHeaderContainer counts INVISIBLE children in the children height
+ *           because INVISIBLE children still occupy layout space
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsSideBarLayoutAlgoTddTestNg, SideBarMeasureHeaderContainerOverflow003, TestSize.Level1)
+{
+    SideBarAlgoCtx ctx;
+    ctx.Build();
+    auto header = ctx.AddChild("HeaderContainer", HEADER_HEIGHT);
+    ctx.pattern->headerContainerNode_ = header.node;
+    ctx.AddGrandChild(header, "TitleBarRow", 300.0f);
+    ctx.AddGrandChild(header, "HeaderContent", 250.0f, VisibleType::INVISIBLE);
+    // INVISIBLE children occupy layout space: 300 + 250 = 550 > frame height (100).
+    EXPECT_FLOAT_EQ(ctx.algo->MeasureHeaderContainer(ctx.layoutWrapper.get(), ctx.size), 550.0f);
+}
+
+/**
+ * @tc.name: SideBarMeasureHeaderContainerOverflow004
+ * @tc.desc: MeasureHeaderContainer skips a child wrapper without a geometry node
+ *           (defensive null check, contributes no height)
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsSideBarLayoutAlgoTddTestNg, SideBarMeasureHeaderContainerOverflow004, TestSize.Level1)
+{
+    SideBarAlgoCtx ctx;
+    ctx.Build();
+    auto header = ctx.AddChild("HeaderContainer", HEADER_HEIGHT);
+    ctx.pattern->headerContainerNode_ = header.node;
+    // Child wrapper with a null geometry node is skipped by the null check, so only the
+    // frame height (100) is reported.
+    header.wrapper->AppendChild(AceType::MakeRefPtr<LayoutWrapperNode>(nullptr, nullptr, nullptr));
+    EXPECT_FLOAT_EQ(ctx.algo->MeasureHeaderContainer(ctx.layoutWrapper.get(), ctx.size), HEADER_HEIGHT);
+}
+
+/**
+ * @tc.name: SideBarMeasureHeaderContainerOverflow005
+ * @tc.desc: MeasureHeaderContainer still counts a child wrapper without a host node,
+ *           because an unreadable visibility must not understate the header height
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsSideBarLayoutAlgoTddTestNg, SideBarMeasureHeaderContainerOverflow005, TestSize.Level1)
+{
+    SideBarAlgoCtx ctx;
+    ctx.Build();
+    auto header = ctx.AddChild("HeaderContainer", HEADER_HEIGHT);
+    ctx.pattern->headerContainerNode_ = header.node;
+    // Child wrapper with a null host (visibility unreadable) is still accumulated: a
+    // real geometry of 350 outweighs the frame height (100), so 350 is reported.
+    auto orphanGeo = AceType::MakeRefPtr<GeometryNode>();
+    orphanGeo->SetFrameSize(SizeF(SIDEBAR_WIDTH, 350.0f));
+    header.wrapper->AppendChild(AceType::MakeRefPtr<LayoutWrapperNode>(nullptr, orphanGeo, nullptr));
+    EXPECT_FLOAT_EQ(ctx.algo->MeasureHeaderContainer(ctx.layoutWrapper.get(), ctx.size), 350.0f);
 }
 
 // ===================== MeasureHeaderContainerMaskNode =====================
@@ -392,6 +508,80 @@ HWTEST_F(TabsSideBarLayoutAlgoTddTestNg, SideBarMeasureTabList001, TestSize.Leve
     ctx.pattern->tabListNode_ = unattached;
     ctx.algo->MeasureTabList(ctx.layoutWrapper.get(), ctx.size, HEADER_HEIGHT, BOTTOM_BAR_HEIGHT);
     EXPECT_EQ(unattached->GetLayoutProperty()->GetSafeAreaPaddingProperty(), nullptr);
+}
+
+/**
+ * @tc.name: SideBarMeasureTabListOverflow001
+ * @tc.desc: MeasureTabList grows the TabList frame to cover overflowing fixed zones so
+ *           safeAreaPadding keeps its full value, and keeps the sidebar height otherwise
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsSideBarLayoutAlgoTddTestNg, SideBarMeasureTabListOverflow001, TestSize.Level1)
+{
+    SideBarAlgoCtx ctx;
+    ctx.Build();
+    auto tabList = ctx.AddChild(V2::TABS_SIDE_BAR_TAB_LIST_TAG, 0.0f);
+    ctx.pattern->tabListNode_ = tabList.node;
+    // Real (non-null) algorithm so the constraint reaches the property via ApplyConstraint.
+    tabList.wrapper->SetLayoutAlgorithm(
+        AceType::MakeRefPtr<LayoutAlgorithmWrapper>(AceType::MakeRefPtr<LayoutAlgorithm>()));
+
+    // Header (550) overflows the sidebar (400): the frame must grow to max(sidebar, fixed)
+    // = 550 so that TruncateSafeAreaPadding keeps the full safeAreaPadding.top = 550 and
+    // the Scroll viewport is pushed past the sidebar edge instead of leaking into it.
+    ctx.algo->MeasureTabList(ctx.layoutWrapper.get(), ctx.size, 550.0f, 0.0f);
+    auto constraint = tabList.node->GetLayoutProperty()->GetLayoutConstraint();
+    ASSERT_TRUE(constraint.has_value());
+    EXPECT_FLOAT_EQ(constraint->selfIdealSize.Height().value_or(0.0f), 550.0f);
+    EXPECT_FLOAT_EQ(constraint->maxSize.Height(), 550.0f);
+    const auto& safeAreaPadding = tabList.node->GetLayoutProperty()->GetSafeAreaPaddingProperty();
+    ASSERT_NE(safeAreaPadding, nullptr);
+    ASSERT_TRUE(safeAreaPadding->top.has_value());
+    EXPECT_FLOAT_EQ(safeAreaPadding->top->GetDimension().Value(), 550.0f);
+
+    // Normal case: header (100) + bottom (50) fits the sidebar (400): unchanged height.
+    ctx.algo->MeasureTabList(ctx.layoutWrapper.get(), ctx.size, 100.0f, 50.0f);
+    constraint = tabList.node->GetLayoutProperty()->GetLayoutConstraint();
+    ASSERT_TRUE(constraint.has_value());
+    EXPECT_FLOAT_EQ(constraint->selfIdealSize.Height().value_or(0.0f), SIDEBAR_HEIGHT);
+}
+
+/**
+ * @tc.name: SideBarMeasureTabListOverflow002
+ * @tc.desc: MeasureTabList also grows the frame for a combined overflow (header alone
+ *           fits, header + bottomBar overflows) so safeAreaPadding.bottom keeps its full
+ *           value; the constraint change also re-runs the TabList layout for the
+ *           unified mask notification when the bottomBar appears dynamically
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsSideBarLayoutAlgoTddTestNg, SideBarMeasureTabListOverflow002, TestSize.Level1)
+{
+    SideBarAlgoCtx ctx;
+    ctx.Build();
+    auto tabList = ctx.AddChild(V2::TABS_SIDE_BAR_TAB_LIST_TAG, 0.0f);
+    ctx.pattern->tabListNode_ = tabList.node;
+    tabList.wrapper->SetLayoutAlgorithm(
+        AceType::MakeRefPtr<LayoutAlgorithmWrapper>(AceType::MakeRefPtr<LayoutAlgorithm>()));
+
+    // Without the bottomBar: header (358) fits the sidebar (400), frame stays 400.
+    ctx.algo->MeasureTabList(ctx.layoutWrapper.get(), ctx.size, 358.0f, 0.0f);
+    auto constraint = tabList.node->GetLayoutProperty()->GetLayoutConstraint();
+    ASSERT_TRUE(constraint.has_value());
+    EXPECT_FLOAT_EQ(constraint->selfIdealSize.Height().value_or(0.0f), SIDEBAR_HEIGHT);
+
+    // BottomBar (108) appears: 358 + 108 = 466 overflows the sidebar while the header
+    // alone does not. The frame must grow to 466 so that TruncateSafeAreaPadding keeps
+    // the full safeAreaPadding.bottom = 108 (truncation couples top and bottom) and the
+    // changed constraint re-runs the TabList layout pass with its mask notification.
+    ctx.algo->MeasureTabList(ctx.layoutWrapper.get(), ctx.size, 358.0f, 108.0f);
+    constraint = tabList.node->GetLayoutProperty()->GetLayoutConstraint();
+    ASSERT_TRUE(constraint.has_value());
+    EXPECT_FLOAT_EQ(constraint->selfIdealSize.Height().value_or(0.0f), 466.0f);
+    EXPECT_FLOAT_EQ(constraint->maxSize.Height(), 466.0f);
+    const auto& safeAreaPadding = tabList.node->GetLayoutProperty()->GetSafeAreaPaddingProperty();
+    ASSERT_NE(safeAreaPadding, nullptr);
+    ASSERT_TRUE(safeAreaPadding->bottom.has_value());
+    EXPECT_FLOAT_EQ(safeAreaPadding->bottom->GetDimension().Value(), 108.0f);
 }
 
 // ===================== LayoutChild =====================

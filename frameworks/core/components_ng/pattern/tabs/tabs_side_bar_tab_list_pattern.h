@@ -235,7 +235,8 @@ public:
     // Launch the InterpolatingSpring(228,24) animation after the new layout pass computes the new icon/text positions.
     void LaunchTabItemSpringAnimation(
         std::vector<TabItemAnimItem> animItems, float textStartScale);
-
+    void NotifySideBarScrollEffectRefresh();
+    
 private:
     void OnModifyDone() override;
     void OnFontScaleConfigurationUpdate() override;

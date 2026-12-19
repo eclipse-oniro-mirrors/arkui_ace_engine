@@ -18,6 +18,9 @@
 
 #include "core/components_ng/pattern/tabs/tab_content_model_static.h"
 #include "core/components_ng/pattern/tabs/tab_content_model_ng.h"
+#include "core/components_ng/pattern/tabs/tabs_node.h"
+#include "core/components_ng/pattern/tabs/tabs_side_bar_pattern.h"
+#include "core/components_ng/pattern/tabs/tabs_side_bar_tab_list_pattern.h"
 #include "core/components_ng/pattern/tabs/tab_content_pattern.h"
 #include "core/components_ng/pattern/tabs/tab_content_node.h"
 #include "core/components_ng/pattern/tabs/tab_content_layout_property.h"
@@ -29,6 +32,7 @@
 #include "core/components_ng/pattern/tabs/tab_bar_pattern.h"
 #include "core/components_ng/pattern/tabs/tab_content_event_hub.h"
 #include "core/components_ng/syntax/shallow_builder.h"
+#include "core/components_v2/inspector/inspector_constants.h"
 
 namespace OHOS::Ace::NG {
 
@@ -1571,4 +1575,85 @@ HWTEST_F(TabContentModelStaticTestNg, AddTabBarItem_IndexSetByUser, TestSize.Lev
     EXPECT_TRUE(true);
 }
 
+// ===================== AddTabBarItem: sidebar tab list =====================
+
+namespace {
+constexpr char SIDEBAR_TAB_ITEM_STATIC_TAG[] = "TabsSideBarTabItem";
+
+// Sidebar tree used to verify that TabContentModelStatic::AddTabBarItem also
+// refreshes TabsSideBarTabListPattern-managed items (same shape as a production
+// sidebar tree):
+//   tabsNode(SIDEBAR) > swiper > TabContentNode
+//   tabsNode > sideBarNode > tabListNode > columnNode > tabItemNode(row > text)
+struct StaticModelSideBarTree {
+    RefPtr<TabsNode> tabsNode;
+    RefPtr<TabsPattern> tabsPattern;
+    RefPtr<FrameNode> swiperNode;
+    RefPtr<FrameNode> sideBarNode;
+    RefPtr<TabsSideBarPattern> sideBarPattern;
+    RefPtr<FrameNode> tabListNode;
+    RefPtr<TabsSideBarTabListPattern> tabListPattern;
+    RefPtr<FrameNode> columnNode;
+    RefPtr<TabContentNode> tabContentNode;
+    RefPtr<TabContentPattern> tabContentPattern;
+    RefPtr<FrameNode> tabItemNode;
+    RefPtr<FrameNode> textNode;
+    RefPtr<TextLayoutProperty> textLayoutProperty;
+
+    void Build(const std::string& text)
+    {
+        tabsNode = AceType::MakeRefPtr<TabsNode>(V2::TABS_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TabsPattern>(), false);
+        tabsNode->InitializePatternAndContext();
+        ElementRegister::GetInstance()->AddUINode(tabsNode);
+        tabsPattern = tabsNode->GetPattern<TabsPattern>();
+        tabsNode->GetLayoutProperty<TabsLayoutProperty>()->UpdateBarLayoutStyle(TabBarLayoutStyle::SIDEBAR);
+        swiperNode = FrameNode::GetOrCreateFrameNode(V2::SWIPER_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<SwiperPattern>(); });
+        swiperNode->MountToParent(tabsNode);
+        tabContentNode = TabContentNode::GetOrCreateTabContentNode(V2::TAB_CONTENT_ITEM_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), []() -> RefPtr<Pattern> {
+                auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+                return AceType::MakeRefPtr<TabContentPattern>(shallowBuilder);
+            });
+        tabContentPattern = tabContentNode->GetPattern<TabContentPattern>();
+        tabContentPattern->SetTabBar(text, "", std::nullopt, nullptr);
+        tabContentNode->MountToParent(swiperNode);
+        // Set the bottom tab bar item id so the update guard in
+        // TabContentModelStatic::AddTabBarItem passes. This tree has no regular
+        // (bottom/top) tab bar child — only the sidebar branch is exercised.
+        tabContentNode->GetTabBarItemId();
+
+        sideBarNode = FrameNode::CreateFrameNode(V2::TABS_SIDE_BAR_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TabsSideBarPattern>());
+        sideBarNode->MountToParent(tabsNode);
+        tabsPattern->sideBarNode_ = sideBarNode;
+        sideBarPattern = sideBarNode->GetPattern<TabsSideBarPattern>();
+        tabListPattern = AceType::MakeRefPtr<TabsSideBarTabListPattern>();
+        tabListNode = FrameNode::CreateFrameNode(V2::TABS_SIDE_BAR_TAB_LIST_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), tabListPattern);
+        tabListNode->MountToParent(sideBarNode);
+        sideBarPattern->tabListNode_ = tabListNode;
+        columnNode = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(false));
+        columnNode->MountToParent(tabListNode);
+        tabListPattern->SetColumnNode(columnNode);
+        tabListPattern->SetTabsNode(tabsNode);
+        // Pre-created tab item registered under the TabContentNode's
+        // sideBarTabBarItemId, exactly like the production sidebar does. Its inner
+        // row/text content is (re)built by TabsSideBarTabListPattern itself.
+        tabItemNode = FrameNode::GetOrCreateFrameNode(SIDEBAR_TAB_ITEM_STATIC_TAG,
+            tabContentNode->GetSideBarTabBarItemId(),
+            []() { return AceType::MakeRefPtr<LinearLayoutPattern>(false); });
+        tabItemNode->MountToParent(columnNode);
+        auto rowNode = FrameNode::GetOrCreateFrameNode(V2::ROW_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<LinearLayoutPattern>(true); });
+        rowNode->MountToParent(tabItemNode);
+        textNode = FrameNode::GetOrCreateFrameNode(V2::TEXT_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+        textNode->MountToParent(rowNode);
+        textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    }
+};
+} // namespace
 } // namespace OHOS::Ace::NG
