@@ -691,6 +691,76 @@ HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostAddRebindDispatch00
 }
 
 /**
+ * @tc.name: EnvironmentManagerHostExpiredReaders001
+ * @tc.desc: Repeated reads with no value changes drop expired entries but keep live detached readers.
+ * @tc.type: FUNC
+ */
+HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostExpiredReaders001, TestSize.Level1)
+{
+    auto context = MockPipelineContext::GetCurrent();
+    ASSERT_NE(context, nullptr);
+    auto manager = AceType::MakeRefPtr<EnvironmentManager>();
+    auto owner = WithEnvNode::GetOrCreateWithEnvNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(owner, nullptr);
+    ASSERT_TRUE(owner->SetSystemEnvProperty(ENV_KEY_DIRECTION, SystemEnvValue::FromDirection(TextDirection::LTR)));
+    owner->SetCustomEnvProperty(CUSTOM_ENV_TEST_KEY, std::any(CUSTOM_ENV_TEST_VALUE));
+    owner->AttachToMainTree(true, AceType::RawPtr(context));
+    auto live = CustomNode::CreateCustomNode(ElementRegister::GetInstance()->MakeUniqueId(), "live");
+    ASSERT_NE(live, nullptr);
+    owner->AddChild(live);
+    ExpectReaderValues(manager, live, TextDirection::LTR, CUSTOM_ENV_TEST_VALUE);
+    owner->RemoveChild(live, true);
+
+    constexpr size_t READER_COUNT = 256;
+    for (size_t i = 0; i < READER_COUNT; ++i) {
+        auto reader = CustomNode::CreateCustomNode(ElementRegister::GetInstance()->MakeUniqueId(), "temporary");
+        ASSERT_NE(reader, nullptr);
+        owner->AddChild(reader);
+        ExpectReaderValues(manager, reader, TextDirection::LTR, CUSTOM_ENV_TEST_VALUE);
+        owner->RemoveChild(reader, true);
+    }
+
+    auto checkRegistry = [&](const auto& readers, const auto& scopes, const std::string& key) {
+        EXPECT_LT(readers.size(), READER_COUNT);
+        EXPECT_EQ(readers.count(live->GetId()), 1U);
+        auto scope = scopes.find(owner->GetId());
+        ASSERT_NE(scope, scopes.end());
+        auto ids = scope->second.readerIdsByKey.find(key);
+        ASSERT_NE(ids, scope->second.readerIdsByKey.end());
+        EXPECT_EQ(ids->second.size(), readers.size());
+        EXPECT_EQ(ids->second.count(live->GetId()), 1U);
+    };
+    checkRegistry(manager->systemExplicitReaders_, manager->systemExplicitScopes_, ENV_KEY_DIRECTION);
+    checkRegistry(manager->customExplicitReaders_, manager->customExplicitScopes_, CUSTOM_ENV_TEST_KEY);
+}
+
+/**
+ * @tc.name: EnvironmentManagerHostExpiredScopes001
+ * @tc.desc: Reusing the same reader with short-lived owners also bounds the reverse index.
+ * @tc.type: FUNC
+ */
+HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostExpiredScopes001, TestSize.Level1)
+{
+    auto manager = AceType::MakeRefPtr<EnvironmentManager>();
+    auto reader = CustomNode::CreateCustomNode(ElementRegister::GetInstance()->MakeUniqueId(), "reader");
+    ASSERT_NE(reader, nullptr);
+    constexpr size_t OWNER_COUNT = 256;
+    for (size_t i = 0; i < OWNER_COUNT; ++i) {
+        auto owner = WithEnvNode::GetOrCreateWithEnvNode(ElementRegister::GetInstance()->MakeUniqueId());
+        ASSERT_NE(owner, nullptr);
+        ASSERT_TRUE(owner->SetSystemEnvProperty(ENV_KEY_DIRECTION, SystemEnvValue::FromDirection(TextDirection::LTR)));
+        owner->SetCustomEnvProperty(CUSTOM_ENV_TEST_KEY, std::any(CUSTOM_ENV_TEST_VALUE));
+        owner->AddChild(reader);
+        ExpectReaderValues(manager, reader, TextDirection::LTR, CUSTOM_ENV_TEST_VALUE);
+        owner->RemoveChild(reader, true);
+    }
+    EXPECT_EQ(manager->systemExplicitReaders_.size(), 1U);
+    EXPECT_EQ(manager->customExplicitReaders_.size(), 1U);
+    EXPECT_LT(manager->systemExplicitScopes_.size(), OWNER_COUNT);
+    EXPECT_LT(manager->customExplicitScopes_.size(), OWNER_COUNT);
+}
+
+/**
  * @tc.name: EnvironmentManagerHostStaleReaderCleanup001
  * @tc.desc: Dead readers are pruned from registries; same id weak mismatch unregister is a no-op.
  * @tc.type: FUNC

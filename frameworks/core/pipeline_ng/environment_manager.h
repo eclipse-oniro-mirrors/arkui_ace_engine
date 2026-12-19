@@ -17,6 +17,7 @@
 #define FOUNDATION_ACE_FRAMEWORKS_CORE_PIPELINE_NG_ENVIRONMENT_MANAGER_H
 
 #include <any>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -126,6 +127,7 @@ private:
     void RegisterExplicitCustomEnvReader(const RefPtr<UINode>& readerNode, const std::string& key);
     void RegisterExplicitEnvReader(ExplicitEnvReaderRegistry& readerRegistry, EnvScopeReaderRegistry& scopeRegistry,
         const RefPtr<UINode>& readerNode, EnvironmentPropertyKind kind, const std::string& key);
+    void PruneExpiredEnvRecords(ExplicitEnvReaderRegistry& readers, EnvScopeReaderRegistry& scopes);
 
     void AddExplicitReaderToScope(EnvScopeReaderRegistry& scopeRegistry,
         const RefPtr<WithEnvNode>& ownerScope, int32_t readerId, const std::string& key);
@@ -163,6 +165,10 @@ private:
     EnvScopeReaderRegistry systemExplicitScopes_;
     EnvScopeReaderRegistry customExplicitScopes_;
     std::unordered_map<std::string_view, SystemEnvHandler> systemEnvHandlers_;
+
+    static constexpr size_t MIN_PRUNE_INTERVAL = 64;
+    size_t nextSystemPruneSize_ = MIN_PRUNE_INTERVAL;
+    size_t nextCustomPruneSize_ = MIN_PRUNE_INTERVAL;
 };
 
 } // namespace OHOS::Ace::NG

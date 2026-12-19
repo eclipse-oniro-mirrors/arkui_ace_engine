@@ -335,6 +335,13 @@ void EnvironmentManager::RegisterExplicitEnvReader(ExplicitEnvReaderRegistry& re
     const std::string& key)
 {
     CHECK_NULL_VOID(readerNode);
+    // A reader can expire without a detach callback or a subsequent value change. Keep live detached readers.
+    auto& nextPrune = kind == EnvironmentPropertyKind::SYSTEM ? nextSystemPruneSize_ : nextCustomPruneSize_;
+    if (readerRegistry.size() + scopeRegistry.size() >= nextPrune) {
+        PruneExpiredEnvRecords(readerRegistry, scopeRegistry);
+        // Space out full scans in proportion to the number of live entries.
+        nextPrune = MIN_PRUNE_INTERVAL + 2 * (readerRegistry.size() + scopeRegistry.size());
+    }
     auto readerId = readerNode->GetId();
     auto& record = readerRegistry[readerId];
     if (record.weak.Upgrade() != readerNode) {
@@ -348,6 +355,25 @@ void EnvironmentManager::RegisterExplicitEnvReader(ExplicitEnvReaderRegistry& re
         RemoveExplicitReaderFromScope(scopeRegistry, previousOwner, readerId, key);
         AddExplicitReaderToScope(scopeRegistry, ownerScope, readerId, key);
         record.ownerScopes[key] = WeakPtr<WithEnvNode>(ownerScope);
+    }
+}
+
+void EnvironmentManager::PruneExpiredEnvRecords(ExplicitEnvReaderRegistry& readers, EnvScopeReaderRegistry& scopes)
+{
+    for (auto it = readers.begin(); it != readers.end();) {
+        if (!it->second.weak.Invalid()) {
+            ++it;
+            continue;
+        }
+        RemoveExplicitReaderFromAllScopes(scopes, it->first, it->second.ownerScopes);
+        it = readers.erase(it);
+    }
+    for (auto it = scopes.begin(); it != scopes.end();) {
+        if (it->second.weak.Invalid()) {
+            it = scopes.erase(it);
+        } else {
+            ++it;
+        }
     }
 }
 
