@@ -123,7 +123,7 @@ HWTEST_F(InspectorIdHelperTestNg, IsAutoManagedInspectorId001, TestSize.Level1)
     const std::string prefix = "__CounterField__";
     const std::string numbered = "__CounterField";
     EXPECT_TRUE(InspectorIdHelper::IsAutoManagedInspectorId("", prefix, numbered));
-    EXPECT_TRUE(InspectorIdHelper::IsAutoManagedInspectorId(prefix, prefix, numbered));
+    EXPECT_FALSE(InspectorIdHelper::IsAutoManagedInspectorId(prefix, prefix, numbered));
     EXPECT_FALSE(InspectorIdHelper::IsAutoManagedInspectorId("__CounterField01__", prefix, numbered));
     EXPECT_FALSE(InspectorIdHelper::IsAutoManagedInspectorId("__CounterField__foo", prefix, numbered));
     EXPECT_FALSE(InspectorIdHelper::IsAutoManagedInspectorId("foo", prefix, numbered));

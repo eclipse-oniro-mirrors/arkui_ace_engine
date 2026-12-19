@@ -172,10 +172,10 @@ bool InspectorIdHelper::UpdateMainNodeInspectorId(const RefPtr<FrameNode>& host,
 bool InspectorIdHelper::IsAutoManagedInspectorId(const std::string& inspectorId, const std::string& inspectorPrefix,
     const std::string& numberedPrefix)
 {
-    // Empty-host policy: only unset / legacy exact prefix are framework-managed.
-    // Number-shaped values such as "__CounterField01__" may be explicit .id()/.key().
+    // Only truly unset hosts are auto-numbered. Exact prefix "__XxxField__" may be explicit .id().
+    (void)inspectorPrefix;
     (void)numberedPrefix;
-    return inspectorId.empty() || inspectorId == inspectorPrefix;
+    return inspectorId.empty();
 }
 
 void InspectorIdHelper::CollectComponentNodes(
@@ -366,13 +366,12 @@ void InspectorIdHelper::ApplyStandardPatternHostInspectorUpdate(const RefPtr<Fra
 {
     CHECK_NULL_VOID(host);
     auto currentId = host->GetInspectorIdValue("");
-    // Unset / legacy exact prefix: children use unnumbered Field base.
-    if (currentId.empty() || currentId == inspectorPrefix) {
+    // Unset host: children use unnumbered Field base.
+    if (currentId.empty()) {
         updateChildNodesInspectorId("");
         return;
     }
-    // Explicit host id/key is always opaque for children (including "01__", "__XxxField__01__").
-    // Do not strip "__XxxField__" — that would map "__XxxField__01__" and "01__" to the same child ids.
+    // Explicit host id/key is always opaque (including exact "__XxxField__", "01__", etc.).
     std::string childKey = extractParentInspectorKey
                                ? ExtractKeyFromInspectorId(host, inspectorPrefix, numberedPrefix)
                                : currentId;

@@ -164,7 +164,7 @@ public:
         std::vector<RefPtr<FrameNode>>& collectedNodes);
 
     /**
-     * True for empty or exact inspectorPrefix host ids (empty-host auto-managed set).
+     * True only for unset (empty) host ids. Exact inspectorPrefix may be explicit .id()/.key().
      */
     static bool IsAutoManagedInspectorId(const std::string& inspectorId, const std::string& inspectorPrefix,
         const std::string& numberedPrefix);
