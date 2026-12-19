@@ -189,8 +189,6 @@ void WindowScene::OnAttachToMainTree()
     if (hideByUIExtension && !mainSessionRecent) {
         TAG_LOGI(AceLogTag::ACE_WINDOW_SCENE,
             "keep sub window hidden by UIExtension id:%{public}d", session_->GetPersistentId());
-        // Keep the sub window surface hidden, but still sync the force-hide state with the main session.
-        session_->NotifyForceHideChange(mainSessionRecent);
         return;
     }
     surfaceNode->SetVisible(!mainSessionRecent);
@@ -609,9 +607,6 @@ void WindowScene::SetSubSessionVisible()
 {
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    auto mainSceneSession = Rosen::SceneSessionManager::GetInstance().GetSceneSession(session_->GetPersistentId());
-    bool hideByUIExtension =
-        mainSceneSession && mainSceneSession->GetCombinedExtWindowFlags().hideNonSecureWindowsFlag;
     for (auto& weakSubSession : weakSubSessions_) {
         auto subSession = weakSubSession.promote();
         if (subSession) {
@@ -619,11 +614,6 @@ void WindowScene::SetSubSessionVisible()
             TAG_LOGI(AceLogTag::ACE_WINDOW_SCENE,
                 "SetSubSessionVisible id:%{public}d, nodeId:%{public}d, name:%{public}s",
                 subSession->GetPersistentId(), host->GetId(), subSession->GetSessionInfo().bundleName_.c_str());
-            if (hideByUIExtension) {
-                TAG_LOGI(AceLogTag::ACE_WINDOW_SCENE,
-                    "skip SetSubSessionVisible because UIExtension hides non secure window");
-                continue;
-            }
             if (surfaceNode) {
                 surfaceNode->SetVisible(true);
             }
