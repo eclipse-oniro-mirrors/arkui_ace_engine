@@ -309,6 +309,10 @@ void SvgNode::SetAttr(const std::string& name, const std::string& value)
                 std::vector<double> lineDashVector;
                 std::string handledStr = StringUtils::ReplaceChar(val, ',', ' ');
                 StringUtils::StringSplitter(handledStr, ' ', lineDashVector);
+                if (lineDashVector.size() > MAX_LINE_DASH_SIZE) {
+                    LOGD("line dash array is too long, drop it, size:%{public}zu", lineDashVector.size());
+                    return;
+                }
                 attrs.strokeState.SetLineDash(lineDashVector);
             } },
         { DOM_SVG_SRC_STROKE_DASHOFFSET,
@@ -348,6 +352,10 @@ void SvgNode::SetAttr(const std::string& name, const std::string& value)
                 }
                 std::vector<double> lineDashVector;
                 StringUtils::StringSplitter(val, ' ', lineDashVector);
+                if (lineDashVector.size() > MAX_LINE_DASH_SIZE) {
+                    LOGD("camel line dash array is too long, drop it, size:%{public}zu", lineDashVector.size());
+                    return;
+                }
                 attrs.strokeState.SetLineDash(lineDashVector);
             } },
         { SVG_STROKE_DASHOFFSET,
