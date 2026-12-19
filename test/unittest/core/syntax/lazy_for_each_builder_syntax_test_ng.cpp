@@ -1359,6 +1359,153 @@ HWTEST_F(LazyForEachSyntaxTestNg, LazyForEachBuilder09, TestSize.Level1)
 }
 
 /**
+ * @tc.name: LazyForEachGetItemsKeepShell001
+ * @tc.desc: GetItems moves an inactive child into expiringItem_ and keeps a null-node shell in
+ *           cachedItems_, so later GetChildByIndex reuses the node instead of rebuilding it.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachSyntaxTestNg, LazyForEachGetItemsKeepShell001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Prepare one cached item whose inner frame node is inactive.
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+    lazyForEachBuilder->cachedItems_.clear();
+    lazyForEachBuilder->expiringItem_.clear();
+    lazyForEachBuilder->nodeList_.clear();
+
+    auto itemNode = AceType::MakeRefPtr<ReentrantMockUINode>();
+    auto innerFrame = AceType::MakeRefPtr<FrameNode>(V2::TEXT_ETS_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(innerFrame, nullptr);
+    EXPECT_FALSE(innerFrame->IsActive());
+    itemNode->child_ = innerFrame;
+    lazyForEachBuilder->cachedItems_[INDEX_0] = LazyForEachChild("key0", itemNode);
+
+    /**
+     * @tc.steps: step2. GetItems deactivates the child and moves it into expiringItem_.
+     * @tc.expected: The node is recorded in expiringItem_ with its index, and a null-node shell
+     *               with the same key stays in cachedItems_ instead of the record disappearing.
+     */
+    std::list<std::pair<std::string, RefPtr<UINode>>> childList;
+    lazyForEachBuilder->GetItems(childList);
+    EXPECT_TRUE(childList.empty());
+    ASSERT_EQ(lazyForEachBuilder->expiringItem_.size(), 1);
+    auto expiringIter = lazyForEachBuilder->expiringItem_.find("key0");
+    ASSERT_NE(expiringIter, lazyForEachBuilder->expiringItem_.end());
+    EXPECT_EQ(expiringIter->second.first, INDEX_0);
+    EXPECT_EQ(expiringIter->second.second, itemNode);
+    ASSERT_EQ(lazyForEachBuilder->cachedItems_.size(), 1);
+    auto cachedIter = lazyForEachBuilder->cachedItems_.find(INDEX_0);
+    ASSERT_NE(cachedIter, lazyForEachBuilder->cachedItems_.end());
+    EXPECT_EQ(cachedIter->second.first, "key0");
+    EXPECT_EQ(cachedIter->second.second, nullptr);
+
+    /**
+     * @tc.steps: step3. Request the index again with needBuild = true.
+     * @tc.expected: The recorded shell guides the lookup into expiringItem_ and the same node is
+     *               reused; the cache entry is restored to a live node.
+     */
+    auto reused = lazyForEachBuilder->GetChildByIndex(INDEX_0, true, false);
+    EXPECT_EQ(reused.first, "key0");
+    EXPECT_EQ(reused.second, itemNode);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[INDEX_0].second, itemNode);
+    EXPECT_EQ(lazyForEachBuilder->expiringItem_.find("key0"), lazyForEachBuilder->expiringItem_.end());
+
+    /**
+     * @tc.steps: step4. Deactivate again, then request the index with needBuild = false.
+     * @tc.expected: The shell record restores the node even on a query-only acquisition.
+     */
+    lazyForEachBuilder->GetItems(childList);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[INDEX_0].second, nullptr);
+    auto queried = lazyForEachBuilder->GetChildByIndex(INDEX_0, false, false);
+    EXPECT_EQ(queried.second, itemNode);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[INDEX_0].second, itemNode);
+}
+
+/**
+ * @tc.name: LazyForEachGetItemsRepeatKeyShell001
+ * @tc.desc: When GetItems meets an inactive child whose key already exists in expiringItem_, the
+ *           existing expiring entry is kept and only the null-node shell is written to cachedItems_.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachSyntaxTestNg, LazyForEachGetItemsRepeatKeyShell001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Prepare one cached item and a pre-existing expiring entry with the same key.
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+    lazyForEachBuilder->cachedItems_.clear();
+    lazyForEachBuilder->expiringItem_.clear();
+    lazyForEachBuilder->nodeList_.clear();
+
+    auto keptNode = AceType::MakeRefPtr<ReentrantMockUINode>();
+    auto itemNode = AceType::MakeRefPtr<ReentrantMockUINode>();
+    itemNode->child_ = AceType::MakeRefPtr<FrameNode>(V2::TEXT_ETS_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    lazyForEachBuilder->cachedItems_[INDEX_0] = LazyForEachChild("key0", itemNode);
+    lazyForEachBuilder->expiringItem_["key0"] = LazyForEachCacheChild(-1, keptNode);
+
+    /**
+     * @tc.steps: step2. GetItems deactivates the child while the key is already expiring.
+     * @tc.expected: The existing expiring entry is not overwritten and the shell is still recorded.
+     */
+    std::list<std::pair<std::string, RefPtr<UINode>>> childList;
+    lazyForEachBuilder->GetItems(childList);
+    EXPECT_TRUE(childList.empty());
+    auto expiringIter = lazyForEachBuilder->expiringItem_.find("key0");
+    ASSERT_NE(expiringIter, lazyForEachBuilder->expiringItem_.end());
+    EXPECT_EQ(expiringIter->second.second, keptNode);
+    ASSERT_EQ(lazyForEachBuilder->cachedItems_.size(), 1);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[INDEX_0].first, "key0");
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[INDEX_0].second, nullptr);
+}
+
+/**
+ * @tc.name: LazyForEachGetItemsReentrantShell001
+ * @tc.desc: A re-entrant GetChildByIndex during GetItems (fired from GetFrameChildByIndex) inserts
+ *           a live entry at the same index; the shell write must not clobber it.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachSyntaxTestNg, LazyForEachGetItemsReentrantShell001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Prepare one cached item; its GetFrameChildByIndex re-enters the builder and
+     *            builds a live entry for the same index while cachedItems_ is moved out.
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+    lazyForEachBuilder->cachedItems_.clear();
+    lazyForEachBuilder->expiringItem_.clear();
+    lazyForEachBuilder->nodeList_.clear();
+
+    auto itemNode = AceType::MakeRefPtr<ReentrantMockUINode>();
+    itemNode->child_ = AceType::MakeRefPtr<FrameNode>(V2::TEXT_ETS_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    lazyForEachBuilder->cachedItems_[INDEX_0] = LazyForEachChild("key0", itemNode);
+
+    RefPtr<UINode> reentrantNode = nullptr;
+    itemNode->onGetFrameChildByIndex_ = [lazyForEachBuilder, &reentrantNode]() {
+        auto info = lazyForEachBuilder->GetChildByIndex(INDEX_0, true, false);
+        reentrantNode = info.second;
+    };
+
+    /**
+     * @tc.steps: step2. GetItems deactivates the child after the re-entrant insertion happened.
+     * @tc.expected: The re-entrant live entry survives (try_emplace does not overwrite) and the
+     *               deactivated original still lands in expiringItem_ for key-based reuse.
+     */
+    std::list<std::pair<std::string, RefPtr<UINode>>> childList;
+    lazyForEachBuilder->GetItems(childList);
+    ASSERT_NE(reentrantNode, nullptr);
+    ASSERT_EQ(lazyForEachBuilder->cachedItems_.size(), 1);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[INDEX_0].second, reentrantNode);
+    auto expiringIter = lazyForEachBuilder->expiringItem_.find("key0");
+    ASSERT_NE(expiringIter, lazyForEachBuilder->expiringItem_.end());
+    EXPECT_EQ(expiringIter->second.first, INDEX_0);
+    EXPECT_EQ(expiringIter->second.second, itemNode);
+}
+
+/**
  * @tc.name: LazyForEachBuilder10
  * @tc.desc: LazyForEachBuilder::OperateMove
  * @tc.type: FUNC

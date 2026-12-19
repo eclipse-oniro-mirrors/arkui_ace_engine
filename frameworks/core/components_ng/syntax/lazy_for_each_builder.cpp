@@ -395,7 +395,19 @@ namespace OHOS::Ace::NG {
             if (frameNode && !frameNode->IsActive()) {
                 ACE_SYNTAX_SCOPED_TRACE("LazyForEach not active index[%d]", index);
                 frameNode->SetJSViewActive(false, true);
-                expiringItem_.try_emplace(node.first, LazyForEachCacheChild(index, std::move(node.second)));
+                // Keep the null-node shell in cachedItems_ (same state as MoveChildToExpiring and the
+                // isCache build path): a later GetChildByIndex(index) then follows the recorded key
+                // into expiringItem_ and reuses this node instead of building a new one, while the
+                // container may still hold it in partFrameNodeChildren_ (acquired with isCache=false
+                // and addToRenderTree=false). try_emplace keeps the shell write safe against
+                // re-entrant mutations fired by SetJSViewActive above.
+                auto pair = expiringItem_.try_emplace(node.first, LazyForEachCacheChild(index, node.second));
+                if (!pair.second) {
+                    TAG_LOGD(AceLogTag::ACE_LAZY_FOREACH, "Use repeat key for index: %{public}d", index);
+                    ProcessOffscreenNode(node.second, true);
+                }
+                node.second = nullptr;
+                cachedItems_.try_emplace(index, std::move(node));
                 continue;
             }
             cachedItems_.try_emplace(index, std::move(node));
