@@ -448,6 +448,20 @@ const CustomEnv = (envKey: CustomEnvKey): PropertyDecorator => {
     const localValueProp = ObserveV2.CUSTOM_ENV_LOCAL_PREFIX + varName;
     const isCustomEnvInit = ObserveV2.IS_CUSTOM_ENV_INIT + varName;
     const resolvedProp = ObserveV2.CUSTOM_ENV_RESOLVED_PREFIX + varName;
+    // A read during construction can precede the native node. Only a hit ends retries without an attach callback.
+    const resolveCustomEnv = (view: PUV2ViewBase): void => {
+      const envValue = view.findCustomValueByKey(envKeyId);
+      const hasStoredValue = Object.prototype.hasOwnProperty.call(view, storeProp);
+      if (envValue?.found) {
+        if (hasStoredValue) {
+          ObserveV2.unregisterCustomEnvOwner(view, view[storeProp], varName);
+        }
+        view[storeProp] = envValue.value;
+        view[resolvedProp] = true;
+      } else if (!hasStoredValue) {
+        view[storeProp] = view[localValueProp];
+      }
+    };
     ObserveV2.addCustomEnvDecoratorMeta(proto, varName, envKeyId);
     Reflect.defineProperty(proto, varName, {
       get() {
@@ -459,16 +473,7 @@ const CustomEnv = (envKey: CustomEnvKey): PropertyDecorator => {
         ObserveV2.getObserve().addRef(this, varName);
         if (!ObserveV2.ENV_TREE_STATE_NOTIFY_ENABLED) {
           if (!this[resolvedProp]) {
-            const envValue = this.findCustomValueByKey(envKeyId);
-            if (envValue?.found) {
-              if (Object.prototype.hasOwnProperty.call(this, storeProp)) {
-                ObserveV2.unregisterCustomEnvOwner(this as PUV2ViewBase, this[storeProp], varName);
-              }
-              this[storeProp] = envValue.value;
-              this[resolvedProp] = true;
-            } else if (!Object.prototype.hasOwnProperty.call(this, storeProp)) {
-              this[storeProp] = this[localValueProp];
-            }
+            resolveCustomEnv(this);
           }
         } else if (!Object.prototype.hasOwnProperty.call(this, storeProp)) {
           const envValue = this.findCustomValueByKey(envKeyId);
