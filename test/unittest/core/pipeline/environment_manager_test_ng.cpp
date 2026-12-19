@@ -758,7 +758,7 @@ HWTEST_F(PipelineContextTestNg, EnvironmentManagerSystemEnvDispatcher002, TestSi
 
 /**
  * @tc.name: EnvironmentManagerExplicitReaderReparent001
- * @tc.desc: CustomNode detach removes old bindings before notification; attach rebuilds them from the new parent.
+ * @tc.desc: Detach silently unregisters explicit readers. Attach resolves and binds them again.
  * @tc.type: FUNC
  */
 HWTEST_F(PipelineContextTestNg, EnvironmentManagerExplicitReaderReparent001, TestSize.Level1)
@@ -792,10 +792,6 @@ HWTEST_F(PipelineContextTestNg, EnvironmentManagerExplicitReaderReparent001, Tes
             auto reader = weakReader.Upgrade();
             ASSERT_NE(reader, nullptr);
             if (!isAttached) {
-                EXPECT_FALSE(reader->IsOnMainTree());
-                EXPECT_EQ(reader->GetAttachedContext(), nullptr);
-                EXPECT_EQ(envManager->systemExplicitReaders_.count(reader->GetId()), 0U);
-                EXPECT_EQ(envManager->customExplicitReaders_.count(reader->GetId()), 0U);
                 ++(*detachCount);
                 direction->reset();
                 fontScale->reset();
@@ -834,12 +830,18 @@ HWTEST_F(PipelineContextTestNg, EnvironmentManagerExplicitReaderReparent001, Tes
     EXPECT_EQ(*customValue, CUSTOM_ENV_TEST_VALUE);
 
     ownerA->RemoveChild(reader, true);
-    EXPECT_EQ(*detachCount, 1);
-    EXPECT_FALSE(direction->has_value());
-    EXPECT_FALSE(fontScale->has_value());
-    EXPECT_TRUE(customValue->empty());
+    EXPECT_EQ(*detachCount, 0);
+    EXPECT_FALSE(reader->IsOnMainTree());
+    EXPECT_EQ(reader->GetAttachedContext(), nullptr);
+    ASSERT_TRUE(direction->has_value());
+    EXPECT_EQ(direction->value(), TextDirection::LTR);
+    ASSERT_TRUE(fontScale->has_value());
+    EXPECT_DOUBLE_EQ(fontScale->value(), 1.0);
+    EXPECT_EQ(*customValue, CUSTOM_ENV_TEST_VALUE);
     EXPECT_EQ(envManager->systemExplicitReaders_.count(reader->GetId()), 0U);
     EXPECT_EQ(envManager->customExplicitReaders_.count(reader->GetId()), 0U);
+    EXPECT_EQ(envManager->systemExplicitScopes_.count(ownerA->GetId()), 0U);
+    EXPECT_EQ(envManager->customExplicitScopes_.count(ownerA->GetId()), 0U);
     ownerB->AddChild(reader);
 
     ASSERT_EQ(*attachCount, 2);
@@ -851,9 +853,11 @@ HWTEST_F(PipelineContextTestNg, EnvironmentManagerExplicitReaderReparent001, Tes
     ExpectSystemReaderOwnedBy(envManager, reader, ENV_KEY_DIRECTION, ownerB);
     ExpectSystemReaderOwnedBy(envManager, reader, ENV_KEY_FONT_SCALE, ownerB);
     ExpectCustomReaderOwnedBy(envManager, reader, CUSTOM_ENV_TEST_KEY, ownerB);
+    EXPECT_EQ(envManager->systemExplicitScopes_.count(ownerA->GetId()), 0U);
+    EXPECT_EQ(envManager->customExplicitScopes_.count(ownerA->GetId()), 0U);
 
     ownerB->RemoveChild(reader, true);
-    EXPECT_EQ(*detachCount, 2);
+    EXPECT_EQ(*detachCount, 0);
     EXPECT_EQ(envManager->systemExplicitReaders_.count(reader->GetId()), 0U);
     EXPECT_EQ(envManager->customExplicitReaders_.count(reader->GetId()), 0U);
     EXPECT_EQ(envManager->systemExplicitScopes_.count(ownerB->GetId()), 0U);
@@ -864,7 +868,7 @@ HWTEST_F(PipelineContextTestNg, EnvironmentManagerExplicitReaderReparent001, Tes
 
 /**
  * @tc.name: EnvironmentManagerExplicitReaderCrossContextReparent001
- * @tc.desc: Reparent across PipelineContexts unregisters from the old manager and binds only to the new manager.
+ * @tc.desc: Detach silently clears old bindings. Reattach registers the reader with the new manager.
  * @tc.type: FUNC
  */
 HWTEST_F(PipelineContextTestNg, EnvironmentManagerExplicitReaderCrossContextReparent001, TestSize.Level1)
@@ -917,7 +921,7 @@ HWTEST_F(PipelineContextTestNg, EnvironmentManagerExplicitReaderCrossContextRepa
     ExpectCustomReaderOwnedBy(oldManager, reader, CUSTOM_ENV_TEST_KEY, ownerA);
 
     ownerA->RemoveChild(reader, true);
-    EXPECT_EQ(detachCount, 1);
+    EXPECT_EQ(detachCount, 0);
     EXPECT_EQ(oldManager->systemExplicitReaders_.count(reader->GetId()), 0U);
     EXPECT_EQ(oldManager->customExplicitReaders_.count(reader->GetId()), 0U);
     EXPECT_EQ(oldManager->systemExplicitScopes_.count(ownerA->GetId()), 0U);
@@ -933,7 +937,7 @@ HWTEST_F(PipelineContextTestNg, EnvironmentManagerExplicitReaderCrossContextRepa
     ExpectCustomReaderOwnedBy(newManager, reader, CUSTOM_ENV_TEST_KEY, ownerB);
 
     ownerB->RemoveChild(reader, true);
-    EXPECT_EQ(detachCount, 2);
+    EXPECT_EQ(detachCount, 0);
     EXPECT_EQ(newManager->systemExplicitReaders_.count(reader->GetId()), 0U);
     EXPECT_EQ(newManager->customExplicitReaders_.count(reader->GetId()), 0U);
     EXPECT_EQ(newManager->systemExplicitScopes_.count(ownerB->GetId()), 0U);
@@ -943,7 +947,7 @@ HWTEST_F(PipelineContextTestNg, EnvironmentManagerExplicitReaderCrossContextRepa
 
 /**
  * @tc.name: CustomNodeEnvTreeStateCallbackActivationOffTree001
- * @tc.desc: Off-tree callback installation activates the next attach and detach events.
+ * @tc.desc: Off-tree callback installation activates attach events only.
  * @tc.type: FUNC
  */
 HWTEST_F(PipelineContextTestNg, CustomNodeEnvTreeStateCallbackActivationOffTree001, TestSize.Level1)
@@ -975,18 +979,18 @@ HWTEST_F(PipelineContextTestNg, CustomNodeEnvTreeStateCallbackActivationOffTree0
     EXPECT_EQ(detachCount, 0);
     parent->RemoveChild(reader, true);
     EXPECT_EQ(attachCount, 1);
-    EXPECT_EQ(detachCount, 1);
+    EXPECT_EQ(detachCount, 0);
     reader->ResetOnEnvTreeStateChangeFunc();
     EXPECT_FALSE(reader->HasOnEnvTreeStateChangeFunc());
     parent->AddChild(reader);
     parent->RemoveChild(reader, true);
     EXPECT_EQ(attachCount, 1);
-    EXPECT_EQ(detachCount, 1);
+    EXPECT_EQ(detachCount, 0);
 }
 
 /**
  * @tc.name: CustomNodeEnvTreeStateCallbackActivationOnTree001
- * @tc.desc: On-tree callback installation activates detach and the following reattach event.
+ * @tc.desc: On-tree callback installation activates the following reattach without a detach notification.
  * @tc.type: FUNC
  */
 HWTEST_F(PipelineContextTestNg, CustomNodeEnvTreeStateCallbackActivationOnTree001, TestSize.Level1)
@@ -1012,14 +1016,14 @@ HWTEST_F(PipelineContextTestNg, CustomNodeEnvTreeStateCallbackActivationOnTree00
     });
     parent->RemoveChild(reader, true);
     EXPECT_EQ(attachCount, 0);
-    EXPECT_EQ(detachCount, 1);
+    EXPECT_EQ(detachCount, 0);
 
     parent->AddChild(reader);
     EXPECT_EQ(attachCount, 1);
-    EXPECT_EQ(detachCount, 1);
+    EXPECT_EQ(detachCount, 0);
     parent->RemoveChild(reader, true);
     EXPECT_EQ(attachCount, 1);
-    EXPECT_EQ(detachCount, 2);
+    EXPECT_EQ(detachCount, 0);
     reader->ResetOnEnvTreeStateChangeFunc();
 }
 
