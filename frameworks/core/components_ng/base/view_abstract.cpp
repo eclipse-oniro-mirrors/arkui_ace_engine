@@ -10862,7 +10862,7 @@ void ViewAbstract::SetNeedFocus(FrameNode* frameNode, bool value)
     } else {
         auto context = frameNode->GetAttachedContext();
         if (!context) {
-            TAG_LOGW(AceLogTag::ACE_FOCUS,
+            TAG_LOGD(AceLogTag::ACE_FOCUS,
                 "Can't find Node %{public}s/%{public}d attachedContext, please check the timing of the function call.",
                 frameNode->GetTag().c_str(), frameNode->GetId());
             return;
