@@ -6308,6 +6308,7 @@ Local<JSValueRef> ArkTSUtils::GetSelectLocalHandle(EcmaVM* vm, MenuItemConfigura
 {
     RefPtr<Framework::JSSymbolGlyphModifier> selectSymbol =
         AceType::DynamicCast<Framework::JSSymbolGlyphModifier>(config.symbolModifier_);
+    CHECK_NULL_RETURN(selectSymbol, panda::JSValueRef::Undefined(vm));
     return selectSymbol->symbol_->GetLocalHandle();
 }
 
