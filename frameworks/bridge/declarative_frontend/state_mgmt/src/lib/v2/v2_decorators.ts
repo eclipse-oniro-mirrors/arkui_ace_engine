@@ -447,6 +447,7 @@ const CustomEnv = (envKey: CustomEnvKey): PropertyDecorator => {
     // Keep the declared default independently from the current WithEnv override so detach can restore it.
     const localValueProp = ObserveV2.CUSTOM_ENV_LOCAL_PREFIX + varName;
     const isCustomEnvInit = ObserveV2.IS_CUSTOM_ENV_INIT + varName;
+    const resolvedProp = ObserveV2.CUSTOM_ENV_RESOLVED_PREFIX + varName;
     ObserveV2.addCustomEnvDecoratorMeta(proto, varName, envKeyId);
     Reflect.defineProperty(proto, varName, {
       get() {
@@ -456,7 +457,20 @@ const CustomEnv = (envKey: CustomEnvKey): PropertyDecorator => {
           throw new Error(message);
         }
         ObserveV2.getObserve().addRef(this, varName);
-        if (!Object.prototype.hasOwnProperty.call(this, storeProp)) {
+        if (!ObserveV2.ENV_TREE_STATE_NOTIFY_ENABLED) {
+          if (!this[resolvedProp]) {
+            const envValue = this.findCustomValueByKey(envKeyId);
+            if (envValue?.found) {
+              if (Object.prototype.hasOwnProperty.call(this, storeProp)) {
+                ObserveV2.unregisterCustomEnvOwner(this as PUV2ViewBase, this[storeProp], varName);
+              }
+              this[storeProp] = envValue.value;
+              this[resolvedProp] = true;
+            } else if (!Object.prototype.hasOwnProperty.call(this, storeProp)) {
+              this[storeProp] = this[localValueProp];
+            }
+          }
+        } else if (!Object.prototype.hasOwnProperty.call(this, storeProp)) {
           const envValue = this.findCustomValueByKey(envKeyId);
           this[storeProp] = envValue?.found ? envValue.value : this[localValueProp];
         }
