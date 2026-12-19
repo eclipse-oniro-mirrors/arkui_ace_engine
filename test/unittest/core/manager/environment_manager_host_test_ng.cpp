@@ -45,6 +45,7 @@ const std::string ENV_KEY_UNKNOWN_TEST = "arkui.host.unknown.env";
 constexpr char SYSTEM_ENV_DISPATCHER_FULL_KEY[] = "arkui.host.dispatcher.full";
 constexpr char SYSTEM_ENV_DISPATCHER_NO_CALLBACK_KEY[] = "arkui.host.dispatcher.no_callback";
 constexpr char SYSTEM_ENV_DISPATCHER_UNREGISTERED_KEY[] = "arkui.host.dispatcher.unregistered";
+constexpr size_t REGISTRY_CHURN_COUNT = 256;
 
 int32_t g_systemEnvDispatchCount = 0;
 std::string g_lastSystemEnvDispatchKey;
@@ -711,8 +712,7 @@ HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostExpiredReaders001, 
     ExpectReaderValues(manager, live, TextDirection::LTR, CUSTOM_ENV_TEST_VALUE);
     owner->RemoveChild(live, true);
 
-    constexpr size_t READER_COUNT = 256;
-    for (size_t i = 0; i < READER_COUNT; ++i) {
+    for (size_t i = 0; i < REGISTRY_CHURN_COUNT; ++i) {
         auto reader = CustomNode::CreateCustomNode(ElementRegister::GetInstance()->MakeUniqueId(), "temporary");
         ASSERT_NE(reader, nullptr);
         owner->AddChild(reader);
@@ -720,8 +720,8 @@ HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostExpiredReaders001, 
         owner->RemoveChild(reader, true);
     }
 
-    auto checkRegistry = [&](const auto& readers, const auto& scopes, const std::string& key) {
-        EXPECT_LT(readers.size(), READER_COUNT);
+    auto checkRegistry = [&owner, &live](const auto& readers, const auto& scopes, const std::string& key) {
+        EXPECT_LT(readers.size(), REGISTRY_CHURN_COUNT);
         EXPECT_EQ(readers.count(live->GetId()), 1U);
         auto scope = scopes.find(owner->GetId());
         ASSERT_NE(scope, scopes.end());
@@ -744,8 +744,7 @@ HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostExpiredScopes001, T
     auto manager = AceType::MakeRefPtr<EnvironmentManager>();
     auto reader = CustomNode::CreateCustomNode(ElementRegister::GetInstance()->MakeUniqueId(), "reader");
     ASSERT_NE(reader, nullptr);
-    constexpr size_t OWNER_COUNT = 256;
-    for (size_t i = 0; i < OWNER_COUNT; ++i) {
+    for (size_t i = 0; i < REGISTRY_CHURN_COUNT; ++i) {
         auto owner = WithEnvNode::GetOrCreateWithEnvNode(ElementRegister::GetInstance()->MakeUniqueId());
         ASSERT_NE(owner, nullptr);
         ASSERT_TRUE(owner->SetSystemEnvProperty(ENV_KEY_DIRECTION, SystemEnvValue::FromDirection(TextDirection::LTR)));
@@ -756,8 +755,8 @@ HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostExpiredScopes001, T
     }
     EXPECT_EQ(manager->systemExplicitReaders_.size(), 1U);
     EXPECT_EQ(manager->customExplicitReaders_.size(), 1U);
-    EXPECT_LT(manager->systemExplicitScopes_.size(), OWNER_COUNT);
-    EXPECT_LT(manager->customExplicitScopes_.size(), OWNER_COUNT);
+    EXPECT_LT(manager->systemExplicitScopes_.size(), REGISTRY_CHURN_COUNT);
+    EXPECT_LT(manager->customExplicitScopes_.size(), REGISTRY_CHURN_COUNT);
 }
 
 /**

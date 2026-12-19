@@ -339,8 +339,8 @@ void EnvironmentManager::RegisterExplicitEnvReader(ExplicitEnvReaderRegistry& re
     auto& nextPrune = kind == EnvironmentPropertyKind::SYSTEM ? nextSystemPruneSize_ : nextCustomPruneSize_;
     if (readerRegistry.size() + scopeRegistry.size() >= nextPrune) {
         PruneExpiredEnvRecords(readerRegistry, scopeRegistry);
-        // Space out full scans in proportion to the number of live entries.
-        nextPrune = MIN_PRUNE_INTERVAL + 2 * (readerRegistry.size() + scopeRegistry.size());
+        constexpr size_t growthFactor = 2;
+        nextPrune = MIN_PRUNE_INTERVAL + growthFactor * (readerRegistry.size() + scopeRegistry.size());
     }
     auto readerId = readerNode->GetId();
     auto& record = readerRegistry[readerId];
