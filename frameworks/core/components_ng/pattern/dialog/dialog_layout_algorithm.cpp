@@ -809,6 +809,20 @@ bool DialogLayoutAlgorithm::IsGetExpandDisplayValidHeight(const RefPtr<DialogLay
     return false;
 }
 
+float DialogLayoutAlgorithm::GetExpandDisplayDeviceHeight() const
+{
+    auto deviceHeight = static_cast<float>(SystemProperties::GetDevicePhysicalHeight());
+    auto pipelineContext = GetPipelineContext();
+    CHECK_NULL_RETURN(pipelineContext, deviceHeight);
+    auto container = Container::GetContainer(pipelineContext->GetInstanceId());
+    CHECK_NULL_RETURN(container, deviceHeight);
+    auto displayInfo = container->GetDisplayInfo();
+    if (displayInfo && Positive(displayInfo->GetHeight())) {
+        deviceHeight = static_cast<float>(displayInfo->GetHeight());
+    }
+    return deviceHeight;
+}
+
 void DialogLayoutAlgorithm::ComputeInnerLayoutParam(LayoutConstraintF& innerLayout,
     const RefPtr<DialogLayoutProperty>& dialogProp)
 {
@@ -851,7 +865,7 @@ void DialogLayoutAlgorithm::ComputeInnerLayoutParam(LayoutConstraintF& innerLayo
         innerLayout.maxSize = SizeF(width, maxSize.Height() * DIALOG_HEIGHT_RATIO);
     }
     if (Container::GreatOrEqualAPIVersion(PlatformVersion::VERSION_ELEVEN) && expandDisplay_) {
-        auto maxHeight = SystemProperties::GetDevicePhysicalHeight() *
+        auto maxHeight = GetExpandDisplayDeviceHeight() *
             EXPAND_DISPLAY_WINDOW_HEIGHT_RATIO * EXPAND_DISPLAY_DIALOG_HEIGHT_RATIO;
         innerLayout.minSize = SizeF(SUBWINDOW_DIALOG_DEFAULT_WIDTH.ConvertToPx(), 0.0);
         innerLayout.maxSize = SizeF(SUBWINDOW_DIALOG_DEFAULT_WIDTH.ConvertToPx(), maxHeight);
