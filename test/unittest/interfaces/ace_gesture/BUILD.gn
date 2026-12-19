@@ -21,6 +21,9 @@ ohos_unittest("ace_native_gesture_test") {
   module_out_path = interface_test_output_path
 
   sources = [
+    "$ace_root/adapter/preview/entrance/touch_event_convertor.cpp",
+    "$ace_root/frameworks/core/interfaces/native/node/node_drag_modifier.cpp",
+    "$ace_root/frameworks/core/interfaces/native/node/node_gesture_modifier.cpp",
     "$ace_root/interfaces/native/event/ui_input_event.cpp",
     "$ace_root/interfaces/native/node/animate_impl.cpp",
     "$ace_root/interfaces/native/node/dialog_model.cpp",
@@ -44,6 +47,7 @@ ohos_unittest("ace_native_gesture_test") {
     "native_swiper_gesture_test.cpp",
     "native_tap_gesture_test.cpp",
     "native_gesture_test_two.cpp",
+    "node_gesture_modifier_test.cpp",
   ]
 
   configs = [

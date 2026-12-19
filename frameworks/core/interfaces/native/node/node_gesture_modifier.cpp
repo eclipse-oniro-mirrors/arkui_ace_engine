@@ -15,6 +15,8 @@
 
 #include "foundation/arkui/ace_engine/interfaces/native/native_gesture.h"
 
+#include <algorithm>
+
 #include "base/log/log_wrapper.h"
 #include "core/interfaces/native/node/node_gesture_modifier.h"
 #include "core/interfaces/native/node/node_swiper_modifier.h"
@@ -270,9 +272,8 @@ void ConvertTouchPointsToPoints(GestureEvent& info, std::vector<TouchPoint>& tou
 void ConvertTouchPointsToPointsWithEmptyEvent(GestureEvent& info, std::array<ArkUITouchPoint, MAX_POINTS>& points)
 {
     size_t i = 0;
-    auto fingerList = info.GetFingerList();
-    for (auto& finger : fingerList) {
-        if (i >= MAX_POINTS) {
+    for (const auto& finger : info.GetFingerList()) {
+        if (i >= points.size()) {
             break;
         }
         points[i].id = finger.fingerId_;
@@ -328,7 +329,7 @@ void ConvertIMMEventToTouchEvent(GestureEvent& info, ArkUITouchEvent& touchEvent
         touchEvent.actionTouchPoint.windowY = fingureBegin == fingureEnd ? 0.0f : fingureBegin->globalLocation_.GetY();
         ConvertTouchPointsToPointsWithEmptyEvent(info, points);
         touchEvent.touchPointes = &(points[0]);
-        touchEvent.touchPointSize = info.GetFingerList().size();
+        touchEvent.touchPointSize = std::min(info.GetFingerList().size(), points.size());
         touchEvent.actionTouchPoint.screenX = fingureBegin == fingureEnd ? 0.0f : fingureBegin->screenLocation_.GetX();
         touchEvent.actionTouchPoint.screenY = fingureBegin == fingureEnd ? 0.0f : fingureBegin->screenLocation_.GetY();
         touchEvent.actionTouchPoint.globalDisplayX =
@@ -441,11 +442,12 @@ void GetBaseGestureEvent(ArkUIAPIEventGestureAsyncEvent* ret, ArkUITouchEvent& r
     rawInputEvent.actionTouchPoint.rollAngle = info->GetRollAngle().value_or(0.0f);
     rawInputEvent.actionTouchPoint.toolType = static_cast<ArkUI_Int32>(info->GetSourceTool());
     rawInputEvent.actionTouchPoint.pressure = info->GetForce();
-    auto fingerList = info->GetFingerList();
+    const auto& fingerList = info->GetFingerList();
     auto fingureIterator = std::begin(fingerList);
     rawInputEvent.targetDisplayId = info->GetTargetDisplayId();
+    rawInputEvent.touchPointSize = std::min(fingerList.size(), points.size());
 
-    for (size_t i = 0; i < fingerList.size(); i++) {
+    for (size_t i = 0; i < rawInputEvent.touchPointSize; i++) {
         points[i].id = fingureIterator->fingerId_;
         points[i].windowX = fingureIterator->globalLocation_.GetX();
         points[i].windowY = fingureIterator->globalLocation_.GetY();
@@ -461,7 +463,6 @@ void GetBaseGestureEvent(ArkUIAPIEventGestureAsyncEvent* ret, ArkUITouchEvent& r
         fingureIterator++;
     }
     rawInputEvent.touchPointes = &(points[0]);
-    rawInputEvent.touchPointSize = fingerList.size();
     ret->rawPointerEvent = &rawInputEvent;
 }
 
@@ -1632,10 +1633,13 @@ void GetTouchPoints(const std::shared_ptr<BaseGestureEvent>& info, std::array<Ar
     ArkUITouchEvent& rawInputEvent)
 {
     CHECK_NULL_VOID(info);
-    auto fingerList = info->GetFingerList();
-    rawInputEvent.touchPointSize = fingerList.size();
-    int32_t i = 0;
+    const auto& fingerList = info->GetFingerList();
+    rawInputEvent.touchPointSize = std::min(fingerList.size(), points.size());
+    size_t i = 0;
     for (const auto& fingureIterator : fingerList) {
+        if (i >= rawInputEvent.touchPointSize) {
+            break;
+        }
         points[i].id = fingureIterator.fingerId_;
         points[i].nodeX = fingureIterator.localLocation_.GetX();
         points[i].nodeY = fingureIterator.localLocation_.GetY();
