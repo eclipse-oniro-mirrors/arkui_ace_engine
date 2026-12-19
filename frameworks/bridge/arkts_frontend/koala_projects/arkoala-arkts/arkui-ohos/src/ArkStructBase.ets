@@ -221,7 +221,7 @@ export abstract class ArkStructBase<T, T_Options> implements ArkCustomComponent 
             const instance = factory();
             instance.__initializeStruct(content, initializers?.());
             instance.setInitializers(initializers);
-            preRenderPool!.push(classKey, instance as Object, userReuseId);
+            preRenderPool!.pushPreRendered(classKey, instance as Object, userReuseId);
             return;
         }
 
@@ -232,17 +232,17 @@ export abstract class ArkStructBase<T, T_Options> implements ArkCustomComponent 
         if (currentObj !== undefined && currentObj instanceof ExtendableComponent) {
             let pool = (currentObj as ExtendableComponent).__getReusePoolForClass__Internal(classKey);
             if (pool !== undefined && pool!.isActive()) {
-                const peeked = pool!.peek(classKey, userReuseId);
+                const peeked = pool!.peekPreRendered(classKey, userReuseId);
                 if (peeked !== undefined && peeked instanceof ArkStructBase) {
-                    const popped = pool!.pop(classKey, userReuseId);
+                    const popped = pool!.popPreRendered(classKey, userReuseId);
                     preRendered = popped as T;
                 } else {
                     // First pool empty — try next pool up the chain
                     const alt = (currentObj as ExtendableComponent).__getReusePoolForClass__Internal(classKey, pool);
                     if (alt !== undefined && alt!.isActive()) {
-                        const peeked2 = alt!.peek(classKey, userReuseId);
+                        const peeked2 = alt!.peekPreRendered(classKey, userReuseId);
                         if (peeked2 !== undefined && peeked2 instanceof ArkStructBase) {
-                            const popped2 = alt!.pop(classKey, userReuseId);
+                            const popped2 = alt!.popPreRendered(classKey, userReuseId);
                             preRendered = popped2 as T;
                         }
                     }
@@ -250,35 +250,50 @@ export abstract class ArkStructBase<T, T_Options> implements ArkCustomComponent 
             }
         }
 
-        NodeAttach(() => SyntaxItemPeer.create(), (node: SyntaxItemPeer) => {
-            const component = remember(() => {
-                const instance = preRendered !== undefined ? preRendered! : factory();
-                if (preRendered === undefined) {
-                    instance.__initializeStruct(content, initializers?.());
-                }
+        if (preRendered !== undefined) {
+            const parent = currentObj as ExtendableComponent;
+            const extComp = (preRendered as IExtendableComponent).getInstance();
+            extComp.__removeMeFromParent__Internal();
+            extComp.__setParent__Internal(parent);
+            GlobalReusePool.markPrerenderPickupInFlight(classKey, userReuseId);
+        }
 
-                node.setOnRecycle((): void => {
-                    instance.__setReuseInFlight_Internal(false);
-                    instance.switchHasBeenRecycle(true);
-                    instance.__aboutToRecycle_Internal();
+        try {
+            NodeAttach(() => SyntaxItemPeer.create(), (node: SyntaxItemPeer) => {
+                const component = remember(() => {
+                    const instance = preRendered !== undefined ? preRendered! : factory();
+                    if (preRendered === undefined) {
+                        instance.__initializeStruct(content, initializers?.());
+                    }
+
+                    node.setOnRecycle((): void => {
+                        instance.__setReuseInFlight_Internal(false);
+                        instance.switchHasBeenRecycle(true);
+                        instance.__aboutToRecycle_Internal();
+                    });
+                    node.component = instance as IExtendableComponent;
+                    node.isCustomComponent = true;
+                    return instance;
                 });
-                node.component = instance as IExtendableComponent;
-                node.isCustomComponent = true;
-                return instance;
-            });
 
-            node.setOnReuse((param?: RecordData) => {
-                if (component.__getReuseInFlight_Internal()) {
-                    return;
-                }
-                component.__setReuseInFlight_Internal(true);
-                component.switchHasBeenRecycle(false);
-                component.__aboutToReuse_Internal(param);
-                component.__setReuseInFlight_Internal(false);
-            });
-            component.setInitializers(initializers);
-            component._buildWrapper(content, initializers, true);
-        }, reuseId + '@Component');
+                node.setOnReuse((param?: RecordData) => {
+                    if (component.__getReuseInFlight_Internal()) {
+                        return;
+                    }
+                    component.__setReuseInFlight_Internal(true);
+                    component.switchHasBeenRecycle(false);
+                    component.__aboutToReuse_Internal(param);
+                    component.__setReuseInFlight_Internal(false);
+                });
+                component.setInitializers(initializers);
+                component._buildWrapper(content, initializers, true);
+            }, reuseId + '@Component');
+        } finally {
+            GlobalReusePool.pendingInitializersForReuse = undefined;
+            if (preRendered !== undefined) {
+                GlobalReusePool.clearPrerenderPickupInFlight(classKey, userReuseId);
+            }
+        }
     }
 
     isV2(): boolean {
