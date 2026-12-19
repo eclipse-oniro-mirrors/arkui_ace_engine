@@ -197,6 +197,9 @@ RefPtr<FrameNode> SelectTestNg::CreateSelect(const std::vector<SelectParam>& val
  */
 HWTEST_F(SelectTestNg, SelectLayoutPropertyTest001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Create Select with multiple options.
+     */
     SelectModelNG selectModelInstance;
 
     std::vector<SelectParam> params = { { OPTION_TEXT, FILE_SOURCE }, { OPTION_TEXT, INTERNAL_SOURCE },
@@ -204,6 +207,10 @@ HWTEST_F(SelectTestNg, SelectLayoutPropertyTest001, TestSize.Level1)
     selectModelInstance.Create(params);
     auto select = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     EXPECT_TRUE(select && select->GetTag() == V2::SELECT_ETS_TAG);
+    /**
+     * @tc.steps: step2. Get pattern and verify options match params.
+     * @tc.expected: Options count and text match the input params.
+     */
     auto pattern = select->GetPattern<SelectPattern>();
     EXPECT_TRUE(pattern);
 
