@@ -39,6 +39,7 @@
 #include "core/components_ng/pattern/navigation/nav_bar_layout_property.h"
 #include "core/components_ng/pattern/navigation/nav_bar_node.h"
 #include "core/components_ng/pattern/navigation/navdestination_node_base.h"
+#include "core/components_ng/pattern/navigation/navdestination_pattern_base.h"
 #include "core/components_ng/pattern/navigation/navigation_declaration.h"
 #include "core/components_ng/pattern/navigation/navigation_group_node.h"
 #include "core/components_ng/pattern/navigation/navigation_layout_util.h"
@@ -3333,6 +3334,8 @@ void TitleBarPattern::SetTitlebarOptions(NavigationTitlebarOptions& opt)
     if (options_.bgOptions.blurStyleOption->blurOption != opt.bgOptions.blurStyleOption->blurOption) {
         needUpdateBgOptions = true;
     }
+    bool scrollEffectOptionsToggled =
+        options_.bgOptions.scrollEffectOptions.has_value() != opt.bgOptions.scrollEffectOptions.has_value();
     if (options_.bgOptions.scrollEffectOptions != opt.bgOptions.scrollEffectOptions) {
         needUpdateBackButtonEffect_ = true;
         needUpdateBackButtonMaterial_ = true;
@@ -3371,6 +3374,13 @@ void TitleBarPattern::SetTitlebarOptions(NavigationTitlebarOptions& opt)
         return;
     }
     UpdateBackgroundStyle(host);
+    if (scrollEffectOptionsToggled) {
+        auto hostNode = GetHostParentNode();
+        CHECK_NULL_VOID(hostNode);
+        auto patternBase = hostNode->GetPattern<NavDestinationPatternBase>();
+        CHECK_NULL_VOID(patternBase);
+        patternBase->OnScrollEffectOptionsToggled();
+    }
 }
 
 void TitleBarPattern::UpdateBackgroundStyle(RefPtr<FrameNode>& host)

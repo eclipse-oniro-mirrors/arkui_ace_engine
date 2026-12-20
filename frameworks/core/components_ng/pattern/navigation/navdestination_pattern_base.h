@@ -331,6 +331,7 @@ public:
     void UpdateTitleBarStartOptions(const RefPtr<TitleBarPattern>& titleBarPattern);
     void UpdateTitleBarEndOptions(const RefPtr<TitleBarPattern>& titleBarPattern);
     void InitScrollEffectOptions();
+    void OnScrollEffectOptionsToggled();
     void ParseScrollOffsetValue(const RefPtr<TitleBarNode>& titleBarNode);
 
     bool IsScrollEffectEnabled() const;

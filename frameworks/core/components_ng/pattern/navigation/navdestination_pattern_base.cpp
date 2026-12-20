@@ -14,6 +14,7 @@
  */
 
 #include "core/components_ng/pattern/navigation/navdestination_pattern_base.h"
+#include "core/components_ng/pattern/scrollable/scrollable_pattern.h"
 
 #include "core/components_ng/manager/force_split/force_split_manager.h"
 #include "core/common/event_manager.h"
@@ -766,6 +767,16 @@ void NavDestinationPatternBase::InitScrollEffectOptions()
     ParseScrollOffsetValue(titleBarNode);
     titleBarPattern->InitScrollEffectOptions();
     UpdateTitleBarOptions(currentScrollOffset_);
+}
+
+void NavDestinationPatternBase::OnScrollEffectOptionsToggled()
+{
+    auto scrollableNode = scrollableNode_.Upgrade();
+    CHECK_NULL_VOID(scrollableNode);
+    auto scrollablePattern = scrollableNode->GetPattern<ScrollablePattern>();
+    CHECK_NULL_VOID(scrollablePattern);
+    currentScrollOffset_ = scrollablePattern->GetTotalOffset();
+    InitScrollEffectOptions();
 }
 
 void NavDestinationPatternBase::ParseScrollOffsetValue(const RefPtr<TitleBarNode>& titleBarNode)
