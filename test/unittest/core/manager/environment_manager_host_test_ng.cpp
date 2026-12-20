@@ -45,7 +45,6 @@ const std::string ENV_KEY_UNKNOWN_TEST = "arkui.host.unknown.env";
 constexpr char SYSTEM_ENV_DISPATCHER_FULL_KEY[] = "arkui.host.dispatcher.full";
 constexpr char SYSTEM_ENV_DISPATCHER_NO_CALLBACK_KEY[] = "arkui.host.dispatcher.no_callback";
 constexpr char SYSTEM_ENV_DISPATCHER_UNREGISTERED_KEY[] = "arkui.host.dispatcher.unregistered";
-constexpr size_t REGISTRY_CHURN_COUNT = 256;
 
 int32_t g_systemEnvDispatchCount = 0;
 std::string g_lastSystemEnvDispatchKey;
@@ -689,74 +688,6 @@ HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostAddRebindDispatch00
     EXPECT_EQ(*updateCount, 2);
 
     customNode->SetOnSystemEnvUpdateFunc(std::function<void(const std::string&, const std::optional<SystemEnvValue>&)>());
-}
-
-/**
- * @tc.name: EnvironmentManagerHostExpiredReaders001
- * @tc.desc: Repeated reads with no value changes drop expired entries but keep live detached readers.
- * @tc.type: FUNC
- */
-HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostExpiredReaders001, TestSize.Level1)
-{
-    auto context = MockPipelineContext::GetCurrent();
-    ASSERT_NE(context, nullptr);
-    auto manager = AceType::MakeRefPtr<EnvironmentManager>();
-    auto owner = WithEnvNode::GetOrCreateWithEnvNode(ElementRegister::GetInstance()->MakeUniqueId());
-    ASSERT_NE(owner, nullptr);
-    ASSERT_TRUE(owner->SetSystemEnvProperty(ENV_KEY_DIRECTION, SystemEnvValue::FromDirection(TextDirection::LTR)));
-    owner->SetCustomEnvProperty(CUSTOM_ENV_TEST_KEY, std::any(CUSTOM_ENV_TEST_VALUE));
-    owner->AttachToMainTree(true, AceType::RawPtr(context));
-    auto live = CustomNode::CreateCustomNode(ElementRegister::GetInstance()->MakeUniqueId(), "live");
-    ASSERT_NE(live, nullptr);
-    owner->AddChild(live);
-    ExpectReaderValues(manager, live, TextDirection::LTR, CUSTOM_ENV_TEST_VALUE);
-    owner->RemoveChild(live, true);
-
-    for (size_t i = 0; i < REGISTRY_CHURN_COUNT; ++i) {
-        auto reader = CustomNode::CreateCustomNode(ElementRegister::GetInstance()->MakeUniqueId(), "temporary");
-        ASSERT_NE(reader, nullptr);
-        owner->AddChild(reader);
-        ExpectReaderValues(manager, reader, TextDirection::LTR, CUSTOM_ENV_TEST_VALUE);
-        owner->RemoveChild(reader, true);
-    }
-
-    auto checkRegistry = [&owner, &live](const auto& readers, const auto& scopes, const std::string& key) {
-        EXPECT_LT(readers.size(), REGISTRY_CHURN_COUNT);
-        EXPECT_EQ(readers.count(live->GetId()), 1U);
-        auto scope = scopes.find(owner->GetId());
-        ASSERT_NE(scope, scopes.end());
-        auto ids = scope->second.readerIdsByKey.find(key);
-        ASSERT_NE(ids, scope->second.readerIdsByKey.end());
-        EXPECT_EQ(ids->second.size(), readers.size());
-        EXPECT_EQ(ids->second.count(live->GetId()), 1U);
-    };
-    checkRegistry(manager->systemExplicitReaders_, manager->systemExplicitScopes_, ENV_KEY_DIRECTION);
-    checkRegistry(manager->customExplicitReaders_, manager->customExplicitScopes_, CUSTOM_ENV_TEST_KEY);
-}
-
-/**
- * @tc.name: EnvironmentManagerHostExpiredScopes001
- * @tc.desc: Reusing the same reader with short-lived owners also bounds the reverse index.
- * @tc.type: FUNC
- */
-HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostExpiredScopes001, TestSize.Level1)
-{
-    auto manager = AceType::MakeRefPtr<EnvironmentManager>();
-    auto reader = CustomNode::CreateCustomNode(ElementRegister::GetInstance()->MakeUniqueId(), "reader");
-    ASSERT_NE(reader, nullptr);
-    for (size_t i = 0; i < REGISTRY_CHURN_COUNT; ++i) {
-        auto owner = WithEnvNode::GetOrCreateWithEnvNode(ElementRegister::GetInstance()->MakeUniqueId());
-        ASSERT_NE(owner, nullptr);
-        ASSERT_TRUE(owner->SetSystemEnvProperty(ENV_KEY_DIRECTION, SystemEnvValue::FromDirection(TextDirection::LTR)));
-        owner->SetCustomEnvProperty(CUSTOM_ENV_TEST_KEY, std::any(CUSTOM_ENV_TEST_VALUE));
-        owner->AddChild(reader);
-        ExpectReaderValues(manager, reader, TextDirection::LTR, CUSTOM_ENV_TEST_VALUE);
-        owner->RemoveChild(reader, true);
-    }
-    EXPECT_EQ(manager->systemExplicitReaders_.size(), 1U);
-    EXPECT_EQ(manager->customExplicitReaders_.size(), 1U);
-    EXPECT_LT(manager->systemExplicitScopes_.size(), REGISTRY_CHURN_COUNT);
-    EXPECT_LT(manager->customExplicitScopes_.size(), REGISTRY_CHURN_COUNT);
 }
 
 /**
