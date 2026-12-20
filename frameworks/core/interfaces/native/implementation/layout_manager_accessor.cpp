@@ -289,7 +289,7 @@ Opt_Array_TextRange GetCharacterRangeForGlyphRangeImpl(Ark_LayoutManager peer,
         return Converter::ArkValue<Opt_Array_TextRange>(Ark_Empty());
     }
     std::pair<TextRange, TextRange> textRanges =
-        handler->GetGlyphRangeForCharacterRange(*startOpt, *endOpt, encodingValue);
+        handler->GetCharacterRangeForGlyphRange(*startOpt, *endOpt, encodingValue);
     std::vector<Ark_TextRange> values;
     auto first = Converter::ArkValue<Ark_TextRange>(textRanges.first);
     values.push_back(first);

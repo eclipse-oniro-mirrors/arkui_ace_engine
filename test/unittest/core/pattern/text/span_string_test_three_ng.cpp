@@ -1906,4 +1906,55 @@ HWTEST_F(SpanStringTestThreeNg, SpanStringResizable004, TestSize.Level1)
     EXPECT_FALSE(json.empty());
     EXPECT_NE(json.find("resizableSlice"), std::string::npos);
 }
+/**
+ * @tc.name: SpanStringGetWholeSpans001
+ * @tc.desc: Test GetWholeSpans returns empty result when spans map is empty
+ * @tc.type: FUNC
+ */
+HWTEST_F(SpanStringTestThreeNg, SpanStringGetWholeSpans001, TestSize.Level1)
+{
+    auto spanString = AceType::MakeRefPtr<MutableSpanString>(u"0123456789");
+    auto spans = spanString->GetWholeSpans(0, 5, SpanType::Font);
+    EXPECT_TRUE(spans.empty());
+}
+
+/**
+ * @tc.name: SpanStringGetWholeSpans002
+ * @tc.desc: Test GetWholeSpans returns empty result when span type is not in spans map
+ * @tc.type: FUNC
+ */
+HWTEST_F(SpanStringTestThreeNg, SpanStringGetWholeSpans002, TestSize.Level1)
+{
+    auto spanString = AceType::MakeRefPtr<MutableSpanString>(u"0123456789");
+    spanString->AddSpan(CreateSpan(0, 3));
+    spanString->AddSpan(CreateSpan2(3, 5));
+    // no Url span was added, Url type is absent from spansMap_
+    auto urlSpans = spanString->GetWholeSpans(0, 5, SpanType::Url);
+    EXPECT_TRUE(urlSpans.empty());
+    // font spans are still accessible
+    auto fontSpans = spanString->GetWholeSpans(0, 5, SpanType::Font);
+    EXPECT_EQ(fontSpans.size(), 2);
+}
+
+/**
+ * @tc.name: SpanStringGetWholeSpans003
+ * @tc.desc: Test GetWholeSpans returns spans intersecting the query range
+ * @tc.type: FUNC
+ */
+HWTEST_F(SpanStringTestThreeNg, SpanStringGetWholeSpans003, TestSize.Level1)
+{
+    auto spanString = AceType::MakeRefPtr<MutableSpanString>(u"0123456789");
+    spanString->AddSpan(CreateSpan(0, 3));
+    spanString->AddSpan(CreateSpan2(3, 5));
+    // both [0,3) and [3,5) intersect [2,6)
+    auto overlapSpans = spanString->GetWholeSpans(2, 6, SpanType::Font);
+    EXPECT_EQ(overlapSpans.size(), 2);
+    EXPECT_EQ(overlapSpans[0]->GetStartIndex(), 0);
+    EXPECT_EQ(overlapSpans[0]->GetEndIndex(), 3);
+    EXPECT_EQ(overlapSpans[1]->GetStartIndex(), 3);
+    EXPECT_EQ(overlapSpans[1]->GetEndIndex(), 5);
+    // no span intersects [6,8)
+    auto missSpans = spanString->GetWholeSpans(6, 8, SpanType::Font);
+    EXPECT_TRUE(missSpans.empty());
+}
 } // namespace OHOS::Ace::NG

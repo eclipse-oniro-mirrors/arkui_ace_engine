@@ -77,6 +77,10 @@ public:
     MOCK_METHOD(OHOS::Ace::TextLineMetrics, GetLineMetrics, (int32_t), ());
     MOCK_METHOD(std::vector<ParagraphManager::TextBox>, GetRectsForRange,
         (int32_t, int32_t, Ace::RectHeightStyle, Ace::RectWidthStyle), ());
+    MOCK_METHOD(std::pair<TextRange, TextRange>, GetGlyphRangeForCharacterRange,
+        (int32_t, int32_t, TextEncoding), ());
+    MOCK_METHOD(std::pair<TextRange, TextRange>, GetCharacterRangeForGlyphRange,
+        (int32_t, int32_t, TextEncoding), ());
 };
 } // namespace
 class LayoutManagerAccessorTest : public AccessorTestCtorBase<GENERATED_ArkUILayoutManagerAccessor,
@@ -141,5 +145,97 @@ HWTEST_F(LayoutManagerAccessorTest, getGlyphPositionAtCoordinateTestVariant01, T
     auto result = glyphPositionAtCoordinateArk.value();
     PositionWithAffinity position = Converter::Convert<PositionWithAffinity>(result);
     EXPECT_EQ(position.position_, target.position_);
+}
+
+/**
+ * @tc.name: getGlyphRangeForCharacterRangeTestVariant01
+ * @tc.desc: Test getGlyphRangeForCharacterRange with valid range, null start and null end.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutManagerAccessorTest, getGlyphRangeForCharacterRangeTestVariant01, TestSize.Level1)
+{
+    ASSERT_NE(accessor_->getGlyphRangeForCharacterRange1, nullptr);
+
+    // valid range: start = 1, end = 5
+    Ark_TextRange validRange;
+    Converter::AssignArkValue(validRange, TextRange { 1, 5 });
+    std::pair<TextRange, TextRange> expectedRanges { TextRange { 0, 2 }, TextRange { 2, 5 } };
+    EXPECT_CALL(*handlerKeeper_, GetGlyphRangeForCharacterRange(1, 5, TextEncoding::UTF8))
+        .WillOnce(Return(expectedRanges));
+
+    Opt_Array_TextRange result = accessor_->getGlyphRangeForCharacterRange1(peer_, &validRange, nullptr);
+    auto arrayOpt = Converter::GetOpt(result);
+    ASSERT_TRUE(arrayOpt.has_value());
+    EXPECT_EQ(arrayOpt->length, 2);
+    auto firstRange = Converter::Convert<TextRange>(arrayOpt->array[0]);
+    EXPECT_EQ(firstRange.start, 0);
+    EXPECT_EQ(firstRange.end, 2);
+    auto secondRange = Converter::Convert<TextRange>(arrayOpt->array[1]);
+    EXPECT_EQ(secondRange.start, 2);
+    EXPECT_EQ(secondRange.end, 5);
+
+    // null optional start: result is empty, handler must not be called
+    Ark_TextRange nullStart;
+    nullStart.start.tag = INTEROP_TAG_UNDEFINED;
+    nullStart.start.value = 0;
+    nullStart.end = Converter::ArkValue<Opt_Int32>(5);
+    EXPECT_CALL(*handlerKeeper_, GetGlyphRangeForCharacterRange(_, _, _)).Times(0);
+    auto nullStartResult = accessor_->getGlyphRangeForCharacterRange1(peer_, &nullStart, nullptr);
+    EXPECT_FALSE(Converter::GetOpt(nullStartResult).has_value());
+
+    // null optional end: result is empty, handler must not be called
+    Ark_TextRange nullEnd;
+    nullEnd.start = Converter::ArkValue<Opt_Int32>(1);
+    nullEnd.end.tag = INTEROP_TAG_UNDEFINED;
+    nullEnd.end.value = 0;
+    auto nullEndResult = accessor_->getGlyphRangeForCharacterRange1(peer_, &nullEnd, nullptr);
+    EXPECT_FALSE(Converter::GetOpt(nullEndResult).has_value());
+}
+
+/**
+ * @tc.name: getCharacterRangeForGlyphRangeTestVariant01
+ * @tc.desc: Test getCharacterRangeForGlyphRange with valid range, null start and null end.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutManagerAccessorTest, getCharacterRangeForGlyphRangeTestVariant01, TestSize.Level1)
+{
+    ASSERT_NE(accessor_->getCharacterRangeForGlyphRange1, nullptr);
+
+    // valid range: start = 2, end = 8
+    Ark_TextRange validRange;
+    Converter::AssignArkValue(validRange, TextRange { 2, 8 });
+    std::pair<TextRange, TextRange> expectedRanges { TextRange { 1, 4 }, TextRange { 4, 9 } };
+    std::pair<TextRange, TextRange> wrongDirectionRanges { TextRange { -1, -1 }, TextRange { -1, -1 } };
+    ON_CALL(*handlerKeeper_, GetGlyphRangeForCharacterRange(_, _, _)).WillByDefault(Return(wrongDirectionRanges));
+    EXPECT_CALL(*handlerKeeper_, GetCharacterRangeForGlyphRange(2, 8, TextEncoding::UTF8))
+        .WillOnce(Return(expectedRanges));
+
+    Opt_Array_TextRange result = accessor_->getCharacterRangeForGlyphRange1(peer_, &validRange, nullptr);
+    auto arrayOpt = Converter::GetOpt(result);
+    ASSERT_TRUE(arrayOpt.has_value());
+    EXPECT_EQ(arrayOpt->length, 2);
+    auto firstRange = Converter::Convert<TextRange>(arrayOpt->array[0]);
+    EXPECT_EQ(firstRange.start, 1);
+    EXPECT_EQ(firstRange.end, 4);
+    auto secondRange = Converter::Convert<TextRange>(arrayOpt->array[1]);
+    EXPECT_EQ(secondRange.start, 4);
+    EXPECT_EQ(secondRange.end, 9);
+
+    // null optional start: result is empty, handler must not be called
+    Ark_TextRange nullStart;
+    nullStart.start.tag = INTEROP_TAG_UNDEFINED;
+    nullStart.start.value = 0;
+    nullStart.end = Converter::ArkValue<Opt_Int32>(8);
+    EXPECT_CALL(*handlerKeeper_, GetCharacterRangeForGlyphRange(_, _, _)).Times(0);
+    auto nullStartResult = accessor_->getCharacterRangeForGlyphRange1(peer_, &nullStart, nullptr);
+    EXPECT_FALSE(Converter::GetOpt(nullStartResult).has_value());
+
+    // null optional end: result is empty, handler must not be called
+    Ark_TextRange nullEnd;
+    nullEnd.start = Converter::ArkValue<Opt_Int32>(2);
+    nullEnd.end.tag = INTEROP_TAG_UNDEFINED;
+    nullEnd.end.value = 0;
+    auto nullEndResult = accessor_->getCharacterRangeForGlyphRange1(peer_, &nullEnd, nullptr);
+    EXPECT_FALSE(Converter::GetOpt(nullEndResult).has_value());
 }
 } // namespace OHOS::Ace::NG

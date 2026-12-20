@@ -604,4 +604,20 @@ HWTEST_F(RichEditorStyledUndoTestNg, RecordOperation010, TestSize.Level0)
     EXPECT_EQ(undoRecords.size(), 0);
     EXPECT_FALSE(richEditorPattern->previewTextRecord_.previewTextHasStarted);
 }
+
+/**
+ * @tc.name: SpansUndoManagerUpdateRecordAfterChange001
+ * @tc.desc: Test SpansUndoManager UpdateRecordAfterChange with null pattern, record keeps unchanged.
+ * @tc.type: FUNC
+ */
+HWTEST_F(RichEditorStyledUndoTestNg, SpansUndoManagerUpdateRecordAfterChange001, TestSize.Level1)
+{
+    auto nullPattern = WeakPtr<RichEditorPattern>();
+    SpansUndoManager undoManager(nullPattern);
+    UndoRedoRecord record;
+    undoManager.UpdateRecordAfterChange(0, 1, record);
+    EXPECT_FALSE(record.optionsListAfter.has_value());
+    EXPECT_EQ(record.rangeAfter.start, -1);
+    EXPECT_EQ(record.rangeAfter.end, -1);
+}
 }

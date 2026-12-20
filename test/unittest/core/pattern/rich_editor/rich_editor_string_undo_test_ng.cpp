@@ -1213,4 +1213,20 @@ HWTEST_F(RichEditorStringUndoTestNg, UndoRedoCallBackTest018, TestSize.Level0)
     eventHub->SetOnDidChange(std::move(onDidChange));
     richEditorPattern->HandleOnRedoAction();
 }
+
+/**
+ * @tc.name: StringUndoManagerUpdateRecordAfterChange001
+ * @tc.desc: Test StringUndoManager UpdateRecordAfterChange with null pattern, record keeps unchanged.
+ * @tc.type: FUNC
+ */
+HWTEST_F(RichEditorStringUndoTestNg, StringUndoManagerUpdateRecordAfterChange001, TestSize.Level1)
+{
+    auto nullPattern = WeakPtr<RichEditorPattern>();
+    StringUndoManager undoManager(nullPattern);
+    UndoRedoRecord record;
+    undoManager.UpdateRecordAfterChange(0, 1, record);
+    EXPECT_FALSE(record.optionsListAfter.has_value());
+    EXPECT_EQ(record.rangeAfter.start, -1);
+    EXPECT_EQ(record.rangeAfter.end, -1);
+}
 }
