@@ -29,6 +29,7 @@
 namespace OHOS::Ace {
 class ResourceObject;
 class ShapeRect;
+enum class ScrollAlign : int;
 }
 
 namespace OHOS::Ace::NG {
@@ -172,6 +173,10 @@ public:
     static void SetEnableScrollWithKeyboard(FrameNode* frameNode, bool enableScrollWithKeyboard);
     static void ResetEnableScrollWithKeyboard(FrameNode* frameNode);
     static bool GetEnableScrollWithKeyboard(FrameNode* frameNode);
+    static void SetFocusScrollAlign(ScrollAlign align, FocusScrollMode mode);
+    static void ResetFocusScrollAlign();
+    static void SetFocusScrollAlign(FrameNode* frameNode, ScrollAlign align, FocusScrollMode mode);
+    static void ResetFocusScrollAlign(FrameNode* frameNode);
     static void SetScrollBarMargin(const ScrollBarMargin& scrollBarMargin);
     static void SetScrollBarMargin(FrameNode* frameNode, const ScrollBarMargin& scrollBarMargin);
     static void ResetScrollBarMargin(FrameNode* frameNode);

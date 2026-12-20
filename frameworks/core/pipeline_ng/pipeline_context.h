@@ -1512,6 +1512,7 @@ private:
     void FlushFocusView();
     void FlushRelaxedInteraction();
     void FlushFocusScroll();
+    void TryFlushFocusScrollBeforeSubmit();
     void FlushRebuildRenderTree();
 
     void ProcessDelayTasks();

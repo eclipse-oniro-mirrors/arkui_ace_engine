@@ -432,6 +432,11 @@ public:
     void LayoutCache(const LayoutConstraintF& constraint, int64_t deadline, int32_t forwardCached,
         int32_t backwardCached, ListMainSizeValues listSizeValues);
 
+    const std::optional<ListItemGroupStickyOffset>& GetStickyOffset(bool header) const
+    {
+        return header ? stickyHeaderOffset_ : stickyFooterOffset_;
+    }
+
     RefPtr<UINode> GetHeader() const
     {
         return header_.Upgrade();
@@ -545,6 +550,8 @@ private:
 
     int32_t indexInList_ = 0;
 
+    std::optional<ListItemGroupStickyOffset> stickyHeaderOffset_;
+    std::optional<ListItemGroupStickyOffset> stickyFooterOffset_;
     WeakPtr<UINode> header_;
     WeakPtr<UINode> footer_;
     bool isHeaderComponentContentExist_ = false;

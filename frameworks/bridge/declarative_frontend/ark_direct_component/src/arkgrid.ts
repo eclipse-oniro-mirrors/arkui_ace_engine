@@ -899,6 +899,10 @@ function loadComponent(): ComponentObj | undefined {
 
 class JSGrid extends JSContainerBase {
   static name: string = 'Grid'
+  static focusScrollAlign(align?: number, options?: { mode?: number }): void {
+    let nodePtr = getUINativeModule().frameNode.getStackTopNode();
+    getUINativeModule().scrollable.setFocusScrollAlign(nodePtr, align, options);
+  }
   static create(scroller: any, options: any): void {
     getUINativeModule().grid.create(scroller, options);
   }

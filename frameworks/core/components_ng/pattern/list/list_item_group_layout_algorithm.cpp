@@ -288,6 +288,8 @@ void ListItemGroupLayoutAlgorithm::Layout(LayoutWrapper* layoutWrapper)
         std::swap(headerMainSize_, footerMainSize_);
     }
     SetActiveChildRange(layoutWrapper, listLayoutProperty_->GetCachedCountWithDefault(), show);
+    stickyHeaderOffset_.reset();
+    stickyFooterOffset_.reset();
     if (headerIndex_ >= 0 || footerIndex_ >= 0) {
         if (layoutDirection_ == TextDirection::RTL && axis_ == Axis::HORIZONTAL) {
             LayoutHeaderFooterRTL(layoutWrapper, paddingOffset, crossSize);
@@ -1685,6 +1687,16 @@ void ListItemGroupLayoutAlgorithm::UpdateZIndex(const RefPtr<LayoutWrapper>& lay
     renderContext->UpdateZIndex(1);
 }
 
+namespace {
+std::optional<ListItemGroupStickyOffset> MakeStickyOffset(const LayoutWrapper& band,
+    float anchor, float position)
+{
+    auto node = band.GetHostNode();
+    CHECK_NULL_RETURN(node, std::nullopt);
+    return ListItemGroupStickyOffset { node->GetId(), anchor - position };
+}
+} // namespace
+
 void ListItemGroupLayoutAlgorithm::LayoutHeaderFooterRTL(LayoutWrapper* layoutWrapper,
     const OffsetF& paddingOffset, float crossSize)
 {
@@ -1705,9 +1717,11 @@ void ListItemGroupLayoutAlgorithm::LayoutHeaderFooterRTL(LayoutWrapper* layoutWr
             contentStartOffset_ = std::max(contentStartOffset_, 0.0f);
             auto contentStartOffset = isStackFromEnd_ ? contentEndOffset_ : contentStartOffset_;
             float stickyPos = contentStartOffset - mainPos;
+            const float anchor = stickyPos;
             stickyPos = std::min(stickyPos, totalMainSize_ - footerMainSize_ - headerMainSize_);
             footerPos = std::max(footerPos, stickyPos);
             footerPos = std::min(footerPos, totalMainSize_ - footerMainSize_ - headerMainSize_);
+            stickyFooterOffset_ = MakeStickyOffset(*footerWrapper, anchor, footerPos);
         }
         LayoutIndex(footerWrapper, paddingOffset, crossSize, footerPos);
         endFooterPos_ = endFooterPos_ > mainPos ? mainPos : endFooterPos_;
@@ -1721,12 +1735,14 @@ void ListItemGroupLayoutAlgorithm::LayoutHeaderFooterRTL(LayoutWrapper* layoutWr
             auto headerMainSize = headerWrapper->GetGeometryNode()->GetFrameSize().MainSize(axis_);
             auto contentEndOffset = isStackFromEnd_ ? contentStartOffset_ : contentEndOffset_;
             float stickyPos = listMainSize - contentEndOffset - mainPos - headerMainSize;
+            const float anchor = stickyPos;
             if (stickyPos < footerMainSize) {
                 stickyPos = footerMainSize;
             }
             if (stickyPos < headPos) {
                 headPos = stickyPos;
             }
+            stickyHeaderOffset_ = MakeStickyOffset(*headerWrapper, anchor, headPos);
         }
         LayoutIndex(headerWrapper, paddingOffset, crossSize, headPos);
         startHeaderPos_ = mainPos + totalMainSize_ - headerMainSize_ - listMainSize;
@@ -1753,8 +1769,10 @@ void ListItemGroupLayoutAlgorithm::LayoutHeaderFooterLTR(LayoutWrapper* layoutWr
             contentStartOffset_ = std::max(contentStartOffset_, 0.0f);
             auto contentStartOffset = isStackFromEnd_ ? contentEndOffset_ : contentStartOffset_;
             float stickyPos = contentStartOffset - mainPos;
+            const float anchor = stickyPos;
             stickyPos = std::min(stickyPos, totalMainSize_ - footerMainSize_ - headerMainSize_);
             headerPos = std::max(headerPos, stickyPos);
+            stickyHeaderOffset_ = MakeStickyOffset(*headerWrapper, anchor, headerPos);
         }
         LayoutIndex(headerWrapper, paddingOffset, crossSize, headerPos);
         startHeaderPos_ = startHeaderPos_ > mainPos ? mainPos : startHeaderPos_;
@@ -1768,12 +1786,14 @@ void ListItemGroupLayoutAlgorithm::LayoutHeaderFooterLTR(LayoutWrapper* layoutWr
             auto footerMainSize = footerWrapper->GetGeometryNode()->GetFrameSize().MainSize(axis_);
             auto contentEndOffset = isStackFromEnd_ ? contentStartOffset_ : contentEndOffset_;
             float stickyPos = listMainSize - contentEndOffset - mainPos - footerMainSize;
+            const float anchor = stickyPos;
             if (stickyPos < headerMainSize) {
                 stickyPos = headerMainSize;
             }
             if (stickyPos < endPos) {
                 endPos = stickyPos;
             }
+            stickyFooterOffset_ = MakeStickyOffset(*footerWrapper, anchor, endPos);
         }
         LayoutIndex(footerWrapper, paddingOffset, crossSize, endPos);
         endFooterPos_ = mainPos + totalMainSize_ - footerMainSize_ - listMainSize;

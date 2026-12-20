@@ -15,9 +15,11 @@
 
 #include "gtest/gtest.h"
 #include "scroll_test_ng.h"
+#include "core/components_ng/manager/focus/focus_manager.h"
 #include "core/components_ng/pattern/scrollable/scrollable_theme.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
+#include "test/mock/frameworks/core/components_ng/render/mock_render_context.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 namespace OHOS::Ace::NG {
 // using namespace testing;
@@ -25,6 +27,68 @@ namespace OHOS::Ace::NG {
 
 class ScrollPatternThreeTestNg : public ScrollTestNg {
 public:
+    void CreateIntervalSnapScroll()
+    {
+        auto model = CreateScroll();
+        model.SetScrollSnap(ScrollSnapAlign::START, 100.0_vp, {}, { true, true });
+        CreateContent();
+        CreateContentChild(1);
+        CreateScrollDone();
+        MockAnimationManager::GetInstance().SetTicks(TICK);
+    }
+
+    RefPtr<FocusHub> CreateFocusScrollTarget(float top)
+    {
+        auto pipeline = MockPipelineContext::GetCurrent();
+        pipeline->onShow_ = true;
+        pipeline->onFocus_ = true;
+        pipeline->isWindowHasFocused_ = true;
+        pipeline->GetOrCreateFocusManager()->isFocusActive_ = true;
+        auto target = contentChildren_.front();
+        auto renderContext = AceType::MakeRefPtr<MockRenderContext>();
+        renderContext->SetPaintRectWithTransform(RectF(0.0f, top, WIDTH, ITEM_MAIN_SIZE));
+        target->renderContext_ = renderContext;
+        frameNode_->AttachToMainTree(true, AceType::RawPtr(pipeline));
+        target->AttachToMainTree(false, AceType::RawPtr(pipeline));
+        target->SetActive();
+        auto focusHub = target->GetOrCreateFocusHub();
+        focusHub->SetFocusable(true);
+        focusHub->SetCurrentFocus(true);
+        frameNode_->GetOrCreateFocusHub();
+        auto child = focusHub;
+        for (auto parent = child->GetParentFocusHub(); parent; parent = parent->GetParentFocusHub()) {
+            parent->SetCurrentFocus(true);
+            parent->SetLastWeakFocusNode(child);
+            child = parent;
+        }
+        pipeline->GetFocusManager()->currentFocus_ = focusHub;
+        return focusHub;
+    }
+
+    RefPtr<FocusHub> RequestFocusScrollAt(float targetTop, bool hasConfiguredAncestor = false)
+    {
+        auto focusHub = CreateFocusScrollTarget(targetTop);
+        auto manager = MockPipelineContext::GetCurrent()->GetFocusManager();
+        manager->SetNeedTriggerScroll(false);
+        manager->SetLastFocusStateNode(focusHub, hasConfiguredAncestor);
+        return focusHub;
+    }
+
+    void RevealFocusAt(float targetTop)
+    {
+        RequestFocusScrollAt(targetTop)->TriggerFocusScroll();
+    }
+
+    void FinishSnapAnimation(double expectedOffset)
+    {
+        ASSERT_TRUE(scrollable_->IsSnapAnimationRunning());
+        for (int32_t tick = 0; tick < TICK; ++tick) {
+            MockAnimationManager::GetInstance().Tick();
+        }
+        FlushUITasks();
+        EXPECT_FALSE(scrollable_->IsSnapAnimationRunning());
+        EXPECT_DOUBLE_EQ(pattern_->GetCurrentPosition(), expectedOffset);
+    }
 };
 
 /**
@@ -1508,4 +1572,457 @@ HWTEST_F(ScrollPatternThreeTestNg, NestedScrollModeChangeDuringAnimation001, Tes
     FlushUITasks();
     EXPECT_FALSE(pattern_->AnimateRunning());
 }
+
+/**
+ * @tc.name: FocusScrollLayoutSnapAuto001
+ * @tc.desc: Default, explicit AUTO, and reset all allow native layout snap after the same legacy reveal offset.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternThreeTestNg, FocusScrollLayoutSnapAuto001, TestSize.Level1)
+{
+    CreateIntervalSnapScroll();
+    ASSERT_TRUE(pattern_->IsScrollSnap());
+    auto* scroll = AceType::RawPtr(frameNode_);
+
+    // The target ends at 465 px and the legacy reveal path leaves 5 px at the viewport end.
+    constexpr float targetTop = 365.0f;
+    constexpr double revealOffset = -70.0;
+    RevealFocusAt(targetTop);
+    EXPECT_DOUBLE_EQ(pattern_->GetCurrentPosition(), revealOffset);
+    FinishSnapAnimation(-100.0);
+
+    for (auto mode : { FocusScrollMode::ALWAYS, FocusScrollMode::WHEN_NEEDED }) {
+        SCOPED_TRACE(static_cast<int32_t>(mode));
+        pattern_->ScrollTo(0.0f);
+        FlushUITasks();
+        ScrollableModelNG::SetFocusScrollAlign(scroll, ScrollAlign::AUTO, mode);
+        RevealFocusAt(targetTop);
+        EXPECT_DOUBLE_EQ(pattern_->GetCurrentPosition(), revealOffset);
+        FinishSnapAnimation(-100.0);
+    }
+
+    ScrollableModelNG::ResetFocusScrollAlign(scroll);
+    pattern_->ScrollTo(0.0f);
+    FlushUITasks();
+    RevealFocusAt(targetTop);
+    EXPECT_DOUBLE_EQ(pattern_->GetCurrentPosition(), revealOffset);
+    FinishSnapAnimation(-100.0);
+}
+
+/**
+ * @tc.name: FocusScrollLayoutSnapPaging001
+ * @tc.desc: CENTER sets the focus scroll offset before native paging moves to its page boundary.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternThreeTestNg, FocusScrollLayoutSnapPaging001, TestSize.Level1)
+{
+    auto model = CreateScroll();
+    model.SetEnablePaging(true);
+    CreateContent();
+    CreateContentChild(1);
+    CreateScrollDone();
+    ASSERT_TRUE(pattern_->IsEnablePagingValid());
+    ASSERT_TRUE(pattern_->IsScrollSnap());
+    MockAnimationManager::GetInstance().SetTicks(TICK);
+    ScrollableModelNG::SetFocusScrollAlign(AceType::RawPtr(frameNode_), ScrollAlign::CENTER, FocusScrollMode::ALWAYS);
+
+    // The target center starts at 425 px and aligns to the 200 px viewport center.
+    RevealFocusAt(375.0f);
+    FlushUITasks();
+    EXPECT_DOUBLE_EQ(pattern_->GetCurrentPosition(), -225.0);
+    FinishSnapAnimation(-HEIGHT);
+}
+
+/**
+ * @tc.name: FocusScrollLayoutSnapCallbackOffset001
+ * @tc.desc: Native layout snap starts at the offset applied by the existing scroll callback.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternThreeTestNg, FocusScrollLayoutSnapCallbackOffset001, TestSize.Level1)
+{
+    CreateIntervalSnapScroll();
+    ScrollableModelNG::SetFocusScrollAlign(AceType::RawPtr(frameNode_), ScrollAlign::CENTER, FocusScrollMode::ALWAYS);
+    int32_t callbacks = 0;
+    eventHub_->SetOnWillScrollEvent([&callbacks](Dimension x, Dimension y, ScrollState, ScrollSource source) {
+        ++callbacks;
+        EXPECT_EQ(source, ScrollSource::OTHER_USER_INPUT);
+        EXPECT_DOUBLE_EQ(y.Value(), 225.0);
+        return TwoDimensionScrollResult { x, 65.0_vp };
+    });
+
+    RevealFocusAt(375.0f);
+    EXPECT_EQ(callbacks, 1);
+    EXPECT_DOUBLE_EQ(pattern_->GetCurrentPosition(), -65.0);
+    eventHub_->SetOnWillScrollEvent(nullptr);
+    FinishSnapAnimation(-100.0);
+
+    ScrollModelNG::SetScrollSnap(AceType::RawPtr(frameNode_), ScrollSnapAlign::START, 80.0_vp, {}, { true, true });
+    FlushUITasks();
+    FinishSnapAnimation(-80.0);
+}
+
+/**
+ * @tc.name: FocusScrollLayoutSnapCallbackZero001
+ * @tc.desc: A zero callback result leaves a pending layout snap eligible because the focus offset did not change.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternThreeTestNg, FocusScrollLayoutSnapCallbackZero001, TestSize.Level1)
+{
+    CreateIntervalSnapScroll();
+    ScrollableModelNG::SetFocusScrollAlign(AceType::RawPtr(frameNode_), ScrollAlign::CENTER, FocusScrollMode::ALWAYS);
+    pattern_->ScrollTo(65.0f);
+    int32_t callbacks = 0;
+    eventHub_->SetOnWillScrollEvent([&callbacks](Dimension x, Dimension y, ScrollState, ScrollSource source) {
+        ++callbacks;
+        EXPECT_EQ(source, ScrollSource::OTHER_USER_INPUT);
+        EXPECT_GT(y.Value(), 0.0);
+        return TwoDimensionScrollResult { x, 0.0_vp };
+    });
+
+    RevealFocusAt(375.0f);
+    EXPECT_EQ(callbacks, 1);
+    EXPECT_DOUBLE_EQ(pattern_->GetCurrentPosition(), -65.0);
+    eventHub_->SetOnWillScrollEvent(nullptr);
+    FinishSnapAnimation(-100.0);
+}
+
+/**
+ * @tc.name: FocusScrollLayoutSnapAtBoundary001
+ * @tc.desc: A focus attempt whose callback offset is clamped back to the tail leaves later snap eligible.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternThreeTestNg, FocusScrollLayoutSnapAtBoundary001, TestSize.Level1)
+{
+    auto model = CreateScroll();
+    model.SetEdgeEffect(EdgeEffect::SPRING, false);
+    model.SetScrollSnap(ScrollSnapAlign::START, 110.0_vp, {}, { true, true });
+    CreateContent();
+    CreateContentChild(1);
+    CreateScrollDone();
+    ASSERT_TRUE(pattern_->IsScrollSnap());
+    ASSERT_DOUBLE_EQ(pattern_->GetScrollableDistance(), VERTICAL_SCROLLABLE_DISTANCE);
+    MockAnimationManager::GetInstance().SetTicks(TICK);
+    auto* scroll = AceType::RawPtr(frameNode_);
+    ScrollableModelNG::SetFocusScrollAlign(scroll, ScrollAlign::AUTO, FocusScrollMode::ALWAYS);
+
+    pattern_->ScrollTo(VERTICAL_SCROLLABLE_DISTANCE);
+    FlushUITasks();
+    int32_t callbacks = 0;
+    eventHub_->SetOnWillScrollEvent([&callbacks](Dimension x, Dimension y, ScrollState, ScrollSource source) {
+        ++callbacks;
+        EXPECT_EQ(source, ScrollSource::OTHER_USER_INPUT);
+        EXPECT_DOUBLE_EQ(y.Value(), -45.0);
+        return TwoDimensionScrollResult { x, 20.0_vp };
+    });
+    RevealFocusAt(-40.0f);
+    EXPECT_EQ(callbacks, 1);
+    EXPECT_DOUBLE_EQ(pattern_->GetCurrentPosition(), -VERTICAL_SCROLLABLE_DISTANCE);
+    EXPECT_FALSE(scrollable_->IsSnapAnimationRunning());
+    eventHub_->SetOnWillScrollEvent(nullptr);
+
+    // The old tail position now lies between the 550 px and 660 px snap points.
+    ViewAbstract::SetHeight(scroll, CalcLength(HEIGHT - 70.0f));
+    FlushUITasks();
+    FinishSnapAnimation(-550.0);
+}
+
+/**
+ * @tc.name: FocusScrollLayoutSnapWhenNeeded001
+ * @tc.desc: Skipping an already visible target leaves the pending layout snap eligible.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternThreeTestNg, FocusScrollLayoutSnapWhenNeeded001, TestSize.Level1)
+{
+    CreateIntervalSnapScroll();
+    ScrollableModelNG::SetFocusScrollAlign(
+        AceType::RawPtr(frameNode_), ScrollAlign::CENTER, FocusScrollMode::WHEN_NEEDED);
+    pattern_->ScrollTo(65.0f);
+
+    RevealFocusAt(100.0f);
+    EXPECT_DOUBLE_EQ(pattern_->GetCurrentPosition(), -65.0);
+    FlushUITasks();
+    FinishSnapAnimation(-100.0);
+}
+
+/**
+ * @tc.name: FocusScrollLayoutSnapAlreadyRunning001
+ * @tc.desc: The focus manager keeps suppressing a new reveal until the current native snap ends.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternThreeTestNg, FocusScrollLayoutSnapAlreadyRunning001, TestSize.Level1)
+{
+    CreateIntervalSnapScroll();
+    ScrollableModelNG::SetFocusScrollAlign(AceType::RawPtr(frameNode_), ScrollAlign::AUTO, FocusScrollMode::ALWAYS);
+    auto manager = MockPipelineContext::GetCurrent()->GetOrCreateFocusManager();
+    ASSERT_NE(manager, nullptr);
+    pattern_->ScrollTo(65.0f);
+    FlushUITasks();
+    ASSERT_TRUE(scrollable_->IsSnapAnimationRunning());
+
+    manager->SetLastFocusStateNode(CreateFocusScrollTarget(375.0f));
+    EXPECT_FALSE(manager->GetNeedTriggerScroll());
+    FinishSnapAnimation(-100.0);
+}
+
+/**
+ * @tc.name: PendingFocusScrollReadsCurrentConfiguration001
+ * @tc.desc: Configuration set before distance calculation applies to the pending reveal without scrolling on set.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternThreeTestNg, PendingFocusScrollReadsCurrentConfiguration001, TestSize.Level1)
+{
+    CreateScroll();
+    CreateContent();
+    CreateContentChild(1);
+    CreateScrollDone();
+    constexpr float targetTop = 260.0f;
+    auto manager = MockPipelineContext::GetCurrent()->GetFocusManager();
+    pattern_->SetFocusScrollAlign(ScrollAlign::END, FocusScrollMode::WHEN_NEEDED);
+    RequestFocusScrollAt(targetTop, true);
+    pattern_->SetFocusScrollAlign(ScrollAlign::CENTER, FocusScrollMode::ALWAYS);
+    EXPECT_DOUBLE_EQ(pattern_->GetTotalOffset(), 0.0);
+    EXPECT_TRUE(manager->TryFlushConfiguredFocusScroll());
+    EXPECT_DOUBLE_EQ(pattern_->GetTotalOffset(), targetTop + (ITEM_MAIN_SIZE - HEIGHT) / 2);
+
+    pattern_->ScrollTo(0.0f);
+    FlushUITasks();
+    RequestFocusScrollAt(targetTop, true);
+    pattern_->SetFocusScrollAlign(ScrollAlign::END, FocusScrollMode::WHEN_NEEDED);
+    EXPECT_TRUE(manager->TryFlushConfiguredFocusScroll());
+    EXPECT_DOUBLE_EQ(pattern_->GetTotalOffset(), 0.0);
+}
+
+/**
+ * @tc.name: EarlyFocusScrollKeepsCalculatedOffset001
+ * @tc.desc: Updating the configuration inside onWillScroll leaves the distance already calculated intact.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternThreeTestNg, EarlyFocusScrollKeepsCalculatedOffset001, TestSize.Level1)
+{
+    CreateScroll();
+    CreateContent();
+    CreateContentChild(1);
+    CreateScrollDone();
+    constexpr float targetTop = 260.0f;
+    pattern_->SetFocusScrollAlign(ScrollAlign::CENTER, FocusScrollMode::ALWAYS);
+    auto focusHub = RequestFocusScrollAt(targetTop);
+
+    eventHub_->SetOnWillScrollEvent([pattern = pattern_](Dimension x, Dimension y, ScrollState, ScrollSource source) {
+        EXPECT_EQ(source, ScrollSource::OTHER_USER_INPUT);
+        pattern->SetFocusScrollAlign(ScrollAlign::END, FocusScrollMode::WHEN_NEEDED);
+        return TwoDimensionScrollResult { x, y };
+    });
+    focusHub->TriggerFocusScroll();
+    eventHub_->SetOnWillScrollEvent(nullptr);
+
+    EXPECT_DOUBLE_EQ(pattern_->GetTotalOffset(), targetTop + (ITEM_MAIN_SIZE - HEIGHT) / 2);
+    ASSERT_TRUE(pattern_->GetFocusScrollConfig().has_value());
+    EXPECT_EQ(pattern_->GetFocusScrollConfig()->align, ScrollAlign::END);
+    EXPECT_EQ(pattern_->GetFocusScrollConfig()->mode, FocusScrollMode::WHEN_NEEDED);
+}
+
+/**
+ * @tc.name: EarlyAlignedScrollFocusRelayout001
+ * @tc.desc: Unchanged geometry after a synchronous layout lets the early offset apply before native snapping.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternThreeTestNg, EarlyAlignedScrollFocusRelayout001, TestSize.Level1)
+{
+    CreateIntervalSnapScroll();
+    ScrollableModelNG::SetFocusScrollAlign(AceType::RawPtr(frameNode_), ScrollAlign::CENTER, FocusScrollMode::ALWAYS);
+    eventHub_->SetOnWillScrollEvent([this](Dimension x, Dimension y, ScrollState, ScrollSource source) {
+        EXPECT_EQ(source, ScrollSource::OTHER_USER_INPUT);
+        EXPECT_DOUBLE_EQ(y.Value(), 65.0);
+        FlushUITasks();
+        EXPECT_EQ(pattern_->GetScrollSource(), SCROLL_FROM_NONE);
+        return TwoDimensionScrollResult { x, y };
+    });
+
+    RequestFocusScrollAt((HEIGHT - ITEM_MAIN_SIZE) / 2 + 65.0f)->TriggerFocusScroll();
+    eventHub_->SetOnWillScrollEvent(nullptr);
+    FlushUITasks();
+    EXPECT_DOUBLE_EQ(pattern_->GetCurrentPosition(), -65.0);
+    FinishSnapAnimation(-100.0);
+}
+
+/**
+ * @tc.name: EarlyAlignedScrollDidScrollController001
+ * @tc.desc: onDidScroll observes the applied focus offset and may then move the controller.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternThreeTestNg, EarlyAlignedScrollDidScrollController001, TestSize.Level1)
+{
+    CreateIntervalSnapScroll();
+    ScrollableModelNG::SetFocusScrollAlign(AceType::RawPtr(frameNode_), ScrollAlign::CENTER, FocusScrollMode::ALWAYS);
+    int32_t callbacks = 0;
+    eventHub_->SetOnDidScrollEvent([pattern = pattern_.GetRawPtr(), &callbacks](Dimension, Dimension y, ScrollState) {
+        if (NearEqual(y.Value(), 65.0)) {
+            ++callbacks;
+            pattern->ScrollTo(100.0f);
+        }
+    });
+
+    RequestFocusScrollAt((HEIGHT - ITEM_MAIN_SIZE) / 2 + 65.0f)->TriggerFocusScroll();
+    FlushUITasks();
+    eventHub_->SetOnDidScrollEvent(nullptr);
+    EXPECT_EQ(callbacks, 1);
+    EXPECT_DOUBLE_EQ(pattern_->GetCurrentPosition(), -100.0);
+    EXPECT_FALSE(scrollable_->IsSnapAnimationRunning());
+}
+
+/**
+ * @tc.name: EarlyAutoFocusScrollMatchesDragCallback001
+ * @tc.desc: An early focus reveal and a drag apply the callback result on top of a nested controller jump.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternThreeTestNg, EarlyAutoFocusScrollMatchesDragCallback001, TestSize.Level1)
+{
+    CreateScroll();
+    CreateContent();
+    CreateContentChild(1);
+    CreateScrollDone();
+    int32_t focusCallbacks = 0;
+    int32_t dragCallbacks = 0;
+    eventHub_->SetOnWillScrollEvent([this, &focusCallbacks, &dragCallbacks](Dimension x, Dimension y, ScrollState,
+                                        ScrollSource source) {
+        if (source == ScrollSource::SCROLLER) {
+            return TwoDimensionScrollResult { x, y };
+        }
+        if (source == ScrollSource::DRAG) {
+            ++dragCallbacks;
+        } else {
+            EXPECT_EQ(source, ScrollSource::OTHER_USER_INPUT);
+            ++focusCallbacks;
+        }
+        EXPECT_GT(y.Value(), 0.0);
+        pattern_->ScrollTo(52.0f);
+        EXPECT_DOUBLE_EQ(pattern_->GetTotalOffset(), 52.0);
+        return TwoDimensionScrollResult { x, 40.0_vp };
+    });
+    RequestFocusScrollAt(HEIGHT)->TriggerFocusScroll();
+    EXPECT_EQ(focusCallbacks, 1);
+    EXPECT_DOUBLE_EQ(pattern_->GetTotalOffset(), 92.0);
+    pattern_->ScrollTo(0.0f);
+    EXPECT_TRUE(pattern_->OnScrollCallback(-100.0f, SCROLL_FROM_UPDATE));
+    EXPECT_EQ(dragCallbacks, 1);
+    EXPECT_DOUBLE_EQ(pattern_->GetTotalOffset(), 92.0);
+    eventHub_->SetOnWillScrollEvent(nullptr);
+}
+
+/**
+ * @tc.name: EarlyAutoFocusSamePositionCallback001
+ * @tc.desc: A same-position jump in onWillScroll leaves its returned offset effective.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternThreeTestNg, EarlyAutoFocusSamePositionCallback001, TestSize.Level1)
+{
+    CreateScroll();
+    CreateContent();
+    CreateContentChild(1);
+    CreateScrollDone();
+    for (bool canStayOverScroll : { false, true }) {
+        pattern_->SetCanStayOverScroll(canStayOverScroll);
+        const auto position = pattern_->GetTotalOffset();
+        eventHub_->SetOnWillScrollEvent([this, position](Dimension x, Dimension y, ScrollState, ScrollSource source) {
+            if (source != ScrollSource::OTHER_USER_INPUT) {
+                return TwoDimensionScrollResult { x, y };
+            }
+            EXPECT_GT(y.Value(), 0.0);
+            pattern_->ScrollTo(position);
+            return TwoDimensionScrollResult { x, 40.0_vp };
+        });
+
+        RequestFocusScrollAt(HEIGHT + position)->TriggerFocusScroll();
+        EXPECT_DOUBLE_EQ(pattern_->GetTotalOffset(), position + 40.0);
+        eventHub_->SetOnWillScrollEvent(nullptr);
+    }
+}
+
+/**
+ * @tc.name: EarlyAutoFocusCallbackStopsSnap001
+ * @tc.desc: A same-position jump can stop a running snap and still return a nonzero focus scroll offset.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternThreeTestNg, EarlyAutoFocusCallbackStopsSnap001, TestSize.Level1)
+{
+    CreateIntervalSnapScroll();
+    pattern_->ScrollTo(65.0f);
+    FlushUITasks();
+    ASSERT_TRUE(scrollable_->IsSnapAnimationRunning());
+    bool stoppedSnap = false;
+    eventHub_->SetOnWillScrollEvent([this, &stoppedSnap](Dimension x, Dimension y, ScrollState, ScrollSource source) {
+        if (source != ScrollSource::OTHER_USER_INPUT) {
+            return TwoDimensionScrollResult { x, y };
+        }
+        pattern_->ScrollTo(65.0f);
+        stoppedSnap = scrollable_->IsStopped();
+        return TwoDimensionScrollResult { x, 35.0_vp };
+    });
+
+    RequestFocusScrollAt(HEIGHT + 65.0f)->TriggerFocusScroll();
+    eventHub_->SetOnWillScrollEvent(nullptr);
+    EXPECT_TRUE(stoppedSnap);
+    EXPECT_DOUBLE_EQ(pattern_->GetTotalOffset(), 100.0);
+}
+
+/**
+ * @tc.name: EarlyAutoFocusCallbackAnimation001
+ * @tc.desc: A fling started in onWillScroll pauses future focus scrolling and keeps the current callback result.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternThreeTestNg, EarlyAutoFocusCallbackAnimation001, TestSize.Level1)
+{
+    CreateIntervalSnapScroll();
+    pattern_->SetFocusScrollAlign(ScrollAlign::AUTO, FocusScrollMode::ALWAYS);
+    auto manager = MockPipelineContext::GetCurrent()->GetFocusManager();
+    eventHub_->SetOnWillScrollEvent([this, manager](Dimension x, Dimension, ScrollState, ScrollSource source) {
+        EXPECT_EQ(source, ScrollSource::OTHER_USER_INPUT);
+        positionController_->Fling(-1000.0);
+        EXPECT_FALSE(manager->isNeedTriggerScroll_.has_value());
+        return TwoDimensionScrollResult { x, 100.0_vp };
+    });
+
+    RequestFocusScrollAt(HEIGHT, true);
+    EXPECT_TRUE(manager->TryFlushConfiguredFocusScroll());
+    EXPECT_FALSE(manager->isNeedTriggerScroll_.has_value());
+    EXPECT_DOUBLE_EQ(pattern_->GetTotalOffset(), 100.0);
+    EXPECT_TRUE(scrollable_->IsSnapAnimationRunning());
+    eventHub_->SetOnWillScrollEvent(nullptr);
+    pattern_->StopAnimate();
+}
+
+/**
+ * @tc.name: EarlyAlignedScrollCallbackFocusChange001
+ * @tc.desc: A new focus request from onWillScroll survives while the Scroll applies its native callback result.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternThreeTestNg, EarlyAlignedScrollCallbackFocusChange001, TestSize.Level1)
+{
+    CreateScroll();
+    CreateContent();
+    CreateContentChild(2);
+    CreateScrollDone();
+    auto first = CreateFocusScrollTarget(700.0f);
+    auto second = contentChildren_.back()->GetOrCreateFocusHub();
+    auto manager = MockPipelineContext::GetCurrent()->GetFocusManager();
+    pattern_->SetFocusScrollAlign(ScrollAlign::CENTER, FocusScrollMode::ALWAYS);
+    manager->SetNeedTriggerScroll(false);
+    manager->SetLastFocusStateNode(first, true);
+    eventHub_->SetOnWillScrollEvent([manager, first, second](Dimension x, Dimension, ScrollState, ScrollSource) {
+        first->SetCurrentFocus(false);
+        second->SetCurrentFocus(true);
+        manager->currentFocus_ = second;
+        manager->SetLastFocusStateNode(second, true);
+        return TwoDimensionScrollResult { x, 40.0_vp };
+    });
+
+    EXPECT_TRUE(manager->TryFlushConfiguredFocusScroll());
+    eventHub_->SetOnWillScrollEvent(nullptr);
+    EXPECT_EQ(manager->GetLastFocusStateNode(), second);
+    EXPECT_TRUE(manager->GetNeedTriggerScroll());
+    EXPECT_TRUE(manager->HasPendingConfiguredFocusScroll());
+    EXPECT_DOUBLE_EQ(pattern_->GetTotalOffset(), 40.0);
+    manager->SetNeedTriggerScroll(std::nullopt);
+}
+
 } // namespace OHOS::Ace::NG

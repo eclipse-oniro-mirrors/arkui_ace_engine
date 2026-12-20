@@ -1447,6 +1447,22 @@ void PipelineContext::FlushFocusView()
     }
 }
 
+void PipelineContext::FlushFocusScroll()
+{
+    CHECK_NULL_VOID(focusManager_);
+    if (focusManager_->TryFlushConfiguredFocusScroll()) {
+        return;
+    }
+    if (!focusManager_->GetNeedTriggerScroll()) {
+        return;
+    }
+    auto lastFocusStateNode = focusManager_->GetLastFocusStateNode();
+    CHECK_NULL_VOID(lastFocusStateNode);
+    if (!lastFocusStateNode->TriggerFocusScroll()) {
+        focusManager_->SetNeedTriggerScroll(false);
+    }
+}
+
 void PipelineContext::SetOverlayNodePositions(std::vector<Ace::RectF> rects) {}
 
 std::vector<Ace::RectF> PipelineContext::GetOverlayNodePositions()

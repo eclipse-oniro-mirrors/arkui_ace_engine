@@ -57,6 +57,11 @@ enum class NestedScrollMode {
     PARALLEL,
 };
 
+enum class FocusScrollMode {
+    WHEN_NEEDED = 0,
+    ALWAYS = 1,
+};
+
 enum class ScrollSnapAlign {
     NONE = 0,
     START,

@@ -809,6 +809,8 @@ private:
 
     bool IsNeedPaintFocusState();
 
+    bool PaintAllFocusState(FocusManager& focusManager, bool hasConfiguredAncestor);
+    bool CanProcessConfiguredFocusScroll(const RefPtr<FrameNode>& recoveryContainer) const;
     bool ScrollByOffset();
     bool ScrollByOffsetToParent(const RefPtr<FrameNode>& parentFrameNode) const;
 

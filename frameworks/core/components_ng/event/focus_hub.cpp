@@ -2002,13 +2002,31 @@ void FocusHub::RaiseZIndex()
     }
 }
 
+namespace {
+bool IsFocusScrollAxis(Axis axis)
+{
+    return axis == Axis::VERTICAL || axis == Axis::HORIZONTAL;
+}
+
+bool HasConfiguredFocusScroll(const RefPtr<FrameNode>& node)
+{
+    auto pattern = ScrollablePattern::GetFocusScrollPattern(AceType::RawPtr(node));
+    return pattern && pattern->GetFocusScrollConfig() && IsFocusScrollAxis(pattern->GetAxis());
+}
+} // namespace
+
 bool FocusHub::PaintAllFocusState()
 {
     auto focusManager = GetFocusManager();
     CHECK_NULL_RETURN(focusManager, false);
+    focusManager->ClearPendingPaintFocusScroll();
+    return PaintAllFocusState(*focusManager, false);
+}
 
+bool FocusHub::PaintAllFocusState(FocusManager& focusManager, bool hasConfiguredAncestor)
+{
     if (PaintFocusState()) {
-        focusManager->SetLastFocusStateNode(AceType::Claim(this));
+        focusManager.SetLastFocusStateNode(AceType::Claim(this), hasConfiguredAncestor);
         RaiseZIndex();
         if (onPaintFocusStateCallback_) {
             return onPaintFocusStateCallback_();
@@ -2017,13 +2035,17 @@ bool FocusHub::PaintAllFocusState()
     }
     auto lastFocusNode = lastWeakFocusNode_.Upgrade();
     if (lastFocusNode && lastFocusNode->IsCurrentFocus() && lastFocusNode->IsFocusableNode()) {
-        return lastFocusNode->PaintAllFocusState();
+        auto childFocusManager = lastFocusNode->GetFocusManager();
+        CHECK_NULL_RETURN(childFocusManager, false);
+        const bool childHasConfiguredAncestor = !isFocusUnit_ && childFocusManager == &focusManager &&
+            (hasConfiguredAncestor || HasConfiguredFocusScroll(GetFrameNode()));
+        return lastFocusNode->PaintAllFocusState(*childFocusManager, childHasConfiguredAncestor);
     }
     if (onPaintFocusStateCallback_) {
         return onPaintFocusStateCallback_();
     }
     if (focusStyleType_ != FocusStyleType::NONE) {
-        focusManager->SetLastFocusStateNode(AceType::Claim(this));
+        focusManager.SetLastFocusStateNode(AceType::Claim(this), hasConfiguredAncestor);
         return false;
     }
 
@@ -2036,7 +2058,7 @@ bool FocusHub::PaintAllFocusState()
     if (PaintFocusState()) {
         RaiseZIndex();
     }
-    focusManager->SetLastFocusStateNode(AceType::Claim(this));
+    focusManager.SetLastFocusStateNode(AceType::Claim(this), hasConfiguredAncestor);
     return !isFocusActiveWhenFocused_;
 }
 
@@ -2463,6 +2485,54 @@ RefPtr<FocusView> FocusHub::GetFirstChildFocusView()
     return focusView;
 }
 
+namespace {
+// nullopt falls back to GetMoveOffset. A value of zero leaves this container in place.
+std::optional<float> GetFocusAlignmentOffset(const RefPtr<FrameNode>& container, const RefPtr<FrameNode>& target,
+    const ScrollablePattern& pattern, const ScrollOffsetAbility& ability)
+{
+    const auto config = pattern.GetFocusScrollConfig();
+    if (!config || !IsFocusScrollAxis(ability.axis) ||
+        !ScrollablePattern::GetFocusScrollPattern(AceType::RawPtr(container))) {
+        return std::nullopt;
+    }
+    const char* algorithm = "alignment";
+    float moveOffset = 0.0f;
+    if (config->align == ScrollAlign::AUTO) {
+        MoveOffsetParam param { ability.axis == Axis::VERTICAL, ability.contentStartOffset,
+            ability.contentEndOffset, false };
+        const auto customOffset = pattern.TryGetFocusAutoScrollOffset(target, param);
+        algorithm = customOffset ? "group-auto" : "native-auto";
+        moveOffset = customOffset ? *customOffset : ScrollableUtils::GetMoveOffset(container, target, param);
+    } else {
+        FocusMoveOffsetParam param { pattern.GetAxis(), config->align, config->mode, pattern.IsReverse(),
+            pattern.GetContentStartOffset(), pattern.GetContentEndOffset() };
+        moveOffset = pattern.GetFocusMoveOffset(target, param).value_or(0.0f);
+    }
+    if (SystemProperties::GetLayoutTraceEnabled()) {
+        const auto requestedOffset = pattern.IsReverse() ? -moveOffset : moveOffset;
+        ACE_SCOPED_TRACE("Configured focus scroll layer:container:%d target:%d axis:%d align:%d mode:%d "
+            "algorithm:%s requestedOffsetPx:%f", container->GetId(), target->GetId(),
+            static_cast<int32_t>(ability.axis), static_cast<int32_t>(config->align),
+            static_cast<int32_t>(config->mode), algorithm, requestedOffset);
+    }
+    return moveOffset;
+}
+} // namespace
+
+bool FocusHub::CanProcessConfiguredFocusScroll(const RefPtr<FrameNode>& recoveryContainer) const
+{
+    if (focusType_ == FocusType::DISABLE && !isFocusUnit_) {
+        return false;
+    }
+    for (auto parent = GetParentFocusHub(); parent && !parent->isFocusUnit_; parent = parent->GetParentFocusHub()) {
+        auto container = parent->GetFrameNode();
+        if ((!recoveryContainer || recoveryContainer == container) && HasConfiguredFocusScroll(container)) {
+            return parent->IsCurrentFocus();
+        }
+    }
+    return false;
+}
+
 bool FocusHub::TriggerFocusScroll()
 {
     auto frameNode = GetFrameNode();
@@ -2514,8 +2584,8 @@ bool FocusHub::ScrollByOffsetToParent(const RefPtr<FrameNode>& parentFrameNode) 
     }
     MoveOffsetParam param { scrollAxis == Axis::VERTICAL, scrollAbility.contentStartOffset,
         scrollAbility.contentEndOffset, false };
-    if (AceType::InstanceOf<ListPattern>(parentPattern)) {
-        auto listPattern = AceType::DynamicCast<ListPattern>(parentPattern);
+    auto listPattern = AceType::DynamicCast<ListPattern>(parentPattern);
+    if (listPattern) {
         RefPtr<UINode> parent = curFrameNode;
         RefPtr<FrameNode> listItemNode;
         while (parent && parent != parentFrameNode) {
@@ -2532,7 +2602,8 @@ bool FocusHub::ScrollByOffsetToParent(const RefPtr<FrameNode>& parentFrameNode) 
                 indexInList, indexInListItemGroup == -1 ? std::nullopt : std::optional<int32_t>(indexInListItemGroup));
         }
     }
-    auto moveOffset = ScrollableUtils::GetMoveOffset(parentFrameNode, curFrameNode, param);
+    const auto alignment = GetFocusAlignmentOffset(parentFrameNode, curFrameNode, *parentPattern, scrollAbility);
+    auto moveOffset = alignment ? *alignment : ScrollableUtils::GetMoveOffset(parentFrameNode, curFrameNode, param);
     if (!NearZero(moveOffset)) {
         TAG_LOGI(AceLogTag::ACE_FOCUS, "Scroll offset: %{public}f on %{public}s/%{public}d, axis: %{public}d",
             moveOffset, parentFrameNode->GetTag().c_str(), parentFrameNode->GetId(), scrollAxis);

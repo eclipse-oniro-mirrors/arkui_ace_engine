@@ -31,6 +31,11 @@ RefPtr<FocusManager> GetCurrentFocusManager()
     auto focusManager = context->GetFocusManager();
     return focusManager;
 }
+
+bool IsConfiguredFocusScrollContextReady(const FocusManager& manager, const RefPtr<PipelineContext>& context)
+{
+    return context && context->GetOnShow() && context->IsWindowFocused() && manager.GetIsFocusActive();
+}
 }
 
 FocusManager::FocusManager(const RefPtr<PipelineContext>& pipeline) : pipeline_(pipeline)
@@ -60,6 +65,62 @@ bool FocusManager::IsModalFocusViewStackValid()
         }
     }
     return false;
+}
+
+void FocusManager::SetLastFocusStateNode(const RefPtr<FocusHub>& node, bool hasConfiguredAncestor)
+{
+    lastFocusStateNode_ = AceType::WeakClaim(AceType::RawPtr(node));
+    pendingPaintFocusScroll_ = hasConfiguredAncestor && isNeedTriggerScroll_.has_value();
+    if (isNeedTriggerScroll_.has_value()) {
+        isNeedTriggerScroll_ = true;
+    }
+}
+
+void FocusManager::RecordFocusScrollRecovery(const RefPtr<FrameNode>& container)
+{
+    pendingFocusScrollRecovery_ = container;
+}
+
+bool FocusManager::TryFlushConfiguredFocusScroll()
+{
+    if (!HasPendingConfiguredFocusScroll()) {
+        return false;
+    }
+    const bool paintRequestPending = std::exchange(pendingPaintFocusScroll_, false);
+    auto recovery = std::exchange(pendingFocusScrollRecovery_, std::nullopt);
+    // Native scrolling suspends both requests. Restoring an already focused item needs no repaint.
+    if (!isNeedTriggerScroll_.has_value()) {
+        return false;
+    }
+    const bool hasPaintRequest = paintRequestPending && GetNeedTriggerScroll();
+    if (!hasPaintRequest && !recovery) {
+        return false;
+    }
+    auto context = pipeline_.Upgrade();
+    if (!IsConfiguredFocusScrollContextReady(*this, context)) {
+        return false;
+    }
+    auto focus = GetCurrentFocus();
+    auto revealOwner = GetLastFocusStateNode();
+    if (!focus || !focus->IsCurrentFocus() || !revealOwner || !revealOwner->IsCurrentFocus()) {
+        return false;
+    }
+    auto target = revealOwner->GetFrameNode();
+    if (!target || target->GetContext() != AceType::RawPtr(context) || !target->IsActive() || !target->IsOnMainTree()) {
+        return false;
+    }
+    if (!hasPaintRequest || !revealOwner->CanProcessConfiguredFocusScroll(nullptr)) {
+        auto container = recovery ? recovery->Upgrade() : nullptr;
+        if (!container || !revealOwner->CanProcessConfiguredFocusScroll(container)) {
+            return false;
+        }
+    }
+
+    // Consume before invoking scroll callbacks so a new request or native suspension survives.
+    SetNeedTriggerScroll(false);
+    ACE_SCOPED_TRACE("Configured focus scroll target:%d", revealOwner->GetFrameId());
+    revealOwner->TriggerFocusScroll();
+    return true;
 }
 
 WeakPtr<FocusView> FocusManager::GetValidModalFocusView() const

@@ -638,6 +638,10 @@ class JSWaterFlow extends JSContainerBase {
     getUINativeModule().waterFlow.setSticky(true, value);
   }
 
+  static focusScrollAlign(align, options) {
+    let nodePtr = getUINativeModule().frameNode.getStackTopNode();
+    getUINativeModule().scrollable.setFocusScrollAlign(nodePtr, align, options);
+  }
   static create(params) {
     getUINativeModule().waterFlow.create(params);
   }
