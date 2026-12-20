@@ -324,7 +324,7 @@ RefPtr<FrameNode> CreateRelativeContainerFrameNode(int32_t nodeId)
     CHECK_NULL_RETURN(arkUINodeHandle, nullptr);
     auto frameNode = reinterpret_cast<FrameNode*>(arkUINodeHandle);
     CHECK_NULL_RETURN(frameNode, nullptr);
-    auto frameNodeRef = Referenced::Claim<FrameNode*>(frameNode);
+    auto frameNodeRef = Referenced::Claim<FrameNode>(frameNode);
     CHECK_NULL_RETURN(frameNodeRef, nullptr);
     frameNodeRef->DecRefCount();
     return frameNodeRef;
