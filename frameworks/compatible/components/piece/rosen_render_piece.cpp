@@ -57,7 +57,7 @@ void RosenRenderPiece::Paint(RenderContext& context, const Offset& offset)
     canvas->save();
 
     auto contextColor = context_.Upgrade();
-    if (contextColor->GetIsDeclarative()) {
+    if (contextColor && contextColor->GetIsDeclarative()) {
         paint.setColor(pieceComponent_->GetBackGroundColor().GetValue());
     } else {
         paint.setColor(pieceComponent_->GetHoverColor().GetValue());
@@ -70,7 +70,7 @@ void RosenRenderPiece::Paint(RenderContext& context, const Offset& offset)
     canvas->Save();
 
     auto contextColor = context_.Upgrade();
-    if (contextColor->GetIsDeclarative()) {
+    if (contextColor && contextColor->GetIsDeclarative()) {
         pen.SetColor(pieceComponent_->GetBackGroundColor().GetValue());
     } else {
         pen.SetColor(pieceComponent_->GetHoverColor().GetValue());

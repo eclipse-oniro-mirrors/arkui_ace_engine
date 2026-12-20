@@ -924,11 +924,14 @@ void RenderTextField::ShowTextOverlay(const Offset& showOffset, bool isSingleHan
         return;
     }
 
+    auto overlayContext = context_.Upgrade();
+    CHECK_NULL_VOID(overlayContext);
+
     // Pop text overlay before push.
     PopTextOverlay();
 
     textOverlay_ =
-        AceType::MakeRefPtr<TextOverlayComponent>(GetThemeManager(), context_.Upgrade()->GetAccessibilityManager());
+        AceType::MakeRefPtr<TextOverlayComponent>(GetThemeManager(), overlayContext->GetAccessibilityManager());
     textOverlay_->SetWeakTextField(WeakClaim(this));
     textOverlay_->SetIsSingleHandle(isSingleHandle || (keyboard_ == TextInputType::VISIBLE_PASSWORD));
     textOverlay_->SetLineHeight(selectHeight_);

@@ -520,6 +520,7 @@ void ServiceCollaborationMenuAceHelper::AddHoverEventToMainMenu(
         auto cancelableCallback = [weakHelper, weakMenuWrapper, instanceId = Container::CurrentIdSafely()] {
             auto menuWrapper = weakMenuWrapper.Upgrade();
             auto helper = weakHelper.Upgrade();
+            CHECK_NULL_VOID(helper);
             ContainerScope scope(instanceId);
             if (!helper->subMenuIsHover_) {
                 helper->SubMenuDown(menuWrapper);

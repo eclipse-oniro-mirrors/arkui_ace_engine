@@ -1,0 +1,30 @@
+{
+  "scope": {
+    "source": "opencode",
+    "host_instance_id": "w00991072:http://localhost:4096/",
+    "workspace_id": "9a8475869fddaec5d0e5066b201f4e991e4a92c4a6eb396c50bdae3985f93ac9",
+    "session_id": "ses_d6d79172affev9Z2cRyzWrC3fj"
+  },
+  "source": "opencode",
+  "agent": "opencode",
+  "session_id": "ses_d6d79172affev9Z2cRyzWrC3fj",
+  "trace_id": "",
+  "observation_id": "",
+  "message_id": "",
+  "opencode_subagent": "",
+  "model": "glm-5.3",
+  "langfuse_url": "",
+  "user": {
+    "id": "w00991072",
+    "email": "wangzihan66@huawei.com",
+    "name": "princehan"
+  },
+  "context": {
+    "repo": "https://gitcode.com/Pr1ncehan_/arkui_ace_engine.git",
+    "branch": "issue1220",
+    "commit": "f3b2703c61328d40a31ccd3d694fb85d984d3525",
+    "worktree": "C:/arkui_ace_engine/1220issue/arkui_ace_engine",
+    "cwd": "C:\\arkui_ace_engine\\1220issue\\arkui_ace_engine"
+  },
+  "updated_at": "2026-12-20T16:17:30+08:00"
+}

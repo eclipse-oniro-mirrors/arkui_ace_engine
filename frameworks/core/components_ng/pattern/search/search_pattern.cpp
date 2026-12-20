@@ -3288,6 +3288,7 @@ void SearchPattern::UpdatePropertyImpl(const std::string& key, RefPtr<PropertyVa
         {"cancelButtonIconSrc", [wp = WeakClaim(this)](SearchLayoutProperty* prop, RefPtr<PropertyValueBase> value) {
                 if (auto realValue = std::get_if<std::string>(&(value->GetValue()))) {
                     auto pattern = wp.Upgrade();
+                    CHECK_NULL_VOID(pattern);
                     pattern->SetRightIconSrcPath(*realValue);
                 }
             }

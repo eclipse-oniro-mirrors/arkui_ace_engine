@@ -679,6 +679,7 @@ void SpansUndoManager::SetOperationBefore(
 void SpansUndoManager::UpdateRecordAfterChange(int32_t start, int32_t length, UndoRedoRecord& record)
 {
     auto pattern = pattern_.Upgrade();
+    CHECK_NULL_VOID(pattern);
     CHECK_NULL_VOID(IsUndoManagerEnabled());
     auto end = std::min(start + length, pattern->GetTextContentLength());
     auto rangeAfter = TextRange{ start, end };
@@ -759,6 +760,7 @@ void StringUndoManager::UpdateRecordAfterChange(int32_t start, int32_t length, U
 {
     CHECK_NULL_VOID(!record.isOnlyStyleChange && IsUndoManagerEnabled());
     auto pattern = pattern_.Upgrade();
+    CHECK_NULL_VOID(pattern);
     auto end = std::min(start + length, pattern->GetTextContentLength());
     auto rangeAfter = TextRange{ start, end };
     record.SetOperationAfter(rangeAfter, builder_->CreateOptionsListByRange(rangeAfter));
