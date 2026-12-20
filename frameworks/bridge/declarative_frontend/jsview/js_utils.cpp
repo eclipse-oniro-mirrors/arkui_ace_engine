@@ -20,6 +20,7 @@
 #include "base/image/drawing_color_filter.h"
 #include "base/image/drawing_lattice.h"
 #include "base/image/image_resizable_slice.h"
+#include "js_drawing_type_tags.h"
 #include "lattice_napi/js_lattice.h"
 
 #if !defined(PREVIEW)
@@ -487,9 +488,8 @@ void ParseImageSpanResizableLattice(const JSRef<JSObject>& resizableObj,
     if (latticeValue->IsUndefined() || latticeValue->IsNull() || !latticeValue->IsObject()) {
         return;
     }
-    auto* latticePtr = UnwrapNapiValue(latticeValue);
-    CHECK_NULL_VOID(latticePtr);
-    auto* jsLattice = reinterpret_cast<OHOS::Rosen::Drawing::JsLattice*>(latticePtr);
+    auto* jsLattice = static_cast<Rosen::Drawing::JsLattice*>(
+        UnwrapNapiValueWithType(latticeValue, &Rosen::Drawing::LATTICE_TYPE_TAG));
     CHECK_NULL_VOID(jsLattice);
     auto latticeSptr = jsLattice->GetLattice();
     CHECK_NULL_VOID(latticeSptr);

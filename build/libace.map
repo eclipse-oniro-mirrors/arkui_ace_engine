@@ -4420,6 +4420,8 @@
       "OHOS::Ace::Framework::JsiValue::IsObject() const";
       "OHOS::Ace::Framework::JsiValue::JsiValue(panda::CopyableGlobal<panda::JSValueRef> const&)";
       "OHOS::Ace::Framework::JsiValue::JsiValue(panda::Local<panda::JSValueRef>)";
+      "OHOS::Ace::Framework::JsiValue::JsiValue(panda::ecmascript::EcmaVM const*, panda::Local<panda::JSValueRef>)";
+      "OHOS::Ace::Framework::UnwrapNapiValueWithType(OHOS::Ace::Framework::JsiRef<OHOS::Ace::Framework::JsiValue> const&, napi_type_tag const*)";
       "OHOS::Ace::Framework::ManifestParser::GetWindowConfig()";
       "OHOS::Ace::Framework::ManifestParser::ManifestParser()";
       "OHOS::Ace::Framework::MediaQueryInfo::GetMediaQueryInfo() const";

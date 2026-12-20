@@ -18,6 +18,7 @@
 #include "base/image/pixel_map.h"
 #include "base/utils/utils.h"
 #include "bridge/declarative_frontend/engine/jsi/nativeModule/arkts_utils.h"
+#include "bridge/declarative_frontend/jsview/js_utils.h"
 #include "core/components_ng/pattern/image/image_model_ng.h"
 #include "core/components/image/image_component.h"
 #include "core/components_ng/pattern/text/span/bridge/image_span/image_span_custom_modifier.h"
@@ -25,6 +26,7 @@
 #include "core/interfaces/native/node/node_image_span_modifier.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "base/log/ace_scoring_log.h"
+#include "js_drawing_type_tags.h"
 #ifndef CROSS_PLATFORM
 #include "lattice_napi/js_lattice.h"
 #endif
@@ -507,8 +509,9 @@ ArkUINativeModuleValue ImageSpanBridge::SetColorFilter(ArkUIRuntimeCallInfo* run
         return panda::JSValueRef::Undefined(vm);
     }
     if (jsObjArg->IsObject(vm) && !jsObjArg->IsArray(vm)) {
-        auto drawingColorFilter =
-            DrawingColorFilter::CreateDrawingColorFilter(ArkTSUtils::UnwrapNapiValue(vm, jsObjArg));
+        auto filterValue = Framework::JSRef<Framework::JSVal>::FastMake(vm, jsObjArg);
+        auto drawingColorFilter = DrawingColorFilter::CreateDrawingColorFilter(
+            Framework::UnwrapNapiValueWithType(filterValue, &Rosen::Drawing::COLOR_FILTER_TYPE_TAG));
         if (drawingColorFilter) {
             ImageModelNG::SetDrawingColorFilter(reinterpret_cast<FrameNode*>(nativeNode), drawingColorFilter);
             return panda::JSValueRef::Undefined(vm);
@@ -700,10 +703,10 @@ ArkUINativeModuleValue ImageSpanBridge::SetResizableLattice(ArkUIRuntimeCallInfo
         GetArkUINodeModifiers()->getImageSpanModifier()->resetImageSpanResizableLattice(nativeNode);
         return panda::JSValueRef::Undefined(vm);
     }
-    auto* lattice = ArkTSUtils::UnwrapNapiValue(vm, latticeArg);
-    if (lattice) {
-        auto* jsLattice = reinterpret_cast<OHOS::Rosen::Drawing::JsLattice*>(lattice);
-        CHECK_NULL_RETURN(jsLattice, panda::JSValueRef::Undefined(vm));
+    auto latticeValue = Framework::JSRef<Framework::JSVal>::FastMake(vm, latticeArg);
+    auto* jsLattice = static_cast<Rosen::Drawing::JsLattice*>(
+        Framework::UnwrapNapiValueWithType(latticeValue, &Rosen::Drawing::LATTICE_TYPE_TAG));
+    if (jsLattice) {
         auto latticeSptr = jsLattice->GetLattice();
         CHECK_NULL_RETURN(latticeSptr, panda::NativePointerRef::New(vm, nullptr));
         GetArkUINodeModifiers()->getImageSpanModifier()->setImageSpanResizableLattice(
