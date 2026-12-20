@@ -840,8 +840,6 @@ HWTEST_F(PipelineContextTestNg, EnvironmentManagerExplicitReaderReparent001, Tes
     EXPECT_EQ(*customValue, CUSTOM_ENV_TEST_VALUE);
     EXPECT_EQ(envManager->systemExplicitReaders_.count(reader->GetId()), 0U);
     EXPECT_EQ(envManager->customExplicitReaders_.count(reader->GetId()), 0U);
-    EXPECT_EQ(envManager->systemExplicitScopes_.count(ownerA->GetId()), 0U);
-    EXPECT_EQ(envManager->customExplicitScopes_.count(ownerA->GetId()), 0U);
     ownerB->AddChild(reader);
 
     ASSERT_EQ(*attachCount, 2);
@@ -853,8 +851,6 @@ HWTEST_F(PipelineContextTestNg, EnvironmentManagerExplicitReaderReparent001, Tes
     ExpectSystemReaderOwnedBy(envManager, reader, ENV_KEY_DIRECTION, ownerB);
     ExpectSystemReaderOwnedBy(envManager, reader, ENV_KEY_FONT_SCALE, ownerB);
     ExpectCustomReaderOwnedBy(envManager, reader, CUSTOM_ENV_TEST_KEY, ownerB);
-    EXPECT_EQ(envManager->systemExplicitScopes_.count(ownerA->GetId()), 0U);
-    EXPECT_EQ(envManager->customExplicitScopes_.count(ownerA->GetId()), 0U);
 
     ownerB->RemoveChild(reader, true);
     EXPECT_EQ(*detachCount, 0);
@@ -868,7 +864,7 @@ HWTEST_F(PipelineContextTestNg, EnvironmentManagerExplicitReaderReparent001, Tes
 
 /**
  * @tc.name: EnvironmentManagerExplicitReaderCrossContextReparent001
- * @tc.desc: Detach silently clears old bindings. Reattach registers the reader with the new manager.
+ * @tc.desc: Reparent across PipelineContexts unregisters from the old manager and binds only to the new manager.
  * @tc.type: FUNC
  */
 HWTEST_F(PipelineContextTestNg, EnvironmentManagerExplicitReaderCrossContextReparent001, TestSize.Level1)

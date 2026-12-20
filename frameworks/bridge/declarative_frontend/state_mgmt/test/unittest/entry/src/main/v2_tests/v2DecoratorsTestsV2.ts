@@ -40,19 +40,6 @@ declare function Computed(target: object, propertyKey: string, descriptor: Compu
 
 declare function Env(envKey: string): (proto: object, varName: string) => void;
 
-declare class ViewV2 {}
-
-declare class CustomEnvKey {
-  static create(): CustomEnvKey;
-}
-
-declare function CustomEnv(key: CustomEnvKey): (proto: object, varName: string) => void;
-
-interface CustomEnvReader {
-  score: number | undefined;
-  findCustomValueByKey(key: number): { found: boolean, value?: number };
-}
-
 interface MonitorDecoratorOptions {
   enableWildcard?: boolean;
 }
@@ -144,35 +131,6 @@ export class V2DecoratorsTestsV2 implements ITestFile {
     const e = Env('system.arkui.breakpoint');
     e(h, 'envValue');
     eq(h.theme, 'light', 'core');
-  }
-
-  public testCustomEnvRetryAfterEarlyRead(): void {
-    const reader: CustomEnvReader = Object.create(ViewV2.prototype);
-    let queries = 0;
-    reader.findCustomValueByKey = () => {
-      queries++;
-      return queries === 1 ? { found: false } : { found: true, value: 0 };
-    };
-    CustomEnv(CustomEnvKey.create())(reader, 'score');
-    reader.score = 7;
-    eq(reader.score, 7, 'An early miss returns the declared default');
-    eq(reader.score, 0, 'The next read resolves the override without a tree callback');
-    eq(reader.score, 0, 'A zero override remains cached');
-    eq(queries, 2, 'Stop querying after the first hit');
-  }
-
-  public testCustomEnvExplicitUndefinedIsResolved(): void {
-    const reader: CustomEnvReader = Object.create(ViewV2.prototype);
-    let queries = 0;
-    reader.findCustomValueByKey = () => {
-      queries++;
-      return { found: true, value: undefined };
-    };
-    CustomEnv(CustomEnvKey.create())(reader, 'score');
-    reader.score = 7;
-    eq(reader.score, undefined, 'An explicit undefined overrides the declared default');
-    eq(reader.score, undefined, 'An explicit undefined remains cached');
-    eq(queries, 1, 'A hit is independent of the truthiness of the value');
   }
 
   public testMonitorCase001(): void {

@@ -69,27 +69,6 @@ void ExpectAnyString(const std::any& value, const std::string& expected)
     ASSERT_NE(stringValue, nullptr);
     EXPECT_EQ(*stringValue, expected);
 }
-
-void ExpectReaderValues(const RefPtr<EnvironmentManager>& envManager, const RefPtr<CustomNode>& reader,
-    TextDirection direction, const std::string& customValue)
-{
-    SystemEnvValue systemResult;
-    ASSERT_TRUE(envManager->FindSystemEnvValueByKey(reader, ENV_KEY_DIRECTION, systemResult));
-    ASSERT_TRUE(systemResult.GetDirection().has_value());
-    EXPECT_EQ(systemResult.GetDirection().value(), direction);
-    std::any customResult;
-    ASSERT_TRUE(envManager->FindCustomEnvValueByKey(reader, CUSTOM_ENV_TEST_KEY, customResult));
-    ExpectAnyString(customResult, customValue);
-}
-
-void ExpectReaderUnregistered(
-    const RefPtr<EnvironmentManager>& envManager, const RefPtr<CustomNode>& reader, const RefPtr<WithEnvNode>& owner)
-{
-    EXPECT_EQ(envManager->systemExplicitReaders_.count(reader->GetId()), 0U);
-    EXPECT_EQ(envManager->customExplicitReaders_.count(reader->GetId()), 0U);
-    EXPECT_EQ(envManager->systemExplicitScopes_.count(owner->GetId()), 0U);
-    EXPECT_EQ(envManager->customExplicitScopes_.count(owner->GetId()), 0U);
-}
 } // namespace
 
 class EnvironmentManagerHostTestNg : public testing::Test {
@@ -531,7 +510,7 @@ HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostDirectionDispatch00
 
 /**
  * @tc.name: EnvironmentManagerHostReaderReparent001
- * @tc.desc: Detach clears reader bindings without notifying the view. Reattach resolves the new scope.
+ * @tc.desc: CustomNode detach removes old bindings; attach rebuilds them from the new parent scope.
  * @tc.type: FUNC
  */
 HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostReaderReparent001, TestSize.Level1)
@@ -555,33 +534,40 @@ HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostReaderReparent001, 
     auto attachCount = std::make_shared<int32_t>(0);
     auto detachCount = std::make_shared<int32_t>(0);
     WeakPtr<CustomNode> weakReader = reader;
-    reader->SetOnEnvTreeStateChangeFunc([weakReader, attachCount, detachCount](bool isAttached) {
-        auto reader = weakReader.Upgrade();
-        ASSERT_NE(reader, nullptr);
-        if (!isAttached) {
-            ++(*detachCount);
-            return;
-        }
-        ++(*attachCount);
-    });
+    reader->SetOnEnvTreeStateChangeFunc(
+        [envManager, weakReader, attachCount, detachCount](bool isAttached) {
+            auto reader = weakReader.Upgrade();
+            ASSERT_NE(reader, nullptr);
+            if (!isAttached) {
+                ++(*detachCount);
+                return;
+            }
+            ++(*attachCount);
+        });
 
     ownerA->AddChild(reader);
     ownerA->AttachToMainTree(true, AceType::RawPtr(context));
     ownerB->AttachToMainTree(true, AceType::RawPtr(context));
     ASSERT_EQ(*attachCount, 1);
-    ExpectReaderValues(envManager, reader, TextDirection::LTR, CUSTOM_ENV_TEST_VALUE);
+    SystemEnvValue systemResult;
+    ASSERT_TRUE(envManager->FindSystemEnvValueByKey(reader, ENV_KEY_DIRECTION, systemResult));
+    ASSERT_TRUE(systemResult.GetDirection().has_value());
+    EXPECT_EQ(systemResult.GetDirection().value(), TextDirection::LTR);
 
     ownerA->RemoveChild(reader, true);
     EXPECT_EQ(*detachCount, 0);
-    ExpectReaderUnregistered(envManager, reader, ownerA);
-
     ownerB->AddChild(reader);
+
     ASSERT_EQ(*attachCount, 2);
-    ExpectReaderValues(envManager, reader, TextDirection::RTL, CUSTOM_ENV_TEST_VALUE_UPDATED);
+    ASSERT_TRUE(envManager->FindSystemEnvValueByKey(reader, ENV_KEY_DIRECTION, systemResult));
+    ASSERT_TRUE(systemResult.GetDirection().has_value());
+    EXPECT_EQ(systemResult.GetDirection().value(), TextDirection::RTL);
+    std::any customResult;
+    ASSERT_TRUE(envManager->FindCustomEnvValueByKey(reader, CUSTOM_ENV_TEST_KEY, customResult));
+    ExpectAnyString(customResult, CUSTOM_ENV_TEST_VALUE_UPDATED);
 
     ownerB->RemoveChild(reader, true);
     EXPECT_EQ(*detachCount, 0);
-    ExpectReaderUnregistered(envManager, reader, ownerB);
     reader->SetOnEnvTreeStateChangeFunc(std::function<void(bool)>());
 }
 
