@@ -103,7 +103,7 @@ void FfiOHOSAceFrameworkImageSpanCreateWithPixelMap(int64_t id)
 #ifndef __NON_OHOS__
     auto instance = OHOS::FFI::FFIData::GetData<OHOS::Media::PixelMapImpl>(id);
     if (!instance) {
-        LOGE("[PixelMap] instance not exist %{public}" PRId64, id);
+        LOGW("[PixelMap] instance not exist %{public}" PRId64, id);
         return;
     }
     std::shared_ptr<OHOS::Media::PixelMap> pixelMap = instance->GetRealPixelMap();
@@ -123,7 +123,7 @@ void FfiOHOSAceFrameworkImageSpanCreateWithPixelMap(int64_t id)
 void FfiOHOSAceFrameworkImageSpanVerticalAlign(int32_t value)
 {
     if (!OHOS::Ace::Framework::Utils::CheckParamsValid(value, VERTICAL_ALIGNS.size())) {
-        LOGE("invalid value for vertical align");
+        LOGW("invalid value for vertical align");
         return;
     }
     auto frameNode = reinterpret_cast<ArkUINodeHandle>(NG::ViewStackProcessor::GetInstance()->GetMainFrameNode());
@@ -158,7 +158,7 @@ void FfiOHOSAceFrameworkImageSpanAlt(int64_t pixelMapId)
 #ifndef __NON_OHOS__
     auto instance = OHOS::FFI::FFIData::GetData<OHOS::Media::PixelMapImpl>(pixelMapId);
     if (!instance) {
-        LOGE("[PixelMap] instance not exist %{public}" PRId64, pixelMapId);
+        LOGW("[PixelMap] instance not exist %{public}" PRId64, pixelMapId);
         return;
     }
     std::shared_ptr<OHOS::Media::PixelMap> pixelMap = instance->GetRealPixelMap();

@@ -198,7 +198,7 @@ void FfiOHOSAceFrameworkViewContextAnimationTo(NativeAnimateParam animateParam, 
     }
     if (SystemProperties::GetRosenBackendEnabled()) {
         if (pipelineContextBase->IsLayouting()) {
-            TAG_LOGW(AceLogTag::ACE_ANIMATION, "Pipeline layouting, post animateTo, dur:%{public}d, curve:%{public}s",
+            TAG_LOGD(AceLogTag::ACE_ANIMATION, "Pipeline layouting, post animateTo, dur:%{public}d, curve:%{public}s",
                 animateOpt.GetDuration(), animateOpt.GetCurve() ? animateOpt.GetCurve()->ToString().c_str() : "");
             pipelineContextBase->GetTaskExecutor()->PostTask(
                 [id = Container::CurrentIdSafely(), animateOpt, callback, isImmediately]() mutable {

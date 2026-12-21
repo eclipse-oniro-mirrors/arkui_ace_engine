@@ -366,7 +366,7 @@ void FfiOHOSAceFrameworkCustomDialogControllerSetBuilder(int64_t controllerId, v
         auto builderFunction = CJLambda::Create(builder);
         nativeController->SetBuilder(builderFunction);
     } else {
-        LOGE("CustomDialog: invalid CustomDialogController id");
+        LOGW("CustomDialog: invalid CustomDialogController id");
     }
 }
 
@@ -374,7 +374,7 @@ void FfiOHOSAceFrameworkCustomDialogControllerBindView(int64_t controllerId, int
 {
     auto nativeView = FFIData::GetData<NativeView>(nativeViewId);
     if (!nativeView) {
-        LOGE("FfiOHOSAceFrameworkCustomDialogControllerBindView: invalid nativeView id");
+        LOGW("FfiOHOSAceFrameworkCustomDialogControllerBindView: invalid nativeView id");
         return;
     }
 
@@ -382,7 +382,7 @@ void FfiOHOSAceFrameworkCustomDialogControllerBindView(int64_t controllerId, int
     if (nativeController != nullptr) {
         nativeController->SetView(nativeView);
     } else {
-        LOGE("FfiOHOSAceFrameworkCustomDialogControllerBindView: invalid CustomDialogController id");
+        LOGW("FfiOHOSAceFrameworkCustomDialogControllerBindView: invalid CustomDialogController id");
     }
 }
 
@@ -392,7 +392,7 @@ void FfiOHOSAceFrameworkCustomDialogControllerOpen(int64_t id)
     if (nativeController != nullptr) {
         nativeController->OpenDialog();
     } else {
-        LOGE("CustomDialog: invalid CustomDialogController id");
+        LOGW("CustomDialog: invalid CustomDialogController id");
     }
 }
 
@@ -402,7 +402,7 @@ void FfiOHOSAceFrameworkCustomDialogControllerClose(int64_t id)
     if (nativeController != nullptr) {
         nativeController->CloseDialog();
     } else {
-        LOGE("CustomDialog: invalid CustomDialogController id");
+        LOGW("CustomDialog: invalid CustomDialogController id");
     }
 }
 }

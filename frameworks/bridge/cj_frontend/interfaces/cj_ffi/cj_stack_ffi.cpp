@@ -44,7 +44,7 @@ extern "C" {
 void FfiOHOSAceFrameworkStackCreate(int32_t value)
 {
     if (!Utils::CheckParamsValid(value, ALIGNMENT_ARR.size())) {
-        LOGE("invalid value for overflow");
+        LOGW("invalid value for overflow");
         return;
     }
     StackModel::GetInstance()->Create(ALIGNMENT_ARR[value]);
@@ -53,7 +53,7 @@ void FfiOHOSAceFrameworkStackCreate(int32_t value)
 void FfiOHOSAceFrameworkStackSetOverflow(int32_t value)
 {
     if (!Utils::CheckParamsValid(value, OVERFLOWS.size())) {
-        LOGE("invalid value for overflow");
+        LOGW("invalid value for overflow");
         return;
     }
     StackModel::GetInstance()->SetOverflow(OVERFLOWS[value]);
@@ -62,7 +62,7 @@ void FfiOHOSAceFrameworkStackSetOverflow(int32_t value)
 void FfiOHOSAceFrameworkStackSetStackFit(int32_t value)
 {
     if (!Utils::CheckParamsValid(value, STACK_FITS.size())) {
-        LOGE("invalid value for stack fit");
+        LOGW("invalid value for stack fit");
         return;
     }
     StackModel::GetInstance()->SetStackFit(STACK_FITS[value]);
@@ -71,7 +71,7 @@ void FfiOHOSAceFrameworkStackSetStackFit(int32_t value)
 void FfiOHOSAceFrameworkStackSetAlignment(int32_t value)
 {
     if (!Utils::CheckParamsValid(value, ALIGNMENT_ARR.size())) {
-        LOGE("invalid value for stack fit");
+        LOGW("invalid value for stack fit");
         return;
     }
     StackModel::GetInstance()->SetAlignment(ALIGNMENT_ARR[value]);

@@ -46,7 +46,7 @@ bool FfiOHOSAceFrameworkHasContainer()
 {
     auto currentObj = Container::Current();
     if (!currentObj) {
-        LOGI("Can not get Current Container");
+        LOGD("Can not get Current Container");
         return false;
     } else {
         return true;

@@ -70,7 +70,7 @@ Rect NativeListScroller::GetItemRectInGroup(int32_t index, int32_t indexInGroup)
 {
     auto listController = this->GetController();
     if (!listController) {
-        LOGE("listController is nullptr");
+        LOGW("listController is nullptr");
         return Rect();
     }
     return listController->GetItemRectInGroup(index, indexInGroup);
@@ -80,7 +80,7 @@ void NativeListScroller::ScrollToItemInGroup(int32_t index, int32_t indexInGroup
 {
     auto listController = this->GetController();
     if (!listController) {
-        LOGE("listController is nullptr");
+        LOGW("listController is nullptr");
         return;
     }
     listController->JumpToItemInGroup(index, indexInGroup, smooth, align, SCROLL_FROM_JUMP);
@@ -90,7 +90,7 @@ ListItemGroupIndex NativeListScroller::GetVisibleListContentInfo(double x, doubl
 {
     auto listController = this->GetController();
     if (!listController) {
-        LOGE("listController is nullptr");
+        LOGW("listController is nullptr");
         return ListItemGroupIndex();
     }
     return listController->GetItemIndexInGroup(x, y);
@@ -100,7 +100,7 @@ void NativeListScroller::CloseAllSwipeActions()
 {
     auto listController = this->GetController();
     if (!listController) {
-        LOGE("listController is nullptr");
+        LOGW("listController is nullptr");
         return;
     }
     listController->CloseAllSwipeActions(nullptr);
@@ -110,7 +110,7 @@ void NativeListScroller::CloseAllSwipeActionsWithCallback(const std::function<vo
 {
     auto listController = this->GetController();
     if (!listController) {
-        LOGE("listController is nullptr");
+        LOGW("listController is nullptr");
         return;
     }
     std::function<void()> callback = onFinishCallback;
@@ -133,7 +133,7 @@ void FfiOHOSAceFrameworkListCreate(double space, int32_t unit, int32_t initialIn
         if (scroller == nullptr) {
             auto listScroller = FFIData::GetData<NativeListScroller>(scrollerID);
             if (listScroller == nullptr) {
-                LOGE("invalid scrollerID");
+                LOGW("invalid scrollerID");
                 return;
             }
             RefPtr<ScrollControllerBase> listController = ListModel::GetInstance()->CreateScrollController();
@@ -229,7 +229,7 @@ void FfiOHOSAceFrameworkListSetEdgeEffectWithOption(int32_t edgeEffect, bool opt
 void FfiOHOSAceFrameworkListSetEdgeEffectWithOptions(int32_t edgeEffect, bool alwaysEnabled, int32_t effectEdge)
 {
     if (!Utils::CheckParamsValid(edgeEffect, LIST_EDGE_EFFECT.size())) {
-        LOGE("invalid value for edgeEffect");
+        LOGW("invalid value for edgeEffect");
         return;
     }
     if (effectEdge < static_cast<int32_t>(EffectEdge::START) || effectEdge > static_cast<int32_t>(EffectEdge::END)) {
@@ -476,7 +476,6 @@ void FfiOHOSAceFrameworkListOnItemDragStartWithBack(
         const ItemDragInfo& itemInfo, int32_t itemIndexVal) -> RefPtr<AceType> {
             CJPosition itemDragInfo_ {itemInfo.GetX(), itemInfo.GetY()};
             int32_t itemIndex_ = itemIndexVal;
-            LOGI("FfiOHOSAceFrameworkListOnItemDragStartWithBack lambda start");
             auto ret = ffiCallback(itemDragInfo_, itemIndex_);
             // use another VSP instance while executing the builder function
             if (ret.builder == nullptr) {
@@ -563,7 +562,7 @@ CJRectResult FfiOHOSAceFrameworkListScrollerGetItemRectInGroup(int64_t selfId, i
         cjRectResult.width = rectResult.Width();
         cjRectResult.height = rectResult.Height();
     } else {
-        LOGE("invalid listScrollerID");
+        LOGW("invalid listScrollerID");
     }
     return cjRectResult;
 }
@@ -573,7 +572,7 @@ void FfiOHOSAceFrameworkListScrollerScrollToItemInGroup(
 {
     auto self_ = FFIData::GetData<NativeListScroller>(selfId);
     if (self_ == nullptr) {
-        LOGE("invalid listScrollerID");
+        LOGW("invalid listScrollerID");
         return;
     }
     if (index < 0) {
@@ -583,7 +582,7 @@ void FfiOHOSAceFrameworkListScrollerScrollToItemInGroup(
         return;
     }
     if (!Utils::CheckParamsValid(align, SCROLL_ALIGN_LIST.size())) {
-        LOGE("scrollToItemInGroup error, invalid value for ScrollAlign");
+        LOGW("scrollToItemInGroup error, invalid value for ScrollAlign");
         return;
     }
     self_->ScrollToItemInGroup(index, indexInGroup, smooth, SCROLL_ALIGN_LIST[align]);
@@ -597,7 +596,7 @@ CJVisibleListContentInfo FfiOHOSAceFrameworkListScrollerGetVisibleListContentInf
     auto self_ = FFIData::GetData<NativeListScroller>(selfId);
     CJVisibleListContentInfo listContentInfo = { -1, -1, -1 };
     if (self_ == nullptr) {
-        LOGE("invalid listScrollerID");
+        LOGW("invalid listScrollerID");
         return listContentInfo;
     }
     auto container = Container::Current();
@@ -643,11 +642,11 @@ CJListRectResult FfiOHOSAceFrameworkListScrollerGetItemRectInGroupV2(
     CJListRectResult result = { 0.0, 0.0, 0.0, 0.0, 0 };
     auto self_ = FFIData::GetData<NativeListScroller>(selfId);
     if (self_ == nullptr) {
-        LOGE("invalid listScrollerID");
+        LOGW("invalid listScrollerID");
         return result;
     }
     if (!self_->GetController()) {
-        LOGE("listController is nullptr");
+        LOGW("listController is nullptr");
         result.errorCode = ERR_LIST_CONTROLLER_NOT_BOUND;
         return result;
     }
@@ -665,11 +664,11 @@ int32_t FfiOHOSAceFrameworkListScrollerScrollToItemInGroupV2(
 {
     auto self_ = FFIData::GetData<NativeListScroller>(selfId);
     if (self_ == nullptr) {
-        LOGE("invalid listScrollerID");
+        LOGW("invalid listScrollerID");
         return 0;
     }
     if (!self_->GetController()) {
-        LOGE("listController is nullptr");
+        LOGW("listController is nullptr");
         return ERR_LIST_CONTROLLER_NOT_BOUND;
     }
     if (index < 0) {
@@ -679,7 +678,7 @@ int32_t FfiOHOSAceFrameworkListScrollerScrollToItemInGroupV2(
         return 0;
     }
     if (!Utils::CheckParamsValid(align, SCROLL_ALIGN_LIST.size())) {
-        LOGE("scrollToItemInGroup error, invalid value for ScrollAlign");
+        LOGW("scrollToItemInGroup error, invalid value for ScrollAlign");
         return 0;
     }
     self_->ScrollToItemInGroup(index, indexInGroup, smooth, SCROLL_ALIGN_LIST[align]);
@@ -694,11 +693,11 @@ CJListVisibleContentResult FfiOHOSAceFrameworkListScrollerGetVisibleListContentI
     auto self_ = FFIData::GetData<NativeListScroller>(selfId);
     CJListVisibleContentResult listContentInfo = { -1, -1, -1, 0 };
     if (self_ == nullptr) {
-        LOGE("invalid listScrollerID");
+        LOGW("invalid listScrollerID");
         return listContentInfo;
     }
     if (!self_->GetController()) {
-        LOGE("listController is nullptr");
+        LOGW("listController is nullptr");
         listContentInfo.errorCode = ERR_LIST_CONTROLLER_NOT_BOUND;
         return listContentInfo;
     }
@@ -725,11 +724,11 @@ int32_t FfiOHOSAceFrameworkListScrollerCloseAllSwipeActionsWithCallbackV2(int64_
 {
     auto self_ = FFIData::GetData<NativeListScroller>(selfId);
     if (self_ == nullptr) {
-        LOGE("invalid listScrollerID");
+        LOGW("invalid listScrollerID");
         return 0;
     }
     if (!self_->GetController()) {
-        LOGE("listController is nullptr");
+        LOGW("listController is nullptr");
         return ERR_LIST_CONTROLLER_NOT_BOUND;
     }
     self_->CloseAllSwipeActionsWithCallback(CJLambda::Create(onFinishCallback));
@@ -739,11 +738,11 @@ int32_t FfiOHOSAceFrameworkListScrollerCloseAllSwipeActionsV2(int64_t selfId)
 {
     auto self_ = FFIData::GetData<NativeListScroller>(selfId);
     if (self_ == nullptr) {
-        LOGE("invalid listScrollerID");
+        LOGW("invalid listScrollerID");
         return 0;
     }
     if (!self_->GetController()) {
-        LOGE("listController is nullptr");
+        LOGW("listController is nullptr");
         return ERR_LIST_CONTROLLER_NOT_BOUND;
     }
     self_->CloseAllSwipeActions();

@@ -22,7 +22,7 @@ NativeCanvasPattern::NativeCanvasPattern() : FFIData() {}
 
 NativeCanvasPattern::~NativeCanvasPattern()
 {
-    LOGI("Native Canvas Pattern Destroyed: %{public}" PRId64, GetID());
+    LOGD("Native Canvas Pattern Destroyed: %{public}" PRId64, GetID());
     if (canvasRenderWeak_ != nullptr) {
         canvasRenderWeak_->RemovePattern(GetId());
     }
@@ -32,7 +32,7 @@ void NativeCanvasPattern::SetTransform(int64_t matrixId)
 {
     auto matrix2d = FFIData::GetData<NativeMatrix2d>(matrixId);
     if (matrix2d == nullptr) {
-        LOGE("canvas matrix2d invert error, Cannot get NativeCanvasMatrix by id: %{public}" PRId64, matrixId);
+        LOGW("canvas matrix2d invert error, Cannot get NativeCanvasMatrix by id: %{public}" PRId64, matrixId);
         return;
     }
     if (canvasRenderWeak_) {

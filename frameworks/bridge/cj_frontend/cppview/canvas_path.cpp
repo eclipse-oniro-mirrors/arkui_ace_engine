@@ -32,7 +32,7 @@ NativeCanvasPath::NativeCanvasPath(const std::string& capStr) : FFIData()
 
 NativeCanvasPath::~NativeCanvasPath()
 {
-    LOGI("Native CanvasPath Destroyed: %{public}" PRId64, GetID());
+    LOGD("Native CanvasPath Destroyed: %{public}" PRId64, GetID());
 }
 
 void NativeCanvasPath::AddPath(const sptr<NativeCanvasPath>& path)

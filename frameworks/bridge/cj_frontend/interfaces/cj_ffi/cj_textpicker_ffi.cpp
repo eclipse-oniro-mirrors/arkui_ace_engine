@@ -274,7 +274,6 @@ void FfiOHOSAceFrameworkTextPickerCreateMulti(CJTextArrayParamMulti params)
             transSelelceds.push_back(static_cast<uint32_t>(val));
         }
         lambda(&transSelelceds);
-        LOGI("bind selectedchangeEvent success");
     };
     auto valuechangeEvent = [lambda = CJLambda::Create(params.valuesChangeEvent), node = targetNode](
                                 const std::vector<std::string>& value) -> void {
@@ -284,7 +283,6 @@ void FfiOHOSAceFrameworkTextPickerCreateMulti(CJTextArrayParamMulti params)
             transValues->push_back(val);
         }
         lambda(reinterpret_cast<VectorStringPtr>(transValues));
-        LOGI("bind valuechangeEvent success");
         delete transValues;
     };
 
@@ -339,7 +337,6 @@ void FfiOHOSAceFrameworkTextPickerCreateCascade(CJTextArrayParamMulti params)
             transSelelceds.push_back(static_cast<uint32_t>(val));
         }
         lambda(&transSelelceds);
-        LOGI("bind selectedchangeEvent success");
     };
     auto valuechangeEvent = [lambda = CJLambda::Create(params.valuesChangeEvent), node = targetNode](
                                 const std::vector<std::string>& value) -> void {
@@ -349,7 +346,6 @@ void FfiOHOSAceFrameworkTextPickerCreateCascade(CJTextArrayParamMulti params)
             transValues->push_back(val);
         }
         lambda(reinterpret_cast<VectorStringPtr>(transValues));
-        LOGI("bind valuechangeEvent success");
         delete transValues;
     };
 

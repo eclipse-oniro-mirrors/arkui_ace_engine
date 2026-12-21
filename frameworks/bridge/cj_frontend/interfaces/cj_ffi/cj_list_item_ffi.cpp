@@ -63,7 +63,7 @@ void FfiOHOSAceFrameworkListItemSetBorderRaduis(double raduis, int32_t unit)
 void FfiOHOSAceFrameworkListItemSetSticky(int32_t value)
 {
     if (!Utils::CheckParamsValid(value, STICKY_MODES.size())) {
-        LOGE("invalid value for font style");
+        LOGW("invalid value for font style");
         return;
     }
     ListItemModel::GetInstance()->SetSticky(STICKY_MODES[value]);
@@ -93,7 +93,7 @@ void FfiOHOSAceFrameworkListItemSetOnSelect(void (*callback)(bool flag))
 void FfiOHOSAceFrameworkListItemSetSwipeAction(void (*startBuilder)(), void (*endBuilder)(), int32_t edgeEffect)
 {
     if (!Utils::CheckParamsValid(edgeEffect, SWIPE_EDGE_EFFECT.size())) {
-        LOGE("invalid value for font swipeEdgeAction");
+        LOGW("invalid value for font swipeEdgeAction");
         return;
     }
 
@@ -113,7 +113,7 @@ void FfiOHOSAceFrameworkListItemSetSwipeAction2(void (*startBuilder)(), void (*e
     int32_t edgeEffect, void (*onOffsetChange)(int32_t offset))
 {
     if (!Utils::CheckParamsValid(edgeEffect, SWIPE_EDGE_EFFECT.size())) {
-        LOGE("invalid value for font swipeEdgeAction");
+        LOGW("invalid value for font swipeEdgeAction");
         return;
     }
 

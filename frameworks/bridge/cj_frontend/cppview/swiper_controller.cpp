@@ -23,12 +23,12 @@ namespace OHOS::Ace::Framework {
 
 NativeSwiperController::NativeSwiperController() : FFIData()
 {
-    LOGI("Native SwiperController constructed: %{public}" PRId64, GetID());
+    LOGD("Native SwiperController constructed: %{public}" PRId64, GetID());
 }
 
 NativeSwiperController::~NativeSwiperController()
 {
-    LOGI("Native SwiperController Destroyed: %{public}" PRId64, GetID());
+    LOGD("Native SwiperController Destroyed: %{public}" PRId64, GetID());
 }
 
 void NativeSwiperController::ShowNext()

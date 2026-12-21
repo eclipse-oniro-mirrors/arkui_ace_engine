@@ -277,7 +277,7 @@ void FfiOHOSAceFrameworkWebCreate(const char* src, int64_t controllerId, int32_t
         g_cjWebDebuggingAccess = controller->webDebuggingAccess_;
         return;
     } else {
-        LOGI("Web controller init failed");
+        LOGE("Web controller init failed");
     }
     WebModel::GetInstance()->SetFocusable(true);
     WebModel::GetInstance()->SetFocusNode(true);

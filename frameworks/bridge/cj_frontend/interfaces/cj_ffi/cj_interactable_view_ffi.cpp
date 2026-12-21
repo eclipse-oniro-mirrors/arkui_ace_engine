@@ -67,12 +67,12 @@ RefPtr<PixelMap> ParseDragPixelMap(int64_t pixelMapId)
     }
     auto pixelMapImpl = OHOS::FFI::FFIData::GetData<OHOS::Media::PixelMapImpl>(pixelMapId);
     if (pixelMapImpl == nullptr) {
-        LOGE("DragStart error, Cannot get PixelMapProxy by id: %{public}" PRId64, pixelMapId);
+        LOGW("DragStart error, Cannot get PixelMapProxy by id: %{public}" PRId64, pixelMapId);
         return nullptr;
     }
     auto pixMap = pixelMapImpl->GetRealPixelMap();
     if (pixMap == nullptr) {
-        LOGE("DragStart error, Cannot get pixMap in PixelMapProxy");
+        LOGW("DragStart error, Cannot get pixMap in PixelMapProxy");
         return nullptr;
     }
     auto pixMapOhos = PixelMap::CreatePixelMap(&pixMap);
@@ -395,14 +395,13 @@ void FfiOHOSAceFrameworkInteractableViewOnBlur(void (*callback)())
 void FfiOHOSAceFrameworkInteractableViewOnDragStart(CJDragItemInfo (*callback)(CJDragInfo info), uint32_t componentName)
 {
     if (!Container::IsCurrentUseNewPipeline()) {
-        LOGE("not supported");
+        LOGW("not supported");
         return;
     }
     WeakPtr<NG::FrameNode> frameNode = AceType::WeakClaim(NG::ViewStackProcessor::GetInstance()->GetMainFrameNode());
     auto ffiCallback = CJLambda::Create(callback);
     auto onDragStart = [ffiCallback, fnode = frameNode](
                            const RefPtr<DragEvent>& info, const std::string& extraParams) -> NG::DragDropBaseInfo {
-        LOGD("extraParams: %{public}s", extraParams.c_str());
         PipelineContext::SetCallBackNode(fnode);
         NG::DragDropBaseInfo itemInfo;
         CJDragInfo ffiDragInfo {};
@@ -410,7 +409,6 @@ void FfiOHOSAceFrameworkInteractableViewOnDragStart(CJDragItemInfo (*callback)(C
         FFiSetDragInfo(info, extraParams, cjPosition, ffiDragInfo);
         ffiDragInfo.position = &cjPosition;
         auto ret = ffiCallback(ffiDragInfo);
-        LOGD("piexlMapId: %{public}" PRId64 ", extraInfo: %{public}s", ret.pixelMapId, ret.extraInfo);
         auto node = ParseDragNode(ret.builder);
 #if defined(PIXEL_MAP_SUPPORTED)
         itemInfo.pixelMap = ParseDragPixelMap(ret.pixelMapId);
@@ -429,7 +427,6 @@ void FfiOHOSAceFrameworkInteractableViewOnDragEnter(void (*callback)(CJDragInfo 
     WeakPtr<NG::FrameNode> frameNode = AceType::WeakClaim(NG::ViewStackProcessor::GetInstance()->GetMainFrameNode());
     auto ffiCallback = CJLambda::Create(callback);
     auto onDragEnter = [ffiCallback, fnode = frameNode](const RefPtr<DragEvent>& info, const std::string& extraParams) {
-        LOGD("extraParams: %{public}s", extraParams.c_str());
         PipelineContext::SetCallBackNode(fnode);
         NG::DragDropBaseInfo itemInfo;
         CJDragInfo ffiDragInfo {};
@@ -447,7 +444,6 @@ void FfiOHOSAceFrameworkInteractableViewOnDragMove(void (*callback)(CJDragInfo i
     WeakPtr<NG::FrameNode> frameNode = AceType::WeakClaim(NG::ViewStackProcessor::GetInstance()->GetMainFrameNode());
     auto ffiCallback = CJLambda::Create(callback);
     auto onDragMove = [ffiCallback, fnode = frameNode](const RefPtr<DragEvent>& info, const std::string& extraParams) {
-        LOGD("extraParams: %{public}s", extraParams.c_str());
         PipelineContext::SetCallBackNode(fnode);
         NG::DragDropBaseInfo itemInfo;
         CJDragInfo ffiDragInfo {};
@@ -465,7 +461,6 @@ void FfiOHOSAceFrameworkInteractableViewOnDragLeave(void (*callback)(CJDragInfo 
     WeakPtr<NG::FrameNode> frameNode = AceType::WeakClaim(NG::ViewStackProcessor::GetInstance()->GetMainFrameNode());
     auto ffiCallback = CJLambda::Create(callback);
     auto onDragLeave = [ffiCallback, fnode = frameNode](const RefPtr<DragEvent>& info, const std::string& extraParams) {
-        LOGD("extraParams: %{public}s", extraParams.c_str());
         PipelineContext::SetCallBackNode(fnode);
         NG::DragDropBaseInfo itemInfo;
         CJDragInfo ffiDragInfo {};
@@ -483,7 +478,6 @@ void FfiOHOSAceFrameworkInteractableViewOnDrop(void (*callback)(CJDragInfo info)
     WeakPtr<NG::FrameNode> frameNode = AceType::WeakClaim(NG::ViewStackProcessor::GetInstance()->GetMainFrameNode());
     auto ffiCallback = CJLambda::Create(callback);
     auto onDrop = [ffiCallback, fnode = frameNode](const RefPtr<DragEvent>& info, const std::string& extraParams) {
-        LOGD("extraParams: %{public}s", extraParams.c_str());
         PipelineContext::SetCallBackNode(fnode);
         NG::DragDropBaseInfo itemInfo;
         CJDragInfo ffiDragInfo {};

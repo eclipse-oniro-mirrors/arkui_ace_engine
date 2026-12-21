@@ -67,16 +67,13 @@ static TextBackgroundStyle ParseSpanTextBackgroundStyle(uint32_t color, CBorderR
 extern "C" {
 VectorNativeTextShadows FFICJCreateVectorNativeTextShadows(int64_t size)
 {
-    LOGI("Create NativeTextShadows Vector");
     return new std::vector<NativeTextShadows>(size);
 }
 
 void FFICJVectorNativeTextShadowsSetElement(VectorNativeTextShadows vec, int64_t index, NativeTextShadows textShadow)
 {
-    LOGI("NativeTextShadows Vector Set Element");
     auto actualVec = reinterpret_cast<std::vector<NativeTextShadows>*>(vec);
     (*actualVec)[index] = textShadow;
-    LOGI("NativeTextShadows Vector Set Element Success");
 }
 
 void FFICJVectorNativeTextShadowsDelete(VectorNativeTextShadows vec)
@@ -93,7 +90,7 @@ void FfiOHOSAceFrameworkSpanCreate(const char* content)
 void FfiOHOSAceFrameworkSpanSetDecoration(int32_t type, uint32_t color)
 {
     if (!Utils::CheckParamsValid(type, TEXT_DECRATIONS.size())) {
-        LOGE("invalid value for scrollDirection");
+        LOGW("invalid value for scrollDirection");
         return;
     }
     SpanModel::GetInstance()->SetTextDecoration(TEXT_DECRATIONS[type]);
@@ -103,7 +100,7 @@ void FfiOHOSAceFrameworkSpanSetDecoration(int32_t type, uint32_t color)
 void FfiOHOSAceFrameworkSpanSetTextCase(int32_t textCase)
 {
     if (!Utils::CheckParamsValid(textCase, TEXT_CASES.size())) {
-        LOGE("invalid value for scrollDirection");
+        LOGW("invalid value for scrollDirection");
         return;
     }
     SpanModel::GetInstance()->SetTextCase(TEXT_CASES[textCase]);
@@ -177,7 +174,7 @@ void FfiOHOSAceFrameworkSpanResetFontColor()
 void FfiOHOSAceFrameworkSpanSetFontStyle(int32_t fontStyle)
 {
     if (!Utils::CheckParamsValid(fontStyle, FONT_STYLES.size())) {
-        LOGE("invalid value for scrollDirection");
+        LOGW("invalid value for scrollDirection");
         return;
     }
     SpanModel::GetInstance()->SetItalicFontStyle(FONT_STYLES[fontStyle]);

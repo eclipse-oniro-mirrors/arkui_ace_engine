@@ -737,7 +737,7 @@ int64_t FfiOHOSAceFrameworkNavPathStackGetParent(int64_t id)
         return -1;
     }
     if (self_->GetParent() == nullptr) {
-        LOGI("There is no parent navPathStack: CJNavPathStack getParent!");
+        LOGD("There is no parent navPathStack: CJNavPathStack getParent!");
         return -1;
     }
     return self_->GetParent()->GetID();

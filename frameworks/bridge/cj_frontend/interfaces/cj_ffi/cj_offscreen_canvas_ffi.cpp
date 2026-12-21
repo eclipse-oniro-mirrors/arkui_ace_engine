@@ -150,7 +150,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetFillStyle(int64_t cont
     if (context != nullptr) {
         context->SetFillStyle(Color(colorValue));
     } else {
-        LOGE("canvas fillStyle error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas fillStyle error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -186,7 +186,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetLineWidth(int64_t cont
     if (context != nullptr) {
         context->SetLineWidth(lineWidth);
     } else {
-        LOGE("canvas lineWidth error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas lineWidth error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -196,7 +196,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetStrokeStyle(int64_t co
     if (context != nullptr) {
         context->SetStrokeStyle(Color(color));
     } else {
-        LOGE("canvas strokeStyle error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas strokeStyle error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -235,7 +235,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetLineCap(int64_t contex
     if (context != nullptr) {
         context->SetLineCap(LINE_CAP_STYLE_LIST[lineCap]);
     } else {
-        LOGE("canvas lineCap error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas lineCap error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -248,7 +248,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetLineJoin(int64_t conte
     if (context != nullptr) {
         context->SetLineJoin(LINE_JOIN_STYLE_LIST[lineJoin]);
     } else {
-        LOGE("canvas lineJoin error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas lineJoin error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -258,7 +258,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetMiterLimit(int64_t con
     if (context != nullptr) {
         context->SetMiterLimit(limit);
     } else {
-        LOGE("canvas miterLimit error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas miterLimit error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -272,7 +272,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetFont(
     if (context != nullptr) {
         context->SetFont(FONT_STYLE_LIST[style], weight, Dimension(size, static_cast<DimensionUnit>(sizeUnit)), family);
     } else {
-        LOGE("canvas font error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas font error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -285,7 +285,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetTextAlign(int64_t cont
     if (context != nullptr) {
         context->SetTextAlign(TEXT_ALIGN_LIST[align]);
     } else {
-        LOGE("canvas textAlign error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas textAlign error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -298,7 +298,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetTextBaseline(int64_t c
     if (context != nullptr) {
         context->SetTextBaseline(TEXT_BASELINE_LIST[baseline]);
     } else {
-        LOGE("canvas textBaseline error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas textBaseline error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -308,7 +308,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetGlobalAlpha(int64_t co
     if (context != nullptr) {
         context->SetGlobalAlpha(alpha);
     } else {
-        LOGE("canvas globalAlpha error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas globalAlpha error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -318,7 +318,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetLineDashOffset(int64_t
     if (context != nullptr) {
         context->SetLineDashOffset(lineDashOffset);
     } else {
-        LOGE("canvas lineDashOffset error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas lineDashOffset error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -331,7 +331,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetGlobalCompositeOperati
     if (context != nullptr) {
         context->SetGlobalCompositeOperation(COMPOSITE_OPERATION_LIST[type]);
     } else {
-        LOGE("canvas globalCompositeOperation error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("canvas globalCompositeOperation error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
     }
 }
@@ -342,7 +342,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetShadowBlur(int64_t con
     if (context != nullptr) {
         context->SetShadowBlur(blur);
     } else {
-        LOGE("canvas shadowBlur error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas shadowBlur error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -352,7 +352,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetShadowColor(int64_t co
     if (context != nullptr) {
         context->SetShadowColor(Color(color));
     } else {
-        LOGE("canvas shadowColor error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas shadowColor error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -362,7 +362,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetShadowOffsetX(int64_t 
     if (context != nullptr) {
         context->SetShadowOffsetX(offsetX);
     } else {
-        LOGE("canvas shadowOffsetX error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas shadowOffsetX error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -372,7 +372,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetShadowOffsetY(int64_t 
     if (context != nullptr) {
         context->SetShadowOffsetY(offsetY);
     } else {
-        LOGE("canvas shadowOffsetY error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas shadowOffsetY error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -382,7 +382,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetImageSmoothingEnabled(
     if (context != nullptr) {
         context->SetImageSmoothingEnabled(enabled);
     } else {
-        LOGE("canvas imageSmoothingEnabled error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("canvas imageSmoothingEnabled error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
     }
 }
@@ -393,7 +393,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetImageSmoothingQuality(
     if (context != nullptr) {
         context->SetImageSmoothingQuality(quality);
     } else {
-        LOGE("canvas imageSmoothingQuality error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("canvas imageSmoothingQuality error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
     }
 }
@@ -404,7 +404,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetDirection(int64_t cont
     if (context != nullptr) {
         context->SetDirection(direction);
     } else {
-        LOGE("canvas SetDirection error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas SetDirection error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -414,7 +414,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetFilter(int64_t context
     if (context != nullptr) {
         context->SetFilter(filterStr);
     } else {
-        LOGE("canvas SetFilter error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas SetFilter error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -426,7 +426,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextFillRect(
         auto rect = GetRectParam(x, y, width, height);
         context->FillRect(rect);
     } else {
-        LOGE("canvas fillRect error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas fillRect error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -438,7 +438,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextStrokeRect(
         auto rect = GetRectParam(x, y, width, height);
         context->StrokeRect(rect);
     } else {
-        LOGE("canvas strokeRect error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas strokeRect error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -450,7 +450,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextClearRect(
         auto rect = GetRectParam(x, y, width, height);
         context->ClearRect(rect);
     } else {
-        LOGE("canvas clearRect error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas clearRect error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -460,7 +460,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextFillText(int64_t contextI
     if (context != nullptr) {
         context->FillText(x, y, text);
     } else {
-        LOGE("canvas fillText error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas fillText error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -471,7 +471,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextFillTextWithMaxWidth(
     if (context != nullptr) {
         context->FillText(x, y, text, maxWidth);
     } else {
-        LOGE("canvas fillText error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas fillText error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -482,7 +482,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextStrokeText(
     if (context != nullptr) {
         context->StrokeText(x, y, text);
     } else {
-        LOGE("canvas strokeText error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas strokeText error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -493,7 +493,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextStrokeTextWithMaxWidth(
     if (context != nullptr) {
         context->StrokeText(x, y, text, maxWidth);
     } else {
-        LOGE("canvas fillText error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas fillText error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -506,7 +506,7 @@ CTextMetrics FfiOHOSAceFrameworkOffscreenCanvasRenderingContextMeasureText(int64
         textMetrics.height = metrics.height;
         textMetrics.width = metrics.width;
     } else {
-        LOGE("canvas measureText error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas measureText error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
     return textMetrics;
 }
@@ -517,7 +517,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextStroke(int64_t contextId)
     if (context != nullptr) {
         context->Stroke();
     } else {
-        LOGE("canvas stroke error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas stroke error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -525,12 +525,12 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextStrokeWithPath(int64_t co
 {
     auto context = FFIData::GetData<CJOffscreenRenderingContext>(contextId);
     if (context == nullptr) {
-        LOGE("canvas beginPath error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas beginPath error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
         return;
     }
     auto path2d = FFIData::GetData<NativeCanvasPath>(pathId);
     if (path2d == nullptr) {
-        LOGE("canvas beginPath error, Cannot get NativeCanvasPath by id: %{public}" PRId64, pathId);
+        LOGW("canvas beginPath error, Cannot get NativeCanvasPath by id: %{public}" PRId64, pathId);
         return;
     }
     context->Stroke(path2d);
@@ -542,7 +542,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextBeginPath(int64_t context
     if (context != nullptr) {
         context->BeginPath();
     } else {
-        LOGE("canvas beginPath error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas beginPath error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -552,7 +552,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextMoveTo(int64_t contextId,
     if (context != nullptr) {
         context->MoveTo(x, y);
     } else {
-        LOGE("canvas moveTo error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas moveTo error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -562,7 +562,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextLineTo(int64_t contextId,
     if (context != nullptr) {
         context->LineTo(x, y);
     } else {
-        LOGE("canvas lineTo error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas lineTo error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -572,7 +572,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextClosePath(int64_t context
     if (context != nullptr) {
         context->ClosePath();
     } else {
-        LOGE("canvas closePath error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas closePath error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -581,7 +581,7 @@ int64_t FfiOHOSAceFrameworkOffscreenCanvasRenderingContextCreateCanvasPattern(
 {
     auto context = FFIData::GetData<CJOffscreenRenderingContext>(contextId);
     if (context == nullptr) {
-        LOGE("canvas setTransform error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas setTransform error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
         return FFI_ERROR_CODE;
     }
     return context->CreatePattern(bitMapId, repSrc);
@@ -595,7 +595,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextBezierCurveTo(
         auto bezierCurveParam = GetBezierCurveParam(cp1x, cp1y, cp2x, cp2y, x, y);
         context->BezierCurveTo(bezierCurveParam);
     } else {
-        LOGE("canvas bezierCurveTo error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas bezierCurveTo error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -607,7 +607,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextQuadraticCurveTo(
         auto quadraticCurveParam = GetQuadraticCurveParam(cpx, cpy, x, y);
         context->QuadraticCurveTo(quadraticCurveParam);
     } else {
-        LOGE("canvas quadraticCurveTo error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas quadraticCurveTo error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -619,7 +619,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextArc(
         auto arcParam = GetArcParam(x, y, radius, startAngle, endAngle, anticlockwise);
         context->Arc(arcParam);
     } else {
-        LOGE("canvas arc error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas arc error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -631,7 +631,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextArcTo(
         auto arcToParam = GetArcToParam(x1, y1, x2, y2, radius);
         context->ArcTo(arcToParam);
     } else {
-        LOGE("canvas arcTo error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas arcTo error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -643,7 +643,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextEllipse(int64_t contextId
         auto arcParam = GetEllipseParam(x, y, radiusX, radiusY, rotation, startAngle, endAngle, anticlockwise);
         context->Ellipse(arcParam);
     } else {
-        LOGE("canvas ellipse error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas ellipse error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -655,7 +655,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextRect(
         auto rect = GetRectParam(x, y, width, height);
         context->NormalRect(rect);
     } else {
-        LOGE("canvas normalRect error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas normalRect error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -665,7 +665,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextFill(int64_t contextId)
     if (context != nullptr) {
         context->Fill();
     } else {
-        LOGE("canvas fill error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas fill error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -675,7 +675,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextFillWithStr(int64_t conte
     if (context != nullptr) {
         context->Fill(ruleStr);
     } else {
-        LOGE("canvas fill error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas fill error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -684,13 +684,13 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextFillWithPath(
 {
     auto context = FFIData::GetData<CJOffscreenRenderingContext>(contextId);
     if (context == nullptr) {
-        LOGE("canvas fill error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas fill error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
         return;
     }
 
     auto path2d = FFIData::GetData<NativeCanvasPath>(pathId);
     if (path2d == nullptr) {
-        LOGE("canvas fill error, Cannot get NativeCanvasPath by id: %{public}" PRId64, pathId);
+        LOGW("canvas fill error, Cannot get NativeCanvasPath by id: %{public}" PRId64, pathId);
         return;
     }
     context->Fill(path2d, ruleStr);
@@ -702,7 +702,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextClip(int64_t contextId)
     if (context != nullptr) {
         context->Clip();
     } else {
-        LOGE("canvas clip error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas clip error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -712,7 +712,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextClipWithStr(int64_t conte
     if (context != nullptr) {
         context->Clip(ruleStr);
     } else {
-        LOGE("canvas clip error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas clip error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -721,13 +721,13 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextClipWithPath(
 {
     auto context = FFIData::GetData<CJOffscreenRenderingContext>(contextId);
     if (context == nullptr) {
-        LOGE("canvas clip error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas clip error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
         return;
     }
 
     auto path2d = FFIData::GetData<NativeCanvasPath>(pathId);
     if (path2d == nullptr) {
-        LOGE("canvas clip error, Cannot get NativeCanvasPath by id: %{public}" PRId64, pathId);
+        LOGW("canvas clip error, Cannot get NativeCanvasPath by id: %{public}" PRId64, pathId);
         return;
     }
     context->Clip(path2d, ruleStr);
@@ -739,7 +739,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextReset(int64_t contextId)
     if (context != nullptr) {
         context->Reset();
     } else {
-        LOGE("NativeCanvasRenderer Reset error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("NativeCanvasRenderer Reset error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
     }
 }
@@ -750,7 +750,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSavaLayer(int64_t context
     if (context != nullptr) {
         context->SaveLayer();
     } else {
-        LOGE("NativeCanvasRenderer SaveLayer error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("NativeCanvasRenderer SaveLayer error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
     }
 }
@@ -761,7 +761,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextRestoreLayer(int64_t cont
     if (context != nullptr) {
         context->RestoreLayer();
     } else {
-        LOGE("NativeCanvasRenderer RestoreLayer error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("NativeCanvasRenderer RestoreLayer error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
     }
 }
@@ -772,7 +772,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextResetTransform(int64_t co
     if (context != nullptr) {
         context->ResetTransform();
     } else {
-        LOGE("NativeCanvasRenderer ResetTransform error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("NativeCanvasRenderer ResetTransform error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
     }
 }
@@ -783,7 +783,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextRotate(int64_t contextId,
     if (context != nullptr) {
         context->Rotate(angle);
     } else {
-        LOGE("canvas rotate error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas rotate error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -793,7 +793,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextScale(int64_t contextId, 
     if (context != nullptr) {
         context->Scale(x, y);
     } else {
-        LOGE("canvas scale error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas scale error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -805,7 +805,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextTransform(
         auto transformParam = GetTransformParam(scaleX, scaleY, skewX, skewY, translateX, translateY);
         context->Transform(transformParam);
     } else {
-        LOGE("canvas transform error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas transform error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -817,7 +817,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetTransform(
         auto transformParam = GetTransformParam(scaleX, scaleY, skewX, skewY, translateX, translateY);
         context->SetTransform(transformParam);
     } else {
-        LOGE("canvas setTransform error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas setTransform error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -829,10 +829,10 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetTransformByMatrix(int6
         if (matrix2d != nullptr) {
             context->SetTransformByMatrix(matrix2d);
         } else {
-            LOGE("canvas setTransform error, Cannot get NativeMatrix2d by id: %{public}" PRId64, matrixId);
+            LOGW("canvas setTransform error, Cannot get NativeMatrix2d by id: %{public}" PRId64, matrixId);
         }
     } else {
-        LOGE("canvas setTransform error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas setTransform error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -842,7 +842,7 @@ int64_t FfiOHOSAceFrameworkOffscreenCanvasRenderingContextGetTransform(int64_t c
     if (context != nullptr) {
         return context->GetTransform();
     } else {
-        LOGE("NativeCanvasRenderer GetTransform error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("NativeCanvasRenderer GetTransform error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
         return FFI_ERROR_CODE;
     }
@@ -854,7 +854,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextTranslate(int64_t context
     if (context != nullptr) {
         context->Translate(x, y);
     } else {
-        LOGE("canvas translate error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas translate error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -863,7 +863,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextDrawImageWithImageBitMap(
 {
     auto imageBitmap = FFIData::GetData<CJRenderImage>(bitMapID);
     if (imageBitmap == nullptr) {
-        LOGE("canvas DrawImage error, Cannot get CJRenderImage by id: %{public}" PRId64, bitMapID);
+        LOGW("canvas DrawImage error, Cannot get CJRenderImage by id: %{public}" PRId64, bitMapID);
         return;
     }
     if (!imageBitmap->GetSrc().empty()) {
@@ -902,22 +902,22 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextDrawImageWithPixelMap(
     int64_t contextId, int64_t pixelMapId, NativeImageInfo imageInfo)
 {
     if (!OHOS::Ace::Framework::Utils::CheckParamsValid(imageInfo.flag, CANVAS_IMAGE_TYPE_LIST.size())) {
-        LOGE("canvas imageInfo type error, invalid value for ImageInfoType");
+        LOGW("canvas imageInfo type error, invalid value for ImageInfoType");
         return;
     }
     auto context = FFIData::GetData<CJOffscreenRenderingContext>(contextId);
     if (context == nullptr) {
-        LOGE("canvas drawImage error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas drawImage error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
         return;
     }
     auto instance = FFIData::GetData<OHOS::Media::PixelMapImpl>(pixelMapId);
     if (instance == nullptr) {
-        LOGE("canvas drawImage error, Cannot get PixelMapProxy by id: %{public}" PRId64, pixelMapId);
+        LOGW("canvas drawImage error, Cannot get PixelMapProxy by id: %{public}" PRId64, pixelMapId);
         return;
     }
     auto pixMap = instance->GetRealPixelMap();
     if (pixMap == nullptr) {
-        LOGE("canvas drawImage error, Cannot get pixMap in PixelMapProxy");
+        LOGW("canvas drawImage error, Cannot get pixMap in PixelMapProxy");
         return;
     }
     auto pixMapOhos = PixelMap::CreatePixelMap(&pixMap);
@@ -944,7 +944,7 @@ int64_t FfiOHOSAceFrameworkOffscreenCanvasRenderingContextCreateImageData(
     if (context != nullptr) {
         return context->CreateImageData(height, width);
     } else {
-        LOGE("NativeCanvasRenderer CreateImageData error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("NativeCanvasRenderer CreateImageData error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
         return FFI_ERROR_CODE;
     }
@@ -955,7 +955,7 @@ int64_t FfiOHOSAceFrameworkOffscreenCanvasRenderingContextCreateImageDataWithIma
 {
     auto imageData = FFIData::GetData<NativeImageData>(imageDataId);
     if (imageData == nullptr) {
-        LOGE("NativeCanvasRenderer CreateImageData error, Cannot get NativeImageData by id: %{public}" PRId64,
+        LOGW("NativeCanvasRenderer CreateImageData error, Cannot get NativeImageData by id: %{public}" PRId64,
             contextId);
         return FFI_ERROR_CODE;
     }
@@ -963,7 +963,7 @@ int64_t FfiOHOSAceFrameworkOffscreenCanvasRenderingContextCreateImageDataWithIma
     if (context != nullptr) {
         return context->CreateImageData(imageData);
     } else {
-        LOGE("NativeCanvasRenderer CreateImageData error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("NativeCanvasRenderer CreateImageData error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
         return FFI_ERROR_CODE;
     }
@@ -974,7 +974,7 @@ int64_t FfiOHOSAceFrameworkOffscreenCanvasRenderingContextGetPixelMap(
 {
     auto context = FFIData::GetData<CJOffscreenRenderingContext>(contextId);
     if (context == nullptr) {
-        LOGE("canvas drawImage error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas drawImage error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
         return FFI_ERROR_CODE;
     }
 
@@ -985,12 +985,12 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetPixelMap(int64_t conte
 {
     auto instance = FFIData::GetData<OHOS::Media::PixelMapImpl>(pixelMapId);
     if (instance == nullptr) {
-        LOGE("canvas SetPixelMap error, Cannot get PixelMapProxy by id: %{public}" PRId64, pixelMapId);
+        LOGW("canvas SetPixelMap error, Cannot get PixelMapProxy by id: %{public}" PRId64, pixelMapId);
         return;
     }
     auto pixMap = instance->GetRealPixelMap();
     if (pixMap == nullptr) {
-        LOGE("canvas SetPixelMap error, Cannot get pixMap in PixelMapProxy");
+        LOGW("canvas SetPixelMap error, Cannot get pixMap in PixelMapProxy");
         return;
     }
     auto pixMapOhos = PixelMap::CreatePixelMap(&pixMap);
@@ -1000,7 +1000,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetPixelMap(int64_t conte
     }
     auto context = FFIData::GetData<CJOffscreenRenderingContext>(contextId);
     if (context == nullptr) {
-        LOGE("NativeCanvasRenderer SetPixelMap error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("NativeCanvasRenderer SetPixelMap error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
         return;
     }
@@ -1012,7 +1012,7 @@ int64_t FfiOHOSAceFrameworkOffscreenCanvasRenderingContextGetImageData(
 {
     auto context = FFIData::GetData<CJOffscreenRenderingContext>(contextId);
     if (context == nullptr) {
-        LOGE("NativeCanvasRenderer GetImageData error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("NativeCanvasRenderer GetImageData error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
         return FFI_ERROR_CODE;
     }
@@ -1025,13 +1025,13 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextPutImageDataWithDirty(int
 {
     auto context = FFIData::GetData<CJOffscreenRenderingContext>(contextId);
     if (context == nullptr) {
-        LOGE("NativeCanvasRenderer GetImageData error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("NativeCanvasRenderer GetImageData error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
         return;
     }
     auto nativeImagedata = FFIData::GetData<NativeImageData>(dataId);
     if (nativeImagedata == nullptr) {
-        LOGE("NativeCanvasRenderer PutImageData error, Cannot get NativeImageData by id: %{public}" PRId64, dataId);
+        LOGW("NativeCanvasRenderer PutImageData error, Cannot get NativeImageData by id: %{public}" PRId64, dataId);
     }
     context->PutImageData(nativeImagedata, dx, dy, dirtyX, dirtyY, dirtyWidth, dirtyHeight);
 }
@@ -1041,13 +1041,13 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextPutImageData(
 {
     auto context = FFIData::GetData<CJOffscreenRenderingContext>(contextId);
     if (context == nullptr) {
-        LOGE("NativeCanvasRenderer GetImageData error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("NativeCanvasRenderer GetImageData error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
         return;
     }
     auto nativeImagedata = FFIData::GetData<NativeImageData>(dataId);
     if (nativeImagedata == nullptr) {
-        LOGE("NativeCanvasRenderer PutImageData error, Cannot get NativeImageData by id: %{public}" PRId64, dataId);
+        LOGW("NativeCanvasRenderer PutImageData error, Cannot get NativeImageData by id: %{public}" PRId64, dataId);
     }
     context->PutImageData(nativeImagedata, dx, dy);
 }
@@ -1059,7 +1059,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSetLineDash(int64_t conte
     if (context != nullptr) {
         context->SetLineDash(*actualVec);
     } else {
-        LOGE("canvas lineDash error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas lineDash error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -1067,7 +1067,7 @@ VectorFloat64Ptr FfiOHOSAceFrameworkOffscreenCanvasRenderingContextGetLineDash(i
 {
     auto context = FFIData::GetData<CJOffscreenRenderingContext>(contextId);
     if (context == nullptr) {
-        LOGE("NativeCanvasRenderer GetLineDash error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("NativeCanvasRenderer GetLineDash error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
         return nullptr;
     }
@@ -1080,7 +1080,7 @@ const char* FfiOHOSAceFrameworkOffscreenCanvasRenderingContextToDataURL(
     auto context = FFIData::GetData<CJOffscreenRenderingContext>(contextId);
     std::string dataUrl;
     if (context == nullptr) {
-        LOGE("NativeCanvasRenderer GetLineDash error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("NativeCanvasRenderer GetLineDash error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
     } else {
         dataUrl = context->ToDataURL(type, quality);
@@ -1095,7 +1095,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextRestore(int64_t contextId
     if (context != nullptr) {
         context->Restore();
     } else {
-        LOGE("canvas restore error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas restore error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -1105,7 +1105,7 @@ void FfiOHOSAceFrameworkOffscreenCanvasRenderingContextSave(int64_t contextId)
     if (context != nullptr) {
         context->Save();
     } else {
-        LOGE("canvas save error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
+        LOGW("canvas save error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64, contextId);
     }
 }
 
@@ -1116,7 +1116,7 @@ int64_t FfiOHOSAceFrameworkOffscreenCanvasRenderingContextCreateLinearGradient(
     if (context != nullptr) {
         return context->CreateLinearGradient(x0, y0, x1, y1);
     } else {
-        LOGE("canvas createLinearGradient error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("canvas createLinearGradient error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
         return FFI_ERROR_CODE;
     }
@@ -1129,7 +1129,7 @@ int64_t FfiOHOSAceFrameworkOffscreenCanvasRenderingContextCreateRadialGradient(
     if (context != nullptr) {
         return context->CreateRadialGradient(x0, y0, r0, x1, y1, r1);
     } else {
-        LOGE("canvas createRadialGradient error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("canvas createRadialGradient error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
         return FFI_ERROR_CODE;
     }
@@ -1142,7 +1142,7 @@ int64_t FfiOHOSAceFrameworkOffscreenCanvasRenderingContextCreateConicGradient(
     if (context != nullptr) {
         return context->CreateConicGradient(startAngle, x, y);
     } else {
-        LOGE("canvas CreateConicGradient error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("canvas CreateConicGradient error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
         return FFI_ERROR_CODE;
     }
@@ -1154,7 +1154,7 @@ int64_t FfiOHOSAceFrameworkOffscreenCanvasRenderingContextTransferToImageBitmap(
     if (context != nullptr) {
         return context->CJTransferToImageBitmap();
     } else {
-        LOGE("canvas transferToImageBitmap error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
+        LOGW("canvas transferToImageBitmap error, Cannot get OffscreenRenderingContext by id: %{public}" PRId64,
             contextId);
         return FFI_ERROR_CODE;
     }

@@ -48,7 +48,6 @@ void FfiPageTransitionSlideEffect(int slideEffect)
 
 void FfiPageTransitionTranslate(double x, double y, double z)
 {
-    LOGI("FfiPageTransitionTranslate called.");
     NG::TranslateOptions option;
     option.x = CalcDimension(x, DimensionUnit::VP);
     option.y = CalcDimension(y, DimensionUnit::VP);
@@ -66,7 +65,6 @@ void FfiPageTransitionScalePointer(double x, double y, double z, double centerX,
 
 void FfiPageTransitionSetOpacity(double value)
 {
-    LOGI("FfiPageTransitionSetOpacity called.");
     if (LessNotEqual(value, 0.0)) {
         value = 1.0;
     }

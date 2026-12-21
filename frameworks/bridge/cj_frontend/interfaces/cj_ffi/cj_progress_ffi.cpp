@@ -53,7 +53,7 @@ extern "C" {
 void FfiOHOSAceFrameworkProgressCreate(double value, double total, int32_t type)
 {
     if (!Utils::CheckParamsValid(type, PROGRESS_TYPES.size())) {
-        LOGE("invalid value for progress type");
+        LOGW("invalid value for progress type");
         return;
     }
 
@@ -86,7 +86,7 @@ void FfiOHOSAceFrameworkProgressSetColor(uint32_t color)
 void FfiOHOSAceFrameworkProgressResetColor(int32_t type)
 {
     if (!Utils::CheckParamsValid(type, PROGRESS_TYPES.size())) {
-        LOGE("invalid value for progress type");
+        LOGW("invalid value for progress type");
         return;
     }
     Color colorVal;
@@ -122,7 +122,7 @@ void FfiOHOSAceFrameworkProgressSetBackgroundColor(uint32_t color)
 void FfiOHOSAceFrameworkProgressResetBackgroundColor(int32_t type)
 {
     if (!Utils::CheckParamsValid(type, PROGRESS_TYPES.size())) {
-        LOGE("invalid value for progress type");
+        LOGW("invalid value for progress type");
         return;
     }
     Color colorVal;

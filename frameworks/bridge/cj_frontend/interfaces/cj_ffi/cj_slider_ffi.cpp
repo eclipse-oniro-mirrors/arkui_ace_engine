@@ -62,11 +62,11 @@ extern "C" {
 void FfiOHOSAceFrameworkSliderCreate(CJSliderCreate value)
 {
     if (!Utils::CheckParamsValid(value.style, SLIDER_MODES_NG.size())) {
-        LOGE("invalid value for slider style");
+        LOGW("invalid value for slider style");
         return;
     }
     if (!Utils::CheckParamsValid(value.direction, AXIS.size())) {
-        LOGE("invalid value for slider direction");
+        LOGW("invalid value for slider direction");
         return;
     }
 
@@ -236,7 +236,7 @@ void FfiOHOSAceFrameworkSliderBlockStyle(int32_t type, const char* image, int64_
         if (context != nullptr) {
             GetSliderModel()->SetBlockShape(context->GetBasicShape());
         } else {
-            LOGI("set BlockShape error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
+            LOGW("set BlockShape error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
         }
     }
     GetSliderModel()->SetBlockType(blockType);

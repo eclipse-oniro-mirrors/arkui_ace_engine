@@ -28,7 +28,7 @@ const std::vector<V2::PatternLockChallengeResult> CHALLENGE_RESULT = { V2::Patte
     V2::PatternLockChallengeResult::WRONG };
 NativePatternLockController::NativePatternLockController() : FFIData()
 {
-    LOGI("Native NativePatternLockController constructed: %{public}" PRId64, GetID());
+    LOGD("Native NativePatternLockController constructed: %{public}" PRId64, GetID());
 }
 
 void NativePatternLockController::Reset()
@@ -68,7 +68,7 @@ void FfiOHOSAceFrameworkPatternLockCreate(int64_t controllerId)
     if (controller) {
         controller->SetController(patternLock);
     } else {
-        LOGE("patternLockControllerId is invalid");
+        LOGW("patternLockControllerId is invalid");
     }
 }
 void FfiOHOSAceFrameworkPatternLockOnPatternComplete(void (*callback)(VectorInt32Handle array))
@@ -138,7 +138,7 @@ void FfiOHOSAceFrameworkPatternLockControllerReset(int64_t selfID)
     if (self) {
         self->Reset();
     } else {
-        LOGE("invalid pattern lock controller id");
+        LOGW("invalid pattern lock controller id");
     }
 }
 void FfiOHOSAceFrameworkPatternLockControllerSetChallengeResult(int64_t selfID, int64_t challengeResult)
@@ -147,7 +147,7 @@ void FfiOHOSAceFrameworkPatternLockControllerSetChallengeResult(int64_t selfID, 
     if (self) {
         self->SetChallengeResult(challengeResult);
     } else {
-        LOGE("invalid pattern lock controller id");
+        LOGW("invalid pattern lock controller id");
     }
 }
 }

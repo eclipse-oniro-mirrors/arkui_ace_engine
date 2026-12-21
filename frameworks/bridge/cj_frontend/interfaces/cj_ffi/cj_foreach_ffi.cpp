@@ -209,16 +209,12 @@ SetIdResultFFI FfiOHOSAceFrameworkViewSetIdArrayReturnStruct(int64_t elmtId, Vec
 
 void FfiOHOSAceFrameworkViewCreateNewChildStart(char* elmtId)
 {
-    LOGD("Start create child with array id %{public}s.", elmtId);
-
     auto* model = ForEachModel::GetInstance();
     model->CreateNewChildStart(elmtId);
 }
 
 void FfiOHOSAceFrameworkViewCreateNewChildFinish(char* elmtId)
 {
-    LOGD("Finish create child with array id %{public}s.", elmtId);
-
     auto* model = ForEachModel::GetInstance();
     model->CreateNewChildFinish(elmtId);
 }

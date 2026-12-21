@@ -49,7 +49,7 @@ public:
     }
     void FlushReload() override
     {
-        LOGE("not support in old pipeline");
+        LOGW("not support in old pipeline");
     }
 
 protected:

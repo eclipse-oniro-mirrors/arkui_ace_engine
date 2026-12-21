@@ -67,17 +67,17 @@ void FfiOHOSAceFrameworkShapeCreateWithPixelMap(int64_t pixelMapId)
     RefPtr<PixelMap> pixMapOhos = nullptr;
     do {
         if (pixelMapId <= 0) {
-            LOGI("pixel map ID not valid");
+            LOGW("pixel map ID not valid");
             break;
         }
         auto instance = OHOS::FFI::FFIData::GetData<OHOS::Media::PixelMapImpl>(pixelMapId);
         if (instance == nullptr) {
-            LOGE("create with pixel map error, Cannot get PixelMapProxy by id: %{public}" PRId64, pixelMapId);
+            LOGW("create with pixel map error, Cannot get PixelMapProxy by id: %{public}" PRId64, pixelMapId);
             break;
         }
         std::shared_ptr<OHOS::Media::PixelMap> pixelMap = instance->GetRealPixelMap();
         if (pixelMap == nullptr) {
-            LOGE("create with pixel map error, Cannot get pixMap in PixelMapProxy");
+            LOGW("create with pixel map error, Cannot get pixMap in PixelMapProxy");
             break;
         }
         pixMapOhos = PixelMap::CreatePixelMap(&pixelMap);
@@ -212,7 +212,7 @@ void FfiOHOSAceFrameworkShapeSetAntiAlias(bool antiAlias)
 void FfiOHOSAceFrameworkShapeSetMesh(VectorFloat64Handle vecValue, uint32_t column, uint32_t row)
 {
     if (vecValue == nullptr) {
-        LOGE("mesh array is empty");
+        LOGW("mesh array is empty");
         return;
     }
     auto meshValue = reinterpret_cast<std::vector<double>*>(vecValue);
@@ -256,7 +256,7 @@ void FfiOHOSAceFrameworkShapeSetInsWidth(int64_t shapeId, double value, int32_t 
         }
         context->SetWidth(dValue);
     } else {
-        LOGI("set shape width error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
+        LOGW("set shape width error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
     }
 }
 
@@ -270,7 +270,7 @@ void FfiOHOSAceFrameworkShapeSetInsHeight(int64_t shapeId, double value, int32_t
         }
         context->SetHeight(dValue);
     } else {
-        LOGI("set shape height error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
+        LOGW("set shape height error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
     }
 }
 
@@ -289,7 +289,7 @@ void FfiOHOSAceFrameworkShapeSetInsSize(
         }
         context->SetSize(dWidth, dHeight);
     } else {
-        LOGI("set shape size error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
+        LOGW("set shape size error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
     }
 }
 
@@ -301,7 +301,7 @@ void FfiOHOSAceFrameworkShapeSetInsOffset(int64_t shapeId, double x, int32_t xUn
     if (context != nullptr) {
         context->SetOffset(offsetX, offsetY);
     } else {
-        LOGI("set shape offset error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
+        LOGW("set shape offset error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
     }
 }
 
@@ -311,7 +311,7 @@ void FfiOHOSAceFrameworkShapeSetInsFill(int64_t shapeId, uint32_t color)
     if (context != nullptr) {
         context->SetFill(Color(color));
     } else {
-        LOGI("set shape fill error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
+        LOGW("set shape fill error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
     }
 }
 }

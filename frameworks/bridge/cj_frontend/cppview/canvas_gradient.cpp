@@ -27,7 +27,7 @@ NativeCanvasGradient::NativeCanvasGradient(const Gradient& gradient) : FFIData()
 
 NativeCanvasGradient::~NativeCanvasGradient()
 {
-    LOGI("Native CanvasGradient Destroyed: %{public}" PRId64, GetID());
+    LOGD("Native CanvasGradient Destroyed: %{public}" PRId64, GetID());
 }
 
 void NativeCanvasGradient::AddColorStop(double offsetValue, const Color& colorValue)

@@ -192,7 +192,7 @@ void FfiOHOSAceFrameworkSwiperCreate(int64_t controllerId)
 {
     auto nativeSwiperController = FFIData::GetData<NativeSwiperController>(controllerId);
     if (nativeSwiperController == nullptr) {
-        LOGE("Swiper create error, Cannot get NativeSwiperController by id: %{public}" PRId64, controllerId);
+        LOGW("Swiper create error, Cannot get NativeSwiperController by id: %{public}" PRId64, controllerId);
         return;
     }
     auto controller = GetSwiperModel()->Create();
@@ -290,7 +290,7 @@ void FfiOHOSAceFrameworkSwiperSetItemSpace(double itemSpace, int32_t unit)
 void FfiOHOSAceFrameworkSwiperSetDisplayMode(int32_t modeValue)
 {
     if (!Utils::CheckParamsValid(modeValue, SWIPER_DISPLAY_MODES.size())) {
-        LOGE("invalid value for swiper display mode");
+        LOGW("invalid value for swiper display mode");
         return;
     }
     GetSwiperModel()->SetDisplayMode(SWIPER_DISPLAY_MODES[modeValue]);
@@ -299,7 +299,7 @@ void FfiOHOSAceFrameworkSwiperSetDisplayMode(int32_t modeValue)
 void FfiOHOSAceFrameworkSwiperSetEffectMode(int32_t modeValue)
 {
     if (!Utils::CheckParamsValid(modeValue, EDGE_EFFECTS.size())) {
-        LOGE("invalid value for effect mode");
+        LOGW("invalid value for effect mode");
         return;
     }
     GetSwiperModel()->SetEdgeEffect(EDGE_EFFECTS[modeValue]);

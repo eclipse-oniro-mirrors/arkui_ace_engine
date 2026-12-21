@@ -99,7 +99,7 @@ CJOffscreenRenderingContext::CJOffscreenRenderingContext()
 
 CJOffscreenRenderingContext::~CJOffscreenRenderingContext()
 {
-    LOGI("Native OffscreeCanvasRenderer Destroyed: %{public}" PRId64, GetID());
+    LOGD("Native OffscreeCanvasRenderer Destroyed: %{public}" PRId64, GetID());
     {
         std::lock_guard<std::mutex> lock(mutex_);
         offscreenPatternMap_.erase(id_);

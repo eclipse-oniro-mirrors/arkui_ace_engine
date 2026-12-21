@@ -135,7 +135,7 @@ void FfiOHOSAceFrameWorkSecButtonBaseSetFontSize(double fontSize, int32_t unit)
 void FfiOHOSAceFrameWorkSecButtonBaseSetBackgroundBorderStyle(int32_t style)
 {
     if (!Utils::CheckParamsValid(style, BORDER_STYLES.size())) {
-        LOGE("invaild value for border style");
+        LOGW("invaild value for border style");
         return;
     }
     SecurityComponentModelNG::SetBackgroundBorderStyle(BORDER_STYLES[style]);
@@ -195,7 +195,7 @@ void FfiOHOSAceFrameWorkSecButtonBaseSetFontFamily(const char* fontFamily)
 void FfiOHOSAceFrameWorkSecButtonBaseSetFontStyle(int32_t fontstyle)
 {
     if (!Utils::CheckParamsValid(fontstyle, FONT_STYLES.size())) {
-        LOGE("invaild value for font style");
+        LOGW("invaild value for font style");
         return;
     }
     SecurityComponentModelNG::SetFontStyle(FONT_STYLES[fontstyle]);

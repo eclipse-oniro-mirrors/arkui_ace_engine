@@ -95,7 +95,7 @@ void FfiOHOSAceFrameworkSearchCreateByIconID(SearchCreateParam value)
     std::optional<std::string> tip = value.placeholder;
     std::optional<std::string> src = iconUrl;
     if (!ParseCjMedia(value.iconID, static_cast<ResourceType>(value.iconType), value.iconParams, iconUrl)) {
-        LOGI("icon url not found");
+        LOGD("icon url not found");
     }
     if (value.controllerID == -1) {
         GetSearchModel()->Create(OptionalStr8ToStr16(key), OptionalStr8ToStr16(tip), src);
@@ -105,7 +105,7 @@ void FfiOHOSAceFrameworkSearchCreateByIconID(SearchCreateParam value)
             auto controller = GetSearchModel()->Create(OptionalStr8ToStr16(key), OptionalStr8ToStr16(tip), src);
             self_->SetController(controller);
         } else {
-            LOGE("invalid scrollerID");
+            LOGW("invalid scrollerID");
         }
     }
     std::string bundleName;
@@ -127,7 +127,7 @@ void FfiOHOSAceFrameworkSearchCreateByIconRes(
             auto controller = GetSearchModel()->Create(OptionalStr8ToStr16(key), OptionalStr8ToStr16(tip), src);
             nativeController->SetController(controller);
         } else {
-            LOGE("Invalid controller id.");
+            LOGW("Invalid controller id.");
         }
     }
 }
@@ -154,7 +154,7 @@ void FfiOHOSAceFrameworkSearchSetPlaceholderFont(
     double fontSize, int32_t sizeUnit, const char* fontWeight, int32_t fontStyle, const char* fontFamily)
 {
     if (!Utils::CheckParamsValid(fontStyle, FONT_STYLE.size())) {
-        LOGE("invalid value for fontStyle");
+        LOGW("invalid value for fontStyle");
         return;
     }
     Font font;
@@ -166,7 +166,7 @@ void FfiOHOSAceFrameworkSearchSetTextFont(
     double fontSize, int32_t sizeUnit, const char* fontWeight, int32_t fontStyle, const char* fontFamily)
 {
     if (!Utils::CheckParamsValid(fontStyle, FONT_STYLE.size())) {
-        LOGE("invalid value for fontStyle");
+        LOGW("invalid value for fontStyle");
         return;
     }
     Font font;
@@ -185,7 +185,7 @@ void FfiOHOSAceFrameworkSearchSetTextFont(
 void FfiOHOSAceFrameworkSearchSetBorder(SearchSetBorder value)
 {
     if (!Utils::CheckParamsValid(value.style, BORDER_STYLES.size())) {
-        LOGE("invalid value for style");
+        LOGW("invalid value for style");
         return;
     }
     FfiOHOSAceFrameworkViewAbstractSetBorder(
@@ -208,7 +208,7 @@ void FfiOHOSAceFrameworkSearchSetBorderColor(uint32_t color)
 void FfiOHOSAceFrameworkSearchSetBorderStyle(int32_t style)
 {
     if (!Utils::CheckParamsValid(style, BORDER_STYLES.size())) {
-        LOGE("invalid value for style");
+        LOGW("invalid value for style");
         return;
     }
     FfiOHOSAceFrameworkViewAbstractSetBorderStyle(style);
@@ -234,7 +234,7 @@ void FfiOHOSAceFrameworkSearchSetHeight(double height, int32_t heightUnit)
 void FfiOHOSAceFrameworkSearchSetCopyOption(int32_t copyOption)
 {
     if (!Utils::CheckParamsValid(copyOption, COPY_OPTION.size())) {
-        LOGE("invalid value for style");
+        LOGW("invalid value for style");
         return;
     }
     GetSearchModel()->SetCopyOption(COPY_OPTION[copyOption]);
@@ -284,7 +284,6 @@ void FfiOHOSAceFrameworkSearchOnCut(void (*callback)(const char* value))
 void FfiOHOSAceFrameworkSearchOnPaste(void (*callback)(const char* value))
 {
     auto onPaste = [lambda = CJLambda::Create(callback)](const std::u16string& val, NG::TextCommonEvent& info) -> void {
-        LOGI("OnPaste called.");
         const std::string valStr = UtfUtils::Str16DebugToStr8(val);
         lambda(valStr.c_str());
     };
@@ -306,7 +305,7 @@ void FfiOHOSAceFrameworkSearchCaretPosition(int64_t selfID, int32_t carePosition
     if (self_ != nullptr) {
         self_->CaretPosition(carePosition);
     } else {
-        LOGE("invalid SearchControllerID");
+        LOGW("invalid SearchControllerID");
     }
 }
 
@@ -344,7 +343,7 @@ void FfiOHOSAceFrameworkSearchSetDecoration(int32_t type, uint32_t color, int32_
 {
     if (!Utils::CheckParamsValid(type, TEXT_DECORATIONS.size()) ||
         !Utils::CheckParamsValid(style, TEXT_DECORATION_STYLES.size())) {
-        LOGE("invalid value for searchDirection");
+        LOGW("invalid value for searchDirection");
         return;
     }
     GetSearchModel()->SetTextDecoration(TEXT_DECORATIONS[type]);
@@ -355,7 +354,7 @@ void FfiOHOSAceFrameworkSearchSetDecoration(int32_t type, uint32_t color, int32_
 void FfiOHOSAceFrameworkSearchSetEnterKeyType(int32_t type)
 {
     if (!Utils::CheckParamsValid(type, TEXT_INPUT_ACTIONS.size())) {
-        LOGE("invalid value for text input action");
+        LOGW("invalid value for text input action");
         return;
     }
     GetSearchModel()->SetSearchEnterKeyType(TEXT_INPUT_ACTIONS[type]);
@@ -378,7 +377,7 @@ void FfiOHOSAceFrameworkSearchStopEditing(int64_t selfID)
     if (self_ != nullptr) {
         self_->StopEditing();
     } else {
-        LOGE("invalid SearchControllerID");
+        LOGW("invalid SearchControllerID");
     }
 }
 
@@ -391,7 +390,7 @@ void FfiOHOSAceFrameworkSearchSetTextSelection(
     if (self_ != nullptr) {
         self_->SetTextSelection(selectionStart, selectionEnd, options);
     } else {
-        LOGE("invalid SearchControllerID");
+        LOGW("invalid SearchControllerID");
     }
 }
 
@@ -460,7 +459,7 @@ void FfiOHOSAceFrameworkSearchSetCaretStyle(double value, int32_t unit, uint32_t
 void FfiOHOSAceFrameworkSearchSetTextAlign(int32_t value)
 {
     if (!Utils::CheckParamsValid(value, TEXT_ALIGNS.size())) {
-        LOGE("invalid value for set text align");
+        LOGW("invalid value for set text align");
         return;
     }
     GetSearchModel()->SetTextAlign(TEXT_ALIGNS[value]);
@@ -563,7 +562,6 @@ void FfiOHOSAceFrameworkSearchEditMenuOptions(CjOnCreateMenu cjOnCreateMenu, CjO
 
 SearchTextMenuItemHandle FfiOHOSAceFrameworkSearchCreateTextMenuItem(int64_t size)
 {
-    LOGI("Create FFiSearchTextMenuItem Vector");
     return new std::vector<FFiSearchTextMenuItem>(size);
 }
 
@@ -576,10 +574,8 @@ void FfiOHOSAceFrameworkSearchTextMenuItemDelete(SearchTextMenuItemHandle vec)
 void FfiOHOSAceFrameworkSearchTextMenuItemSetElement(
     SearchTextMenuItemHandle vec, int64_t index, FFiSearchTextMenuItem textMenuItem)
 {
-    LOGI("FFiSearchTextMenuItem Vector Set Element");
     auto actualVec = reinterpret_cast<std::vector<FFiSearchTextMenuItem>*>(vec);
     (*actualVec)[index] = textMenuItem;
-    LOGI("FFiSearchTextMenuItem Vector Set Element Success");
 }
 
 FFiSearchTextMenuItem FfiOHOSAceFrameworkSearchTextMenuItemGetElement(SearchTextMenuItemHandle vec, int64_t index)
@@ -601,7 +597,7 @@ CJRectResult FfiOHOSAceFrameworkSearchGetTextContentRect(int64_t selfID)
     if (self != nullptr) {
         result = self->GetTextContentRect();
     } else {
-        LOGE("invalid SearchControllerID");
+        LOGW("invalid SearchControllerID");
     }
     return result;
 }
@@ -613,7 +609,7 @@ int32_t FfiOHOSAceFrameworkSearchGetTextContentLineCount(int64_t selfID)
     if (self != nullptr) {
         result = self->GetTextContentLinesNum();
     } else {
-        LOGE("invalid SearchControllerID");
+        LOGW("invalid SearchControllerID");
     }
     return result;
 }
@@ -625,7 +621,7 @@ CJCaretOffset FfiOHOSAceFrameworkSearchGetCaretOffset(int64_t selfID)
     if (self != nullptr) {
         result = self->GetCaretOffset();
     } else {
-        LOGE("invalid SearchControllerID");
+        LOGW("invalid SearchControllerID");
     }
     return result;
 }

@@ -26,7 +26,7 @@ NativeImageData::NativeImageData() : FFIData() {}
 
 NativeImageData::~NativeImageData()
 {
-    LOGI("Native ImageData Destroyed: %{public}" PRId64, GetID());
+    LOGD("Native ImageData Destroyed: %{public}" PRId64, GetID());
 }
 
 bool NativeImageData::GetImageDataSize(double width, double height, int32_t& finalWidth, int32_t& finalHeight)
@@ -35,7 +35,7 @@ bool NativeImageData::GetImageDataSize(double width, double height, int32_t& fin
     width *= density;
     height *= density;
     if (NonPositive(width) || NonPositive(height)) {
-        TAG_LOGE(AceLogTag::ACE_CANVAS,
+        TAG_LOGW(AceLogTag::ACE_CANVAS,
             "Failed to construct 'ImageData': The input 'width' or 'height' is non-positive number or not number.");
         return false;
     }

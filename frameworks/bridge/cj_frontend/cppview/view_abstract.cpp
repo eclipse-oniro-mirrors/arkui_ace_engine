@@ -73,7 +73,7 @@ void CompleteResourceObjectFromParams(
 {
     auto params = JsonUtil::ParseJsonString(obj.paramsJsonStr);
     if (!params->IsArray()) {
-        LOGE("Resource params type error.");
+        LOGW("Resource params type error.");
         return;
     }
     if (resId != UNKNOWN_RESOURCE_ID) {
@@ -336,7 +336,7 @@ bool ViewAbstract::ParseCjString(NativeResourceObject& obj, std::string& result)
     }
     auto params = JsonUtil::ParseJsonString(obj.paramsJsonStr);
     if (!params->IsArray()) {
-        LOGE("Resource params type error.");
+        LOGW("Resource params type error.");
         return false;
     }
     if (obj.id == UNKNOWN_RESOURCE_ID) {
