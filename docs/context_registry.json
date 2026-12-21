@@ -13361,6 +13361,30 @@
       "test_paths": [],
       "status": "active",
       "last_verified": "2026-12-15"
+    },
+    {
+      "id": "ReentrantCallbackLifetime",
+      "name": "Closure Lifetime During Reentrant Callback Dispatch",
+      "name_cn": "回调重入时的闭包生命周期：排查与迁移",
+      "kind": "issue",
+      "category": "lifecycle",
+      "keywords": [
+        "ReentrantCallback",
+        "std::function",
+        "回调重入",
+        "回调自注销",
+        "闭包生命周期",
+        "UAF"
+      ],
+      "aliases": ["可重入回调", "回调自替换"],
+      "kb": "docs/kb/issues/lifecycle/reentrant-callback.md",
+      "func_ids": ["03-04-01"],
+      "source_paths": {
+        "callback": "frameworks/base/utils/reentrant_callback.h"
+      },
+      "test_paths": ["test/unittest/base/reentrant_callback_test.cpp"],
+      "status": "active",
+      "last_verified": "2026-12-20"
     }
   ]
 }
