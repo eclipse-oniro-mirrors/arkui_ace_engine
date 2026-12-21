@@ -26,6 +26,7 @@ const std::u16string MULTILINE_TEXT = u"one\ntwo\nthree\nfour\nfive";
 constexpr float LINE_HEIGHT = 40.0f;
 constexpr float VIEW_HEIGHT = 80.0f;
 constexpr float TEXT_HEIGHT = 200.0f;
+constexpr float VIEW_WIDTH = 200.0f;
 }
 
 class RichEditorAccessibilityScrollTestNg : public RichEditorTestBase {
@@ -39,11 +40,11 @@ public:
         options.value = MULTILINE_TEXT;
         pattern_->GetRichEditorController()->AddTextSpan(options);
         ASSERT_NE(pattern_->GetContentHost(), nullptr);
-        pattern_->contentRect_ = RectF(0, 0, 200, VIEW_HEIGHT);
+        pattern_->contentRect_ = RectF(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
         pattern_->frameRect_ = pattern_->contentRect_;
-        pattern_->richTextRect_ = RectF(0, 0, 200, TEXT_HEIGHT);
-        richEditorNode_->GetGeometryNode()->SetFrameSize(SizeF(200, VIEW_HEIGHT));
-        richEditorNode_->GetGeometryNode()->SetContentSize(SizeF(200, VIEW_HEIGHT));
+        pattern_->richTextRect_ = RectF(0, 0, VIEW_WIDTH, TEXT_HEIGHT);
+        richEditorNode_->GetGeometryNode()->SetFrameSize(SizeF(VIEW_WIDTH, VIEW_HEIGHT));
+        richEditorNode_->GetGeometryNode()->SetContentSize(SizeF(VIEW_WIDTH, VIEW_HEIGHT));
         paragraph_ = MockParagraph::GetOrCreateMockParagraph();
         ASSERT_NE(paragraph_, nullptr);
         auto caret = [this](int32_t index, CaretMetricsF& metrics, bool) {
@@ -53,7 +54,7 @@ public:
             return true;
         };
         EXPECT_CALL(*paragraph_, GetHeight()).WillRepeatedly(Invoke([this]() { return textHeight_; }));
-        EXPECT_CALL(*paragraph_, GetMaxWidth()).WillRepeatedly(Return(200));
+        EXPECT_CALL(*paragraph_, GetMaxWidth()).WillRepeatedly(Return(VIEW_WIDTH));
         EXPECT_CALL(*paragraph_, ComputeOffsetForCaretUpstream(_, _, _)).WillRepeatedly(Invoke(caret));
         EXPECT_CALL(*paragraph_, ComputeOffsetForCaretDownstream(_, _, _)).WillRepeatedly(Invoke(caret));
         pattern_->paragraphs_.Reset();
@@ -83,12 +84,12 @@ public:
     void FinishLayout(float viewHeight = VIEW_HEIGHT, bool skipMeasure = false)
     {
         auto geometry = AceType::MakeRefPtr<GeometryNode>();
-        geometry->SetFrameSize(SizeF(200, viewHeight));
-        geometry->SetContentSize(SizeF(200, viewHeight));
+        geometry->SetFrameSize(SizeF(VIEW_WIDTH, viewHeight));
+        geometry->SetContentSize(SizeF(VIEW_WIDTH, viewHeight));
         auto wrapper = AceType::MakeRefPtr<LayoutWrapperNode>(
             richEditorNode_, geometry, richEditorNode_->GetLayoutProperty());
         auto algorithm = AceType::MakeRefPtr<RichEditorLayoutAlgorithm>(pattern_);
-        algorithm->richTextRect_ = RectF(0, pattern_->richTextRect_.Top(), 200, textHeight_);
+        algorithm->richTextRect_ = RectF(0, pattern_->richTextRect_.Top(), VIEW_WIDTH, textHeight_);
         wrapper->SetLayoutAlgorithm(AceType::MakeRefPtr<LayoutAlgorithmWrapper>(algorithm));
         DirtySwapConfig config;
         config.skipMeasure = skipMeasure;
@@ -119,7 +120,7 @@ public:
 
 /**
  * @tc.name: SetIndex_001
- * @tc.desc: Accessibility cursor movement reveals a line below the viewport.
+ * @tc.desc: SetIndex moves the caret to a line below the viewport.
  * @tc.type: FUNC
  */
 HWTEST_F(RichEditorAccessibilityScrollTestNg, SetIndex_001, TestSize.Level1)
@@ -136,7 +137,7 @@ HWTEST_F(RichEditorAccessibilityScrollTestNg, SetIndex_001, TestSize.Level1)
 
 /**
  * @tc.name: SetIndex_002
- * @tc.desc: Accessibility cursor movement reveals a line above the viewport.
+ * @tc.desc: SetIndex moves the caret to a line above the viewport.
  * @tc.type: FUNC
  */
 HWTEST_F(RichEditorAccessibilityScrollTestNg, SetIndex_002, TestSize.Level1)
