@@ -74,8 +74,8 @@ struct struct_02_TextSample_27_styledStringLayoutPanel {
       styledKey: StyledStringKey.LINE_HEIGHT,
       styledValue: new LineHeightStyle(LengthMetrics.vp(this.lineHeightValue))
     });
-    this.previewText = '当前：' + this.currentAlignName() + '，缩进' + this.currentIndent()
-      + 'vp，行高' + this.lineHeightValue + 'vp';
+    this.previewText = '当前：' + this.currentAlignName() + '，缩进' + this.currentIndent() +
+      'vp，行高' + this.lineHeightValue + 'vp';
     this.controller.setStyledString(this.bodyString);
   }
 

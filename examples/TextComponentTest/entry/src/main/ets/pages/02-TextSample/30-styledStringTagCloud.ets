@@ -50,8 +50,8 @@ struct struct_02_TextSample_30_styledStringTagCloud {
             if (this.tagStates[i] === 0) {
               this.tagStates[i] = 1;
               this.selectedCount++;
-              this.tipText = '已选中“' + this.tagCloudText.substring(pos[0], pos[0] + pos[1])
-                + '”，共选中' + this.selectedCount + '个';
+              this.tipText = '已选中“' + this.tagCloudText.substring(pos[0], pos[0] + pos[1]) +
+                '”，共选中' + this.selectedCount + '个';
             } else {
               this.tipText = '“' + this.tagCloudText.substring(pos[0], pos[0] + pos[1]) + '”已处于选中状态';
             }
