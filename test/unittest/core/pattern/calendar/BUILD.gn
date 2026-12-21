@@ -15,8 +15,10 @@ import("//foundation/arkui/ace_engine/test/unittest/ace_unittest.gni")
 
 if (is_host_product) {
   test_sources = [
+    "calendar_layout_algorithm_test.cpp",
     "calendar_month_pattern_test.cpp",
     "calendar_paint_method_test.cpp",
+    "calendar_paint_method_test_ng.cpp",
     "calendar_pattern_test_ng.cpp",
     "calendar_test_ng.cpp",
     "calendar_utils_test.cpp",
@@ -36,8 +38,10 @@ if (is_host_product) {
   }
 } else {
   test_sources = [
+    "calendar_layout_algorithm_test.cpp",
     "calendar_month_pattern_test.cpp",
     "calendar_paint_method_test.cpp",
+    "calendar_paint_method_test_ng.cpp",
     "calendar_pattern_test_ng.cpp",
     "calendar_test_ng.cpp",
     "calendar_utils_test.cpp",
