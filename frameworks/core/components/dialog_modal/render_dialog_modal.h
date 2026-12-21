@@ -17,7 +17,6 @@
 #define FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_DIALOG_MODAL_RENDER_DIALOG_MODAL_H
 
 #include "core/animation/animator.h"
-#include "core/components/clip/render_clip.h"
 #include "core/components/dialog_modal/dialog_modal_component.h"
 #include "core/pipeline/base/render_node.h"
 
@@ -37,7 +36,7 @@ public:
 
     void AnimateTo(double childHeight, bool reverse);
 
-    RefPtr<RenderClip> GetRenderClip() const;
+    RefPtr<RenderNode> GetRenderClip() const;
 
     using LayoutNotify = std::function<void()>;
     void SetLayoutNotify(LayoutNotify&& layoutNotify)
@@ -47,7 +46,6 @@ public:
 
 private:
     void PerformClip();
-    double PerformClipAnimation(const RefPtr<RenderClip>& clip);
     bool CanRouterPage() const;
     Size GetTopPageLayoutSize() const;
     bool IsAnimating() const

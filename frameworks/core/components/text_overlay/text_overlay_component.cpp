@@ -17,7 +17,8 @@
 
 #include "base/i18n/localization.h"
 #include "core/components/box/box_component.h"
-#include "core/components/clip/clip_component.h"
+#include "core/components/clip/clip_compatible_modifier_helper.h"
+#include "core/components/tween/tween_compatible_modifier_helper.h"
 #include "core/components/common/properties/shadow_config.h"
 #include "core/components/focus_collaboration/focus_collaboration_component.h"
 #include "core/components/padding/padding_component.h"
@@ -192,10 +193,18 @@ RefPtr<Component> TextOverlayComponent::BuildToolBar(
 
     if (hasAnimation) {
         if (innerComposeId_.empty()) {
-            innerComposeId_ = TweenComponent::AllocTweenComponentId();
+            innerComposeId_ = TweenCompatibleModifierHelper::AllocTweenComponentId();
         }
-        auto innerTween = AceType::MakeRefPtr<TweenComponent>(innerComposeId_, innerComposeId_, row);
-        innerTween->SetIsFirstFrameShow(true);
+        auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+        if (!tweenModifier) {
+            box->SetChild(row);
+            box->SetTextDirection(GetTextDirection());
+            return BuildAnimation(box, hasAnimation);
+        }
+        auto innerTween = tweenModifier->createTweenComponentWithChild(innerComposeId_, innerComposeId_, row);
+        if (auto accessor = tweenModifier->getTweenComponentAccessor(innerTween)) {
+            accessor->SetIsFirstFrameShow(true);
+        }
         box->SetChild(innerTween);
     } else {
         box->SetChild(row);
@@ -260,20 +269,33 @@ RefPtr<Component> TextOverlayComponent::BuildAnimation(const RefPtr<Component>& 
 {
     auto box = AceType::MakeRefPtr<BoxComponent>();
     if (hasAnimation) {
-        auto clip = AceType::MakeRefPtr<ClipComponent>(child);
-        clip->SetTopLeftRadius(Radius(theme_->GetMenuButtonHeight()));
-        clip->SetTopRightRadius(Radius(theme_->GetMenuButtonHeight()));
-        clip->SetBottomLeftRadius(Radius(theme_->GetMenuButtonHeight()));
-        clip->SetBottomRightRadius(Radius(theme_->GetMenuButtonHeight()));
-        clip->SetHeight(TOOL_BAR_HEIGHT);
-        clip->SetClipWithShadow(true);
+        RefPtr<Component> clip;
+        auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+        if (clipModifier) {
+            clip = clipModifier->createClipComponent(child);
+            if (auto accessor = clipModifier->getClipComponentAccessor(clip)) {
+                accessor->SetTopLeftRadius(Radius(theme_->GetMenuButtonHeight()));
+                accessor->SetTopRightRadius(Radius(theme_->GetMenuButtonHeight()));
+                accessor->SetBottomLeftRadius(Radius(theme_->GetMenuButtonHeight()));
+                accessor->SetBottomRightRadius(Radius(theme_->GetMenuButtonHeight()));
+                accessor->SetHeight(TOOL_BAR_HEIGHT);
+                accessor->SetClipWithShadow(true);
+            }
+        }
 
         if (outerComposeId_.empty()) {
-            outerComposeId_ = TweenComponent::AllocTweenComponentId();
+            outerComposeId_ = TweenCompatibleModifierHelper::AllocTweenComponentId();
         }
-        auto outerTween = AceType::MakeRefPtr<TweenComponent>(outerComposeId_, outerComposeId_, clip);
-        outerTween->SetIsFirstFrameShow(true);
-        box->SetChild(outerTween);
+        auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+        if (!tweenModifier) {
+            box->SetChild(clip ? clip : child);
+        } else {
+            auto outerTween = tweenModifier->createTweenComponentWithChild(outerComposeId_, outerComposeId_, clip);
+            if (auto accessor = tweenModifier->getTweenComponentAccessor(outerTween)) {
+                accessor->SetIsFirstFrameShow(true);
+            }
+            box->SetChild(outerTween);
+        }
     } else {
         box->SetChild(child);
     }

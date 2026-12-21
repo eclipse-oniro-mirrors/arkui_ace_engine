@@ -36,7 +36,6 @@
 
 #include "core/common/dynamic_module_helper.h"
 #include "core/components/declaration/button/button_declaration.h"
-#include "core/components/declaration/richtext/rich_text_declaration.h"
 #include "core/components/declaration/span/span_declaration.h"
 #include "core/components/declaration/text/text_declaration.h"
 #include "core/components/declaration/web/web_declaration.h"
@@ -59,7 +58,6 @@ const RefPtr<Declaration> DeclarationCreatorManager::CreateDeclaration(const std
 {
     static const LinearMapNode<std::function<RefPtr<Declaration>(const std::string&)>> declarationCreators[] = {
         { DOM_NODE_TAG_BUTTON, DeclarationCreator<ButtonDeclaration> },
-        { DOM_NODE_TAG_RICH_TEXT, DeclarationCreator<RichTextDeclaration> },
         { DOM_NODE_TAG_SPAN, DeclarationCreator<SpanDeclaration> },
         { DOM_NODE_TAG_TEXT, DeclarationCreator<TextDeclaration> },
         { DOM_NODE_TAG_WEB, DeclarationCreator<WebDeclaration> },

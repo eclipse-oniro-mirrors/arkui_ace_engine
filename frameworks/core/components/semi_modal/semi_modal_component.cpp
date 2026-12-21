@@ -15,7 +15,7 @@
 
 #include "core/components/semi_modal/semi_modal_component.h"
 
-#include "core/components/clip/clip_component.h"
+#include "core/components/clip/clip_compatible_modifier_helper.h"
 #include "core/components/drag_bar/drag_bar_component.h"
 #include "core/components/flex/flex_component.h"
 #include "core/components/flex/flex_item_component.h"
@@ -61,7 +61,11 @@ void SemiModalComponent::BuildInnerChild(uint32_t color)
     border.SetTopLeftRadius(Radius(DRAG_BAR_RADIUS));
     border.SetTopRightRadius(Radius(DRAG_BAR_RADIUS));
     backDecoration->SetBorder(border);
-    auto clip = AceType::MakeRefPtr<ClipComponent>(GetChild());
+    RefPtr<Component> clip;
+    auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+    if (clipModifier) {
+        clip = clipModifier->createClipComponent(GetChild());
+    }
     auto column =
         AceType::MakeRefPtr<ColumnComponent>(FlexAlign::FLEX_START, FlexAlign::CENTER, std::list<RefPtr<Component>>());
     auto flexItem = AceType::MakeRefPtr<FlexItemComponent>(1, 1, 0);

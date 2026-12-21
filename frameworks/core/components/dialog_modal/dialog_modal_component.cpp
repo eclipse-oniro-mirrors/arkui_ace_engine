@@ -15,10 +15,10 @@
 
 #include "core/components/dialog_modal/dialog_modal_component.h"
 
-#include "core/components/clip/clip_component.h"
+#include "core/components/clip/clip_compatible_modifier_helper.h"
 #include "core/components/dialog_modal/dialog_modal_element.h"
 #include "core/components/dialog_modal/render_dialog_modal.h"
-#include "core/components/tween/tween_component.h"
+#include "core/components/tween/tween_compatible_modifier_helper.h"
 
 namespace OHOS::Ace {
 namespace {
@@ -55,12 +55,18 @@ void DialogModalComponent::BuildInnerChild()
     auto bgBox = AceType::MakeRefPtr<BoxComponent>();
     bgBox->SetBackDecoration(bgDecoration);
     bgBox->SetChild(GetChild());
-    auto clip = AceType::MakeRefPtr<ClipComponent>(bgBox);
-    clip->SetTopLeftRadius(Radius(BG_RADIUS));
-    clip->SetTopRightRadius(Radius(BG_RADIUS));
-    clip->SetBottomLeftRadius(Radius(BG_RADIUS));
-    clip->SetBottomRightRadius(Radius(BG_RADIUS));
-    clip->SetHeight(0.0_vp);
+    auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+    RefPtr<Component> clip;
+    if (clipModifier) {
+        clip = clipModifier->createClipComponent(bgBox);
+        if (auto accessor = clipModifier->getClipComponentAccessor(clip)) {
+            accessor->SetTopLeftRadius(Radius(BG_RADIUS));
+            accessor->SetTopRightRadius(Radius(BG_RADIUS));
+            accessor->SetBottomLeftRadius(Radius(BG_RADIUS));
+            accessor->SetBottomRightRadius(Radius(BG_RADIUS));
+            accessor->SetHeight(0.0_vp);
+        }
+    }
     auto box = AceType::MakeRefPtr<BoxComponent>();
     auto decoration = AceType::MakeRefPtr<Decoration>();
     Border border;
@@ -69,8 +75,15 @@ void DialogModalComponent::BuildInnerChild()
     box->SetMargin(Edge(BG_MARGIN));
     box->SetBackDecoration(decoration);
     box->SetChild(clip);
-    auto tween = AceType::MakeRefPtr<TweenComponent>(DIALOG_TWEEN_NAME, box);
-    tween->SetIsFirstFrameShow(false);
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    RefPtr<Component> tween;
+    if (tweenModifier) {
+        tween = tweenModifier->createTweenComponentWithChild(
+            tweenModifier->allocTweenComponentId(), DIALOG_TWEEN_NAME, box);
+        if (auto accessor = tweenModifier->getTweenComponentAccessor(tween)) {
+            accessor->SetIsFirstFrameShow(false);
+        }
+    }
     SetChild(tween);
 }
 

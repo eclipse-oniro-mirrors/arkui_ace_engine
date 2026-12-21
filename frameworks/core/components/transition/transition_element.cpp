@@ -17,7 +17,9 @@
 
 #include "core/components/box/render_box_base.h"
 #include "core/components/transition/transition_component.h"
-#include "core/components/tween/tween_component.h"
+#include "core/components/tween/tween_compatible_modifier_helper.h"
+#include "core/components/display/render_display.h"
+#include "core/components/transform/render_transform.h"
 
 namespace OHOS::Ace {
 
@@ -174,10 +176,15 @@ void TransitionElement::ApplyAnimation(TweenOption& transitionOption)
         LOGE("transition option get failed. no tween found.");
         return;
     }
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto tweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(tween) : nullptr;
+    if (!tweenAccessor) {
+        return;
+    }
 
-    tween->SetOption(transitionOption);
-    tween->ApplyKeyframes();
-    tween->ApplyOptions();
+    tweenAccessor->SetOption(transitionOption);
+    tweenAccessor->ApplyKeyframes();
+    tweenAccessor->ApplyOptions();
 }
 
 void TransitionElement::SetController(const RefPtr<Animator>& controller)
@@ -187,7 +194,12 @@ void TransitionElement::SetController(const RefPtr<Animator>& controller)
         LOGE("set controller failed. no tween found.");
         return;
     }
-    tween->SetController(controller);
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto tweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(tween) : nullptr;
+    if (!tweenAccessor) {
+        return;
+    }
+    tweenAccessor->SetController(controller);
 }
 
 RefPtr<Animator> TransitionElement::GetController() const
@@ -197,7 +209,12 @@ RefPtr<Animator> TransitionElement::GetController() const
         LOGE("get controller failed. no tween found.");
         return nullptr;
     }
-    return tween->GetController();
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto tweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(tween) : nullptr;
+    if (!tweenAccessor) {
+        return nullptr;
+    }
+    return tweenAccessor->GetController();
 }
 
 void TransitionElement::SetTouchable(bool enable)
@@ -207,7 +224,12 @@ void TransitionElement::SetTouchable(bool enable)
         LOGE("set touchable failed. no tween found. enable: %{public}d", enable);
         return;
     }
-    tween->SetTouchable(enable);
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto tweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(tween) : nullptr;
+    if (!tweenAccessor) {
+        return;
+    }
+    tweenAccessor->SetTouchable(enable);
 }
 
 void TransitionElement::SwitchTransitionOption(TransitionOptionType type, bool needApplyOption)
@@ -217,14 +239,19 @@ void TransitionElement::SwitchTransitionOption(TransitionOptionType type, bool n
         LOGE("Switch transition option failed. no tween found. direction: %{public}d", type);
         return;
     }
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto tweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(tween) : nullptr;
+    if (!tweenAccessor) {
+        return;
+    }
     optionMap_[type].ClearListeners();
     // If never set before, use empty option instead.
-    tween->SetOption(optionMap_[type]);
-    if (!tween->ApplyKeyframes()) {
+    tweenAccessor->SetOption(optionMap_[type]);
+    if (!tweenAccessor->ApplyKeyframes()) {
         LOGW("Apply transition option failed. tween apply option fail.");
     }
     if (needApplyOption) {
-        tween->ApplyOptions();
+        tweenAccessor->ApplyOptions();
     }
 }
 
@@ -232,10 +259,17 @@ RefPtr<Component> TransitionElement::BuildChild()
 {
     RefPtr<TransitionComponent> transition = AceType::DynamicCast<TransitionComponent>(component_);
     if (transition) {
-        RefPtr<TweenComponent> tweenComponent =
-            AceType::MakeRefPtr<TweenComponent>(TweenComponent::AllocTweenComponentId(), transition->GetName());
-        tweenComponent->SetChild(ComposedElement::BuildChild());
-        tweenComponent->SetIsFirstFrameShow(transition->IsFirstFrameShow());
+        auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+        if (!tweenModifier) {
+            LOGE("no tween modifier. return empty child.");
+            return nullptr;
+        }
+        RefPtr<Component> tweenComponent = tweenModifier->createTweenComponentWithChild(
+            tweenModifier->allocTweenComponentId(), transition->GetName(), ComposedElement::BuildChild());
+        auto accessor = tweenModifier->getTweenComponentAccessor(tweenComponent);
+        if (accessor) {
+            accessor->SetIsFirstFrameShow(transition->IsFirstFrameShow());
+        }
         return tweenComponent;
     } else {
         LOGE("no transition component found. return empty child.");
@@ -250,7 +284,12 @@ void TransitionElement::SetWrapHidden(bool hidden)
         LOGE("set wrap hidden failed. no tween found. hidden: %{public}d", hidden);
         return;
     }
-    tween->SetWrapHidden(hidden);
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto tweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(tween) : nullptr;
+    if (!tweenAccessor) {
+        return;
+    }
+    tweenAccessor->SetWrapHidden(hidden);
 }
 
 void TransitionElement::AddPreFlush()
@@ -260,7 +299,12 @@ void TransitionElement::AddPreFlush()
         LOGE("Add pre flush failed. no tween found.");
         return;
     }
-    tween->AddPreFlush();
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto tweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(tween) : nullptr;
+    if (!tweenAccessor) {
+        return;
+    }
+    tweenAccessor->AddPreFlush();
 }
 
 void TransitionElement::SkipPostFlush()
@@ -270,10 +314,15 @@ void TransitionElement::SkipPostFlush()
         LOGE("Skip post flush failed. no tween found.");
         return;
     }
-    tween->SkipPostFlush();
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto tweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(tween) : nullptr;
+    if (!tweenAccessor) {
+        return;
+    }
+    tweenAccessor->SkipPostFlush();
 }
 
-RefPtr<TweenElement> TransitionElement::GetChildTween() const
+RefPtr<Element> TransitionElement::GetChildTween() const
 {
     if (children_.empty()) {
         LOGW("get child tween failed. no child yet.");
@@ -284,12 +333,12 @@ RefPtr<TweenElement> TransitionElement::GetChildTween() const
         LOGW("get child tween failed. null child.");
         return nullptr;
     }
-    auto tween = AceType::DynamicCast<TweenElement>(child);
-    if (!tween) {
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    if (!tweenModifier || !tweenModifier->getTweenElementAccessor(child)) {
         LOGW("get child tween failed. null tween.");
         return nullptr;
     }
-    return tween;
+    return child;
 }
 
 void TransitionElement::SetTransition(const TweenOption& inOption, const TweenOption& outOption)
@@ -311,7 +360,12 @@ RefPtr<Element> TransitionElement::GetContentElement() const
         LOGE("get content element failed. no tween found.");
         return nullptr;
     }
-    return tween->GetContentElement();
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto tweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(tween) : nullptr;
+    if (!tweenAccessor) {
+        return nullptr;
+    }
+    return tweenAccessor->GetContentElement();
 }
 
 void TransitionElement::ResetPageTransitionAnimation() const

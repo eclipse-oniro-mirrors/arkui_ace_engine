@@ -18,8 +18,8 @@
 
 #include "core/accessibility/accessibility_manager.h"
 
-#include "core/components/clip/clip_element.h"
-#include "core/components/clip/render_clip.h"
+#include "core/components/clip/clip_compatible_modifier_helper.h"
+#include "core/components/tween/tween_compatible_modifier_helper.h"
 #include "core/components/container_modal/container_modal_constants.h"
 #include "core/components/padding/render_padding.h"
 
@@ -60,13 +60,14 @@ RefPtr<StackElement> ContainerModalElement::GetStackElement() const
     }
 
     // Get second child : content
-    auto clip = AceType::DynamicCast<ClipElement>(column->GetLastChild());
-    if (!clip) {
+    auto clipChild = column->GetLastChild();
+    auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+    if (!clipModifier || !clipModifier->getRenderClipAccessor(clipChild->GetRenderNode())) {
         LOGE("Get stack element failed, clip element is null!");
         return {};
     }
 
-    auto contentBox = AceType::DynamicCast<BoxElement>(clip->GetFirstChild());
+    auto contentBox = AceType::DynamicCast<BoxElement>(clipChild->GetFirstChild());
     if (!contentBox) {
         LOGE("Get stack element failed, content box element is null!");
         return {};
@@ -164,17 +165,17 @@ void ContainerModalElement::ShowTitle(bool isShow, bool hasDeco, bool needUpdate
     }
 
     // full screen need to hide content border radius.
-    auto clip = AceType::DynamicCast<ClipElement>(column->GetLastChild());
-    if (!clip) {
+    auto clip = column->GetLastChild();
+    auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+    if (!clipModifier || !clipModifier->getRenderClipAccessor(clip->GetRenderNode())) {
         LOGE("ContainerModalElement showTitle failed, clip element is null!");
         return;
     }
     if (!contentBox_) {
         contentBox_ = AceType::DynamicCast<BoxElement>(clip->GetFirstChild());
     }
-    auto renderClip = AceType::DynamicCast<RenderClip>(clip->GetRenderNode());
-    if (renderClip) {
-        renderClip->SetClipRadius(Radius(0.0));
+    if (auto clipAccessor = clipModifier->getRenderClipAccessor(clip->GetRenderNode())) {
+        clipAccessor->SetClipRadius(Radius(0.0));
     }
 
     // Get first child : title
@@ -230,7 +231,9 @@ void ContainerModalElement::PerformBuild()
             titleBox_ = AceType::DynamicCast<BoxElement>(titleDisplay->GetFirstChild()->GetFirstChild());
         }
 
-        auto tween = AceType::DynamicCast<TweenElement>(stackElement->GetLastChild());
+        auto tweenChild = stackElement->GetLastChild();
+        auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+        auto tween = tweenModifier ? tweenModifier->getTweenElementAccessor(tweenChild) : nullptr;
         if (!tween) {
             LOGE("ContainerModalElement PerformBuild failed, tween element is null.");
             return;
@@ -239,7 +242,7 @@ void ContainerModalElement::PerformBuild()
             floatingTitleBox_ = AceType::DynamicCast<BoxElement>(tween->GetContentElement()->GetFirstChild());
         }
 
-        auto display = AceType::DynamicCast<DisplayElement>(tween->GetFirstChild());
+        auto display = AceType::DynamicCast<DisplayElement>(tweenChild->GetFirstChild());
         if (display && !floatingTitleDisplay_) {
             floatingTitleDisplay_ = AceType::DynamicCast<RenderDisplay>(display->GetRenderNode());
             if (floatingTitleDisplay_) {

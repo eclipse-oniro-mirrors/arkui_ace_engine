@@ -39,7 +39,7 @@
 #include "core/components/touch_listener/touch_listener_component.h"
 #include "core/components/transform/transform_component.h"
 #include "core/components/transition/transition_component.h"
-#include "core/components/tween/tween_component.h"
+#include "core/components/common/properties/tween_option.h"
 #include "core/pipeline/pipeline_context.h"
 #include "frameworks/bridge/common/dom/dom_type.h"
 #include "frameworks/bridge/common/utils/transform_convertor.h"
@@ -88,7 +88,7 @@ public:
 
     void MarkNeedUpdate();
 
-    void SetTweenComponent(const RefPtr<TweenComponent>& tweenComponent)
+    void SetTweenComponent(const RefPtr<Component>& tweenComponent)
     {
         tweenComponent_ = tweenComponent;
         if (!displayComponent_) {
@@ -99,7 +99,7 @@ public:
         }
     }
 
-    RefPtr<TweenComponent> GetTweenComponent() const
+    RefPtr<Component> GetTweenComponent() const
     {
         return tweenComponent_;
     }
@@ -738,7 +738,7 @@ private:
     void UpdateFocusableEventComponents();
     void UpdatePositionComponent();
     void UpdatePositionProps();
-    void UpdateTweenPosition(const RefPtr<TweenComponent> tweenComponent);
+    void UpdateTweenPosition(const RefPtr<Component>& tweenComponent);
 #ifndef WEARABLE_PRODUCT
     void UpdateMultimodalComponent();
 #endif
@@ -802,7 +802,7 @@ private:
     RefPtr<MouseListenerComponent> mouseEventComponent_;
     RefPtr<PositionedComponent> positionComponent_;
     RefPtr<SharedTransitionComponent> sharedTransitionComponent_;
-    RefPtr<TweenComponent> tweenComponent_;
+    RefPtr<Component> tweenComponent_;
     RefPtr<TransitionComponent> propTransitionComponent_;
     RefPtr<PageTransitionComponent> transitionComponent_;
 

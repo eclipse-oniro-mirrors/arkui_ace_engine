@@ -23,6 +23,7 @@
 #include "compatible/components/canvas/canvas_loader.h"
 #include "compatible/components/chart/chart_loader.h"
 #include "compatible/components/clock/clock_loader.h"
+#include "compatible/components/clip/clip_loader.h"
 #include "compatible/components/grid_column/grid_col_loader.h"
 #include "compatible/components/grid_container/grid_container_loader.h"
 #include "compatible/components/grid_row/grid_row_loader.h"
@@ -44,6 +45,9 @@
 #include "compatible/components/qrcode/qrcode_loader.h"
 #include "compatible/components/rating/rating_loader.h"
 #include "compatible/components/refresh/refresh_loader.h"
+#ifdef ACE_RICH_TEXT_ENABLED
+#include "compatible/components/rich_text/rich_text_loader.h"
+#endif
 #include "compatible/components/search/search_loader.h"
 #include "compatible/components/text_field/text_field_loader.h"
 #include "compatible/components/input/input_loader.h"
@@ -52,6 +56,7 @@
 #include "compatible/components/toggle/toggle_loader.h"
 #include "compatible/components/toolbar/tool_bar_loader.h"
 #include "compatible/components/toolbaritem/tool_bar_item_loader.h"
+#include "compatible/components/tween/tween_loader.h"
 #include "compatible/components/swiper/swiper_loader.h"
 
 #include "compatible/components/stepper/stepper_loader.h"
@@ -73,6 +78,7 @@ ComponentLoader* ComponentLoader::GetLoaderByName(const char* name)
         { "canvas", []() -> ComponentLoader* { return new CanvasLoader(); } },
         { "clock", []() -> ComponentLoader* { return new ClockLoader(); } },
         { "chart", []() -> ComponentLoader* { return new ChartLoader(); } },
+        { "clip", []() -> ComponentLoader* { return new ClipLoader(); } },
         { "grid-col", []() -> ComponentLoader* { return new GridColLoader(); } },
         { "grid-container", []() -> ComponentLoader* { return new GridContainerLoader(); } },
         { "grid-row", []() -> ComponentLoader* { return new GridRowLoader(); } },
@@ -110,6 +116,9 @@ ComponentLoader* ComponentLoader::GetLoaderByName(const char* name)
         { "radialGradient", []() -> ComponentLoader* { return new SvgGradientLoader(); } },
         { "stop", []() -> ComponentLoader* { return new SvgStopLoader(); } },
         { "refresh", []() -> ComponentLoader* { return new RefreshLoader(); } },
+#ifdef ACE_RICH_TEXT_ENABLED
+        { "richtext", []() -> ComponentLoader* { return new RichTextLoader(); } },
+#endif
         { "video", []() -> ComponentLoader* { return new VideoLoader(); } },
         { "piece", []() -> ComponentLoader* { return new PieceLoader(); } },
         { "qrcode", []() -> ComponentLoader* { return new QRCodeLoader(); } },
@@ -137,6 +146,7 @@ ComponentLoader* ComponentLoader::GetLoaderByName(const char* name)
         { "toggle", []() -> ComponentLoader* { return new ToggleLoader(); } },
         { "toolbar", []() -> ComponentLoader* { return new ToolBarLoader(); } },
         { "toolbar-item", []() -> ComponentLoader* { return new ToolBarItemLoader(); } },
+        { "tween", []() -> ComponentLoader* { return new TweenLoader(); } },
         { "swiper", []() -> ComponentLoader* { return new SwiperLoader(); } },
     };
     auto loaderIter = sLoaderMap.find(nameStr);

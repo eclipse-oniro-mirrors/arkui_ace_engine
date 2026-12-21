@@ -27,7 +27,6 @@
 namespace OHOS::Ace {
 
 class Animator;
-class TweenElement;
 
 enum class TransitionOptionType {
     TRANSITION_IN,
@@ -61,7 +60,7 @@ protected:
     RefPtr<Component> BuildChild() override;
 
 private:
-    RefPtr<TweenElement> GetChildTween() const;
+    RefPtr<Element> GetChildTween() const;
     RefPtr<BoxBaseElement> GetChildBox() const;
     RefPtr<DisplayElement> GetChildDisplay() const;
     RefPtr<TransformElement> GetChildTransform() const;

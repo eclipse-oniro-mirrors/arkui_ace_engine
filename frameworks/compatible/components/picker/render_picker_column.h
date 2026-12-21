@@ -22,7 +22,7 @@
 #include "core/animation/animator.h"
 #include "core/animation/curve_animation.h"
 #include "core/common/vibrator/vibrator_proxy.h"
-#include "core/components/clip/render_clip.h"
+#include "compatible/components/clip/render_clip.h"
 #include "core/components/display/render_display.h"
 #include "core/components/flex/render_flex.h"
 #include "core/components/scroll/render_scroll.h"
