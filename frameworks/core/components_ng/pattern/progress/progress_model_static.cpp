@@ -194,7 +194,9 @@ void ProgressModelStatic::SetText(FrameNode* frameNode, const std::optional<std:
         if (maxValue.has_value() && curValue.has_value()) {
             int32_t curPercent = NearZero(maxValue.value()) ? 0
                 : static_cast<int32_t>(curValue.value() * 100 / maxValue.value());
-            std::string number = Localization::GetInstance()->GetLanguage() != "zh"
+            auto language = Localization::GetInstance()->GetLanguage();
+            bool useLocalizedFormat = language != "zh" && language != "my";
+            std::string number = useLocalizedFormat
                 ? Localization::GetInstance()->FormatPercent(curPercent)
                 : std::to_string(curPercent) + "%";
             bool isShowText = progressPaintProperty->GetEnableShowText().value_or(false);
@@ -415,7 +417,9 @@ void ProgressModelStatic::SetTextDefaultStyle(FrameNode* frameNode, const RefPtr
     auto progressPaintProperty = frameNode->GetPaintProperty<NG::ProgressPaintProperty>();
     CHECK_NULL_VOID(progressPaintProperty);
     int32_t curPercent = NearZero(maxValue) ? 0 : static_cast<int32_t>(value * 100 / maxValue);
-    std::string number = Localization::GetInstance()->GetLanguage() != "zh"
+    auto language = Localization::GetInstance()->GetLanguage();
+    bool useLocalizedFormat = language != "zh" && language != "my";
+    std::string number = useLocalizedFormat
         ? Localization::GetInstance()->FormatPercent(curPercent)
         : std::to_string(curPercent) + "%";
     textProps->UpdateContent(number);
