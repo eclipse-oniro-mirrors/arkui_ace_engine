@@ -905,10 +905,10 @@ constexpr int32_t DEFAULT_TAP_COUNT = 1;
 constexpr int32_t DEFAULT_TAP_FINGERS = 1;
 constexpr int32_t MAX_TAP_FINGERS = 10;
 
-struct GestureInnerData {
-    void (*targetReceiver)(ArkUI_GestureEvent* event, void* extraParam);
-    void* extraParam;
-    void* gesture;
+struct GestureInnerData : public LifeCycleObservable {
+    void (*targetReceiver)(ArkUI_GestureEvent* event, void* extraParam) = nullptr;
+    void* extraParam = nullptr;
+    void* gesture = nullptr;
 };
 
 ArkUI_GestureRecognizer* CreatePanGesture(int32_t fingersNum, ArkUI_GestureDirectionMask mask, double distanceNum)
@@ -1035,7 +1035,11 @@ int32_t SetGestureEventTarget(ArkUI_GestureRecognizer* recognizer, ArkUI_Gesture
         delete reinterpret_cast<GestureInnerData*>(recognizer->extraData);
         recognizer->extraData = nullptr;
     }
-    recognizer->extraData = new GestureInnerData { targetReceiver, extraParam, recognizer };
+    auto* innerData = new GestureInnerData();
+    innerData->targetReceiver = targetReceiver;
+    innerData->extraParam = extraParam;
+    innerData->gesture = recognizer;
+    recognizer->extraData = innerData;
     OHOS::Ace::NodeModel::GetFullImpl()->getNodeModifiers()->getGestureModifier()->registerGestureEvent(
         recognizer->gesture, mask, recognizer->extraData,  reinterpret_cast<ArkUIGestureRecognizer*>(recognizer));
     return 0;
