@@ -1001,6 +1001,7 @@ HWTEST_F(SheetShowInSubwindowTestNg, SideSheetLayoutAlgorithm5, TestSize.Level1)
 {
     Dimension closeIconButtonWidth = 1.0_vp;
     Dimension titleTextMargin = 2.0_vp;
+    Dimension titleTextVerticalMargin = 2.0_vp;
     auto pipelineContext = MockPipelineContext::GetCurrentContext();
     ASSERT_NE(pipelineContext, nullptr);
     pipelineContext->SetDisplayWindowRectInfo({ 0, 0, 1000, 1600 });
@@ -1008,6 +1009,7 @@ HWTEST_F(SheetShowInSubwindowTestNg, SideSheetLayoutAlgorithm5, TestSize.Level1)
     auto sheetTheme = AceType::MakeRefPtr<SheetTheme>();
     sheetTheme->closeIconButtonWidth_ = closeIconButtonWidth;
     sheetTheme->titleTextMargin_ = titleTextMargin;
+    sheetTheme->titleTextVerticalMargin_ = titleTextVerticalMargin;
     SheetShowInSubwindowTestNg::SetSheetTheme(sheetTheme);
     /**
      * @tc.steps: step1. create sheet node.
@@ -1051,7 +1053,7 @@ HWTEST_F(SheetShowInSubwindowTestNg, SideSheetLayoutAlgorithm5, TestSize.Level1)
     ASSERT_NE(closeGeometryNode, nullptr);
     EXPECT_FLOAT_EQ(closeGeometryNode->GetMarginFrameOffset().GetX(),
         geometryNode->GetFrameSize().Width() - closeIconButtonWidth.ConvertToPx() - titleTextMargin.ConvertToPx());
-    EXPECT_FLOAT_EQ(closeGeometryNode->GetMarginFrameOffset().GetY(), titleTextMargin.ConvertToPx());
+    EXPECT_FLOAT_EQ(closeGeometryNode->GetMarginFrameOffset().GetY(), titleTextVerticalMargin.ConvertToPx());
 
     auto padding = sheetPattern->GetSheetObject()->GetSheetSafeAreaPadding();
     auto builderNode = sheetPattern->GetTitleBuilderNode();
@@ -1072,6 +1074,7 @@ HWTEST_F(SheetShowInSubwindowTestNg, SideSheetLayoutAlgorithm6, TestSize.Level1)
 {
     Dimension closeIconButtonWidth = 1.0_vp;
     Dimension titleTextMargin = 2.0_vp;
+    Dimension titleTextVerticalMargin = 2.0_vp;
     auto pipelineContext = MockPipelineContext::GetCurrentContext();
     ASSERT_NE(pipelineContext, nullptr);
     pipelineContext->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY));
@@ -1079,6 +1082,7 @@ HWTEST_F(SheetShowInSubwindowTestNg, SideSheetLayoutAlgorithm6, TestSize.Level1)
     auto sheetTheme = AceType::MakeRefPtr<SheetTheme>();
     sheetTheme->closeIconButtonWidth_ = closeIconButtonWidth;
     sheetTheme->titleTextMargin_ = titleTextMargin;
+    sheetTheme->titleTextVerticalMargin_ = titleTextVerticalMargin;
     SheetShowInSubwindowTestNg::SetSheetTheme(sheetTheme);
     /**
      * @tc.steps: step1. create sheet node.
@@ -1127,7 +1131,7 @@ HWTEST_F(SheetShowInSubwindowTestNg, SideSheetLayoutAlgorithm6, TestSize.Level1)
     auto padding = sheetPattern->GetSheetObject()->GetSheetSafeAreaPadding();
     EXPECT_FLOAT_EQ(closeGeometryNode->GetMarginFrameOffset().GetX(),
         titleTextMargin.ConvertToPx() + padding.left.value_or(0.0f));
-    EXPECT_FLOAT_EQ(closeGeometryNode->GetMarginFrameOffset().GetY(), titleTextMargin.ConvertToPx());
+    EXPECT_FLOAT_EQ(closeGeometryNode->GetMarginFrameOffset().GetY(), titleTextVerticalMargin.ConvertToPx());
 
     auto builderNode = sheetPattern->GetTitleBuilderNode();
     ASSERT_NE(builderNode, nullptr);

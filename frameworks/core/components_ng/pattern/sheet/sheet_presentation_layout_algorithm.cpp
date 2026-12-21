@@ -636,7 +636,7 @@ void SheetPresentationLayoutAlgorithm::LayoutCloseIcon(const NG::OffsetF& transl
         AceApplicationInfo::GetInstance().GreatOrEqualTargetAPIVersion(PlatformVersion::VERSION_TWELVE)) {
         closeIconX = static_cast<float>(sheetTheme->GetTitleTextMargin().ConvertToPx());
     }
-    auto closeIconY = static_cast<float>(sheetTheme->GetTitleTextMargin().ConvertToPx());
+    auto closeIconY = static_cast<float>(sheetTheme->GetTitleTextVerticalMargin().ConvertToPx());
     OffsetF positionOffset;
     positionOffset.SetX(closeIconX + translate.GetX());
     positionOffset.SetY(closeIconY + translate.GetY());
