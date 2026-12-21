@@ -29,7 +29,7 @@ using namespace testing::ext;
 namespace OHOS::Ace {
 bool InputManager::IsAgentEvent(const std::shared_ptr<MMI::PointerEvent>& pointerEvent)
 {
-    return pointerEvent && pointerEvent->HasFlag(MMI::InputEvent::EVENT_FLAG_CONTROLLER);
+    return pointerEvent && pointerEvent->HasFlag(MMI::InputEvent::EVENT_FLAG_PENDING_CHECK);
 }
 } // namespace OHOS::Ace
 
@@ -91,7 +91,7 @@ HWTEST_F(MMIEventConvertorTest, AgentPointerIdentity001, TestSize.Level1)
     pointer->SetPointerId(0);
     pointer->UpdatePointerItem(0, item);
     pointer->SetSourceType(MMI::PointerEvent::SOURCE_TYPE_TOUCHSCREEN);
-    pointer->AddFlag(MMI::InputEvent::EVENT_FLAG_CONTROLLER);
+    pointer->AddFlag(MMI::InputEvent::EVENT_FLAG_PENDING_CHECK);
     pointer->SetInjectorInfo(AGENT_CALLING_UID, 0);
     pointer->SetInjectorOptionalData(SAF_SESSION_ID);
     auto touch = ConvertTouchEvent(pointer);
@@ -99,7 +99,7 @@ HWTEST_F(MMIEventConvertorTest, AgentPointerIdentity001, TestSize.Level1)
     EXPECT_EQ(touch.callingUid, AGENT_CALLING_UID);
     EXPECT_TRUE(touch.hasSafSessionId);
     EXPECT_EQ(touch.safSessionId, SAF_SESSION_ID);
-    pointer->ClearFlag(MMI::InputEvent::EVENT_FLAG_CONTROLLER);
+    pointer->ClearFlag(MMI::InputEvent::EVENT_FLAG_PENDING_CHECK);
     touch = ConvertTouchEvent(pointer);
     EXPECT_FALSE(touch.isAgent);
     EXPECT_EQ(touch.callingUid, -1);
@@ -122,10 +122,10 @@ HWTEST_F(MMIEventConvertorTest, AgentKeyCancelConversion001, TestSize.Level1)
              MMI::KeyEvent::KEYCODE_A }) {
         key->SetKeyCode(code);
         key->SetKeyAction(MMI::KeyEvent::KEY_ACTION_CANCEL);
-        key->ClearFlag(MMI::InputEvent::EVENT_FLAG_CONTROLLER);
+        key->ClearFlag(MMI::InputEvent::EVENT_FLAG_PENDING_CHECK);
         ConvertKeyEvent(key, event);
         EXPECT_EQ(event.action, KeyAction::UNKNOWN);
-        key->AddFlag(MMI::InputEvent::EVENT_FLAG_CONTROLLER);
+        key->AddFlag(MMI::InputEvent::EVENT_FLAG_PENDING_CHECK);
         ConvertKeyEvent(key, event);
         EXPECT_EQ(event.action, code == MMI::KeyEvent::KEYCODE_A ? KeyAction::UNKNOWN : KeyAction::CANCEL);
         key->SetKeyAction(MMI::KeyEvent::KEY_ACTION_DOWN);
@@ -135,5 +135,36 @@ HWTEST_F(MMIEventConvertorTest, AgentKeyCancelConversion001, TestSize.Level1)
         ConvertKeyEvent(key, event);
         EXPECT_EQ(event.action, KeyAction::UP);
     }
+}
+
+/**
+ * @tc.name: AgentIdentityOptionalDataZero001
+ * @tc.desc: An agent event keeps its calling UID when optionalData is zero and is
+ *           distinguished from an ordinary event by the pending-check flag.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MMIEventConvertorTest, AgentIdentityOptionalDataZero001, TestSize.Level1)
+{
+    auto pointer = MMI::PointerEvent::Create();
+    ASSERT_NE(pointer, nullptr);
+    MMI::PointerEvent::PointerItem item;
+    item.SetPointerId(0);
+    pointer->SetPointerId(0);
+    pointer->UpdatePointerItem(0, item);
+    pointer->SetSourceType(MMI::PointerEvent::SOURCE_TYPE_TOUCHSCREEN);
+    pointer->SetInjectorInfo(AGENT_CALLING_UID, 0);
+    pointer->AddFlag(MMI::InputEvent::EVENT_FLAG_PENDING_CHECK);
+
+    auto touch = ConvertTouchEvent(pointer);
+    EXPECT_TRUE(touch.isAgent);
+    EXPECT_EQ(touch.callingUid, AGENT_CALLING_UID);
+    EXPECT_TRUE(touch.hasSafSessionId);
+    EXPECT_EQ(touch.safSessionId, 0U);
+
+    pointer->ClearFlag(MMI::InputEvent::EVENT_FLAG_PENDING_CHECK);
+    touch = ConvertTouchEvent(pointer);
+    EXPECT_FALSE(touch.isAgent);
+    EXPECT_EQ(touch.callingUid, -1);
+    EXPECT_FALSE(touch.hasSafSessionId);
 }
 } // namespace OHOS::Ace::Platform
