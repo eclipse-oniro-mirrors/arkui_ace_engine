@@ -1494,9 +1494,6 @@ HWTEST_F(UINodeTestNg, GetPerformanceCheckData002, TestSize.Level1)
 }
 HWTEST_F(UINodeTestNg, GetPerformanceCheckData003, TestSize.Level1)
 {
-    /**
-     * @tc.steps: step1. create frame node
-     */
     auto parentId = ElementRegister::GetInstance()->MakeUniqueId();
     auto childId = ElementRegister::GetInstance()->MakeUniqueId();
     auto childTwoId = ElementRegister::GetInstance()->MakeUniqueId();
@@ -1534,9 +1531,6 @@ HWTEST_F(UINodeTestNg, GetPerformanceCheckData003, TestSize.Level1)
 }
 HWTEST_F(UINodeTestNg, UpdateConfigurationUpdate001, TestSize.Level1)
 {
-    /**
-     * @tc.steps: step1. create frame node
-     */
     auto parentId = ElementRegister::GetInstance()->MakeUniqueId();
     auto parent = FrameNode::CreateFrameNode("parent", parentId, AceType::MakeRefPtr<Pattern>(), true);
     parent->tag_ = V2::COMMON_VIEW_ETS_TAG;
@@ -1577,9 +1571,6 @@ HWTEST_F(UINodeTestNg, UpdateConfigurationUpdate001, TestSize.Level1)
 }
 HWTEST_F(UINodeTestNg, DumpTreeById001, TestSize.Level1)
 {
-    /**
-     * @tc.steps: step1. create frame node
-     */
     auto parentId = ElementRegister::GetInstance()->MakeUniqueId();
     auto childId = ElementRegister::GetInstance()->MakeUniqueId();
     auto parent = FrameNode::CreateFrameNode("parent", parentId, AceType::MakeRefPtr<Pattern>(), true);
