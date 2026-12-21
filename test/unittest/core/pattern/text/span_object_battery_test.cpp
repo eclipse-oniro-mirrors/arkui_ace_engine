@@ -27,6 +27,11 @@ using namespace testing::ext;
 namespace OHOS::Ace::NG {
 namespace {
 const std::string TEST_IMAGE_SRC = "picture.png";
+constexpr double TEST_GRADIENT_COLOR_STOP = 0.3;
+constexpr double TEST_RADIAL_CENTER_X = 0.5;
+constexpr double TEST_RADIAL_CENTER_Y = 0.6;
+constexpr double TEST_RADIAL_VERTICAL_SIZE = 0.7;
+constexpr double TEST_LINEAR_GRADIENT_ANGLE = 45.0;
 
 void ResetTlvBuffer(std::vector<uint8_t>& buff, int32_t& cursor)
 {
@@ -39,7 +44,7 @@ NG::GradientColor MakeGradientColor()
     NG::GradientColor gradientColor;
     gradientColor.SetColor(Color::RED);
     gradientColor.SetHasValue(true);
-    gradientColor.SetDimension(Dimension(0.3));
+    gradientColor.SetDimension(Dimension(TEST_GRADIENT_COLOR_STOP));
     return gradientColor;
 }
 
@@ -59,9 +64,9 @@ void CheckRadialGradientRoundtrip(std::vector<uint8_t>& buff, int32_t& cursor, c
 {
     NG::Gradient radial;
     radial.CreateGradientWithType(NG::GradientType::RADIAL);
-    radial.GetRadialGradient()->radialCenterX = Dimension(0.5);
-    radial.GetRadialGradient()->radialCenterY = Dimension(0.6);
-    radial.GetRadialGradient()->radialVerticalSize = Dimension(0.7);
+    radial.GetRadialGradient()->radialCenterX = Dimension(TEST_RADIAL_CENTER_X);
+    radial.GetRadialGradient()->radialCenterY = Dimension(TEST_RADIAL_CENTER_Y);
+    radial.GetRadialGradient()->radialVerticalSize = Dimension(TEST_RADIAL_VERTICAL_SIZE);
     radial.AddColor(color);
     ResetTlvBuffer(buff, cursor);
     TLVUtil::WriteRadialGradient(buff, radial);
@@ -76,7 +81,7 @@ void CheckLinearGradientRoundtrip(std::vector<uint8_t>& buff, int32_t& cursor, c
     NG::Gradient linear;
     linear.CreateGradientWithType(NG::GradientType::LINEAR);
     linear.GetLinearGradient()->linearX = NG::GradientDirection::START_TO_END;
-    linear.GetLinearGradient()->angle = Dimension(45.0);
+    linear.GetLinearGradient()->angle = Dimension(TEST_LINEAR_GRADIENT_ANGLE);
     linear.AddColor(color);
     ResetTlvBuffer(buff, cursor);
     TLVUtil::WriteLinearGradient(buff, linear);

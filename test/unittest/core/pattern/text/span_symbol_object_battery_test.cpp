@@ -31,6 +31,9 @@ const uint32_t TEST_SYMBOL_ID = 1;
 const std::string TEST_SYMBOL_FAMILY = "CustomFont";
 std::vector<std::string> TEST_FONT_FAMILIES = { "TestSans" };
 constexpr int32_t TEST_MAX_LINES = 3;
+constexpr int32_t TEST_VARIABLE_FONT_WEIGHT = 100;
+constexpr int32_t TEST_SPAN_END = 10;
+constexpr int32_t TEST_SUBSPAN_END = 5;
 std::vector<Color> TEST_SYMBOL_COLORS = { Color::RED, Color::GREEN };
 
 void CheckFontSpanToStringArms()
@@ -47,7 +50,7 @@ void CheckFontSpanToStringArms()
     richFont.fontWeight = FontWeight::BOLD;
     richFont.strokeWidth = TEST_DIMENSION;
     richFont.strokeColor = Color::BLUE;
-    richFont.variableFontWeight = 100;
+    richFont.variableFontWeight = TEST_VARIABLE_FONT_WEIGHT;
     richFont.enableVariableFontWeight = true;
     richFont.enableDeviceFontWeightCategory = true;
     richFont.fontVariations = FONT_VARIATIONS_LIST {
@@ -55,7 +58,7 @@ void CheckFontSpanToStringArms()
         FontVariation { "wght", 500.0, std::optional<bool>(true) },
         FontVariation { "wght", 600.0, std::optional<bool>(false) }
     };
-    auto fontRich = AceType::MakeRefPtr<FontSpan>(richFont, 0, 10);
+    auto fontRich = AceType::MakeRefPtr<FontSpan>(richFont, 0, TEST_SPAN_END);
     EXPECT_FALSE(fontRich->ToString().empty());
     EXPECT_FALSE(fontRich->IsAttributesEqual(fontEmpty));
 }
@@ -65,10 +68,11 @@ void CheckCommonSpanToStringArms()
     auto gestureEmpty = AceType::MakeRefPtr<GestureSpan>(GestureStyle());
     EXPECT_FALSE(gestureEmpty->ToString().empty());
     EXPECT_FALSE(gestureEmpty->IsAttributesEqual(AceType::MakeRefPtr<GestureSpan>(GestureStyle())));
-    auto shadowSpan = AceType::MakeRefPtr<TextShadowSpan>(std::vector<Shadow> { Shadow(1.0), Shadow(2.0) }, 0, 10);
+    auto shadowSpan = AceType::MakeRefPtr<TextShadowSpan>(
+        std::vector<Shadow> { Shadow(1.0), Shadow(2.0) }, 0, TEST_SPAN_END);
     EXPECT_FALSE(shadowSpan->ToString().empty());
     EXPECT_FALSE(shadowSpan->IsAttributesEqual(
-        AceType::MakeRefPtr<TextShadowSpan>(std::vector<Shadow> { Shadow(3.0) }, 0, 10)));
+        AceType::MakeRefPtr<TextShadowSpan>(std::vector<Shadow> { Shadow(3.0) }, 0, TEST_SPAN_END)));
     ImageSpanOptions imageOptions;
     imageOptions.image = "picture.png";
     auto imageSpan1 = AceType::MakeRefPtr<ImageSpan>(imageOptions, 0);
@@ -79,7 +83,7 @@ void CheckCommonSpanToStringArms()
     EXPECT_FALSE(imageSpan1->IsAttributesEqual(AceType::MakeRefPtr<ImageSpan>(otherOptions, 0)));
     auto customSpanFull = AceType::MakeRefPtr<CustomSpan>(
         std::optional<std::function<CustomSpanMetrics(CustomSpanMeasureInfo)>>(nullptr),
-        std::optional<std::function<void(NG::DrawingContext&, CustomSpanOptions)>>(nullptr), 0, 10);
+        std::optional<std::function<void(NG::DrawingContext&, CustomSpanOptions)>>(nullptr), 0, TEST_SPAN_END);
     EXPECT_FALSE(customSpanFull->ToString().empty());
     EXPECT_NE(customSpanFull->GetSubSpan(0, 1), nullptr);
 }
@@ -94,15 +98,15 @@ void CheckParagraphSpanToStringArms()
     paragraphStyle.textIndent = TEST_DIMENSION;
     paragraphStyle.paragraphSpacing = TEST_DIMENSION;
     paragraphStyle.textDirection = OHOS::Ace::TextDirection::LTR;
-    auto paragraphSpan = AceType::MakeRefPtr<ParagraphStyleSpan>(paragraphStyle, 0, 10);
+    auto paragraphSpan = AceType::MakeRefPtr<ParagraphStyleSpan>(paragraphStyle, 0, TEST_SPAN_END);
     auto paragraphItem = AceType::MakeRefPtr<SpanItem>();
     paragraphSpan->ApplyToSpanItem(paragraphItem, SpanOperation::ADD);
     auto pixelMap = AceType::MakeRefPtr<MockPixelMap>();
     paragraphSpan->SetPixelMap(pixelMap);
     EXPECT_FALSE(paragraphSpan->ToString().empty());
-    EXPECT_NE(paragraphSpan->GetSubSpan(0, 5), nullptr);
+    EXPECT_NE(paragraphSpan->GetSubSpan(0, TEST_SUBSPAN_END), nullptr);
     auto napiParagraph = AceType::MakeRefPtr<NapiParagraphStyleSpan>();
-    EXPECT_NE(napiParagraph->GetSubSpan(0, 5), nullptr);
+    EXPECT_NE(napiParagraph->GetSubSpan(0, TEST_SUBSPAN_END), nullptr);
     napiParagraph->ClearSpecialData();
 }
 
@@ -110,21 +114,22 @@ void CheckLineBackgroundSpanToStringArms()
 {
     auto lineHeightDefault = AceType::MakeRefPtr<LineHeightSpan>();
     EXPECT_FALSE(lineHeightDefault->ToString().empty());
-    auto lineHeightFull = AceType::MakeRefPtr<LineHeightSpan>(TEST_DIMENSION, std::optional<double>(1.5), 0, 10);
+    auto lineHeightFull = AceType::MakeRefPtr<LineHeightSpan>(
+        TEST_DIMENSION, std::optional<double>(1.5), 0, TEST_SPAN_END);
     EXPECT_FALSE(lineHeightFull->IsAttributesEqual(
-        AceType::MakeRefPtr<LineHeightSpan>(TEST_DIMENSION, std::nullopt, 0, 10)));
+        AceType::MakeRefPtr<LineHeightSpan>(TEST_DIMENSION, std::nullopt, 0, TEST_SPAN_END)));
     auto lineSpacingDefault = AceType::MakeRefPtr<LineSpacingSpan>();
     EXPECT_FALSE(lineSpacingDefault->ToString().empty());
     auto lineSpacingFull = AceType::MakeRefPtr<LineSpacingSpan>(
-        TEST_DIMENSION, std::optional<LineSpacingOptions>(LineSpacingOptions { true }), 0, 10);
+        TEST_DIMENSION, std::optional<LineSpacingOptions>(LineSpacingOptions { true }), 0, TEST_SPAN_END);
     EXPECT_FALSE(lineSpacingFull->IsAttributesEqual(
-        AceType::MakeRefPtr<LineSpacingSpan>(TEST_DIMENSION, std::nullopt, 0, 10)));
+        AceType::MakeRefPtr<LineSpacingSpan>(TEST_DIMENSION, std::nullopt, 0, TEST_SPAN_END)));
     auto backgroundDefault = AceType::MakeRefPtr<BackgroundColorSpan>(std::nullopt);
     EXPECT_FALSE(backgroundDefault->ToString().empty());
     TextBackgroundStyle backgroundStyle;
     backgroundStyle.backgroundColor = Color::RED;
     auto backgroundFull = AceType::MakeRefPtr<BackgroundColorSpan>(
-        std::optional<TextBackgroundStyle>(backgroundStyle), 0, 10);
+        std::optional<TextBackgroundStyle>(backgroundStyle), 0, TEST_SPAN_END);
     EXPECT_FALSE(backgroundFull->IsAttributesEqual(backgroundDefault));
     auto napiGesture = AceType::MakeRefPtr<NapiGestureSpan>();
     EXPECT_FALSE(napiGesture->IsAttributesEqual(AceType::MakeRefPtr<NapiGestureSpan>()));
