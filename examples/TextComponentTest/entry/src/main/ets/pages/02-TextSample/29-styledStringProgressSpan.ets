@@ -25,7 +25,12 @@ class ProgressSpan extends CustomSpan {
     let height = 24;
     let top = (options.lineTop + options.lineBottom) / 2 - height / 2;
     // 绘制灰色圆角背景槽
-    let trackRect: drawing.Rect = { left: options.x, top: top, right: options.x + this.totalWidth, bottom: top + height };
+    let trackRect: drawing.Rect = {
+      left: options.x,
+      top: top,
+      right: options.x + this.totalWidth,
+      bottom: top + height
+    };
     let trackBrush = new drawing.Brush();
     trackBrush.setColor({ alpha: 255, red: 220, green: 220, blue: 220 });
     canvas.attachBrush(trackBrush);
@@ -34,7 +39,12 @@ class ProgressSpan extends CustomSpan {
     // 按百分比绘制蓝色圆角前景
     let progressWidth = this.totalWidth * this.percent / 100;
     if (progressWidth > 0) {
-      let fillRect: drawing.Rect = { left: options.x, top: top, right: options.x + progressWidth, bottom: top + height };
+      let fillRect: drawing.Rect = {
+        left: options.x,
+        top: top,
+        right: options.x + progressWidth,
+        bottom: top + height
+      };
       let fillBrush = new drawing.Brush();
       fillBrush.setColor({ alpha: 255, red: 22, green: 119, blue: 255 });
       canvas.attachBrush(fillBrush);
