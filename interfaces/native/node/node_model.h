@@ -28,6 +28,7 @@
 #include "frameworks/core/common/ace_application_info.h"
 #include "frameworks/core/interfaces/arkoala/arkoala_api.h"
 #include "interfaces/inner_api/ace/node_module_inner.h"
+#include "ui/base/lifecycle_observable.h"
 
 namespace OHOS::Media {
 class PixelMap;
@@ -39,7 +40,7 @@ extern "C" {
 
 constexpr uint32_t ARKUI_NODE_MAGIC_VALID = 0xABCD1234;
 constexpr uint32_t ARKUI_NODE_MAGIC_INVALID = 0xDEAD5678;
-struct ArkUI_Node {
+struct ArkUI_Node : public OHOS::Ace::LifeCycleObservable {
     int32_t type;
     ArkUINodeHandle uiNodeHandle = nullptr;
     bool cNode = false;

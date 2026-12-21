@@ -186,7 +186,7 @@ HWTEST_F(NodeUtilsErrorTest, NodeUtils_GetPositionWithTranslateInScreen_NullNode
  */
 HWTEST_F(NodeUtilsErrorTest, NodeUtils_GetPositionWithTranslateInScreen_NullTranslateOffset, TestSize.Level1)
 {
-    ArkUI_Node node = {};
+    ArkUI_Node node;
     int32_t result = OH_ArkUI_NodeUtils_GetPositionWithTranslateInScreen(&node, nullptr);
     EXPECT_EQ(result, OHOS::Ace::ERROR_CODE_PARAM_INVALID);
 }

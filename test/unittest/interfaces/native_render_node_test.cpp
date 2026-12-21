@@ -1794,7 +1794,7 @@ HWTEST_F(NativeRenderNodeTest, NativeRenderNodeAdopterTest013, TestSize.Level1)
     EXPECT_EQ(OH_ArkUI_NativeModule_AdoptChildWithPolicy(
         parentNode, childNode, static_cast<OH_ArkUI_AdoptPolicy>(-1)), ARKUI_ERROR_CODE_PARAM_INVALID);
 
-    ArkUI_Node nonCNode {};
+    ArkUI_Node nonCNode;
     nonCNode.magic = ARKUI_NODE_MAGIC_VALID;
     EXPECT_EQ(OH_ArkUI_NativeModule_AdoptChildWithPolicy(&nonCNode, childNode, policy),
         ARKUI_ERROR_CODE_NODE_CAN_NOT_ADOPT_TO);
