@@ -135,24 +135,28 @@ struct struct_02_TextSample_36_styledStringLyricsHighlight {
     .width('100%')
   }
 
-  // 切换自动播放状态
+  // 切换自动播放状态：以playTimer实际存在与否为准，开启前先清理旧定时器，避免叠加
   private toggleAutoPlay(): void {
-    if (this.autoPlaying) {
+    if (this.playTimer >= 0) {
       clearInterval(this.playTimer);
+      this.playTimer = -1;
       this.autoPlaying = false;
       this.playTip = '已停止自动播放，当前第' + (this.currentLine + 1) + '行';
     } else {
-      this.autoPlaying = true;
+      // 防御性清理：即使标志位异常也确保不存在遗留定时器
       this.playTimer = setInterval(() => {
         this.currentLine = (this.currentLine + 1) % this.lineRanges.length;
         this.refreshLineStyles();
       }, 1500);
+      this.autoPlaying = true;
     }
   }
 
   aboutToDisappear(): void {
-    if (this.autoPlaying) {
+    if (this.playTimer >= 0) {
       clearInterval(this.playTimer);
+      this.playTimer = -1;
+      this.autoPlaying = false;
     }
   }
 }
