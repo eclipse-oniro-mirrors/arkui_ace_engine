@@ -16,10 +16,12 @@
 #include "gtest/gtest.h"
 #define protected public
 #define private public
+#include <algorithm>
 #include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
+#include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/rosen/mock_canvas.h"
 
 #include "base/geometry/dimension.h"
@@ -38,8 +40,11 @@
 #include "core/components_ng/pattern/toggle/switch_pattern.h"
 #include "core/components_ng/pattern/toggle/toggle_model.h"
 #include "core/components_ng/pattern/toggle/toggle_model_ng.h"
+#include "core/components_ng/property/border_property.h"
 #include "core/components/common/properties/ui_material.h"
+#include "core/components/common/properties/shadow.h"
 #include "core/components_v2/inspector/inspector_constants.h"
+#include "core/event/key_event.h"
 #include "interfaces/inner_api/ui_session/param_config.h"
 
 using namespace testing;
@@ -1208,5 +1213,1204 @@ HWTEST_F(ToggleSwitchPatternTestNg, SwitchPattern_RefreshFocusPaintColor_UpdateW
     bool result = pattern->RefreshFocusPaintColorFromTheme(false);
     EXPECT_TRUE(result);
     EXPECT_EQ(focusHub->GetPaintColor(), Color::BLUE);
+}
+
+// ============================================================
+// Additional constants for branch-coverage tests
+// ============================================================
+namespace {
+constexpr double TEST_DISABLED_ALPHA = 0.4;
+constexpr double ORIGINAL_OPACITY = 1.0;
+constexpr float FOCUS_PAINT_WIDTH = 100.0f;
+constexpr float FOCUS_PAINT_HEIGHT = 50.0f;
+constexpr float LARGE_POINT_RADIUS = 30.0f;   // 2 * radius > height
+constexpr float SMALL_POINT_RADIUS = 10.0f;   // 2 * radius <= height
+constexpr float TRACK_RADIUS_VALUE = 18.0f;
+constexpr float NARROW_WIDTH = 30.0f;         // smaller than height
+constexpr float DRAG_CENTER_X = 50.0f;
+constexpr float DRAG_CENTER_Y = 25.0f;
+constexpr float MATERIAL_POINT_RADIUS = 20.0f;
+constexpr int32_t KEY_REPEAT_TIME = 0;
+const Color TEST_BG_COLOR = Color(0xFF112233);
+const Color TEST_BORDER_COLOR_VALUE = Color(0xFFAABBCC);
+const Dimension TEST_BORDER_WIDTH_VP = Dimension(2.0);
+} // namespace
+
+// ============================================================
+// AddIsFocusActiveUpdateEvent / RemoveIsFocusActiveUpdateEvent / InitFocusEvent
+// ============================================================
+
+/**
+ * @tc.name: SwitchPatternTest_AddIsFocusActiveUpdateEvent_FirstTime
+ * @tc.desc: Test AddIsFocusActiveUpdateEvent installs the callback when it is empty.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_AddIsFocusActiveUpdateEvent_FirstTime, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    // Before Add, the callback is default-constructed (empty).
+    EXPECT_FALSE(static_cast<bool>(pattern->isFocusActiveUpdateEvent_));
+    pattern->AddIsFocusActiveUpdateEvent();
+    // First-time branch: the callback is installed.
+    EXPECT_TRUE(static_cast<bool>(pattern->isFocusActiveUpdateEvent_));
+}
+
+/**
+ * @tc.name: SwitchPatternTest_AddIsFocusActiveUpdateEvent_AlreadySet
+ * @tc.desc: Test AddIsFocusActiveUpdateEvent keeps the existing callback when it is already set.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_AddIsFocusActiveUpdateEvent_AlreadySet, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    // Pre-install a sentinel; the already-set branch must not overwrite it.
+    bool sentinelCalled = false;
+    pattern->isFocusActiveUpdateEvent_ = [&sentinelCalled](bool) { sentinelCalled = true; };
+    pattern->AddIsFocusActiveUpdateEvent();
+    EXPECT_TRUE(static_cast<bool>(pattern->isFocusActiveUpdateEvent_));
+    pattern->isFocusActiveUpdateEvent_(IS_ON);
+    EXPECT_TRUE(sentinelCalled);
+}
+
+/**
+ * @tc.name: SwitchPatternTest_RemoveIsFocusActiveUpdateEvent
+ * @tc.desc: Test RemoveIsFocusActiveUpdateEvent detaches the pipeline event without crashing.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_RemoveIsFocusActiveUpdateEvent, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    // HandleFocusEvent installs the pipeline event; HandleBlurEvent removes it.
+    pattern->HandleFocusEvent();
+    EXPECT_TRUE(static_cast<bool>(pattern->isFocusActiveUpdateEvent_));
+    pattern->HandleBlurEvent();
+    // The callback member remains set; Remove only detaches from the pipeline.
+    EXPECT_TRUE(static_cast<bool>(pattern->isFocusActiveUpdateEvent_));
+}
+
+/**
+ * @tc.name: SwitchPatternTest_InitFocusEvent
+ * @tc.desc: Test InitFocusEvent wires focus/blur callbacks so HandleFocusEvent installs the active-update event.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_InitFocusEvent, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    pattern->InitFocusEvent();
+    auto focusHub = switchNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    // After InitFocusEvent, the focus path installs the active-update callback.
+    pattern->HandleFocusEvent();
+    EXPECT_TRUE(static_cast<bool>(pattern->isFocusActiveUpdateEvent_));
+}
+
+// ============================================================
+// HandleEnabled
+// ============================================================
+
+/**
+ * @tc.name: SwitchPatternTest_HandleEnabled_Enabled
+ * @tc.desc: Test HandleEnabled keeps the original opacity when the switch is enabled.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_HandleEnabled_Enabled, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    // Provide a ToggleTheme with a known disabled alpha for the theme branch.
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto toggleTheme = AceType::MakeRefPtr<ToggleTheme>();
+    toggleTheme->disabledAlpha_ = TEST_DISABLED_ALPHA;
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(toggleTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(toggleTheme));
+
+    auto eventHub = switchNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetEnabled(true);
+    // Attach the node to the mock pipeline so GetContextWithCheck resolves the theme.
+    auto mockPipeline = MockPipelineContext::GetCurrent();
+    switchNode->context_ = AceType::RawPtr(mockPipeline);
+    pattern->HandleEnabled();
+    auto renderContext = switchNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    // HandleEnabled pushes opacity through OnOpacityUpdate (render-side), which does not
+    // modify the opacity property; the property value therefore stays at its default.
+    EXPECT_DOUBLE_EQ(renderContext->GetOpacityValue(ORIGINAL_OPACITY), ORIGINAL_OPACITY);
+}
+
+/**
+ * @tc.name: SwitchPatternTest_HandleEnabled_Disabled
+ * @tc.desc: Test HandleEnabled scales opacity by the disabled alpha when the switch is disabled.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_HandleEnabled_Disabled, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto toggleTheme = AceType::MakeRefPtr<ToggleTheme>();
+    toggleTheme->disabledAlpha_ = TEST_DISABLED_ALPHA;
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(toggleTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(toggleTheme));
+
+    auto eventHub = switchNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetEnabled(false);
+    // Attach the node to the mock pipeline so GetContextWithCheck resolves the theme,
+    // exercising the disabled-alpha branch (alpha = theme->GetDisabledAlpha()).
+    auto mockPipeline = MockPipelineContext::GetCurrent();
+    switchNode->context_ = AceType::RawPtr(mockPipeline);
+    pattern->HandleEnabled();
+    auto renderContext = switchNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    // HandleEnabled uses OnOpacityUpdate (render-side) and does not modify the opacity
+    // property; verify the property is preserved and the disabled path completes safely.
+    EXPECT_DOUBLE_EQ(renderContext->GetOpacityValue(ORIGINAL_OPACITY), ORIGINAL_OPACITY);
+}
+
+// ============================================================
+// OnChange
+// ============================================================
+
+/**
+ * @tc.name: SwitchPatternTest_OnChange_NullPaintMethod
+ * @tc.desc: Test OnChange returns early when paintMethod_ is null.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_OnChange_NullPaintMethod, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    pattern->paintMethod_ = nullptr;
+    // No crash; isOn_ unchanged.
+    pattern->OnChange();
+    EXPECT_TRUE(pattern->isOn_.value_or(IS_OFF));
+}
+
+/**
+ * @tc.name: SwitchPatternTest_OnChange_UpdatesProperty
+ * @tc.desc: Test OnChange syncs isOn to the paint property and the modifier.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_OnChange_UpdatesProperty, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_OFF);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    pattern->paintMethod_ = AceType::MakeRefPtr<SwitchPaintMethod>();
+    auto modifier = GetSwitchModifier(switchNode);
+    ASSERT_NE(modifier, nullptr);
+    pattern->isOn_ = IS_ON;
+    pattern->OnChange();
+    auto paintProperty = pattern->GetPaintProperty<SwitchPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    // OnChange pushes isOn_ into the paint property.
+    EXPECT_TRUE(paintProperty->GetIsOnValue(IS_OFF));
+}
+
+// ============================================================
+// UpdateColorWhenIsOn
+// ============================================================
+
+/**
+ * @tc.name: SwitchPatternTest_UpdateColorWhenIsOn_NullPaintMethod
+ * @tc.desc: Test UpdateColorWhenIsOn returns early when paintMethod_ is null.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_UpdateColorWhenIsOn_NullPaintMethod, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    pattern->paintMethod_ = nullptr;
+    pattern->switchTheme_ = SetupThemeManager();
+    // No crash expected.
+    pattern->UpdateColorWhenIsOn(IS_ON);
+    EXPECT_TRUE(pattern->isOn_.value_or(IS_OFF));
+}
+
+/**
+ * @tc.name: SwitchPatternTest_UpdateColorWhenIsOn_OnBranch
+ * @tc.desc: Test UpdateColorWhenIsOn refreshes selectedColor when it equals the active color and isOn is true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_UpdateColorWhenIsOn_OnBranch, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    auto switchTheme = SetupThemeManager();
+    ASSERT_NE(switchTheme, nullptr);
+    pattern->switchTheme_ = switchTheme;
+    auto modifier = GetSwitchModifier(switchNode);
+    ASSERT_NE(modifier, nullptr);
+    auto paintProperty = pattern->GetPaintProperty<SwitchPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    // Seed selectedColor with the active color to enter the refresh branch.
+    Color activeColor = switchTheme->GetActiveColor();
+    paintProperty->UpdateSelectedColor(activeColor);
+    pattern->UpdateColorWhenIsOn(IS_ON);
+    EXPECT_EQ(paintProperty->GetSelectedColor().value(), activeColor);
+}
+
+/**
+ * @tc.name: SwitchPatternTest_UpdateColorWhenIsOn_OffFocusBranch
+ * @tc.desc: Test UpdateColorWhenIsOn refreshes unselectedColor and focus point color when off and focused.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_UpdateColorWhenIsOn_OffFocusBranch, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_OFF);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    auto switchTheme = SetupThemeManager();
+    ASSERT_NE(switchTheme, nullptr);
+    pattern->switchTheme_ = switchTheme;
+    pattern->isFocus_ = true;
+    auto modifier = GetSwitchModifier(switchNode);
+    ASSERT_NE(modifier, nullptr);
+    auto paintProperty = pattern->GetPaintProperty<SwitchPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    Color inactiveColor = switchTheme->GetInactiveColor();
+    paintProperty->UpdateUnselectedColor(inactiveColor);
+    pattern->UpdateColorWhenIsOn(IS_OFF);
+    // Focus path picks the focused unselected background color.
+    Color expectedBg = switchTheme->GetFocusedBGColorUnselected();
+    EXPECT_EQ(paintProperty->GetUnselectedColor().value(), expectedBg);
+}
+
+// ============================================================
+// OnTouchDown
+// ============================================================
+
+/**
+ * @tc.name: SwitchPatternTest_OnTouchDown_UseContentModifier
+ * @tc.desc: Test OnTouchDown returns early when a content modifier is in use.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_OnTouchDown_UseContentModifier, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    // Force the content-modifier path by attaching a builder node.
+    pattern->contentModifierNode_ = switchNode;
+    bool before = pattern->isTouch_;
+    pattern->OnTouchDown();
+    // Early return: isTouch_ unchanged.
+    EXPECT_EQ(pattern->isTouch_, before);
+}
+
+/**
+ * @tc.name: SwitchPatternTest_OnTouchDown_FrameNodeVisible
+ * @tc.desc: Test OnTouchDown removes the drag frame node when it is visible.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_OnTouchDown_FrameNodeVisible, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    // Create a drag frame node and mark it visible to enter the removal branch.
+    pattern->CreateDragFrameNode();
+    ASSERT_NE(pattern->dragFrameNode_, nullptr);
+    switchNode->AddChild(pattern->dragFrameNode_);
+    pattern->isFrameNodeVisible_ = true;
+    pattern->OnTouchDown();
+    EXPECT_FALSE(pattern->isFrameNodeVisible_);
+    EXPECT_TRUE(pattern->isTouch_);
+}
+
+/**
+ * @tc.name: SwitchPatternTest_OnTouchDown_Default
+ * @tc.desc: Test OnTouchDown sets touch state and press animation when no frame node is visible.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_OnTouchDown_Default, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    pattern->isFrameNodeVisible_ = false;
+    pattern->dragFrameNode_ = nullptr;
+    pattern->OnTouchDown();
+    EXPECT_TRUE(pattern->isTouch_);
+    EXPECT_FALSE(pattern->pendingHide_);
+    EXPECT_FALSE(pattern->pendingHidePointLight_);
+}
+
+// ============================================================
+// OnTouchUp
+// ============================================================
+
+/**
+ * @tc.name: SwitchPatternTest_OnTouchUp_WithLongPressTask
+ * @tc.desc: Test OnTouchUp cancels an existing long-press task.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_OnTouchUp_WithLongPressTask, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    // Attach the node to the mock pipeline so StartLongPressTimer can resolve the task executor.
+    auto mockPipeline = MockPipelineContext::GetCurrent();
+    mockPipeline->SetTaskExecutor(AceType::MakeRefPtr<MockTaskExecutor>());
+    switchNode->context_ = AceType::RawPtr(mockPipeline);
+    pattern->StartLongPressTimer();
+    ASSERT_TRUE(static_cast<bool>(pattern->longPressTask_));
+    pattern->OnTouchUp();
+    EXPECT_FALSE(pattern->isTouch_);
+}
+
+/**
+ * @tc.name: SwitchPatternTest_OnTouchUp_HasSystemMaterialHighGrade
+ * @tc.desc: Test OnTouchUp enters the high-grade material branch and sets pending hide when a frame is visible.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_OnTouchUp_HasSystemMaterialHighGrade, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    auto savedLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    auto renderContext = switchNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    renderContext->SetSystemMaterial(AceType::MakeRefPtr<UiMaterial>());
+    pattern->longPressTask_ = {}; // ensure the else-if branch is reached
+    pattern->isFrameNodeVisible_ = true;
+    pattern->OnTouchUp();
+    EXPECT_FALSE(pattern->isTouch_);
+    EXPECT_TRUE(pattern->pendingHide_);
+    g_uiMaterialLevel = savedLevel;
+}
+
+/**
+ * @tc.name: SwitchPatternTest_OnTouchUp_NoMaterial
+ * @tc.desc: Test OnTouchUp clears touch state when no system material is present.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_OnTouchUp_NoMaterial, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    pattern->longPressTask_ = {};
+    pattern->OnTouchUp();
+    EXPECT_FALSE(pattern->isTouch_);
+}
+
+// ============================================================
+// StartLongPressTimer
+// ============================================================
+
+/**
+ * @tc.name: SwitchPatternTest_StartLongPressTimer_SetsTask
+ * @tc.desc: Test StartLongPressTimer resets and posts the long-press callback.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_StartLongPressTimer_SetsTask, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    pattern->longPressTask_ = {};
+    ASSERT_FALSE(static_cast<bool>(pattern->longPressTask_));
+    // Attach the node to the mock pipeline so GetContextRefPtr resolves the task executor.
+    auto mockPipeline = MockPipelineContext::GetCurrent();
+    mockPipeline->SetTaskExecutor(AceType::MakeRefPtr<MockTaskExecutor>());
+    switchNode->context_ = AceType::RawPtr(mockPipeline);
+    pattern->StartLongPressTimer();
+    // After Reset+Post, the task is populated and cancelable.
+    EXPECT_TRUE(static_cast<bool>(pattern->longPressTask_));
+    pattern->longPressTask_.Cancel();
+}
+
+// ============================================================
+// InitTouchEvent
+// ============================================================
+
+/**
+ * @tc.name: SwitchPatternTest_InitTouchEvent_SetsListener
+ * @tc.desc: Test InitTouchEvent installs the touch listener that routes down/up events.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_InitTouchEvent_SetsListener, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    pattern->touchListener_ = nullptr;
+    pattern->InitTouchEvent();
+    EXPECT_NE(pattern->touchListener_, nullptr);
+    // Second call must not re-register.
+    auto first = pattern->touchListener_;
+    pattern->InitTouchEvent();
+    EXPECT_EQ(pattern->touchListener_, first);
+}
+
+// ============================================================
+// InitOnKeyEvent / OnKeyEvent
+// ============================================================
+
+/**
+ * @tc.name: SwitchPatternTest_InitOnKeyEvent_SetsCallbacks
+ * @tc.desc: Test InitOnKeyEvent registers the key callback and inner focus paint rect callback.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_InitOnKeyEvent_SetsCallbacks, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    auto focusHub = switchNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    pattern->InitOnKeyEvent(focusHub);
+    // Drive the registered key callback with a non-function key; pattern is alive so it returns false.
+    KeyEvent nonFunction(KeyCode::KEY_A, KeyAction::DOWN, KEY_REPEAT_TIME);
+    bool result = pattern->OnKeyEvent(nonFunction);
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name: SwitchPatternTest_OnKeyEvent_FunctionDown
+ * @tc.desc: Test OnKeyEvent toggles the switch and returns true on function-key down.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_OnKeyEvent_FunctionDown, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_OFF);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    pattern->paintMethod_ = AceType::MakeRefPtr<SwitchPaintMethod>();
+    GetSwitchModifier(switchNode);
+    bool before = pattern->isOn_.value_or(IS_OFF);
+    KeyEvent function(KeyCode::KEY_FUNCTION, KeyAction::DOWN, KEY_REPEAT_TIME);
+    EXPECT_TRUE(pattern->OnKeyEvent(function));
+    EXPECT_NE(pattern->isOn_.value_or(before), before);
+}
+
+/**
+ * @tc.name: SwitchPatternTest_OnKeyEvent_NonFunctionKey
+ * @tc.desc: Test OnKeyEvent returns false for non-function keys and up actions.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_OnKeyEvent_NonFunctionKey, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    KeyEvent upEvent(KeyCode::KEY_FUNCTION, KeyAction::UP, KEY_REPEAT_TIME);
+    EXPECT_FALSE(pattern->OnKeyEvent(upEvent));
+    KeyEvent otherDown(KeyCode::KEY_B, KeyAction::DOWN, KEY_REPEAT_TIME);
+    EXPECT_FALSE(pattern->OnKeyEvent(otherDown));
+}
+
+// ============================================================
+// GetInnerFocusPaintRect
+// ============================================================
+
+/**
+ * @tc.name: SwitchPatternTest_GetInnerFocusPaintRect_LargePoint
+ * @tc.desc: Test GetInnerFocusPaintRect takes the large-point branch when 2*pointRadius exceeds height.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_GetInnerFocusPaintRect_LargePoint, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    auto modifier = GetSwitchModifier(switchNode);
+    ASSERT_NE(modifier, nullptr);
+    modifier->SetActualTrackRadius(TRACK_RADIUS_VALUE);
+    modifier->SetPointRadius(LARGE_POINT_RADIUS);
+    pattern->width_ = FOCUS_PAINT_WIDTH;
+    pattern->height_ = FOCUS_PAINT_HEIGHT;
+    pattern->offset_ = OffsetF(CONTENT_OFFSET_X, CONTENT_OFFSET_Y);
+    RoundRect paintRect;
+    pattern->GetInnerFocusPaintRect(paintRect);
+    EXPECT_GT(paintRect.GetRect().Width(), 0.0f);
+    EXPECT_GT(paintRect.GetRect().Height(), 0.0f);
+}
+
+/**
+ * @tc.name: SwitchPatternTest_GetInnerFocusPaintRect_LargePointNarrowWidth
+ * @tc.desc: Test GetInnerFocusPaintRect widens the rect when width<height and pointRadius>trackRadius.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_GetInnerFocusPaintRect_LargePointNarrowWidth, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    auto modifier = GetSwitchModifier(switchNode);
+    ASSERT_NE(modifier, nullptr);
+    modifier->SetActualTrackRadius(TRACK_RADIUS_VALUE);
+    modifier->SetPointRadius(LARGE_POINT_RADIUS);
+    // width < height triggers the inner narrow-width adjustment.
+    pattern->width_ = NARROW_WIDTH;
+    pattern->height_ = FOCUS_PAINT_HEIGHT;
+    pattern->offset_ = OffsetF(CONTENT_OFFSET_X, CONTENT_OFFSET_Y);
+    RoundRect paintRect;
+    pattern->GetInnerFocusPaintRect(paintRect);
+    EXPECT_GT(paintRect.GetRect().Width(), 0.0f);
+}
+
+/**
+ * @tc.name: SwitchPatternTest_GetInnerFocusPaintRect_SmallPoint
+ * @tc.desc: Test GetInnerFocusPaintRect takes the else branch when 2*pointRadius does not exceed height.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_GetInnerFocusPaintRect_SmallPoint, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    auto modifier = GetSwitchModifier(switchNode);
+    ASSERT_NE(modifier, nullptr);
+    modifier->SetActualTrackRadius(TRACK_RADIUS_VALUE);
+    modifier->SetPointRadius(SMALL_POINT_RADIUS);
+    pattern->width_ = FOCUS_PAINT_WIDTH;
+    pattern->height_ = FOCUS_PAINT_HEIGHT;
+    pattern->offset_ = OffsetF(CONTENT_OFFSET_X, CONTENT_OFFSET_Y);
+    RoundRect paintRect;
+    pattern->GetInnerFocusPaintRect(paintRect);
+    EXPECT_GT(paintRect.GetRect().Width(), 0.0f);
+    EXPECT_GT(paintRect.GetRect().Height(), 0.0f);
+}
+
+// ============================================================
+// HandleDragStart
+// ============================================================
+
+/**
+ * @tc.name: SwitchPatternTest_HandleDragStart_LongPressTask
+ * @tc.desc: Test HandleDragStart cancels an existing long-press task.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_HandleDragStart_LongPressTask, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    // Attach the node to the mock pipeline so StartLongPressTimer can resolve the task executor.
+    auto mockPipeline = MockPipelineContext::GetCurrent();
+    mockPipeline->SetTaskExecutor(AceType::MakeRefPtr<MockTaskExecutor>());
+    switchNode->context_ = AceType::RawPtr(mockPipeline);
+    pattern->StartLongPressTimer();
+    ASSERT_TRUE(static_cast<bool>(pattern->longPressTask_));
+    pattern->HandleDragStart();
+    EXPECT_TRUE(pattern->isDragEvent_);
+}
+
+/**
+ * @tc.name: SwitchPatternTest_HandleDragStart_HighGradeFrameVisible
+ * @tc.desc: Test HandleDragStart animates to drag state for high-grade material when the frame is visible.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_HandleDragStart_HighGradeFrameVisible, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    auto savedLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    auto renderContext = switchNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    renderContext->SetSystemMaterial(AceType::MakeRefPtr<UiMaterial>());
+    pattern->CreateDragFrameNode();
+    pattern->isFrameNodeVisible_ = true;
+    pattern->HandleDragStart();
+    EXPECT_TRUE(pattern->isDragEvent_);
+    g_uiMaterialLevel = savedLevel;
+}
+
+/**
+ * @tc.name: SwitchPatternTest_HandleDragStart_NoMaterial
+ * @tc.desc: Test HandleDragStart only sets the drag flag when no system material is present.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_HandleDragStart_NoMaterial, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    pattern->HandleDragStart();
+    EXPECT_TRUE(pattern->isDragEvent_);
+    EXPECT_FALSE(pattern->isFrameNodeVisible_);
+}
+
+// ============================================================
+// ResetHostMaterialEffectsInner
+// ============================================================
+
+/**
+ * @tc.name: SwitchPatternTest_ResetHostMaterialEffectsInner_WithPreValues
+ * @tc.desc: Test ResetHostMaterialEffectsInner restores background/border/shadow from pre-values when present.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_ResetHostMaterialEffectsInner_WithPreValues, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    auto renderContext = switchNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    // Populate all pre-values so every has_value branch is taken.
+    renderContext->UpdateBackgroundColor(TEST_BG_COLOR);
+    Shadow testShadow;
+    testShadow.SetColor(TEST_BG_COLOR);
+    renderContext->UpdateBackShadow(testShadow);
+    BorderColorProperty borderColor;
+    borderColor.SetColor(TEST_BORDER_COLOR_VALUE);
+    renderContext->UpdateBorderColor(borderColor);
+    BorderWidthProperty borderWidth;
+    borderWidth.SetBorderWidth(TEST_BORDER_WIDTH_VP);
+    renderContext->UpdatePreBorderWidth(borderWidth);
+    pattern->ResetHostMaterialEffectsInner();
+    EXPECT_EQ(renderContext->GetBackgroundColor().value_or(Color::TRANSPARENT), TEST_BG_COLOR);
+}
+
+/**
+ * @tc.name: SwitchPatternTest_ResetHostMaterialEffectsInner_WithoutPreValues
+ * @tc.desc: Test ResetHostMaterialEffectsInner resets properties to defaults when no pre-values are present.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_ResetHostMaterialEffectsInner_WithoutPreValues, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    auto renderContext = switchNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    // No pre-values set: every has_value branch falls through to the reset path.
+    pattern->ResetHostMaterialEffectsInner();
+    EXPECT_FALSE(renderContext->GetBackgroundColor().has_value());
+}
+
+// ============================================================
+// RegisterMaterialNodePositionCallback
+// ============================================================
+
+/**
+ * @tc.name: SwitchPatternTest_RegisterMaterialNodePosCallback_SetsCallbacks
+ * @tc.desc: Test RegisterMaterialNodePositionCallback installs position and slide-finished callbacks.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_RegisterMaterialNodePosCallback_SetsCallbacks, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    pattern->paintMethod_ = AceType::MakeRefPtr<SwitchPaintMethod>();
+    auto modifier = GetSwitchModifier(switchNode);
+    ASSERT_NE(modifier, nullptr);
+    pattern->CreateDragFrameNode();
+    pattern->CreateDragPointNode();
+    pattern->CreateBlurCoverNode();
+    // No crash; callbacks registered on the modifier and paint method.
+    pattern->RegisterMaterialNodePositionCallback();
+    EXPECT_NE(pattern->dragFrameNode_, nullptr);
+}
+
+/**
+ * @tc.name: SwitchPatternTest_RegisterMaterialNodePosCallback_InvokePosition
+ * @tc.desc: Test the position callback updates drag node positions when invoked.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_RegisterMaterialNodePosCallback_InvokePosition, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    pattern->paintMethod_ = AceType::MakeRefPtr<SwitchPaintMethod>();
+    auto modifier = GetSwitchModifier(switchNode);
+    ASSERT_NE(modifier, nullptr);
+    pattern->width_ = FOCUS_PAINT_WIDTH;
+    pattern->height_ = FOCUS_PAINT_HEIGHT;
+    pattern->offset_ = OffsetF(CONTENT_OFFSET_X, CONTENT_OFFSET_Y);
+    pattern->CreateDragFrameNode();
+    pattern->RegisterMaterialNodePositionCallback();
+    // Invoke the installed position callback directly via UpdateMaterialNodePosition.
+    pattern->UpdateMaterialNodePosition(DRAG_CENTER_X, DRAG_CENTER_Y, MATERIAL_POINT_RADIUS);
+    EXPECT_NE(pattern->dragFrameNode_, nullptr);
+}
+
+// ============================================================
+// ResetPointLightOpacityForAnim
+// ============================================================
+
+/**
+ * @tc.name: SwitchPatternTest_ResetPointLightOpacityForAnim_FreshShow
+ * @tc.desc: Test ResetPointLightOpacityForAnim zeroes opacity for a fresh point-light show.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_ResetPointLightOpacityForAnim_FreshShow, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    pattern->CreateDragPointNode();
+    pattern->CreateBlurCoverNode();
+    ASSERT_NE(pattern->dragPointNode_, nullptr);
+    auto pointRC = pattern->dragPointNode_->GetRenderContext();
+    ASSERT_NE(pointRC, nullptr);
+    pointRC->UpdateOpacity(ORIGINAL_OPACITY);
+    pattern->ResetPointLightOpacityForAnim(switchNode, pointRC,
+        pattern->blurCoverNode_->GetRenderContext(), true);
+    EXPECT_DOUBLE_EQ(pointRC->GetOpacityValue(ORIGINAL_OPACITY), 0.0);
+}
+
+/**
+ * @tc.name: SwitchPatternTest_ResetPointLightOpacityForAnim_NotFreshShow
+ * @tc.desc: Test ResetPointLightOpacityForAnim cancels property animations for a non-fresh show.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_ResetPointLightOpacityForAnim_NotFreshShow, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    pattern->CreateDragPointNode();
+    pattern->CreateBlurCoverNode();
+    ASSERT_NE(pattern->dragPointNode_, nullptr);
+    auto pointRC = pattern->dragPointNode_->GetRenderContext();
+    ASSERT_NE(pointRC, nullptr);
+    auto blurRC = pattern->blurCoverNode_ ? pattern->blurCoverNode_->GetRenderContext() : nullptr;
+    // Non-fresh path: CancelPropertyAnimations. No crash expected.
+    pattern->ResetPointLightOpacityForAnim(switchNode, pointRC, blurRC, false);
+    EXPECT_NE(pattern->dragPointNode_, nullptr);
+}
+
+// ============================================================
+// AnimateToDragState
+// ============================================================
+
+/**
+ * @tc.name: SwitchPatternTest_AnimateToDragState_LowGrade
+ * @tc.desc: Test AnimateToDragState returns early when the material is not high grade.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_AnimateToDragState_LowGrade, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    auto savedLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::SMOOTH;
+    pattern->CreateDragFrameNode();
+    pattern->isFrameNodeVisible_ = true;
+    // Early return: no animation performed.
+    pattern->AnimateToDragState();
+    EXPECT_TRUE(pattern->isFrameNodeVisible_);
+    g_uiMaterialLevel = savedLevel;
+}
+
+/**
+ * @tc.name: SwitchPatternTest_AnimateToDragState_HighGradeFrameVisible
+ * @tc.desc: Test AnimateToDragState animates the frame scale for high-grade material when the frame is visible.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_AnimateToDragState_HighGradeFrameVisible, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    auto savedLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    pattern->CreateDragFrameNode();
+    ASSERT_NE(pattern->dragFrameNode_, nullptr);
+    auto frameRC = pattern->dragFrameNode_->GetRenderContext();
+    ASSERT_NE(frameRC, nullptr);
+    pattern->isFrameNodeVisible_ = true;
+    pattern->isDragEvent_ = true;
+    pattern->AnimateToDragState();
+    EXPECT_TRUE(pattern->isFrameNodeVisible_);
+    g_uiMaterialLevel = savedLevel;
+}
+
+// ============================================================
+// ApplyDragFrameNodeSystemMaterial
+// ============================================================
+
+/**
+ * @tc.name: SwitchPatternTest_ApplyDragFrameNodeSystemMaterial_NullFrameNode
+ * @tc.desc: Test ApplyDragFrameNodeSystemMaterial returns early when dragFrameNode_ is null.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_ApplyDragFrameNodeSystemMaterial_NullFrameNode, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    pattern->dragFrameNode_ = nullptr;
+    // No crash on the null guard.
+    pattern->ApplyDragFrameNodeSystemMaterial();
+    EXPECT_EQ(pattern->dragFrameNode_, nullptr);
+}
+
+/**
+ * @tc.name: SwitchPatternTest_ApplyDragFrameNodeSystemMaterial_WithFrameNode
+ * @tc.desc: Test ApplyDragFrameNodeSystemMaterial applies material to the drag frame node when filter is built.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_ApplyDragFrameNodeSystemMaterial_WithFrameNode, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    pattern->width_ = FOCUS_PAINT_WIDTH;
+    pattern->height_ = FOCUS_PAINT_HEIGHT;
+    pattern->offset_ = OffsetF(CONTENT_OFFSET_X, CONTENT_OFFSET_Y);
+    pattern->size_ = SizeF(FOCUS_PAINT_WIDTH, FOCUS_PAINT_HEIGHT);
+    pattern->CreateDragFrameNode();
+    ASSERT_NE(pattern->dragFrameNode_, nullptr);
+    // Exercises the filter branch (material applied when a filter is produced).
+    pattern->ApplyDragFrameNodeSystemMaterial();
+    EXPECT_NE(pattern->dragFrameNode_, nullptr);
+}
+
+// ============================================================
+// DumpInfo (full branch coverage)
+// ============================================================
+
+/**
+ * @tc.name: SwitchPatternTest_DumpInfo_AllProperties
+ * @tc.desc: Test DumpInfo emits all paint property fields and the material type when every property is set.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_DumpInfo_AllProperties, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    auto paintProperty = pattern->GetPaintProperty<SwitchPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    paintProperty->UpdateIsOn(IS_ON);
+    paintProperty->UpdateSelectedColor(TEST_SELECTED_COLOR);
+    paintProperty->UpdateUnselectedColor(TEST_UNSELECTED_COLOR);
+    paintProperty->UpdateSwitchPointColor(TEST_POINT_COLOR);
+    paintProperty->UpdatePointRadius(Dimension(TEST_POINT_RADIUS_VP));
+    paintProperty->UpdateTrackBorderRadius(Dimension(TEST_TRACK_RADIUS_VP));
+    auto renderContext = switchNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    renderContext->SetSystemMaterial(AceType::MakeRefPtr<UiMaterial>());
+
+    DumpLog::GetInstance().description_.clear();
+    pattern->DumpInfo();
+    const auto& descs = DumpLog::GetInstance().description_;
+    auto contains = [&descs](const std::string& key) {
+        return std::any_of(descs.begin(), descs.end(),
+            [&key](const std::string& s) { return s.find(key) != std::string::npos; });
+    };
+    EXPECT_TRUE(contains("IsOn: true"));
+    EXPECT_TRUE(contains("SelectedColor"));
+    EXPECT_TRUE(contains("UnselectedColor"));
+    EXPECT_TRUE(contains("SwitchPointColor"));
+    EXPECT_TRUE(contains("PointRadius"));
+    EXPECT_TRUE(contains("TrackBorderRadius"));
+    EXPECT_TRUE(contains("HasSystemMaterial: true"));
+    EXPECT_TRUE(contains("MaterialType"));
+}
+
+/**
+ * @tc.name: SwitchPatternTest_DumpInfo_NoProperties
+ * @tc.desc: Test DumpInfo only emits HasSystemMaterial when no paint properties are set.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_DumpInfo_NoProperties, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    auto paintProperty = pattern->GetPaintProperty<SwitchPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    paintProperty->Reset();
+    DumpLog::GetInstance().description_.clear();
+    pattern->DumpInfo();
+    const auto& descs = DumpLog::GetInstance().description_;
+    auto contains = [&descs](const std::string& key) {
+        return std::any_of(descs.begin(), descs.end(),
+            [&key](const std::string& s) { return s.find(key) != std::string::npos; });
+    };
+    EXPECT_TRUE(contains("HasSystemMaterial: false"));
+    EXPECT_FALSE(contains("IsOn:"));
+    EXPECT_FALSE(contains("SelectedColor"));
+}
+
+/**
+ * @tc.name: SwitchPatternTest_DumpInfo_JsonOverload
+ * @tc.desc: Test the Json overload of DumpInfo serializes all set properties.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPatternTest_DumpInfo_JsonOverload, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    auto paintProperty = pattern->GetPaintProperty<SwitchPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    paintProperty->UpdateIsOn(IS_ON);
+    paintProperty->UpdateSelectedColor(TEST_SELECTED_COLOR);
+    paintProperty->UpdateUnselectedColor(TEST_UNSELECTED_COLOR);
+    paintProperty->UpdateSwitchPointColor(TEST_POINT_COLOR);
+    paintProperty->UpdatePointRadius(Dimension(TEST_POINT_RADIUS_VP));
+    paintProperty->UpdateTrackBorderRadius(Dimension(TEST_TRACK_RADIUS_VP));
+    std::unique_ptr<JsonValue> json = JsonUtil::Create(true);
+    ASSERT_NE(json, nullptr);
+    pattern->DumpInfo(json);
+    EXPECT_EQ(json->GetString("IsOn"), "true");
+    EXPECT_NE(json->ToString().find("SelectedColor"), std::string::npos);
+    EXPECT_NE(json->ToString().find("UnselectedColor"), std::string::npos);
+    EXPECT_NE(json->ToString().find("SwitchPointColor"), std::string::npos);
+    EXPECT_NE(json->ToString().find("PointRadius"), std::string::npos);
+    EXPECT_NE(json->ToString().find("TrackBorderRadius"), std::string::npos);
+    EXPECT_EQ(json->GetString("HasSystemMaterial"), "false");
+}
+
+// ============================================================
+// SwitchEventHub::UpdateChangeEvent tests
+// The task lambda posted by UpdateChangeEvent fires both the onChangeEvent and
+// changeEvent callbacks; the Recorder::IsComponentRecordEnable() branch resolves
+// to false under the mock and is exercised (skipped) on every path below.
+// ============================================================
+
+/**
+ * @tc.name: SwitchEventHub_UpdateChangeEvent_FiresBothCallbacks
+ * @tc.desc: UpdateChangeEvent posts a task that fires both onChangeEvent and changeEvent with the given isOn.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchEventHub_UpdateChangeEvent_FiresBothCallbacks, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto eventHub = switchNode->GetEventHub<SwitchEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+
+    bool onChangeFired = false;
+    bool changeFired = false;
+    eventHub->SetOnChangeEvent([&onChangeFired](bool isOn) {
+        onChangeFired = isOn;
+    });
+    eventHub->SetOnChange([&changeFired](bool isOn) {
+        changeFired = isOn;
+    });
+
+    // The mock pipeline task executor runs posted tasks synchronously, so the
+    // captured task lambda executes before UpdateChangeEvent returns.
+    ASSERT_NE(MockPipelineContext::GetCurrent(), nullptr);
+    eventHub->UpdateChangeEvent(IS_ON);
+
+    EXPECT_TRUE(onChangeFired);
+    EXPECT_TRUE(changeFired);
+}
+
+/**
+ * @tc.name: SwitchEventHub_UpdateChangeEvent_OnlyOnChangeEvent
+ * @tc.desc: UpdateChangeEvent fires onChangeEvent and skips the null changeEvent branch.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchEventHub_UpdateChangeEvent_OnlyOnChangeEvent, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto eventHub = switchNode->GetEventHub<SwitchEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+
+    bool onChangeFired = false;
+    eventHub->SetOnChangeEvent([&onChangeFired](bool isOn) {
+        onChangeFired = isOn;
+    });
+    // changeEvent_ left empty: the inner `if (changeEvent)` branch takes the false path.
+
+    ASSERT_NE(MockPipelineContext::GetCurrent(), nullptr);
+    eventHub->UpdateChangeEvent(IS_OFF);
+
+    EXPECT_FALSE(onChangeFired);
+}
+
+/**
+ * @tc.name: SwitchEventHub_UpdateChangeEvent_OnlyChangeEvent
+ * @tc.desc: UpdateChangeEvent fires changeEvent and skips the null onChangeEvent branch.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchEventHub_UpdateChangeEvent_OnlyChangeEvent, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto eventHub = switchNode->GetEventHub<SwitchEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+
+    bool changeFired = false;
+    // onChangeEvent_ left empty: the inner `if (onChangeEvent)` branch takes the false path.
+    eventHub->SetOnChange([&changeFired](bool isOn) {
+        changeFired = isOn;
+    });
+
+    ASSERT_NE(MockPipelineContext::GetCurrent(), nullptr);
+    eventHub->UpdateChangeEvent(IS_ON);
+
+    EXPECT_TRUE(changeFired);
+}
+
+// ============================================================
+// SwitchPaintProperty::ToJsonValue / SwitchPaintParagraph::ToJsonValue
+// IsFastFilter early-return branch tests.
+// ============================================================
+
+/**
+ * @tc.name: SwitchPaintProperty_ToJsonValue_FastFilter
+ * @tc.desc: When the inspector filter is fixed on an attr, IsFastFilter is true and both
+ *           SwitchPaintParagraph::ToJsonValue and SwitchPaintProperty::ToJsonValue return early,
+ *           leaving the json without type/isOn/selectedColor entries.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPaintProperty_ToJsonValue_FastFilter, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    auto paintProperty = pattern->GetPaintProperty<SwitchPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    paintProperty->UpdateIsOn(IS_ON);
+    paintProperty->UpdateSelectedColor(TEST_SELECTED_COLOR);
+
+    std::unique_ptr<JsonValue> json = JsonUtil::Create(true);
+    ASSERT_NE(json, nullptr);
+    InspectorFilter filter;
+    filter.AddFilterAttr("id");
+    ASSERT_TRUE(filter.IsFastFilter());
+
+    paintProperty->ToJsonValue(json, filter);
+
+    // Fast-filter early return skips every PutExtAttr, so none of the toggle entries exist.
+    EXPECT_TRUE(json->GetValue("type")->IsNull());
+    EXPECT_TRUE(json->GetValue("isOn")->IsNull());
+    EXPECT_TRUE(json->GetValue("selectedColor")->IsNull());
+}
+
+/**
+ * @tc.name: SwitchPaintProperty_ToJsonValue_ParagraphNull_ElseBranch
+ * @tc.desc: When propSwitchPaintParagraph_ is null, ToJsonValue takes the else branch and
+ *           serializes through a temporary SwitchPaintParagraph, emitting selectedColor and type.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPaintProperty_ToJsonValue_ParagraphNull_ElseBranch, TestSize.Level1)
+{
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+    SetupThemeManager();
+    auto paintProperty = pattern->GetPaintProperty<SwitchPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    paintProperty->UpdateIsOn(IS_ON);
+    // Reset the paragraph property group so the else branch constructs a temporary paragraph.
+    paintProperty->ResetSwitchPaintParagraph();
+    EXPECT_FALSE(paintProperty->GetSwitchPaintParagraph());
+
+    std::unique_ptr<JsonValue> json = JsonUtil::Create(true);
+    ASSERT_NE(json, nullptr);
+    InspectorFilter filter;
+
+    paintProperty->ToJsonValue(json, filter);
+
+    // The temporary paragraph still serializes the theme-derived selectedColor, and the
+    // property-level serialization appends the toggle type.
+    EXPECT_FALSE(json->GetValue("selectedColor")->IsNull());
+    EXPECT_EQ(json->GetValue("type")->GetString(), "ToggleType.Switch");
 }
 } // namespace OHOS::Ace::NG

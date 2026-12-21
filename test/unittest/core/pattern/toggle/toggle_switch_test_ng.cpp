@@ -38,6 +38,7 @@
 #include "core/components_ng/pattern/toggle/toggle_model_ng.h"
 #include "core/components/common/properties/ui_material.h"
 #include "core/components_v2/inspector/inspector_constants.h"
+#include "ui/properties/linear_color.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -1440,6 +1441,229 @@ HWTEST_F(ToggleSwitchTestNg, CreateSwitchFrameNode_ApiVersion26_IsOnFalse, TestS
     ASSERT_NE(pattern, nullptr);
  
     container->SetApiTargetVersion(backupApiVersion);
+}
+
+// ============================================================
+// SwitchModifier paint method branch-coverage tests
+// ============================================================
+namespace {
+constexpr float DRAW_POINT_HEIGHT = 50.0f;
+constexpr float SCALE_WITH_DEVIATION = 1.1f;
+constexpr float SCALE_NO_DEVIATION = 1.0f;
+constexpr float FOCUS_BOARD_WIDTH = 40.0f;
+constexpr float FOCUS_BOARD_HEIGHT = 30.0f;
+const Color TEST_POINT_UNCHECKED = Color::RED;
+const Color TEST_POINT_COLOR_VALUE = Color::BLUE;
+
+struct SwitchPaintCtx {
+    RefPtr<FrameNode> node;
+    RefPtr<SwitchPattern> pattern;
+    RefPtr<SwitchModifier> modifier;
+};
+
+SwitchPaintCtx CreatePaintCtx(bool isOn, float pointRadius = POINT_RADIUS_LARGE)
+{
+    ToggleModelNG toggleModelNG;
+    toggleModelNG.Create(ToggleType::SWITCH, isOn);
+    toggleModelNG.SetWidth(Dimension(SWITCH_WIDTH));
+    toggleModelNG.SetHeight(Dimension(SWITCH_HEIGHT));
+    toggleModelNG.SetPointRadius(Dimension(pointRadius));
+    auto node = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    node->MarkModifyDone();
+    auto pattern = AceType::DynamicCast<SwitchPattern>(node->GetPattern());
+    pattern->paintMethod_ = AceType::MakeRefPtr<SwitchPaintMethod>();
+    auto renderContext = node->GetRenderContext();
+    auto geometryNode = node->GetGeometryNode();
+    auto paintProperty = pattern->GetPaintProperty<SwitchPaintProperty>();
+    auto* paintWrapper = new PaintWrapper(renderContext, geometryNode, paintProperty);
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto switchTheme = AceType::MakeRefPtr<SwitchTheme>();
+    switchTheme->width_ = TOGGLE_WIDTH;
+    switchTheme->height_ = TOGGLE_HEIGHT;
+    switchTheme->hotZoneHorizontalPadding_ = ZERO;
+    switchTheme->focusBoardHeight_ = Dimension(FOCUS_BOARD_HEIGHT);
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(switchTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(switchTheme));
+    auto modifier =
+        AceType::DynamicCast<SwitchModifier>(pattern->paintMethod_->GetContentModifier(paintWrapper));
+    return { node, pattern, modifier };
+}
+
+void ExpectCanvasCalls(Testing::MockCanvas& canvas)
+{
+    EXPECT_CALL(canvas, AttachBrush(_)).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, DetachBrush()).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, DrawCircle(_, _)).Times(AtLeast(0));
+    EXPECT_CALL(canvas, DrawRoundRect(_)).Times(AtLeast(0));
+    EXPECT_CALL(canvas, Save()).Times(AtLeast(0));
+    EXPECT_CALL(canvas, Restore()).Times(AtLeast(0));
+}
+} // namespace
+
+/**
+ * @tc.name: SwitchModifier_PaintSwitch_ElseIfBoardIdealHeight
+ * @tc.desc: Test PaintSwitch takes the else-if focusRadius branch when animateTrackRadius is non-negative.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchTestNg, SwitchModifier_PaintSwitch_ElseIfBoardIdealHeight, TestSize.Level1)
+{
+    auto ctx = CreatePaintCtx(IS_ON);
+    ASSERT_NE(ctx.modifier, nullptr);
+    // A non-negative track radius makes the first if false, reaching the else-if branch.
+    ctx.modifier->SetActualTrackRadius(TRACK_BORDER_RADIUS);
+    Testing::MockCanvas rsCanvas;
+    ExpectCanvasCalls(rsCanvas);
+    ctx.modifier->PaintSwitch(rsCanvas, OffsetF(0, 0), SizeF(SWITCH_WIDTH, SWITCH_HEIGHT));
+    // focusRadius_ is recomputed in the else-if branch; verify it was set.
+    EXPECT_GE(ctx.modifier->focusRadius_.ConvertToPx(), 0.0f);
+}
+
+/**
+ * @tc.name: SwitchModifier_CalcPointColor_DiffPointColor_Unfocused
+ * @tc.desc: Test CalcPointColor returns the unchecked point color when diff color is used, unfocused and unselected.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchTestNg, SwitchModifier_CalcPointColor_DiffPointColor_Unfocused, TestSize.Level1)
+{
+    auto ctx = CreatePaintCtx(IS_ON);
+    ASSERT_NE(ctx.modifier, nullptr);
+    ctx.modifier->animatePointColor_->Set(LinearColor(Color::BLACK));
+    ctx.modifier->pointColorUnchecked_ = TEST_POINT_UNCHECKED;
+    ctx.modifier->isUseDiffPointColor_ = true;
+    ctx.modifier->hasPointColor_ = false;
+    ctx.modifier->SetIsSelect(false);
+    ctx.modifier->SetIsFocused(false);
+    EXPECT_EQ(ctx.modifier->CalcPointColor(), LinearColor(TEST_POINT_UNCHECKED));
+}
+
+/**
+ * @tc.name: SwitchModifier_CalcPointColor_DiffPointColor_Focused
+ * @tc.desc: Test CalcPointColor returns the point color when focused, unselected, with diff color enabled.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchTestNg, SwitchModifier_CalcPointColor_DiffPointColor_Focused, TestSize.Level1)
+{
+    auto ctx = CreatePaintCtx(IS_ON);
+    ASSERT_NE(ctx.modifier, nullptr);
+    ctx.modifier->animatePointColor_->Set(LinearColor(Color::BLACK));
+    ctx.modifier->pointColor_ = TEST_POINT_COLOR_VALUE;
+    ctx.modifier->isUseDiffPointColor_ = true;
+    ctx.modifier->hasPointColor_ = false;
+    ctx.modifier->SetIsSelect(false);
+    ctx.modifier->SetIsFocused(true);
+    EXPECT_EQ(ctx.modifier->CalcPointColor(), LinearColor(TEST_POINT_COLOR_VALUE));
+}
+
+/**
+ * @tc.name: SwitchModifier_CalcPointColor_HasPointColor
+ * @tc.desc: Test CalcPointColor skips the diff branch when hasPointColor_ is true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchTestNg, SwitchModifier_CalcPointColor_HasPointColor, TestSize.Level1)
+{
+    auto ctx = CreatePaintCtx(IS_ON);
+    ASSERT_NE(ctx.modifier, nullptr);
+    ctx.modifier->animatePointColor_->Set(LinearColor(Color::BLACK));
+    ctx.modifier->isUseDiffPointColor_ = true;
+    ctx.modifier->hasPointColor_ = true;
+    ctx.modifier->SetIsSelect(false);
+    // Branch skipped: returns the animate point color directly.
+    EXPECT_EQ(ctx.modifier->CalcPointColor(), LinearColor(Color::BLACK));
+}
+
+/**
+ * @tc.name: SwitchModifier_DrawPoint_WithMaterial_ScaleDeviation
+ * @tc.desc: Test DrawPoint draws the material shadow when hasSystemMaterial and scale deviation exceeds threshold.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchTestNg, SwitchModifier_DrawPoint_WithMaterial_ScaleDeviation, TestSize.Level1)
+{
+    auto ctx = CreatePaintCtx(IS_ON);
+    ASSERT_NE(ctx.modifier, nullptr);
+    ctx.modifier->SetHasSystemMaterial(true);
+    ctx.modifier->SetPointScale(SCALE_WITH_DEVIATION);
+    Testing::MockCanvas rsCanvas;
+    ExpectCanvasCalls(rsCanvas);
+    EXPECT_CALL(rsCanvas, Save()).Times(AtLeast(1));
+    EXPECT_CALL(rsCanvas, Restore()).Times(AtLeast(1));
+    ctx.modifier->DrawPoint(rsCanvas, 0, 0, DRAW_POINT_HEIGHT, LinearColor(Color::WHITE));
+    SUCCEED();
+}
+
+/**
+ * @tc.name: SwitchModifier_DrawPoint_WithMaterial_Callback
+ * @tc.desc: Test DrawPoint invokes the material position callback when hasSystemMaterial and a callback is set.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchTestNg, SwitchModifier_DrawPoint_WithMaterial_Callback, TestSize.Level1)
+{
+    auto ctx = CreatePaintCtx(IS_ON);
+    ASSERT_NE(ctx.modifier, nullptr);
+    ctx.modifier->SetHasSystemMaterial(true);
+    ctx.modifier->SetPointScale(SCALE_NO_DEVIATION);
+    bool callbackInvoked = false;
+    ctx.modifier->SetMaterialNodePositionCallback(
+        [&callbackInvoked](float, float, float) { callbackInvoked = true; });
+    Testing::MockCanvas rsCanvas;
+    ExpectCanvasCalls(rsCanvas);
+    ctx.modifier->DrawPoint(rsCanvas, 0, 0, DRAW_POINT_HEIGHT, LinearColor(Color::WHITE));
+    EXPECT_TRUE(callbackInvoked);
+}
+
+/**
+ * @tc.name: SwitchModifier_DrawPoint_NoMaterial
+ * @tc.desc: Test DrawPoint uses the plain point radius path when no system material is present.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchTestNg, SwitchModifier_DrawPoint_NoMaterial, TestSize.Level1)
+{
+    auto ctx = CreatePaintCtx(IS_ON);
+    ASSERT_NE(ctx.modifier, nullptr);
+    ctx.modifier->SetHasSystemMaterial(false);
+    Testing::MockCanvas rsCanvas;
+    ExpectCanvasCalls(rsCanvas);
+    // No material: no shadow save/restore expected.
+    EXPECT_CALL(rsCanvas, Save()).Times(Exactly(0));
+    EXPECT_CALL(rsCanvas, Restore()).Times(Exactly(0));
+    ctx.modifier->DrawPoint(rsCanvas, 0, 0, DRAW_POINT_HEIGHT, LinearColor(Color::WHITE));
+    SUCCEED();
+}
+
+/**
+ * @tc.name: SwitchModifier_DrawFocusBoard_Focused
+ * @tc.desc: Test DrawFocusBoard draws the focus board round rect when focused.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchTestNg, SwitchModifier_DrawFocusBoard_Focused, TestSize.Level1)
+{
+    auto ctx = CreatePaintCtx(IS_ON);
+    ASSERT_NE(ctx.modifier, nullptr);
+    ctx.modifier->SetIsFocused(true);
+    ctx.modifier->actualWidth_ = FOCUS_BOARD_WIDTH;
+    ctx.modifier->actualHeight_ = FOCUS_BOARD_HEIGHT;
+    Testing::MockCanvas rsCanvas;
+    ExpectCanvasCalls(rsCanvas);
+    EXPECT_CALL(rsCanvas, DrawRoundRect(_)).Times(AtLeast(1));
+    ctx.modifier->DrawFocusBoard(rsCanvas, OffsetF(0, 0));
+    SUCCEED();
+}
+
+/**
+ * @tc.name: SwitchModifier_DrawFocusBoard_NotFocused
+ * @tc.desc: Test DrawFocusBoard returns early without drawing when not focused.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchTestNg, SwitchModifier_DrawFocusBoard_NotFocused, TestSize.Level1)
+{
+    auto ctx = CreatePaintCtx(IS_ON);
+    ASSERT_NE(ctx.modifier, nullptr);
+    ctx.modifier->SetIsFocused(false);
+    Testing::MockCanvas rsCanvas;
+    ExpectCanvasCalls(rsCanvas);
+    EXPECT_CALL(rsCanvas, DrawRoundRect(_)).Times(Exactly(0));
+    ctx.modifier->DrawFocusBoard(rsCanvas, OffsetF(0, 0));
+    SUCCEED();
 }
 
 } // namespace OHOS::Ace::NG
