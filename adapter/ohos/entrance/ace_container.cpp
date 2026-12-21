@@ -3992,7 +3992,7 @@ void AceContainer::UpdateConfiguration(
 
     SetFontScaleAndWeightScale(parsedConfig, configurationChange);
     SetResourceConfiguration(resConfig);
-    if (!abilityLevel) {
+    if (!abilityLevel || configurationChange.colorModeUpdate) {
         themeManager->UpdateConfig(resConfig);
         ResourceManager::GetInstance().UpdateResourceConfig(
             GetBundleName(), GetModuleName(), instanceId_, resConfig, !parsedConfig.themeTag.empty());
