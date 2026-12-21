@@ -14,8 +14,13 @@
 import(
     "//foundation/arkui/ace_engine/frameworks/core/components_ng/components.gni")
 
+config("span_bridge_config") {
+  defines = [ "USE_ARK_ENGINE" ]
+}
+
 build_component_ng("span_pattern_ng") {
   is_component_model = true
+  configs = [ ":span_bridge_config" ]
 
   sources = [
     "image_span_view.cpp",
@@ -33,7 +38,9 @@ build_component_ng("span_pattern_ng") {
     "bridge/symbol_span/symbol_span_dynamic_module.cpp",
   ]
 
-  if (!is_arkui_x) {
+  if (is_arkui_x) {
+    configs += [ "//foundation/graphic/graphic_2d/interfaces/kits/napi/graphic/drawing:drawing_config" ]
+  } else {
     ark_sources += [
       "bridge/image_span/image_span_static_modifier.cpp",
       "bridge/symbol_span/symbol_span_static_modifier.cpp",
