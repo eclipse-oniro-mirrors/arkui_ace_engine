@@ -103,9 +103,8 @@ void RenderDialogModal::AnimateTo(double pageHeight, bool reverse)
     }
     controller_->ClearInterpolators();
     controller_->ClearAllListeners();
-    auto clipRender = GetRenderClip();
     auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
-    auto clip = clipModifier ? clipModifier->getRenderClipAccessor(clipRender) : nullptr;
+    auto clip = clipModifier ? clipModifier->getRenderClipAccessor(GetRenderClip()) : nullptr;
     if (!clip) {
         LOGE("AnimateTo failed. render clip is null.");
         EventReport::SendRenderException(RenderExcepType::CLIP_ERR);

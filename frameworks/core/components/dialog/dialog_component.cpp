@@ -459,7 +459,8 @@ RefPtr<TransitionComponent> DialogComponent::BuildAnimation(const RefPtr<BoxComp
 
     // Build transition
     auto transition =
-        AceType::MakeRefPtr<TransitionComponent>(TweenCompatibleModifierHelper::AllocTweenComponentId(), DIALOG_TWEEN_NAME, child);
+        AceType::MakeRefPtr<TransitionComponent>(
+            TweenCompatibleModifierHelper::AllocTweenComponentId(), DIALOG_TWEEN_NAME, child);
     transition->SetIsFirstFrameShow(false);
     transition->SetTransitionOption(tweenOptionIn, tweenOptionOut);
     return transition;
@@ -520,7 +521,8 @@ RefPtr<TransitionComponent> DialogComponent::BuildAnimationForPhone(const RefPtr
     tweenOptionOut.SetDuration(dialogTheme_->GetAnimationDurationOut());
     tweenOptionOut.SetFillMode(FillMode::FORWARDS);
     auto transition =
-        AceType::MakeRefPtr<TransitionComponent>(TweenCompatibleModifierHelper::AllocTweenComponentId(), DIALOG_TWEEN_NAME, child);
+        AceType::MakeRefPtr<TransitionComponent>(
+            TweenCompatibleModifierHelper::AllocTweenComponentId(), DIALOG_TWEEN_NAME, child);
     transition->SetIsFirstFrameShow(false);
     transition->SetTransitionOption(tweenOptionIn, tweenOptionOut);
     return transition;
@@ -840,7 +842,8 @@ RefPtr<DialogComponent> DialogBuilder::BuildAnimation(
     tweenOptionOut.SetFillMode(FillMode::FORWARDS);
     // Build transition
     auto transition =
-        AceType::MakeRefPtr<TransitionComponent>(TweenCompatibleModifierHelper::AllocTweenComponentId(), "transition", tweenBox);
+        AceType::MakeRefPtr<TransitionComponent>(
+            TweenCompatibleModifierHelper::AllocTweenComponentId(), "transition", tweenBox);
     transition->SetIsFirstFrameShow(false);
     transition->SetTransitionOption(tweenOptionIn, tweenOptionOut);
 

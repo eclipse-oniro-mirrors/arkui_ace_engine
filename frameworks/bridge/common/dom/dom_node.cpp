@@ -1929,8 +1929,8 @@ void DOMNode::UpdateTweenComponent()
         if (!tweenComponent_) {
             tweenComponent_ =
                 tweenModifier ? tweenModifier->createTweenComponent(
-                                    COMPONENT_PREFIX + std::to_string(nodeId_), tag_)
-                              : RefPtr<Component>();
+                    COMPONENT_PREFIX + std::to_string(nodeId_), tag_)
+                : RefPtr<Component>();
         }
         auto accessor = tweenModifier ? tweenModifier->getTweenComponentAccessor(tweenComponent_) : nullptr;
         if (accessor) {
