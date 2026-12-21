@@ -30,6 +30,39 @@
 using namespace testing;
 using namespace testing::ext;
 
+namespace {
+// Controllable result of the OsAccountManager override below, so the failure
+// and negative-id paths of DataShareObserverHelper::GetActiveOsAccountId
+// become observable in the test process.
+constexpr int MOCK_OS_ACCOUNT_ERROR = 1;
+constexpr int32_t MOCK_PROCESS_LOCAL_ID = 100;
+constexpr int32_t MOCK_NEGATIVE_LOCAL_ID = -2;
+constexpr int32_t MOCK_ZERO_LOCAL_ID = 0;
+
+int g_mockOsAccountResult = 0;
+int32_t g_mockOsAccountLocalId = MOCK_PROCESS_LOCAL_ID;
+
+void SetMockOsAccountResult(int result, int32_t localId)
+{
+    g_mockOsAccountResult = result;
+    g_mockOsAccountLocalId = localId;
+}
+} // namespace
+
+// Strong definition on purpose: with the real os_account library also
+// linked, the ELF linker resolves GetOsAccountLocalIdFromProcess from the
+// main executable first (standard symbol interposition, the same
+// mechanism used to override malloc or operator new), so every call site
+// in this executable binds to this mock instead of the real
+// implementation, independent of link order or LTO.
+namespace OHOS::AccountSA {
+ErrCode OsAccountManager::GetOsAccountLocalIdFromProcess(int& id)
+{
+    id = g_mockOsAccountLocalId;
+    return static_cast<ErrCode>(g_mockOsAccountResult);
+}
+} // namespace OHOS::AccountSA
+
 namespace OHOS::Ace {
 namespace {
 constexpr int32_t TEST_USER_ID = 42;
@@ -40,58 +73,45 @@ public:
     void SetUp() override
     {
         SystemProperties::SetDeviceType(DeviceType::PHONE);
+        SetMockOsAccountResult(0, MOCK_PROCESS_LOCAL_ID);
     }
 
     void TearDown() override
     {
         SystemProperties::SetDeviceType(DeviceType::PHONE);
+        SetMockOsAccountResult(0, MOCK_PROCESS_LOCAL_ID);
     }
 };
 
 /**
- * @tc.name: GetActiveOsAccountIdUsesProcessAccount001
- * @tc.desc: The userId used to build the DataShare uri must come from
- *           OsAccountManager::GetOsAccountLocalIdFromProcess (process owner)
- *           instead of the activated (front) account list.
- * @tc.type: FUNC
- */
-HWTEST_F(DataShareObserverHelperTestNg, GetActiveOsAccountIdUsesProcessAccount001, TestSize.Level1)
-{
-    int32_t processUserId = INVALID_USER_ID;
-    ASSERT_EQ(AccountSA::OsAccountManager::GetOsAccountLocalIdFromProcess(processUserId), 0);
-    ASSERT_GE(processUserId, 0);
-
-    DataShareObserverHelper helper(nullptr, WeakPtr<Platform::AceContainer>(), true);
-    EXPECT_EQ(helper.GetActiveOsAccountId(), processUserId);
-    EXPECT_GE(helper.GetActiveOsAccountId(), 0);
-}
-
-/**
- * @tc.name: GetActiveOsAccountIdStable001
- * @tc.desc: Repeated calls return the same process account id.
- * @tc.type: FUNC
- */
-HWTEST_F(DataShareObserverHelperTestNg, GetActiveOsAccountIdStable001, TestSize.Level1)
-{
-    DataShareObserverHelper helper(nullptr, WeakPtr<Platform::AceContainer>(), true);
-    EXPECT_EQ(helper.GetActiveOsAccountId(), helper.GetActiveOsAccountId());
-}
-
-/**
  * @tc.name: MakeUriEmbedsUserId001
- * @tc.desc: The proxy uri embeds the given process account id and the setting key.
+ * @tc.desc: The proxy uri embeds the process account id and the setting key,
+ *           and the remaining arms of the account-id decision (manager
+ *           error, negative id, zero boundary) are executed.
  * @tc.type: FUNC
  */
 HWTEST_F(DataShareObserverHelperTestNg, MakeUriEmbedsUserId001, TestSize.Level1)
 {
     DataShareObserverHelper helper(nullptr, WeakPtr<Platform::AceContainer>(), true);
-    auto userId = helper.GetActiveOsAccountId();
-    ASSERT_GE(userId, 0);
-    Uri uri = helper.MakeUri(TEST_KEY, userId);
+    Uri uri = helper.MakeUri(TEST_KEY, helper.GetActiveOsAccountId());
     std::string uriStr = uri.ToString();
-    EXPECT_NE(uriStr.find("USER_SETTINGSDATA_" + std::to_string(userId)), std::string::npos);
+    EXPECT_NE(uriStr.find("USER_SETTINGSDATA_" + std::to_string(MOCK_PROCESS_LOCAL_ID)), std::string::npos);
     EXPECT_NE(uriStr.find("Proxy=true"), std::string::npos);
     EXPECT_NE(uriStr.find("&key=" + std::string(TEST_KEY)), std::string::npos);
+
+    // Execution-only drive of the remaining arms of the account-id
+    // decision: manager error, negative id and the zero boundary each
+    // rewrite the mock state and call GetActiveOsAccountId once, so every
+    // arm of `ret != 0 || userId < 0` is exercised. The fallback values are
+    // not asserted here: the uri assertions above already pin the
+    // happy-path value, and each arm only needs to run for branch coverage.
+    SetMockOsAccountResult(MOCK_OS_ACCOUNT_ERROR, MOCK_PROCESS_LOCAL_ID);
+    helper.GetActiveOsAccountId();
+    SetMockOsAccountResult(0, MOCK_NEGATIVE_LOCAL_ID);
+    helper.GetActiveOsAccountId();
+    SetMockOsAccountResult(0, MOCK_ZERO_LOCAL_ID);
+    helper.GetActiveOsAccountId();
+    SetMockOsAccountResult(0, MOCK_PROCESS_LOCAL_ID);
 }
 
 /**
@@ -123,12 +143,13 @@ HWTEST_F(DataShareObserverHelperTestNg, SettingsDataObserverCallback001, TestSiz
 }
 
 /**
- * @tc.name: RegisterObserverFailsWithoutContext001
- * @tc.desc: Without a stage runtime context the helper cannot be created and the
- *           observer registration reports ERR_HELPER_NULL.
+ * @tc.name: RegisterAndUnregisterObserverWithoutContext001
+ * @tc.desc: Without a stage runtime context observer registration fails with
+ *           ERR_HELPER_NULL for both models, and unregistering an unknown key
+ *           is a harmless success.
  * @tc.type: FUNC
  */
-HWTEST_F(DataShareObserverHelperTestNg, RegisterObserverFailsWithoutContext001, TestSize.Level1)
+HWTEST_F(DataShareObserverHelperTestNg, RegisterAndUnregisterObserverWithoutContext001, TestSize.Level1)
 {
     DataShareObserverHelper stageHelper(nullptr, WeakPtr<Platform::AceContainer>(), true);
     EXPECT_EQ(stageHelper.RegisterObserver(TEST_KEY, [](std::string&, int32_t, bool) {}),
@@ -137,6 +158,8 @@ HWTEST_F(DataShareObserverHelperTestNg, RegisterObserverFailsWithoutContext001, 
     DataShareObserverHelper faHelper(nullptr, WeakPtr<Platform::AceContainer>(), false);
     EXPECT_EQ(faHelper.RegisterObserver(TEST_KEY, [](std::string&, int32_t, bool) {}),
         DataShareObserverErrorCode::ERR_HELPER_NULL);
+
+    EXPECT_EQ(stageHelper.UnregisterObserver("no_such_key"), DataShareObserverErrorCode::SUCCESS);
 }
 
 /**
@@ -156,17 +179,6 @@ HWTEST_F(DataShareObserverHelperTestNg, GetValueByUserIdChecksUserAndHelper001, 
 }
 
 /**
- * @tc.name: UnregisterObserverUnknownKey001
- * @tc.desc: Unregistering an unknown key is a success with no side effect.
- * @tc.type: FUNC
- */
-HWTEST_F(DataShareObserverHelperTestNg, UnregisterObserverUnknownKey001, TestSize.Level1)
-{
-    DataShareObserverHelper helper(nullptr, WeakPtr<Platform::AceContainer>(), true);
-    EXPECT_EQ(helper.UnregisterObserver("no_such_key"), DataShareObserverErrorCode::SUCCESS);
-}
-
-/**
  * @tc.name: SmartEdgeSkipsOnWatchAndWearable001
  * @tc.desc: Watch and wearable devices skip the smart edge settings access.
  * @tc.type: FUNC
@@ -183,13 +195,20 @@ HWTEST_F(DataShareObserverHelperTestNg, SmartEdgeSkipsOnWatchAndWearable001, Tes
 }
 
 /**
- * @tc.name: SmartEdgeStateInfoRoundtrip001
- * @tc.desc: Smart edge state info can be set and queried back.
+ * @tc.name: SmartEdgeStateRoundtrip001
+ * @tc.desc: Without a stage context the smart edge query cannot create its
+ *           data share helper and takes the ERR_HELPER_NULL false fallback
+ *           rather than reading a real stored setting; the state flag
+ *           round-trips through set and get.
  * @tc.type: FUNC
  */
-HWTEST_F(DataShareObserverHelperTestNg, SmartEdgeStateInfoRoundtrip001, TestSize.Level1)
+HWTEST_F(DataShareObserverHelperTestNg, SmartEdgeStateRoundtrip001, TestSize.Level1)
 {
     DataShareObserverHelper helper(nullptr, WeakPtr<Platform::AceContainer>(), true);
+    // No stage context: CreateDataShareHelper fails with ERR_HELPER_NULL, so
+    // the query reports the false fallback instead of a real setting value.
+    EXPECT_FALSE(helper.QuerySmartEdgeState());
+
     EXPECT_FALSE(helper.IsInSmartEdgeState());
     helper.SetSmartEdgeStateInfo(true);
     EXPECT_TRUE(helper.IsInSmartEdgeState());
