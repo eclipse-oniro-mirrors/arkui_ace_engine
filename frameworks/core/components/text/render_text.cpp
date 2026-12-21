@@ -575,7 +575,7 @@ void RenderText::ShowTextOverlay(const Offset& showOffset, bool isUsingMouse)
     }
 
     auto overlayContext = context_.Upgrade();
-    if (!overlayContext) return;    
+    if (!overlayContext) return;
     textOverlay_ =
         AceType::MakeRefPtr<TextOverlayComponent>(GetThemeManager(), overlayContext->GetAccessibilityManager());
     textOverlay_->SetWeakText(WeakClaim(this));

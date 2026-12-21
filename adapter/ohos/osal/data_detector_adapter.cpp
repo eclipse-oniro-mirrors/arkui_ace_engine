@@ -175,7 +175,7 @@ void DataDetectorAdapter::OnClickAIMenuOption(const AISpan& aiSpan,
         auto vectorStringFunc = textDetectResult_.menuOptionAndAction.find(ASK_CELIA_TAG);
         if (vectorStringFunc == textDetectResult_.menuOptionAndAction.end()) {
             TAG_LOGW(AceLogTag::ACE_TEXT, "No askCelia option");
-        } else if (!vectorStringFunc->second.empty()){
+        } else if (!vectorStringFunc->second.empty()) {
             auto funcVariant = vectorStringFunc->second.begin()->second;
             if (std::holds_alternative<std::function<void(int, std::string)>>(funcVariant) &&
                 std::get<std::function<void(int, std::string)>>(funcVariant)) {
