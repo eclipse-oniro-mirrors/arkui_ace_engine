@@ -223,6 +223,28 @@ RefPtr<FrameNode> UIExtensionComponentTestNg::CreateUecNode()
     return uiExtNode;
 }
 
+HWTEST_F(UIExtensionComponentTestNg, UnregisterReceiveDuringDispatch, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<UIExtensionPattern>();
+    AAFwk::WantParams params;
+    std::weak_ptr<int> oldTarget;
+    int calls = 0;
+    auto unregister = [&] {
+        pattern->SetOnReceiveCallback(nullptr);
+        EXPECT_FALSE(oldTarget.expired());
+        pattern->FireOnReceiveCallback(params);
+    };
+    pattern->SetOnReceiveCallback([&, token = std::make_shared<int>(0)](const AAFwk::WantParams&) {
+        oldTarget = token;
+        ++calls;
+        unregister();
+    });
+    pattern->FireOnReceiveCallback(params);
+    EXPECT_TRUE(oldTarget.expired());
+    pattern->FireOnReceiveCallback(params);
+    EXPECT_EQ(calls, 1);
+}
+
 void UIExtensionComponentTestNg::ClearCallbacks(RefPtr<UIExtensionPattern> pattern)
 {
     pattern->onRemoteReadyCallback_=  nullptr;
@@ -394,14 +416,14 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternCallbackTest, TestSize.Le
     EXPECT_EQ(sessionWrapper->IsSessionValid(), true);
 
     SetCallbacks(pattern);
-    EXPECT_NE(pattern->onRemoteReadyCallback_, nullptr);
-    EXPECT_NE(pattern->onModalRemoteReadyCallback_, nullptr);
-    EXPECT_NE(pattern->onReleaseCallback_, nullptr);
-    EXPECT_NE(pattern->onResultCallback_, nullptr);
-    EXPECT_NE(pattern->onReceiveCallback_, nullptr);
-    EXPECT_NE(pattern->onErrorCallback_, nullptr);
-    EXPECT_NE(pattern->onModalDestroy_, nullptr);
-    EXPECT_NE(pattern->onDrawReadyCallback_, nullptr);
+    EXPECT_TRUE(pattern->onRemoteReadyCallback_);
+    EXPECT_TRUE(pattern->onModalRemoteReadyCallback_);
+    EXPECT_TRUE(pattern->onReleaseCallback_);
+    EXPECT_TRUE(pattern->onResultCallback_);
+    EXPECT_TRUE(pattern->onReceiveCallback_);
+    EXPECT_TRUE(pattern->onErrorCallback_);
+    EXPECT_TRUE(pattern->onModalDestroy_);
+    EXPECT_TRUE(pattern->onDrawReadyCallback_);
     // Fire CallBack
     pattern->state_ = OHOS::Ace::NG::UIExtensionPattern::AbilityState::DESTRUCTION;
     OHOS::AAFwk::Want want;
@@ -3033,7 +3055,7 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionComponentEmbeddedInitOptionsTest
 
     bool onDrawReadyCalled = false;
     model.SetOnDrawReady([&onDrawReadyCalled]() { onDrawReadyCalled = true; });
-    ASSERT_NE(pattern->onDrawReadyCallback_, nullptr);
+    ASSERT_TRUE(pattern->onDrawReadyCallback_);
     pattern->onDrawReadyCallback_();
     EXPECT_TRUE(onDrawReadyCalled);
 }
