@@ -2127,6 +2127,11 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm* vm, uint32_t* result)
             reinterpret_cast<void*>(OHOS::Ace::Ani::ResolveUIContext)
         },
         ani_native_function {
+            "_EnableTouchPadEvent",
+            "z:",
+            reinterpret_cast<void*>(OHOS::Ace::Ani::EnableTouchPadEvent)
+        },
+        ani_native_function {
             "_DetachedFreeRoot_Construct",
             nullptr,
             reinterpret_cast<void*>(OHOS::Ace::Ani::ConstructDetachedFreeRoot)

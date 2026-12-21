@@ -441,6 +441,7 @@ export class ArkUIAniModule {
     native static _GetLastForegroundUIContext(): KInt
     native static _GetAllUIContexts(): Array<KInt>
     native static _ResolveUIContext(): Array<KInt>
+    native static _EnableTouchPadEvent(enabled: boolean): void
     native static _GetPageRootNode(): KPointer
     native static _DumpLogPrint(depth: KInt, content: string): void
 

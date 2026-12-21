@@ -402,6 +402,7 @@ const GENERATED_ArkUIThemeOpsAccessor* GetThemeOpsAccessor();
 const GENERATED_ArkUIToggleExtenderAccessor* GetToggleExtenderAccessor();
 const GENERATED_ArkUITouchEventExtenderAccessor* GetTouchEventExtenderAccessor();
 const GENERATED_ArkUITouchObjectAccessor* GetTouchObjectAccessor();
+const GENERATED_ArkUITouchPadEventAccessor* GetTouchPadEventAccessor();
 const GENERATED_ArkUITouchRecognizerAccessor* GetTouchRecognizerAccessor();
 const GENERATED_ArkUITransitionEffectAccessor* GetTransitionEffectAccessor();
 const GENERATED_ArkUIUICommonEventAccessor* GetUICommonEventAccessor();
@@ -760,6 +761,7 @@ const GENERATED_ArkUIAccessors* GENERATED_GetArkUIAccessors()
         GetToggleExtenderAccessor,
         GetTouchEventExtenderAccessor,
         GetTouchObjectAccessor,
+        GetTouchPadEventAccessor,
         GetTouchRecognizerAccessor,
         GetTransitionEffectAccessor,
         GetUICommonEventAccessor,

@@ -727,3 +727,9 @@ export enum VibrancyMode {
     BRIGHTEN = 2,
     DARKEN = 3
 }
+export enum TouchPadEventPhase {
+    BEGIN = 0,
+    MOVE = 1,
+    END = 2,
+    CANCEL = 3,
+}

@@ -1119,6 +1119,7 @@ void AssignArkValue(Ark_SourceType& dst, const SourceType& src)
         case SourceType::TOUCH: dst = Ark_SourceType::ARK_SOURCE_TYPE_TOUCH_SCREEN; break;
         case SourceType::KEYBOARD: dst = Ark_SourceType::ARK_SOURCE_TYPE_KEY; break;
         case SourceType::JOYSTICK: dst = Ark_SourceType::ARK_SOURCE_TYPE_JOYSTICK; break;
+        case SourceType::TOUCHPAD_TOUCH: dst = Ark_SourceType::ARK_SOURCE_TYPE_TOUCHPAD_TOUCH; break;
         default: dst = Ark_SourceType::ARK_SOURCE_TYPE_UNKNOWN;
             LOGE("Unexpected enum value in SourceType");
     }

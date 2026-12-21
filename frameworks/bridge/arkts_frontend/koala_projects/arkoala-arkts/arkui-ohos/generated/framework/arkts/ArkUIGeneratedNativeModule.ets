@@ -303,6 +303,10 @@ export class ArkUIGeneratedNativeModule {
     @ani.unsafe.Direct
     native static _CommonMethod_setOnTouch(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
     @ani.unsafe.Direct
+    native static _CommonMethod_setOnTouchPadEvent(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
+    @ani.unsafe.Direct
+    native static _CommonMethod_setOnTouchPadEventIntercept(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
+    @ani.unsafe.Direct
     native static _CommonMethod_setOnKeyEvent(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
     @ani.unsafe.Direct
     native static _CommonMethod_setOnDigitalCrown(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
@@ -7289,6 +7293,88 @@ export class ArkUIGeneratedNativeModule {
     native static _TouchObject_getGlobalDisplayY(ptr: KPointer): KInteropReturnBuffer
     @ani.unsafe.Direct
     native static _TouchObject_setGlobalDisplayY(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_construct(): KPointer
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_getFinalizer(): KPointer
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_stopPropagation(ptr: KPointer): void
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_getTimestamp(ptr: KPointer): KLong
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setTimestamp(ptr: KPointer, timestamp: KLong): void
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_getSource(ptr: KPointer): KInt
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setSource(ptr: KPointer, source: KInt): void
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_getSourceTool(ptr: KPointer): KInt
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setSourceTool(ptr: KPointer, sourceTool: KInt): void
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_getDeviceId(ptr: KPointer): KInt
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setDeviceId(ptr: KPointer, deviceId: KInt): void
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_getDisplayX(ptr: KPointer): KDouble
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setDisplayX(ptr: KPointer, displayX: KDouble): void
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_getDisplayY(ptr: KPointer): KDouble
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setDisplayY(ptr: KPointer, displayY: KDouble): void
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_getWindowX(ptr: KPointer): KDouble
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setWindowX(ptr: KPointer, windowX: KDouble): void
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_getWindowY(ptr: KPointer): KDouble
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setWindowY(ptr: KPointer, windowY: KDouble): void
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_getX(ptr: KPointer): KDouble
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setX(ptr: KPointer, x: KDouble): void
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_getY(ptr: KPointer): KDouble
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setY(ptr: KPointer, y: KDouble): void
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_getGlobalDisplayX(ptr: KPointer): KDouble
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setGlobalDisplayX(ptr: KPointer, globalDisplayX: KDouble): void
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_getGlobalDisplayY(ptr: KPointer): KDouble
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setGlobalDisplayY(ptr: KPointer, globalDisplayY: KDouble): void
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_getDeviceWidth(ptr: KPointer): KDouble
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setDeviceWidth(ptr: KPointer, deviceWidth: KDouble): void
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_getDeviceHeight(ptr: KPointer): KDouble
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setDeviceHeight(ptr: KPointer, deviceHeight: KDouble): void
+    @ani.unsafe.Quick
+    native static _TouchPadEvent_getContacts(ptr: KPointer): KInteropReturnBuffer
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setContacts(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
+    @ani.unsafe.Quick
+    native static _TouchPadEvent_getChangedContact(ptr: KPointer): KInteropReturnBuffer
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setChangedContact(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
+    @ani.unsafe.Quick
+    native static _TouchPadEvent_getTarget(ptr: KPointer): KInteropReturnBuffer
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setTarget(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
+    @ani.unsafe.Quick
+    native static _TouchPadEvent_getTargetDisplayId(ptr: KPointer): KInteropReturnBuffer
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setTargetDisplayId(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
+    @ani.unsafe.Quick
+    native static _TouchPadEvent_getGetModifierKeyState(ptr: KPointer): KInteropReturnBuffer
+    @ani.unsafe.Direct
+    native static _TouchPadEvent_setGetModifierKeyState(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
     @ani.unsafe.Direct
     native static _TouchRecognizer_construct(): KPointer
     @ani.unsafe.Direct
