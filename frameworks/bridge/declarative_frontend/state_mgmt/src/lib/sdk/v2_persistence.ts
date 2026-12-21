@@ -160,7 +160,7 @@ class StorageHelper {
     }
 
     if (!StorageHelper.VALID_KEY_PATTERN.test(key)) {
-      stateMgmtConsole.applicationWarn(StorageHelper.INVALID_CHARACTER_KEY);
+      stateMgmtConsole.frequentWarn(StorageHelper.INVALID_CHARACTER_KEY);
     }
 
     return true;
