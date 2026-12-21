@@ -14,10 +14,11 @@
  */
 
 #include "compatible/components/picker/render_picker_column.h"
-#include "core/accessibility/accessibility_manager.h"
-#include "core/components_ng/pattern/date_picker/picker_theme.h"
 
 #include "base/log/event_report.h"
+#include "compatible/components/clip/render_clip.h"
+#include "core/accessibility/accessibility_manager.h"
+#include "core/components_ng/pattern/date_picker/picker_theme.h"
 
 namespace OHOS::Ace {
 namespace {
@@ -218,10 +219,10 @@ void RenderPickerColumn::PerformLayout()
         if (LessNotEqual(y, 0)) {
             y = 0.0;
         }
-        clip_->SetHeight(size.Height());
+        AceType::DynamicCast<RenderClip>(clip_)->SetHeight(size.Height());
         size.SetWidth(size.Width() - columnMargin_.Value());
         size.SetHeight(size.Height() + y);
-        clip_->SetOffsetY(y);
+        AceType::DynamicCast<RenderClip>(clip_)->SetOffsetY(y);
         clip_->SetPosition(Offset(x, 0.0 - y));
         LayoutParam layout;
         layout.SetFixedSize(size);

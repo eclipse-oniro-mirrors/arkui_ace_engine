@@ -1467,7 +1467,10 @@ void DOMNode::CompositeComponents()
         if (auto accessor = tweenModifier ? tweenModifier->getTweenComponentAccessor(tweenComponent_) : nullptr) {
             accessor->SetLeafNode(IsLeafNode());
         }
-        components.emplace_back(AceType::DynamicCast<SingleChild>(tweenComponent_));
+        auto tween = AceType::DynamicCast<SingleChild>(tweenComponent_);
+        if (tween) {
+            components.emplace_back(tween);
+        }
     }
     if (displayComponent_) {
         displayComponent_->DisableLayer(IsLeafNode());

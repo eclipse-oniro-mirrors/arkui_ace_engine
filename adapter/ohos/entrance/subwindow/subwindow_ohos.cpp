@@ -689,8 +689,8 @@ void SubwindowOhos::ShowPopup(const RefPtr<Component>& newComponent, bool disabl
     auto stack = GetStack();
     CHECK_NULL_VOID(stack);
     auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
-    auto popupAccessor = tweenModifier ? tweenModifier->getTweenComponentAccessor(newComponent) : nullptr;
-    CHECK_NULL_VOID(popupAccessor);
+    CHECK_NULL_VOID(tweenModifier);
+    CHECK_NULL_VOID(tweenModifier->getTweenComponentAccessor(newComponent));
     auto composedPopup = AceType::DynamicCast<ComposedComponent>(newComponent);
     CHECK_NULL_VOID(composedPopup);
     stack->PopPopup(composedPopup->GetId());

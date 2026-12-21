@@ -22,7 +22,6 @@
 #include "core/animation/animator.h"
 #include "core/animation/curve_animation.h"
 #include "core/common/vibrator/vibrator_proxy.h"
-#include "compatible/components/clip/render_clip.h"
 #include "core/components/display/render_display.h"
 #include "core/components/flex/render_flex.h"
 #include "core/components/scroll/render_scroll.h"
@@ -141,7 +140,7 @@ private:
 
     void UpdatePositionY(double y);
 
-    RefPtr<RenderClip> clip_;
+    RefPtr<RenderNode> clip_;
     RefPtr<RenderFlex> column_;
     RefPtr<RenderDisplay> display_;
     RefPtr<RenderText> splitter_;
