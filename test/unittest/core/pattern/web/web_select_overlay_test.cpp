@@ -32,6 +32,7 @@
 #include "nweb_handler.h"
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
+#include "test/mock/frameworks/core/components_ng/render/mock_render_context.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 #include "test/unittest/core/pattern/web/mock_web_delegate.h"
 
@@ -7492,14 +7493,26 @@ HWTEST_F(WebSelectOverlayTest, OnHandleGlobalTouchEvent_002, TestSize.Level1)
     auto webPattern = webFrameNode->GetPattern<WebPattern>();
     ASSERT_NE(webPattern, nullptr);
 
-    WeakPtr<TextBase> textBase = nullptr;
+    WeakPtr<TextBase> textBase = Referenced::WeakClaim(Referenced::RawPtr(webPattern));
     WebSelectOverlay overlay(textBase);
     overlay.isShowHandle_ = true;
-    overlay.quickMenuCallback_ = std::make_shared<NWebQuickMenuCallbackMock>();
+    auto callback = std::make_shared<NWebQuickMenuCallbackMock>();
+    auto startHandle = std::make_shared<NWeb::CustomNWebTouchHandleState>();
+    auto endHandle = std::make_shared<NWeb::CustomNWebTouchHandleState>();
+    overlay.quickMenuCallback_ = callback;
+    overlay.startSelectionHandle_ = startHandle;
+    overlay.endSelectionHandle_ = endHandle;
+    overlay.webSelectInfo_.menuInfo.menuIsShow = true;
+    overlay.SetMenuIsShow(true);
 
-    // Test touch up closes overlay
+    // Opening an application menu and dismissing it must not cancel the selection.
     overlay.OnHandleGlobalTouchEvent(SourceType::TOUCH, TouchType::UP, true);
     EXPECT_TRUE(overlay.IsShowHandle());
+    EXPECT_EQ(overlay.quickMenuCallback_, callback);
+    EXPECT_EQ(overlay.startSelectionHandle_, startHandle);
+    EXPECT_EQ(overlay.endSelectionHandle_, endHandle);
+    EXPECT_FALSE(overlay.IsShowMenu());
+    EXPECT_FALSE(overlay.webSelectInfo_.menuInfo.menuIsShow);
 #endif
 }
 
@@ -7614,7 +7627,7 @@ HWTEST_F(WebSelectOverlayTest, OnHandleGlobalTouchEvent_005, TestSize.Level1)
     overlay.isShowHandle_ = true;
 
     overlay.OnHandleGlobalTouchEvent(SourceType::TOUCH, TouchType::UP, true);
-    EXPECT_TRUE(callback->cancelled);
+    EXPECT_FALSE(callback->cancelled);
 #endif
 }
 
@@ -7691,9 +7704,347 @@ HWTEST_F(WebSelectOverlayTest, OnHandleGlobalTouchEvent_007, TestSize.Level1)
     overlay.isShowHandle_ = true;
 
     overlay.OnHandleGlobalTouchEvent(SourceType::TOUCH, TouchType::UP, true);
-    EXPECT_TRUE(callback->cancelled);
+    EXPECT_FALSE(callback->cancelled);
 #endif
 }
+
+/**
+ * @tc.name: OnHandleGlobalTouchEvent_SingleHandle
+ * @tc.desc: External touches still cancel a single insertion handle.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebSelectOverlayTest, OnHandleGlobalTouchEvent_SingleHandle, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    WeakPtr<TextBase> textBase = Referenced::WeakClaim(Referenced::RawPtr(webPattern));
+    WebSelectOverlay overlay(textBase);
+    overlay.insertHandle_ = std::make_shared<NWeb::CustomNWebTouchHandleState>();
+    overlay.quickMenuCallback_ = std::make_shared<NWebQuickMenuCallbackMock>();
+    ASSERT_TRUE(overlay.IsSingleHandle());
+
+    overlay.OnHandleGlobalTouchEvent(SourceType::TOUCH, TouchType::UP, true);
+    EXPECT_EQ(overlay.quickMenuCallback_, nullptr);
+    EXPECT_EQ(overlay.insertHandle_, nullptr);
+#endif
+}
+
+/**
+ * @tc.name: HandleBlurEvent_KeepSelectionOnViewSwitch
+ * @tc.desc: A temporary view switch hides the selection menu and preserves the handles.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebSelectOverlayTest, HandleBlurEvent_KeepSelectionOnViewSwitch, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    MockPipelineContext::SetUp();
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    webPattern->OnModifyDone();
+    ASSERT_NE(webPattern->delegate_, nullptr);
+    WeakPtr<TextBase> textBase = Referenced::WeakClaim(Referenced::RawPtr(webPattern));
+    auto overlay = AceType::MakeRefPtr<WebSelectOverlay>(textBase);
+    webPattern->webSelectOverlay_ = overlay;
+    overlay->isShowHandle_ = true;
+    overlay->startSelectionHandle_ = std::make_shared<NWeb::CustomNWebTouchHandleState>();
+    overlay->endSelectionHandle_ = std::make_shared<NWeb::CustomNWebTouchHandleState>();
+    auto callback = std::make_shared<NWebQuickMenuCallbackMock>();
+    overlay->quickMenuCallback_ = callback;
+    overlay->SetMenuIsShow(true);
+    overlay->webSelectInfo_.menuInfo.menuIsShow = true;
+    webPattern->isFocus_ = true;
+
+    webPattern->HandleBlurEvent(BlurReason::VIEW_SWITCH);
+    EXPECT_FALSE(webPattern->isFocus_);
+    EXPECT_TRUE(overlay->IsShowHandle());
+    EXPECT_EQ(overlay->quickMenuCallback_, callback);
+    EXPECT_FALSE(overlay->IsShowMenu());
+    EXPECT_FALSE(overlay->webSelectInfo_.menuInfo.menuIsShow);
+
+    webPattern->HandleFocusEvent();
+    EXPECT_TRUE(webPattern->isFocus_);
+    EXPECT_TRUE(overlay->IsShowHandle());
+    EXPECT_FALSE(overlay->IsShowMenu());
+
+    webPattern->HandleBlurEvent(BlurReason::FOCUS_SWITCH);
+    EXPECT_FALSE(overlay->IsShowHandle());
+    MockPipelineContext::TearDown();
+#endif
+}
+
+/**
+ * @tc.name: HandleLevelMode_UsesLocalHandleRects
+ * @tc.desc: Web disables the edge shortcut at construction so real local rects participate in the
+ *           containment check and the handles can be judged EMBED; re-enabling the shortcut falls
+ *           back to OVERLAY.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebSelectOverlayTest, HandleLevelMode_UsesLocalHandleRects, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->GetGeometryNode()->SetFrameSize(SizeF(300.0f, 200.0f));
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    WeakPtr<TextBase> textBase = Referenced::WeakClaim(Referenced::RawPtr(webPattern));
+    WebSelectOverlay overlay(textBase);
+    auto paintOffset = overlay.GetPaintOffsetWithoutTransform();
+    RectF firstLocalRect(20.0f, 40.0f, 2.0f, 20.0f);
+    RectF secondLocalRect(80.0f, 40.0f, 2.0f, 20.0f);
+    overlay.webSelectInfo_.firstHandle.paintRect = firstLocalRect + paintOffset;
+    overlay.webSelectInfo_.secondHandle.paintRect = secondLocalRect + paintOffset;
+
+    EXPECT_EQ(overlay.GetHandleLocalPaintRect(DragHandleIndex::FIRST), firstLocalRect);
+    EXPECT_EQ(overlay.GetHandleLocalPaintRect(DragHandleIndex::SECOND), secondLocalRect);
+    EXPECT_EQ(overlay.GetHandleLocalPaintRect(DragHandleIndex::NONE), RectF());
+    auto firstInfo = overlay.GetFirstHandleInfo();
+    auto secondInfo = overlay.GetSecondHandleInfo();
+    ASSERT_TRUE(firstInfo.has_value());
+    ASSERT_TRUE(secondInfo.has_value());
+    EXPECT_EQ(firstInfo->paintRect, overlay.webSelectInfo_.firstHandle.paintRect);
+    EXPECT_EQ(firstInfo->localPaintRect, firstLocalRect);
+    EXPECT_EQ(secondInfo->localPaintRect, secondLocalRect);
+
+    overlay.CalcHandleLevelMode(firstLocalRect, secondLocalRect);
+    SelectOverlayInfo selectInfo;
+    overlay.OnUpdateSelectOverlayInfo(selectInfo, 0);
+    // The Web constructor disables the edge shortcut by default, so the real containment check
+    // runs and fitting rectangles inside the frame are judged EMBED.
+    EXPECT_EQ(selectInfo.handleLevelMode, HandleLevelMode::EMBED);
+    // Re-enabling the edge shortcut takes effect on the next calculation and falls back to OVERLAY.
+    overlay.SetChangeToOverlayModeAtEdge(true);
+    overlay.CalcHandleLevelMode(firstLocalRect, secondLocalRect);
+    overlay.OnUpdateSelectOverlayInfo(selectInfo, 0);
+    EXPECT_EQ(selectInfo.handleLevelMode, HandleLevelMode::OVERLAY);
+    overlay.SetChangeToOverlayModeAtEdge(false);
+    overlay.CalcHandleLevelMode(firstLocalRect, secondLocalRect);
+    overlay.OnUpdateSelectOverlayInfo(selectInfo, 0);
+    EXPECT_EQ(selectInfo.handleLevelMode, HandleLevelMode::EMBED);
+    overlay.SetHandleLevelMode(HandleLevelMode::OVERLAY);
+    overlay.OnUpdateSelectOverlayInfo(selectInfo, 0);
+    EXPECT_EQ(selectInfo.handleLevelMode, HandleLevelMode::OVERLAY);
+#endif
+}
+
+/**
+ * @tc.name: CheckSwitchToMode_VetoesEmbedToOverlaySwitch
+ * @tc.desc: While embedded handles are still fully paintable inside the host, the switch back to
+ *           OVERLAY is vetoed; once the handles leave the host frame the switch is allowed again.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebSelectOverlayTest, CheckSwitchToMode_VetoesEmbedToOverlaySwitch, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->GetGeometryNode()->SetFrameSize(SizeF(300.0f, 200.0f));
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    WeakPtr<TextBase> textBase = Referenced::WeakClaim(Referenced::RawPtr(webPattern));
+    WebSelectOverlay overlay(textBase);
+    auto paintOffset = overlay.GetPaintOffsetWithoutTransform();
+    RectF firstLocalRect(20.0f, 40.0f, 2.0f, 20.0f);
+    RectF secondLocalRect(80.0f, 40.0f, 2.0f, 20.0f);
+    overlay.webSelectInfo_.firstHandle.paintRect = firstLocalRect + paintOffset;
+    overlay.webSelectInfo_.secondHandle.paintRect = secondLocalRect + paintOffset;
+
+    // Handles inside the frame are judged EMBED and the switch back to OVERLAY is vetoed.
+    overlay.CalcHandleLevelMode(firstLocalRect, secondLocalRect);
+    SelectOverlayInfo selectInfo;
+    overlay.OnUpdateSelectOverlayInfo(selectInfo, 0);
+    EXPECT_EQ(selectInfo.handleLevelMode, HandleLevelMode::EMBED);
+    EXPECT_FALSE(overlay.CheckSwitchToMode(HandleLevelMode::OVERLAY));
+    // Non-OVERLAY modes are not vetoed by the Web override itself.
+    EXPECT_TRUE(overlay.CheckSwitchToMode(HandleLevelMode::EMBED));
+
+    // Handles outside the host frame cannot be painted inside it, so the mode falls back to
+    // OVERLAY and the switch is allowed.
+    RectF outsideFirstLocalRect(20.0f, 250.0f, 2.0f, 20.0f);
+    RectF outsideSecondLocalRect(80.0f, 250.0f, 2.0f, 20.0f);
+    overlay.webSelectInfo_.firstHandle.paintRect = outsideFirstLocalRect + paintOffset;
+    overlay.webSelectInfo_.secondHandle.paintRect = outsideSecondLocalRect + paintOffset;
+    overlay.CalcHandleLevelMode(outsideFirstLocalRect, outsideSecondLocalRect);
+    overlay.OnUpdateSelectOverlayInfo(selectInfo, 0);
+    EXPECT_EQ(selectInfo.handleLevelMode, HandleLevelMode::OVERLAY);
+    EXPECT_TRUE(overlay.CheckSwitchToMode(HandleLevelMode::OVERLAY));
+#endif
+}
+
+/**
+ * @tc.name: AdjustLocalPaintRectToMountNode_ConvertsRectToMountNode
+ * @tc.desc: When the Web node clips and the overlay mounts on a non-clipping ancestor, the local
+ *           paint rect is shifted by ownerOffset - mountNodeOffset; without clipping the rect is
+ *           left untouched.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebSelectOverlayTest, AdjustLocalPaintRectToMountNode_ConvertsRectToMountNode, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto root = FrameNode::CreateFrameNode("root", stack->ClaimNodeId(), AceType::MakeRefPtr<Pattern>());
+    auto frameNode =
+        FrameNode::CreateFrameNode(V2::WEB_ETS_TAG, stack->ClaimNodeId(), AceType::MakeRefPtr<WebPattern>());
+    ASSERT_NE(root, nullptr);
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MountToParent(root);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    WeakPtr<TextBase> textBase = Referenced::WeakClaim(Referenced::RawPtr(webPattern));
+    WebSelectOverlay overlay(textBase);
+
+    auto ownerRender = AceType::DynamicCast<MockRenderContext>(frameNode->GetRenderContext());
+    auto rootRender = AceType::DynamicCast<MockRenderContext>(root->GetRenderContext());
+    ASSERT_NE(ownerRender, nullptr);
+    ASSERT_NE(rootRender, nullptr);
+    // Different paint offsets so GetTransformRelativeOffset differs between owner and mount node.
+    ownerRender->SetPaintRectWithTransform(RectF(30.0f, 40.0f, 300.0f, 200.0f));
+    rootRender->SetPaintRectWithTransform(RectF(0.0f, 0.0f, 1000.0f, 1000.0f));
+
+    // Clipping Web node: the mount node is the non-clipping ancestor, the rect is converted.
+    ownerRender->UpdateClipEdge(true);
+    RectF localPaintRect(10.0f, 20.0f, 2.0f, 20.0f);
+    overlay.AdjustLocalPaintRectToMountNode(localPaintRect);
+    auto ownerOffset = frameNode->GetTransformRelativeOffset();
+    auto mountNodeOffset = root->GetTransformRelativeOffset();
+    EXPECT_EQ(localPaintRect.GetOffset(), OffsetF(10.0f, 20.0f) + ownerOffset - mountNodeOffset);
+
+    // Non-clipping owner: mount node equals owner and the rect stays in owner coordinates.
+    ownerRender->UpdateClipEdge(false);
+    RectF unchangedRect(10.0f, 20.0f, 2.0f, 20.0f);
+    overlay.AdjustLocalPaintRectToMountNode(unchangedRect);
+    EXPECT_EQ(unchangedRect.GetOffset(), OffsetF(10.0f, 20.0f));
+#endif
+}
+
+/**
+ * @tc.name: ExternalTouch_HidesMenuAndPreservesHandles
+ * @tc.desc: Touches outside the Web frame reach the selection callback instead of being treated as internal.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebSelectOverlayTest, ExternalTouch_HidesMenuAndPreservesHandles, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->GetGeometryNode()->SetFrameSize(SizeF(300.0f, 200.0f));
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    WeakPtr<TextBase> textBase = Referenced::WeakClaim(Referenced::RawPtr(webPattern));
+    WebSelectOverlay overlay(textBase);
+    auto callback = std::make_shared<NWebQuickMenuCallbackMock>();
+    overlay.quickMenuCallback_ = callback;
+    overlay.startSelectionHandle_ = std::make_shared<NWeb::CustomNWebTouchHandleState>();
+    overlay.endSelectionHandle_ = std::make_shared<NWeb::CustomNWebTouchHandleState>();
+    overlay.isShowHandle_ = true;
+    overlay.SetMenuIsShow(true);
+    overlay.webSelectInfo_.menuInfo.menuIsShow = true;
+    EXPECT_TRUE(overlay.CheckTouchInHostNode(PointF(10.0f, 20.0f)));
+    EXPECT_FALSE(overlay.CheckTouchInHostNode(PointF(-10.0f, 20.0f)));
+
+    TouchEvent event;
+    event.sourceType = SourceType::TOUCH;
+    event.type = TouchType::DOWN;
+    event.x = 10.0f;
+    event.y = 20.0f;
+    overlay.OnHandleGlobalEvent(PointF(10.0f, 20.0f), PointF(-10.0f, 20.0f), event);
+    event.type = TouchType::UP;
+    overlay.OnHandleGlobalEvent(PointF(10.0f, 20.0f), PointF(-10.0f, 20.0f), event);
+    EXPECT_FALSE(overlay.IsShowMenu());
+    EXPECT_FALSE(overlay.webSelectInfo_.menuInfo.menuIsShow);
+    EXPECT_TRUE(overlay.IsShowHandle());
+    EXPECT_EQ(overlay.quickMenuCallback_, callback);
+#endif
+}
+
+/**
+ * @tc.name: OnFrameNodeChanged_ForwardsToActiveWebOverlay
+ * @tc.desc: Ancestor changes reach the active Web selection overlay, as they do for text components.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebSelectOverlayTest, OnFrameNodeChanged_ForwardsToActiveWebOverlay, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    class TrackingWebSelectOverlay final : public WebSelectOverlay {
+    public:
+        explicit TrackingWebSelectOverlay(const WeakPtr<TextBase>& textBase) : WebSelectOverlay(textBase) {}
+        void OnAncestorNodeChanged(
+            FrameNodeChangeInfoFlag flag, bool scrollTriggersEmbed, bool transformTriggersEmbed) override
+        {
+            lastFlag_ = flag;
+            changeCount_++;
+        }
+        FrameNodeChangeInfoFlag lastFlag_ = FRAME_NODE_CHANGE_INFO_NONE;
+        int32_t changeCount_ = 0;
+    };
+
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto root = FrameNode::CreateFrameNode("root", stack->ClaimNodeId(), AceType::MakeRefPtr<Pattern>());
+    auto frameNode =
+        FrameNode::CreateFrameNode(V2::WEB_ETS_TAG, stack->ClaimNodeId(), AceType::MakeRefPtr<WebPattern>());
+    ASSERT_NE(root, nullptr);
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(pattern, nullptr);
+    WeakPtr<TextBase> textBase = Referenced::WeakClaim(Referenced::RawPtr(pattern));
+    auto overlay = AceType::MakeRefPtr<TrackingWebSelectOverlay>(textBase);
+    pattern->webSelectOverlay_ = overlay;
+
+    pattern->OnFrameNodeChanged(FRAME_NODE_CHANGE_START_ANIMATION);
+    EXPECT_EQ(overlay->changeCount_, 0);
+
+    auto manager = AceType::MakeRefPtr<SelectContentOverlayManager>(root);
+    manager->shareOverlayInfo_ = std::make_shared<SelectOverlayInfo>();
+    auto overlayNode =
+        FrameNode::CreateFrameNode(V2::SELECT_OVERLAY_ETS_TAG, stack->ClaimNodeId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(overlayNode, nullptr);
+    overlayNode->MountToParent(root);
+    manager->selectOverlayNode_ = overlayNode;
+    overlay->OnBind(WeakPtr<AceType>(manager));
+    ASSERT_TRUE(overlay->SelectOverlayIsOn());
+
+    pattern->OnFrameNodeChanged(FRAME_NODE_CHANGE_START_ANIMATION);
+    EXPECT_EQ(overlay->changeCount_, 1);
+    EXPECT_EQ(overlay->lastFlag_, FRAME_NODE_CHANGE_START_ANIMATION);
+    pattern->OnFrameNodeChanged(FRAME_NODE_CHANGE_GEOMETRY_CHANGE);
+    EXPECT_EQ(overlay->changeCount_, 2);
+    EXPECT_EQ(overlay->lastFlag_, FRAME_NODE_CHANGE_GEOMETRY_CHANGE);
+
+    root->RemoveChild(overlayNode);
+    ASSERT_FALSE(overlay->SelectOverlayIsOn());
+    pattern->OnFrameNodeChanged(FRAME_NODE_CHANGE_START_ANIMATION);
+    EXPECT_EQ(overlay->changeCount_, 2);
+#endif
+}
+
 /**
  * @tc.name: TranslateInputRequiresCapabilityAndSingleCaret
  * @tc.desc: Old kernels and selected text cannot expose translation input.

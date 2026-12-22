@@ -4104,7 +4104,10 @@ void WebPattern::HandleBlurEvent(const BlurReason& blurReason)
             AceLogTag::ACE_WEB, "ContextMenu intercept web blur blurReason:%{public}d", static_cast<int>(blurReason));
         return;
     }
-    if (!selectPopupMenuShowing_) {
+    // Forwarding a temporary view blur to the kernel would clear the active selection.
+    bool keepSelection = blurReason == BlurReason::VIEW_SWITCH && webSelectOverlay_ &&
+        webSelectOverlay_->IsShowHandle() && !webSelectOverlay_->IsSingleHandle();
+    if (!selectPopupMenuShowing_ && !keepSelection) {
         delegate_->SetBlurReason(static_cast<OHOS::NWeb::BlurReason>(blurReason));
         delegate_->OnBlur();
     }
@@ -4113,6 +4116,8 @@ void WebPattern::HandleBlurEvent(const BlurReason& blurReason)
             ChangeVisibilityOfQuickMenu();
         }
         delegate_->SetSmartEdgeState(true);
+    } else if (keepSelection) {
+        webSelectOverlay_->HideQuickMenu();
     } else {
         OnQuickMenuDismissed();
         if (IS_CALLING_FROM_M114() || (webSelectOverlay_ && !webSelectOverlay_->IsSingleHandle())) {
@@ -4550,6 +4555,13 @@ void WebPattern::UpdateLayoutAfterKeyboardShow(int32_t width, int32_t height, do
             heightAfterAvoid_ = newHeight;
         }
         UpdateWebLayoutSize(width, height, true, isUpdate);
+    }
+}
+
+void WebPattern::OnFrameNodeChanged(FrameNodeChangeInfoFlag flag)
+{
+    if (webSelectOverlay_ && webSelectOverlay_->SelectOverlayIsOn()) {
+        webSelectOverlay_->OnAncestorNodeChanged(flag);
     }
 }
 

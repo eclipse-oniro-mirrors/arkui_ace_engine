@@ -373,6 +373,12 @@ protected:
     {
         enableHandleLevel_ = enableHandleLevel;
     }
+    // Web provides real handle local paint rects, so the blanket edge policy (always switch to
+    // overlay mode) can be disabled and CheckHandleCanPaintInHost evaluates real containment.
+    void SetChangeToOverlayModeAtEdge(bool changeToOverlayModeAtEdge)
+    {
+        isChangeToOverlayModeAtEdge_ = changeToOverlayModeAtEdge;
+    }
     void RegisterScrollingListener(const RefPtr<FrameNode> scrollableNode);
     void OnHandleScrolling(const WeakPtr<FrameNode>& scrollingNode);
     virtual void UpdateTransformFlag();

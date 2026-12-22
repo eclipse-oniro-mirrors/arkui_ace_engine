@@ -93,12 +93,19 @@ class WebSelectOverlay : public BaseTextSelectOverlay {
 
 public:
     explicit WebSelectOverlay(const WeakPtr<TextBase> &textBase) : BaseTextSelectOverlay(textBase)
-    {}
+    {
+        // Web overrides GetHandleLocalPaintRect with real handle rects, so let
+        // CheckHandleCanPaintInHost evaluate actual containment instead of the blanket
+        // overlay-at-edge policy: handles are embedded into the web subtree when they
+        // are fully paintable inside the host and stay below app popups.
+        SetChangeToOverlayModeAtEdge(false);
+    }
     ~WebSelectOverlay() = default;
 
     // Web Handle Menu Entry
     bool RunQuickMenu(std::shared_ptr<OHOS::NWeb::NWebQuickMenuParams> params,
         std::shared_ptr<OHOS::NWeb::NWebQuickMenuCallback> callback);
+    void HideQuickMenu();
     // Chromium kernel notifies handle position change
     void OnTouchSelectionChanged(std::shared_ptr<OHOS::NWeb::NWebTouchHandleState> insertHandle,
         std::shared_ptr<OHOS::NWeb::NWebTouchHandleState> startSelectionHandle,
@@ -162,8 +169,16 @@ public:
     void HandleOnAskCelia();
 
     // override BaseTextSelectOverlay
+    RectF GetHandleLocalPaintRect(DragHandleIndex dragHandleIndex) override;
+    void AdjustLocalPaintRectToMountNode(RectF& localPaintRect);
+    void RevertLocalPaintRectFromMountNode(RectF& localPaintRect);
+    void CalcHandleLevelMode(const RectF& firstLocalPaintRect, const RectF& secondLocalPaintRect) override;
+    void OnAncestorNodeChanged(FrameNodeChangeInfoFlag flag, bool scrollTriggersEmbed = true,
+        bool transformTriggersEmbed = true) override;
     bool PreProcessOverlay(const OverlayRequest& request) override;
     bool CheckHandleVisible(const RectF& paintRect) override;
+    bool CheckSwitchToMode(HandleLevelMode mode) override;
+    void RecalculateHandleLevelMode();
     void OnResetTextSelection() override {}
     void AfterCloseOverlay() override;
     bool AllowTranslate() override { return true; }
@@ -221,6 +236,7 @@ public:
 private:
     void UpdateSelectMenuOptions();
     void UpdateIsSelectAll();
+    void InnerUpdateOnlyForOnHandleMoveDone(const RectF& rect, bool isFirst);
     bool IsMouseInHandleRect(
         const MouseInfo& mouseInfo, std::shared_ptr<OHOS::NWeb::NWebTouchHandleState>& selectionHandle, float& offsetY);
     void OnOverlayMouseEvent(const MouseInfo& info);
