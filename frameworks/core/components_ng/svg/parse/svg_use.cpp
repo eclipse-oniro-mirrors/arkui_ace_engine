@@ -285,14 +285,13 @@ bool SvgUse::ParseAndSetSpecializedAttr(const std::string& name, const std::stri
 
 SvgUse::AttributeScope::AttributeScope(const RefPtr<SvgNode>& node) : node_(node)
 {
-    auto nodeAttr = node->GetBaseAttributes();
-    attributes_ = nodeAttr;
+    attributes_ = node->TakeInheritSnapshot();
 }
 
 SvgUse::AttributeScope::~AttributeScope()
 {
     auto node = node_.Upgrade();
     CHECK_NULL_VOID(node);
-    node->SetBaseAttributes(attributes_);
+    node->RestoreInheritSnapshot(attributes_);
 }
 } // namespace OHOS::Ace::NG

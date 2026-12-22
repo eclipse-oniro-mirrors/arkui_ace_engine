@@ -57,14 +57,14 @@ private:
             return lengthRule.IsSameForCache(other.lengthRule) && renderCacheVersion == other.renderCacheVersion;
         }
     };
-    // saves the current attributes of the svg node, and restores them when the scope exits.
+    // saves the inherit-mutable fields of the svg node, and restores them when the scope exits.
     class AttributeScope {
     public:
         explicit AttributeScope(const RefPtr<SvgNode>& node);
         ~AttributeScope();
 
     private:
-        SvgBaseAttribute attributes_;
+        SvgBaseAttribute::InheritSnapshot attributes_;
         WeakPtr<SvgNode> node_;
     };
     SvgAttributes useAttr_;

@@ -257,6 +257,32 @@ struct SvgBaseAttribute {
             clipState.Inherit(parent.clipState);
         }
     }
+
+    // MAINTENANCE: This snapshot MUST cover exactly the fields mutated by
+    // Inherit() and InheritFromUse(). If either method is extended to modify
+    // additional fields, this struct must be updated accordingly.
+    // Current fields: hasOpacity, opacity, fillState, strokeState, clipState.
+    // Snapshotting only these avoids copying heavy fields (e.g. transformVec)
+    // in draw-scope save/restore.
+    struct InheritSnapshot {
+        bool hasOpacity = false;
+        double opacity = 1.0;
+        FillState fillState;
+        StrokeState strokeState;
+        SvgClipAttribute clipState;
+    };
+    InheritSnapshot TakeInheritSnapshot() const
+    {
+        return {hasOpacity, opacity, fillState, strokeState, clipState};
+    }
+    void RestoreInheritSnapshot(const InheritSnapshot& snapshot)
+    {
+        hasOpacity = snapshot.hasOpacity;
+        opacity = snapshot.opacity;
+        fillState = snapshot.fillState;
+        strokeState = snapshot.strokeState;
+        clipState = snapshot.clipState;
+    }
 };
 
 
