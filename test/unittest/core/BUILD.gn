@@ -42,6 +42,7 @@ group("core_unittest") {
       "render:painter_test",
       "render:render_context_test_ng",
       "render:render_property_test_ng",
+      "render:snapshot_param_test_ng",
       "syntax:core_syntax_unittest",
       "animation:core_animation_unittest",
       "property:core_property_unittest",
