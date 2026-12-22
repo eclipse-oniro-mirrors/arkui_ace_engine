@@ -93,6 +93,7 @@ class FrameRateManager;
 class FullScreenManager;
 class MemoryManager;
 class ContentChangeManager;
+class PageSceneTextInputRuntime;
 class InspectorOffscreenNodesMgr;
 class OverlayManager;
 class ScrollViewportCoordinator;
@@ -242,7 +243,7 @@ public:
 
     std::string GetNavDestinationJSViewName(const RefPtr<PageInfo>& pageInfo) const;
 
-    std::string GetCurrentPageName();
+    std::string GetCurrentPageName() override;
 
     // Search scene page matching by pageType: top NavDestination name and top
     // pageUrl fetched independently, never the concatenated string (ADR-2).
@@ -1341,6 +1342,9 @@ public:
     }
     void SetParentPipeline(const WeakPtr<PipelineBase>& pipeline) override;
     RefPtr<ContentChangeManager>& GetContentChangeManager();
+    RefPtr<PageSceneTextInputRuntime> GetOrCreatePageSceneTextInputRuntime();
+    // Only node changes follow the shared manager. Focused queries always use the local tree.
+    RefPtr<PageSceneTextInputRuntime> GetPageSceneTextInputRuntime(bool useSharedOwner = false) const override;
     void GetAppInfo(std::shared_ptr<JsonValue>& root) const;
 
     void OnLayoutChildrenCompleted(const std::string& componentId);
@@ -1836,6 +1840,7 @@ private:
     std::shared_ptr<TaihangOptimizer> taihangOptimizer_;
 #endif
     RefPtr<ContentChangeManager> contentChangeMgr_;
+    RefPtr<PageSceneTextInputRuntime> pageSceneTextInputRuntime_;
     std::set<WeakPtr<FrameNode>> needRenderNodeByUniqueId_;
     std::set<WeakPtr<NG::UINode>> needRenderForLayoutChildrenNodes_;
     std::optional<bool> isRecycledInvisibleImageMemory_ = std::nullopt;

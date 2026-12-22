@@ -774,9 +774,10 @@ void ContentChangeManager::OnScrollRemoved(int32_t nodeId)
 }
 
 #ifdef CROSS_PLATFORM
-ContentChangeManager::ContentChangeManager(const RefPtr<TaskExecutor>& taskExecutor)
+ContentChangeManager::ContentChangeManager(
+    const RefPtr<TaskExecutor>& taskExecutor, const WeakPtr<PipelineBase>& pipeline)
     : capiImpl_(std::make_unique<CapiImpl>()), inspectorTreeUiState_(std::make_unique<InspectorTreeUiState>()),
-      taskExecutor_(taskExecutor)
+      taskExecutor_(taskExecutor), pipeline_(pipeline)
 {}
 #endif
 

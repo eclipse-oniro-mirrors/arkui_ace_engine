@@ -83,6 +83,14 @@ public:
     using PageTranslateResetFunction = std::function<void(int32_t)>;
     using PageTranslateResultFunction = std::function<void(const std::vector<TranslateResult>&)>;
     using PageSceneDetectFunction = std::function<void(int32_t, const std::string&, bool)>;
+    // TEXT_EDITOR detection triggered from the session thread (GetPageScene and register-on-report):
+    // the request carries no pipeline target; the entrance-layer callback resolves the focused
+    // pipeline and posts the detection onto its UI thread. Return true if the UI task was posted.
+    // Stable-point detection on the owning pipeline is dispatched by ContentChangeManager directly.
+    // forceReport (set only by register-on-report) makes this one dispatch skip the runtime's
+    // dedup/interval suppression while still refreshing the report state.
+    using PageScenePipelineDetectFunction = std::function<bool(int32_t processId,
+        const std::string& ruleJson, bool isGetResult, bool forceReport)>;
     using ComponentTreeQueryFunction = std::function<void(const ComponentTreeQueryRequest&)>;
 
     enum class WebPageSceneOp {
@@ -104,12 +112,6 @@ public:
         std::function<void()> onContentStable;
     };
 
-    enum class PageSceneNodeStateChange : uint8_t {
-        VISIBILITY,
-        ACTIVE,
-        FOCUSABILITY,
-        OPACITY,
-    };
     /**
      * @description: Get ui_manager instance,this object process singleton
      * @return The return value is ui_manager singleton
@@ -377,7 +379,6 @@ public:
     };
     virtual void ReportPageSceneEvent(int32_t processId, const std::string& sceneJson, bool isGetResult) {};
     virtual void CompleteGetPageScene(int32_t processId) {};
-    virtual void NotifyPageSceneNodeChanged(const std::string& nodeTag, bool isAttach) {};
     virtual void NotifyPageSceneContentChanged() {};
     virtual void FlushPageSceneNodeChanged() {};
     // Request a coalesced click-only flush. The registered UI callback checks
@@ -397,10 +398,6 @@ public:
     virtual void SaveWebPageSceneFunction(WebPageSceneFunction&& function) {};
     virtual bool IsSearchPageSceneRuleCurrent(
         int32_t processId, const std::string& ruleSetId, const std::string& generation) { return false; }
-    // Internal PageScene scheduling hook. Keep it at the end of the virtual interface to preserve
-    // the slot order of the existing UiSessionManager methods.
-    virtual void NotifyPageSceneNodeStateChanged(
-        const std::string& nodeTag, PageSceneNodeStateChange stateChange) {};
     virtual void SaveComponentTreeQueryFunction(ComponentTreeQueryFunction&& function) {};
     virtual void ComponentTreeQuery(const ComponentTreeQueryRequest& request) {};
     virtual void ReportNavigationQueryResult(const std::string& data) {};
@@ -519,6 +516,10 @@ public:
     virtual void SaveRelaxedCommandWithResultFunction(SendCommandWithResultFunction&& function) {};
     // Runtime-injected RESPONSE observer callbacks; appended last to keep existing slot order.
     virtual void SavePageSceneResponseObserverFunction(PageSceneResponseObserverFunction&& function) {};
+    // Stage 1 pageScene instance isolation (owner-confirmed additions).
+    virtual void SavePageSceneDetectFunctionForPipeline(PageScenePipelineDetectFunction&& function) {};
+    virtual std::vector<std::pair<int32_t, std::string>> GetPageSceneTextRuleSetJsons() { return {}; };
+    virtual std::vector<std::pair<int32_t, std::string>> GetPageSceneOnRegisterTextRuleJsons() { return {}; };
 };
 } // namespace OHOS::Ace
 #endif // FOUNDATION_ACE_INTERFACE_UI_SESSION_MANAGER_H

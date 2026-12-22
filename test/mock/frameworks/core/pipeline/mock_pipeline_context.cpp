@@ -74,6 +74,7 @@
 #include "core/pipeline/pipeline_base.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "core/pipeline_ng/arkweb_transform_manager.h"
+#include "core/components_ng/manager/page_scene/page_scene_text_input_runtime.h"
 #include "core/image/image_cache.h"
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
@@ -1695,6 +1696,11 @@ bool PipelineBase::CloseImplicitAnimation()
     return true;
 }
 
+RefPtr<NG::PageSceneTextInputRuntime> PipelineBase::GetPageSceneTextInputRuntime(bool) const
+{
+    return nullptr;
+}
+
 bool PipelineBase::IsDestroyed()
 {
     return false;
@@ -2411,4 +2417,29 @@ void PipelineContext::FlushHostWindowInfoChangedCallback(uint32_t realHostWindow
 
 void PipelineContext::OnTouchPadEvent(const TouchPadEvent& event) {}
 void PipelineContext::OnTouchPadEvent(const TouchPadEvent& event, const RefPtr<FrameNode>& node) {}
+
+RefPtr<PageSceneTextInputRuntime> PipelineContext::GetOrCreatePageSceneTextInputRuntime()
+{
+    // The shared manager only indexes hosts attached to its owning window.
+    auto parent = DynamicCast<PipelineContext>(parentPipeline_.Upgrade());
+    if (parent && contentChangeMgr_ && parent->GetContentChangeManager() == contentChangeMgr_) {
+        return nullptr;
+    }
+    if (!pageSceneTextInputRuntime_) {
+        pageSceneTextInputRuntime_ = MakeRefPtr<PageSceneTextInputRuntime>(rootNode_);
+    }
+    return pageSceneTextInputRuntime_;
+}
+
+RefPtr<PageSceneTextInputRuntime> PipelineContext::GetPageSceneTextInputRuntime(bool useSharedOwner) const
+{
+    if (useSharedOwner && contentChangeMgr_) {
+        auto parent = DynamicCast<PipelineContext>(parentPipeline_.Upgrade());
+        if (parent && parent->GetContentChangeManager() == contentChangeMgr_) {
+            return parent->GetPageSceneTextInputRuntime(true);
+        }
+    }
+    return pageSceneTextInputRuntime_;
+}
+
 } // namespace OHOS::Ace::NG

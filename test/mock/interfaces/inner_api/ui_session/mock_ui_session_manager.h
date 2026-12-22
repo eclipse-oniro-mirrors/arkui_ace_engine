@@ -36,6 +36,8 @@ public:
     MOCK_METHOD0(GetSelectTextEventRegistered, bool());
     MOCK_METHOD2(ReportContentChangeEvent, void(ChangeType type, const std::string& simpleTree));
     MOCK_METHOD0(GetPageSceneRulesRegistered, bool());
+    MOCK_METHOD((std::vector<std::pair<int32_t, std::string>>), GetPageSceneTextRuleSetJsons, (), (override));
+    MOCK_METHOD((std::vector<std::pair<int32_t, std::string>>), GetPageSceneOnRegisterTextRuleJsons, (), (override));
     MOCK_METHOD0(NotifyPageSceneContentChanged, void());
     MOCK_METHOD0(FlushPageSceneNodeChanged, void());
     MOCK_METHOD0(FlushPendingSearchClicksIfStable, void());

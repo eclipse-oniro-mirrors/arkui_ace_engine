@@ -1773,6 +1773,7 @@ private:
     // Forwards node-side split changes to the ContentChangeManager bound to this
     // node's context; no-op unless split tracking is installed. Logic lives in the manager.
     void NotifyPageSceneSplitChanged(bool attached = false);
+    void NotifyPageSceneTextInputChanged();
 
     // Preserve the static fast path; virtual-base downcasts require type information.
     template<typename T, typename O>

@@ -103,6 +103,8 @@
 #include "core/components_ng/gestures/recognizers/long_press_recognizer.h"
 #include "core/components_ng/manager/drag_drop/drag_drop_related_configuration.h"
 #include "core/components_ng/manager/frame_rate/frame_rate_manager.h"
+#include "core/components_ng/manager/page_scene/page_scene_rule_utils.h"
+#include "core/components_ng/manager/page_scene/page_scene_text_input_runtime.h"
 #include "core/components_ng/manager/privacy_sensitive/privacy_sensitive_manager.h"
 #include "core/components_ng/pattern/corner_mark/corner_mark.h"
 #include "core/components_ng/pattern/linear_layout/linear_layout_pattern.h"
@@ -2303,6 +2305,12 @@ void FrameNode::OnAttachToMainTree(bool recursive)
     auto context = GetContext();
     CHECK_NULL_VOID(context);
 
+    if (IsPageSceneInputControlTag(tag_) && GetAttachedContext() == context) {
+        if (auto runtime = context->GetOrCreatePageSceneTextInputRuntime()) {
+            runtime->OnHostAttached(WeakClaim(this));
+        }
+    }
+
     if (!lpxAttributes_.empty()) {
         context->RegisterLpxDirtyNode(WeakClaim(this));
     }
@@ -2319,16 +2327,10 @@ void FrameNode::OnAttachToMainTree(bool recursive)
         context->AddDirtyPropertyNode(Claim(this));
     }
     if (!hasPendingRequest_) {
-#if !defined(PREVIEW) && !defined(ACE_UNITTEST) && defined(OHOS_PLATFORM) && defined(WEB_SUPPORTED)
-        UiSessionManager::GetInstance()->NotifyPageSceneNodeChanged(tag_, true);
-#endif
         return;
     }
     context->RequestFrame();
     hasPendingRequest_ = false;
-#if !defined(PREVIEW) && !defined(ACE_UNITTEST) && defined(OHOS_PLATFORM) && defined(WEB_SUPPORTED)
-    UiSessionManager::GetInstance()->NotifyPageSceneNodeChanged(tag_, true);
-#endif
 }
 
 void FrameNode::OnAttachToBuilderNode(NodeStatus nodeStatus)
@@ -2594,51 +2596,39 @@ void FrameNode::NotifyPageSceneSplitChanged(bool attached)
 #endif
 }
 
+void FrameNode::NotifyPageSceneTextInputChanged()
+{
+    if (!IsOnMainTree() || !IsPageSceneInputControlTag(tag_)) {
+        return;
+    }
+    auto context = GetAttachedContext();
+    auto runtime = context ? context->GetPageSceneTextInputRuntime(true) : nullptr;
+    if (runtime) {
+        runtime->MarkPending();
+    }
+}
+
 void FrameNode::NotifyPageSceneVisibilityChanged()
 {
     NotifyPageSceneSplitChanged();
-#if !defined(PREVIEW) && !defined(ACE_UNITTEST) && defined(OHOS_PLATFORM) && defined(WEB_SUPPORTED)
-    if (!IsOnMainTree()) {
-        return;
-    }
-    UiSessionManager::GetInstance()->NotifyPageSceneNodeStateChanged(
-        tag_, UiSessionManager::PageSceneNodeStateChange::VISIBILITY);
-#endif
+    NotifyPageSceneTextInputChanged();
 }
 
 void FrameNode::NotifyPageSceneActiveChanged()
 {
     NotifyPageSceneSplitChanged();
-#if !defined(PREVIEW) && !defined(ACE_UNITTEST) && defined(OHOS_PLATFORM) && defined(WEB_SUPPORTED)
-    if (!IsOnMainTree()) {
-        return;
-    }
-    UiSessionManager::GetInstance()->NotifyPageSceneNodeStateChanged(
-        tag_, UiSessionManager::PageSceneNodeStateChange::ACTIVE);
-#endif
+    NotifyPageSceneTextInputChanged();
 }
 
 void FrameNode::NotifyPageSceneFocusabilityChanged()
 {
-#if !defined(PREVIEW) && !defined(ACE_UNITTEST) && defined(OHOS_PLATFORM) && defined(WEB_SUPPORTED)
-    if (!IsOnMainTree()) {
-        return;
-    }
-    UiSessionManager::GetInstance()->NotifyPageSceneNodeStateChanged(
-        tag_, UiSessionManager::PageSceneNodeStateChange::FOCUSABILITY);
-#endif
+    NotifyPageSceneTextInputChanged();
 }
 
 void FrameNode::NotifyPageSceneOpacityChanged()
 {
     NotifyPageSceneSplitChanged();
-#if !defined(PREVIEW) && !defined(ACE_UNITTEST) && defined(OHOS_PLATFORM) && defined(WEB_SUPPORTED)
-    if (!IsOnMainTree()) {
-        return;
-    }
-    UiSessionManager::GetInstance()->NotifyPageSceneNodeStateChanged(
-        tag_, UiSessionManager::PageSceneNodeStateChange::OPACITY);
-#endif
+    NotifyPageSceneTextInputChanged();
 }
 
 void FrameNode::TryVisibleChangeOnDescendant(VisibleType preVisibility, VisibleType currentVisibility)
@@ -2657,6 +2647,11 @@ void FrameNode::OnDetachFromMainTree(bool recursive, PipelineContext* context)
         if (contentChangeMgr) {
             // This path also runs from ~FrameNode: never claim the node into a RefPtr here.
             contentChangeMgr->OnContentChangeNodeDestroyed(GetId(), GetTag(), context);
+        }
+        if (IsPageSceneInputControlTag(tag_)) {
+            if (auto runtime = context->GetPageSceneTextInputRuntime(true)) {
+                runtime->OnHostDetached(WeakClaim(this));
+            }
         }
     }
     if (safeAreaInsetNode_ && safeAreaInsetNode_->IsOnMainTree()) {
@@ -2707,9 +2702,6 @@ void FrameNode::OnDetachFromMainTree(bool recursive, PipelineContext* context)
         CHECK_NULL_VOID(accessibilityProperty);
         accessibilityProperty->OnAccessibilityDetachFromMainTree();
     }
-#if !defined(PREVIEW) && !defined(ACE_UNITTEST) && defined(OHOS_PLATFORM) && defined(WEB_SUPPORTED)
-    UiSessionManager::GetInstance()->NotifyPageSceneNodeChanged(tag_, false);
-#endif
 }
 
 void FrameNode::SwapDirtyLayoutWrapperOnMainThread(const RefPtr<LayoutWrapper>& dirty)

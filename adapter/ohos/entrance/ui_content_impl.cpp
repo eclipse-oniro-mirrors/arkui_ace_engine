@@ -78,6 +78,7 @@
 #include "core/components_ng/manager/force_split/force_split_manager.h"
 #include "core/components_ng/manager/form_visible/form_visible_manager.h"
 #include "core/components_ng/manager/page_scene/page_scene_rule_manager.h"
+#include "core/components_ng/manager/page_scene/page_scene_text_input_runtime.h"
 #include "core/components_ng/manager/page_scene/developer_response_observer.h"
 #include "core/components_ng/manager/page_scene/search_scene_context_collector.h"
 #include "core/components_ng/manager/uisession_query/component_tree_query.h"
@@ -636,7 +637,7 @@ void ReportSearchClickEvents(const std::vector<NG::SearchClickMatchResult>& resu
 bool HandlePageSceneRuleRemoval(int32_t processId, const std::unique_ptr<JsonValue>& ruleRoot,
     bool isSearchRule, const std::shared_ptr<NG::PageSceneRuleManager>& pageSceneMatcher)
 {
-    if (!ruleRoot || !ruleRoot->IsObject()) {
+    if (!isSearchRule || !ruleRoot || !ruleRoot->IsObject()) {
         return false;
     }
     auto rules = ruleRoot->GetValue("rules");
@@ -644,16 +645,13 @@ bool HandlePageSceneRuleRemoval(int32_t processId, const std::unique_ptr<JsonVal
     if (!rules || !rules->IsArray() || rules->GetArraySize() != 0) {
         return false;
     }
-    if (!isSearchRule) {
-        pageSceneMatcher->ClearProcess(processId, false);
-        return true;
-    }
     auto generation = ruleRoot->GetString("_pageSceneGeneration");
     if (!generation.empty()) {
         pageSceneMatcher->UnregisterSearchRuleSet(processId, ruleRoot->GetString("ruleSetId"), generation);
     }
     return true;
 }
+
 
 
 } // namespace
@@ -7303,6 +7301,41 @@ void UIContentImpl::InitUIExtensionPersistentIdQuery()
         });
 }
 
+void UIContentImpl::InitPageScenePipelineDetectCallback()
+{
+    auto session = static_cast<UiSessionManagerOhos*>(UiSessionManager::GetInstance());
+    session->SavePageSceneDetectFunctionForPipeline(
+        [](int32_t processId, const std::string& ruleJson, bool isGetResult, bool forceReport) {
+            // Session-thread requests (GetPageScene / register-on-report) carry no pipeline
+            // target: resolve the focused window and dispatch on its UI thread.
+            RefPtr<NG::PipelineContext> pipeline;
+            auto container = Container::GetFocused();
+            if (container) {
+                pipeline = AceType::DynamicCast<NG::PipelineContext>(container->GetPipelineContext());
+            }
+            if (!pipeline) {
+                LOGW("PageScenePipelineDetect target pipeline is null, processId=%{public}d", processId);
+                return false;
+            }
+            auto taskExecutor = pipeline->GetTaskExecutor();
+            if (!taskExecutor) {
+                return false;
+            }
+            return taskExecutor->PostTask(
+                [pipeline, processId, ruleJson, isGetResult, forceReport]() {
+                    auto runtime = pipeline->GetPageSceneTextInputRuntime();
+                    if (isGetResult && !pipeline->IsDestroyed() && (!runtime || !runtime->IsInitialized())) {
+                        // One-shot queries leave the window's automatic detection state untouched.
+                        runtime = AceType::MakeRefPtr<NG::PageSceneTextInputRuntime>(pipeline->GetRootElement());
+                        runtime->BootstrapFromTree();
+                    }
+                    NG::ContentChangeManager::RunPageSceneTextInputDetection(
+                        pipeline, runtime, processId, ruleJson, isGetResult, forceReport);
+                },
+                TaskExecutor::TaskType::UI, "ArkUIPageScenePipelineDetect");
+        });
+}
+
 void UIContentImpl::InitUISessionManagerCallbacks(const WeakPtr<TaskExecutor>& taskExecutor)
 {
     InitUIExtensionPersistentIdQuery();
@@ -7583,37 +7616,7 @@ void UIContentImpl::InitUISessionManagerCallbacks(const WeakPtr<TaskExecutor>& t
                         searchRoot->GetString("_splitQueryGeneration"), pageSceneMatcher, pipeline);
                     return;
                 }
-                auto startNodes = pipeline->GetDumpStartNodes();
-                auto result = pageSceneMatcher->MatchPageScene(
-                    processId, ruleJson, startNodes, pipeline->GetCurrentPageName(), isGetResult);
-                if (!result.has_value()) {
-                    if (isGetResult) {
-                        UiSessionManager::GetInstance()->CompleteGetPageScene(processId);
-                    }
-                    return;
-                }
-                if (!isGetResult && !pageSceneMatcher->ShouldReport(processId, result.value())) {
-                    return;
-                }
-                auto reportTaskExecutor = weakTaskExecutor.Upgrade();
-                if (!reportTaskExecutor) {
-                    reportTaskExecutor = pipeline->GetTaskExecutor();
-                }
-                if (!reportTaskExecutor) {
-                    if (isGetResult) {
-                        UiSessionManager::GetInstance()->CompleteGetPageScene(processId);
-                    }
-                    return;
-                }
-                auto sceneJson = result->sceneJson;
-                auto reportPosted = reportTaskExecutor->PostTask(
-                    [processId, sceneJson, isGetResult]() {
-                        UiSessionManager::GetInstance()->ReportPageSceneEvent(processId, sceneJson, isGetResult);
-                    },
-                    TaskExecutor::TaskType::BACKGROUND, "UiSessionPageSceneReport");
-                if (!reportPosted && isGetResult) {
-                    UiSessionManager::GetInstance()->CompleteGetPageScene(processId);
-                }
+                return;
             },
             TaskExecutor::TaskType::UI, "UiSessionPageSceneDetect");
         if (!posted && isGetResult) {
@@ -7621,6 +7624,7 @@ void UIContentImpl::InitUISessionManagerCallbacks(const WeakPtr<TaskExecutor>& t
         }
     };
     UiSessionManager::GetInstance()->SavePageSceneDetectFunction(pageSceneDetectCallback);
+    InitPageScenePipelineDetectCallback();
     UiSessionManager::PageSceneResponseObserverFunction responseObserverFunc;
     responseObserverFunc.registerRuleSet = [](int32_t processId, const std::string& ruleJson) {
         return NG::PageSceneResponseObserver::GetInstance()->RegisterRuleSet(processId, ruleJson);

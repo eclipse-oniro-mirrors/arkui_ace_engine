@@ -445,6 +445,7 @@ public:
     void InitInspectorWindowSnapshotCallback();
     void InitUIExtensionPersistentIdQuery();
     void InitUISessionManagerCallbacks(const WeakPtr<TaskExecutor>& taskExecutor);
+    void InitPageScenePipelineDetectCallback();
     void InitSendCommandFunctionsCallbacks(const WeakPtr<TaskExecutor>& taskExecutor);
     bool SendUIExtProprty(uint32_t code, const AAFwk::Want& data,
         uint8_t subSystemId, const UIExtOptions& options = UIExtOptions()) override;

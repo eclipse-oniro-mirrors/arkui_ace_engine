@@ -27,10 +27,13 @@
 #include "base/utils/utils.h"
 #include "core/common/inspector_tree_ui_state.h"
 #include "core/components_ng/base/frame_node.h"
+#include "core/components_ng/manager/page_scene/page_scene_rule_utils.h"
+#include "core/components_ng/manager/page_scene/page_scene_text_input_runtime.h"
 #include "core/components_ng/pattern/page_translate/page_translate_node.h"
 #include "core/components_ng/pattern/pattern.h"
 #include "core/components_ng/pattern/swiper/swiper_paint_property.h"
 #include "core/components_v2/inspector/inspector_constants.h"
+#include "core/pipeline/pipeline_base.h"
 #include "interfaces/inner_api/ui_session/ui_session_manager.h"
 
 namespace OHOS::Ace::NG {
@@ -243,9 +246,10 @@ private:
 };
 #endif
 
-ContentChangeManager::ContentChangeManager(const RefPtr<TaskExecutor>& taskExecutor)
+ContentChangeManager::ContentChangeManager(
+    const RefPtr<TaskExecutor>& taskExecutor, const WeakPtr<PipelineBase>& pipeline)
     : capiImpl_(std::make_unique<CapiImpl>()), inspectorTreeUiState_(std::make_unique<InspectorTreeUiState>()),
-      taskExecutor_(taskExecutor)
+      taskExecutor_(taskExecutor), pipeline_(pipeline)
 {
 #ifndef IS_RELEASE_VERSION
     dumpMgr_ = std::make_shared<ContentChangeDumpManager>();
@@ -1219,12 +1223,125 @@ bool ContentChangeManager::NeedContentChangeReportOrPageSceneDetect() const
     return IsContentChangeDetectEnable() || NeedPageSceneDetect();
 }
 
+namespace {
+void FinishGetPageScene(int32_t processId)
+{
+    auto session = UiSessionManager::GetInstance();
+    if (session) {
+        session->CompleteGetPageScene(processId);
+    }
+}
+} // namespace
+
+void ContentChangeManager::RunPageSceneTextInputDetection(const RefPtr<PipelineBase>& pipeline,
+    const RefPtr<PageSceneTextInputRuntime>& runtime, int32_t processId, const std::string& ruleJson,
+    bool isGetResult, bool forceReport)
+{
+    if (!pipeline || pipeline->IsDestroyed() || !runtime || !runtime->IsInitialized()) {
+        if (isGetResult) {
+            FinishGetPageScene(processId);
+        }
+        return;
+    }
+    bool detectionStarted = isGetResult ? runtime->BeginGet(processId)
+                                        : runtime->TryBeginDetection(processId, ruleJson);
+    if (!detectionStarted) {
+        LOGW("PageScenePipelineDetect re-entry rejected, processId=%{public}d, isGetResult=%{public}d",
+            processId, isGetResult);
+        return;
+    }
+    auto endDetection = [runtime, processId, ruleJson, isGetResult]() {
+        if (isGetResult) {
+            runtime->CompleteGet(processId);
+        } else {
+            runtime->EndDetection(processId, ruleJson);
+        }
+    };
+    std::optional<PageSceneRuleSet> queryRuleSet;
+    const PageSceneRuleSet* ruleSet = nullptr;
+    if (isGetResult) {
+        queryRuleSet = PageSceneRuleManager::ParseRuleSet(ruleJson);
+        ruleSet = queryRuleSet ? &*queryRuleSet : nullptr;
+    } else {
+        ruleSet = runtime->GetCompiledRuleSet(ruleJson);
+    }
+    if (!ruleSet) {
+        endDetection();
+        if (isGetResult) {
+            FinishGetPageScene(processId);
+        }
+        return;
+    }
+    auto candidates = runtime->GetCandidateSnapshot();
+    RectF viewport;
+    if (!candidates.empty() && std::any_of(ruleSet->rules.begin(), ruleSet->rules.end(), [](const auto& rule) {
+            return rule.enabled && rule.sceneType == TEXT_EDITOR_SCENE && rule.rectCulling;
+        })) {
+        viewport = runtime->GetViewportRect();
+    }
+    auto result = runtime->MatchFromCandidates(processId, *ruleSet, candidates, viewport, isGetResult);
+    if (!result.has_value()) {
+        endDetection();
+        if (isGetResult) {
+            FinishGetPageScene(processId);
+        }
+        return;
+    }
+    if (!isGetResult && !runtime->ShouldReport(processId, result.value(), forceReport)) {
+        endDetection();
+        return;
+    }
+    bool reportPosted = runtime->Report(pipeline->GetTaskExecutor(), processId, *ruleSet, *result,
+        pipeline->GetCurrentPageName(), isGetResult);
+    endDetection();
+    if (isGetResult && !reportPosted) {
+        FinishGetPageScene(processId);
+    }
+}
+
+void ContentChangeManager::FlushPageSceneTextInputDetection()
+{
+    auto pipeline = pipeline_.Upgrade();
+    if (!pipeline || pipeline->IsDestroyed()) {
+        return;
+    }
+    auto runtime = pipeline->GetPageSceneTextInputRuntime();
+    if (!runtime || (runtime->IsInitialized() && !runtime->ConsumePending())) {
+        return;
+    }
+    auto session = UiSessionManager::GetInstance();
+    CHECK_NULL_VOID(session);
+    auto ruleJsons = session->GetPageSceneTextRuleSetJsons();
+    if (ruleJsons.empty()) {
+        return;
+    }
+    if (!runtime->IsInitialized()) {
+        runtime->BootstrapFromTree();
+        ruleJsons = session->GetPageSceneOnRegisterTextRuleJsons();
+    }
+    auto executor = pipeline->GetTaskExecutor();
+    CHECK_NULL_VOID(executor);
+    for (const auto& [pid, json] : ruleJsons) {
+        executor->PostTask(
+            [owner = pipeline_, weakRuntime = WeakPtr<PageSceneTextInputRuntime>(runtime),
+                processId = pid, ruleJson = json]() {
+                RunPageSceneTextInputDetection(owner.Upgrade(), weakRuntime.Upgrade(), processId, ruleJson, false);
+            },
+            TaskExecutor::TaskType::UI, "ArkUIPageScenePipelineDetect");
+    }
+}
+
 void ContentChangeManager::NotifyPageSceneContentChanged(bool flushNow)
 {
     MarkPageSceneSplitDirty();
     auto uiSessionManager = UiSessionManager::GetInstance();
     if (!uiSessionManager || !uiSessionManager->GetPageSceneRulesRegistered()) {
         return;
+    }
+    auto pipeline = pipeline_.Upgrade();
+    auto runtime = pipeline ? pipeline->GetPageSceneTextInputRuntime() : nullptr;
+    if (runtime) {
+        runtime->MarkPending();
     }
     uiSessionManager->NotifyPageSceneContentChanged();
     if (flushNow) {
@@ -1241,6 +1358,7 @@ void ContentChangeManager::FlushPageSceneNodeChanged()
     }
     auto uiSessionManager = UiSessionManager::GetInstance();
     if (uiSessionManager && uiSessionManager->GetPageSceneRulesRegistered()) {
+        FlushPageSceneTextInputDetection();
         uiSessionManager->FlushPageSceneNodeChanged();
     }
 }

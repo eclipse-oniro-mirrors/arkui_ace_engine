@@ -58,6 +58,8 @@ build_component_ng("manager_ng") {
     "material/material_processor.cpp",
     "material/material_processor_helper.cpp",
     "page_scene/page_scene_rule_manager.cpp",
+    "page_scene/page_scene_rule_utils.cpp",
+    "page_scene/page_scene_text_input_runtime.cpp",
     "page_scene/search_scene_click_matcher.cpp",
     "page_scene/search_scene_context_collector.cpp",
     "page_scene/search_scene_matcher.cpp",

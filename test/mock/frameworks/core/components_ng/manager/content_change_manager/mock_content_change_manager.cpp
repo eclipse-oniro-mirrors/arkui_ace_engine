@@ -16,8 +16,9 @@
 #include "core/components_ng/manager/content_change_manager/content_change_manager_impl.h"
 #include "core/components_ng/manager/content_change_manager/page_scene_split_state.h"
 namespace OHOS::Ace::NG {
-ContentChangeManager::ContentChangeManager(const RefPtr<TaskExecutor>& taskExecutor)
-    : capiImpl_(std::make_unique<CapiImpl>())
+ContentChangeManager::ContentChangeManager(
+    const RefPtr<TaskExecutor>& taskExecutor, const WeakPtr<PipelineBase>& pipeline)
+    : capiImpl_(std::make_unique<CapiImpl>()), pipeline_(pipeline)
 {}
 ContentChangeManager::~ContentChangeManager() = default;
 void ContentChangeManager::OnImageChangeEnd(const WeakPtr<FrameNode>&, const std::string&, const RectF&) {}

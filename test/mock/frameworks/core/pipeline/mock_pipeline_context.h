@@ -153,7 +153,7 @@ public:
         return "";
     }
 
-    std::string GetCurrentPageName()
+    std::string GetCurrentPageName() override
     {
         return "";
     }
