@@ -35,12 +35,6 @@ std::tuple<Types...> ToTuple(panda::JsiRuntimeCallInfo* runtimeCallInfo)
 
 namespace OHOS::Ace::Framework {
 
-struct JsiClassConstructorBinding {
-    JSFunctionCallback jsConstructor = nullptr;
-    JSDestructorCallbackErased jsDestructorErased = nullptr;
-    JSGCMarkCallbackErased jsGcMarkErased = nullptr;
-};
-
 inline panda::Local<panda::JSValueRef> JsiJSConstructorInterceptor(panda::JsiRuntimeCallInfo* runtimeCallInfo);
 inline void JsiJSNativePointerDestructorInterceptor(void* env, void* nativePtr, void* data);
 
