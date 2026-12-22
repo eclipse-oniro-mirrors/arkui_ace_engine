@@ -8,7 +8,7 @@
 
 DatePicker 是 ArkUI 的日期选择器组件，用于日期范围、选中日期、农历开关、文本样式和选择事件等场景。本文档只作为 DatePicker 相关源码、SDK 声明、C API、测试和 Spec 的快速路由；具体行为、默认值、边界处理和兼容性以 SDK 声明、源码实现、测试用例和 Spec 为准。
 
-DatePicker 已完成组件化改造，动态模块名为 `DatePicker` / `DatePickerDialog`，组件模块通过 `arkui.components.arkdatepicker` 加载，构建产物对应 `libarkui_datepicker.z.so`。
+DatePicker 已完成组件化改造，动态模块名为 `DatePicker` / `DatePickerDialog`，组件模块通过 `arkui.components.arkdatepicker` 加载，构建产物对应 `libarkui_picker.z.so`（与 TimePicker/TextPicker 合并）。
 
 ## 快速路由
 

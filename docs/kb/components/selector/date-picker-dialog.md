@@ -8,7 +8,7 @@
 
 DatePickerDialog 是 ArkUI 日期选择弹窗，承载日期范围、选中日期、农历与时间组合、文本样式、按钮和弹窗事件等配置。它复用 DatePicker 的列、日期模型和本地化能力，通过 Dialog View 创建弹窗内容。
 
-DatePickerDialog 已完成组件化改造，动态模块名为 `DatePickerDialog`，由 `libarkui_datepicker.z.so` 承载。具体参数、事件和版本差异以 SDK、源码、测试与 Spec 为准。
+DatePickerDialog 已完成组件化改造，动态模块名为 `DatePickerDialog`，由 `libarkui_picker.z.so` 承载（与 TimePicker/TextPicker 合并）。具体参数、事件和版本差异以 SDK、源码、测试与 Spec 为准。
 
 ## 快速路由
 

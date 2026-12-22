@@ -8,7 +8,7 @@
 
 TimePicker 是 ArkUI 的时间选择器组件，用于时分秒选择、12/24 小时制、时间文本格式、级联和选择事件等场景。本文档只作为 TimePicker 相关源码、SDK 声明、C API、测试和 Spec 的快速路由；具体行为、默认值、边界处理和兼容性以 SDK 声明、源码实现、测试用例和 Spec 为准。
 
-TimePicker 已完成组件化改造，动态模块名为 `TimePicker` / `TimePickerDialog`，组件模块通过 `arkui.components.arktimepicker` 加载，构建产物对应 `libarkui_timepicker.z.so`。
+TimePicker 已完成组件化改造，动态模块名为 `TimePicker` / `TimePickerDialog`，组件模块通过 `arkui.components.arktimepicker` 加载，构建产物对应 `libarkui_picker.z.so`（与 DatePicker/TextPicker 合并）。
 
 ## 快速路由
 
