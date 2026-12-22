@@ -1397,6 +1397,7 @@ frameworks/bridge/declarative_frontend/jsview/js_tabs.cpp @arkui_navigation
 frameworks/bridge/declarative_frontend/jsview/js_tabs.h @arkui_navigation
 frameworks/bridge/declarative_frontend/jsview/js_tabs_controller.cpp @arkui_navigation
 frameworks/bridge/declarative_frontend/jsview/js_tabs_controller.h @arkui_navigation
+frameworks/bridge/declarative_frontend/jsview/js_tabs_controller_binding.h @arkui_navigation
 frameworks/bridge/declarative_frontend/jsview/js_text.cpp @huawei_g_five
 frameworks/bridge/declarative_frontend/jsview/js_text.h @huawei_g_five
 frameworks/bridge/declarative_frontend/jsview/js_text_clock.cpp @huawei_g_five
