@@ -26,6 +26,7 @@
 #include "core/accessibility/native_interface_accessibility_impl.h"
 #include "core/common/builder_util.h"
 #include "core/common/color_inverter.h"
+#include "core/common/statistic_event_reporter.h"
 #include "core/components_ng/base/inspector.h"
 #include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/base/cmp_accessibility_registry.h"
@@ -332,6 +333,17 @@ ArkUINodeHandle GetChild(ArkUINodeHandle node, ArkUI_Int32 index, ArkUI_Uint32 e
     return reinterpret_cast<ArkUINodeHandle>(child);
 }
 
+namespace {
+void ReportChildIndexLookupMismatch()
+{
+    auto context = PipelineBase::GetCurrentContextSafely();
+    CHECK_NULL_VOID(context);
+    auto reporter = context->GetStatisticEventReporter();
+    CHECK_NULL_VOID(reporter);
+    reporter->SendEventSafe(StatisticEventType::CHILD_INDEX_ERROR);
+}
+}
+
 ArkUI_Int32 GetFirstChildIndexWithoutExpand(ArkUINodeHandle node, ArkUI_Uint32* index)
 {
     auto* currentNode = reinterpret_cast<UINode*>(node);
@@ -346,6 +358,9 @@ ArkUI_Int32 GetFirstChildIndexWithoutExpand(ArkUINodeHandle node, ArkUI_Uint32* 
     }
     auto child = frameNode->GetFrameNodeChildByIndex(0, false, false);
     if (!child) {
+        if (frameNode->GetTotalChildCountWithoutExpanded() > 0) {
+            ReportChildIndexLookupMismatch();
+        }
         SET_ERROR_CODE_AND_MESSAGE_IN_BACKEND(ERROR_CODE_PARAM_INVALID, "First child node not found");
         return ERROR_CODE_PARAM_INVALID;
     }
@@ -374,6 +389,7 @@ ArkUI_Int32 GetLastChildIndexWithoutExpand(ArkUINodeHandle node, ArkUI_Uint32* i
     }
     auto child = frameNode->GetFrameNodeChildByIndex(size - 1, false, false);
     if (!child) {
+        ReportChildIndexLookupMismatch();
         SET_ERROR_CODE_AND_MESSAGE_IN_BACKEND(ERROR_CODE_PARAM_INVALID, "Last child node not found");
         return ERROR_CODE_PARAM_INVALID;
     }
