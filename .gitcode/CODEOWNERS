@@ -4625,8 +4625,8 @@ test/component_test/test_cases/components/information_display/entry/src/ohosTest
 test/component_test/test_cases/components/information_display/entry/src/ohosTest/resources/base/profile/ @form_framework
 test/component_test/test_cases/components/information_display/hvigor/ @form_framework
 test/component_test/test_cases/components/miscellaneous/ @arkui_framework_xnode
-test/component_test/test_cases/components/miscellaneous/AppScope/resources/base/element/ @arkui_framework_xnode
-test/component_test/test_cases/components/miscellaneous/AppScope/resources/base/media/ @arkui_framework_xnode
+test/component_test/test_cases/components/miscellaneous/AppScope/resources/base/element/ @arkuipopupwindow_all
+test/component_test/test_cases/components/miscellaneous/AppScope/resources/base/media/ @arkuipopupwindow_all
 test/component_test/test_cases/components/miscellaneous/entry/ @arkui_framework_xnode
 test/component_test/test_cases/components/miscellaneous/entry/src/main/ets/entryability/EntryAbility.ets @arkui_navigation
 test/component_test/test_cases/components/miscellaneous/entry/src/main/ets/pages/alphabetindexer/ @arkui_navigation
@@ -4658,7 +4658,7 @@ test/component_test/test_cases/components/miscellaneous/entry/src/main/ets/pages
 test/component_test/test_cases/components/miscellaneous/entry/src/main/ets/pages/MyTest/PanelMiniHeightTest.ets @huawei_g_five
 test/component_test/test_cases/components/miscellaneous/entry/src/main/ets/pages/MyTest/PanelShowCloseIconTest.ets @arkuipopupwindow_all
 test/component_test/test_cases/components/miscellaneous/entry/src/main/ets/pages/panel/ @arkuipopupwindow_all
-test/component_test/test_cases/components/miscellaneous/entry/src/main/ets/util/ @arkui_framework_xnode
+test/component_test/test_cases/components/miscellaneous/entry/src/main/ets/util/ @arkuipopupwindow_all
 test/component_test/test_cases/components/miscellaneous/entry/src/main/module.json5 @arkui_navigation
 test/component_test/test_cases/components/miscellaneous/entry/src/main/resources/base/element/ @arkuipopupwindow_all
 test/component_test/test_cases/components/miscellaneous/entry/src/main/resources/base/media/ @arkui_framework_xnode
