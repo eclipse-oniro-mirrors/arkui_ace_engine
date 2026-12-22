@@ -1,3 +1,4 @@
+import { AtomicInt } from 'std/concurrency'
 import { KPointer, InteropNativeModule } from "@koalaui/interop"
 import { int32} from "@koalaui/common"
 import { GlobalStateManager, MutableState, rememberDisposable, mutableState, __context, memoEntry1, memoEntry, __id, StateManager, ComputableState, memoize, NodeAttach, remember } from '@koalaui/runtime'
@@ -49,6 +50,19 @@ export class ParallelNode<T> {
     private instanceId: int32 = 0
     private uiContext: UIContext
     _args: T | undefined = undefined
+    // Set right after the fork merges into the owner tree; release decides
+    // between terminate (merged) and a standalone root disposal (not).
+    private merged: boolean = false
+    // Worker renders in flight; the completion on the main thread closes each.
+    private readonly renders: AtomicInt = new AtomicInt(0)
+    // A dispose was requested; the last render completion — or dispose itself
+    // when no render is in flight — releases the node.
+    private readonly disposePending: AtomicInt = new AtomicInt(0)
+    private readonly released: AtomicInt = new AtomicInt(0)
+    // fetchAdd(0) is an atomic load.
+    private get isReleased(): boolean {
+        return this.released.fetchAdd(0) !== 0
+    }
     private get needAttach(): boolean {
         return this.__needAttach!.value
     }
@@ -66,9 +80,13 @@ export class ParallelNode<T> {
         paramCompute: () => T,
         /** @memo */
         builder: (args: T) => void,  updateUseParallel?: boolean) {
+        if (this.isReleased) {
+            return
+        }
         this._args = memoize<T>(paramCompute)
         if (this.needAttach && this.status === 2) {
             this.manager!.merge((__context() as StateManager), this.rootState!)
+            this.merged = true
             this.update(updateUseParallel)
             this.options?.completed?.()
             this.status = 3 // is attached
@@ -100,8 +118,12 @@ export class ParallelNode<T> {
     buildNoArgs(
         /** @memo */
         builder: () => void,  updateUseParallel?: boolean) {
+        if (this.isReleased) {
+            return
+        }
         if (this.needAttach && this.status === 2) {
             this.manager!.merge(__context() as StateManager, this.rootState!)
+            this.merged = true
             this.update(updateUseParallel)
             this.options?.completed?.()
             this.status = 3 // is attached
@@ -135,9 +157,13 @@ export class ParallelNode<T> {
         paramCreate: (item: V, index: int32) => T,
         /** @memo */
         content_: (param: T) => void) {
+        if (this.isReleased) {
+            return
+        }
         this._args = memoize<T>(() => { return paramCreate(value, index) })
         if (this.needAttach && this.status === 2) {
             this.manager!.merge(__context() as StateManager, this.rootState!)
+            this.merged = true
             this.update()
             this.options?.completed?.()
             this.status = 3 // is attached
@@ -165,40 +191,64 @@ export class ParallelNode<T> {
         }
     }
 
+    /**
+     * Submits one render to the Worker and completes it on the main thread.
+     * The in-flight count brackets the pair, so a dispose() during the render
+     * defers its release to this completion. `onMain` runs on the main thread
+     * just before the render is closed.
+     * @param onWorker - the render, executed on a Worker thread
+     * @param onMain - extra completion work on the main thread, e.g.
+     *                 registering the frame that publishes a build
+     */
+    private submitRender(onWorker: () => void, onMain?: () => void): void {
+        this.renders.fetchAdd(1)
+        TaskScheduler.instance.submit(() => {
+            onWorker()
+            TaskScheduler.postToMain(() => {
+                onMain?.()
+                // Closing the last in-flight render releases a deferred disposal.
+                if (this.renders.fetchAdd(-1) === 1 && this.disposePending.fetchAdd(0) !== 0) {
+                    this.release()
+                }
+            })
+        })
+    }
+
     run(mainManager: StateManager, manager: StateManager,
         builder: () => void) {
-        const task = () => {
-            AceTrace.begin(`parallelize build`)
-            let scope = new ContextScope(manager, this.uiContext.getInstanceId())
-            scope.enter()
-            this.peerNode = ArkContentSlotPeer.create(undefined) // temp node
-            const result = setNeedCreate(true)
-            builder()
-            this.rootState!.value
-            setNeedCreate(result)
-            scope.leave()
-            TaskScheduler.postToMain(() => {
+        this.submitRender(
+            () => {
+                AceTrace.begin(`parallelize build`)
+                let scope = new ContextScope(manager, this.uiContext.getInstanceId())
+                scope.enter()
+                this.peerNode = ArkContentSlotPeer.create(undefined) // temp node
+                const result = setNeedCreate(true)
+                builder()
+                this.rootState!.value
+                setNeedCreate(result)
+                scope.leave()
+                AceTrace.end()
+            },
+            () => {
                 AceTrace.begin(`parallelize run complete`)
                 this.uiContext.scheduleCallback(() => {
+                    if (this.isReleased) {
+                        return
+                    }
                     this.status = 2
                     this.needAttach = true
                 })
                 ArkUIAniModule._CustomNode_RequestFrame()
                 AceTrace.end()
             })
-            AceTrace.end()
-            return undefined
-        }
-        TaskScheduler.instance.submit(task)
     }
 
     update(updateUseParallel?: boolean) {
         if (updateUseParallel) {
-            const task = () => {
+            this.submitRender(() => {
                 this.rootState!.forceCompleteRerender()
                 this.rootState!.value
-            }
-            TaskScheduler.instance.submit(task)
+            })
             return
         }
         let scope = new ContextScope(this.manager!, this.uiContext.getInstanceId())
@@ -211,8 +261,33 @@ export class ParallelNode<T> {
     }
 
     dispose(): void {
-        this.__needAttach?.dispose();
-        this.manager?.terminate<PeerNode>(this.rootState!)
+        // Mark first: a completion racing past the check below cannot miss the
+        // request, and release() stays idempotent for the double attempt.
+        this.disposePending.fetchAdd(1)
+        if (this.renders.fetchAdd(0) > 0) {
+            // A Worker render is still using the node's scope: defer the
+            // release to its completion on the main thread.
+            return
+        }
+        this.release()
+    }
+
+    // The deferred disposal: no Worker render uses the scope anymore.
+    private release(): void {
+        if (this.released.fetchAdd(1) !== 0) {
+            return // Released already.
+        }
+        this.__needAttach?.dispose()
+        if (this.merged) {
+            // A merged fork is part of the owner tree: terminate detaches its root.
+            this.manager?.terminate<PeerNode>(this.rootState!)
+        } else {
+            // An unmerged fork owns its scope alone: disposing the root releases it.
+            this.rootState?.dispose()
+        }
+        this.manager = undefined
+        this.rootState = undefined
+        this.peerNode = undefined
     }
 }
 

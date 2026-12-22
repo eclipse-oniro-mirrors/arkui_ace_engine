@@ -329,9 +329,9 @@ class StateImpl<Value> implements Observable, ManagedState, MutableState<Value> 
     }
 
     get value(): Value {
+        this.checkUIThreadAccess()
         this.onAccess()
         const manager = this.manager
-        this.checkUIThreadAccess()
         if (!manager || manager.frozen) { return this.snapshot }
         if (manager.current?.nodeRef) { return this.snapshot }
         return this.current(manager.journal)
@@ -604,11 +604,13 @@ class ParameterImpl<Value> implements Dependent, MutableState<Value> {
     }
 
     get value(): Value {
+        this.checkUIThreadAccess()
         this.dependencies?.register(this.manager?.dependency)
         return this._value
     }
 
     set value(value: Value) {
+        this.manager?.checkThread()
         this.update(value)
     }
 
@@ -656,6 +658,16 @@ class ParameterImpl<Value> implements Dependent, MutableState<Value> {
             str += ',modified'
         }
         return str + '=' + this._value
+    }
+
+    private checkUIThreadAccess(): void {
+        const manager = this.manager
+        if (manager && manager.isDebugMode) {
+            const local = GlobalStateManager.GetLocalManager()
+            if (manager !== local) {
+                throw new Error('Used a parameter that was created externally')
+            }
+        }
     }
 }
 
