@@ -246,7 +246,8 @@ adapter/preview/osal/screen_lock_manager_preview.h @huawei_g_five
 
 [Advanced UI Components]
 
-advanced_ui_component/ @arkui_framework_xnode
+advanced_ui_component/.prettierrc @arkui_framework_xnode
+advanced_ui_component/advanced_ui_component.gni @arkui_framework_xnode
 advanced_ui_component/atomicservicenavigation/ @giteewzp
 advanced_ui_component/atomicservicetabs/ @giteewzp
 advanced_ui_component/atomicserviceweb/ @giteewzp
@@ -275,6 +276,7 @@ advanced_ui_component/fullscreenlaunchcomponent/ @ArkUI_Event
 advanced_ui_component/gridobjectsortcomponent/ @arkuiadvancedcomponent
 advanced_ui_component/imageGeneratorDialog/ @arkui001
 advanced_ui_component/interstitialdialogaction/ @giteewzp
+advanced_ui_component/package.json @arkui_framework_xnode
 advanced_ui_component/popup/ @arkuipopupwindow_all
 advanced_ui_component/popupv2/ @arkuipopupwindow_all
 advanced_ui_component/progressbutton/ @arkuiadvancedcomponent
@@ -2682,7 +2684,6 @@ frameworks/core/common/frontend_type.h @ArkUI_Event
 frameworks/core/common/platform_res_register.cpp @arkui001
 frameworks/core/components_ng/ @arkui_architecture
 frameworks/core/components_ng/animation/ @arkui_navigation
-frameworks/core/components_ng/base/async_load_config.h @arkui_framework_xnode
 frameworks/core/components_ng/base/BUILD.gn @arkui_framework_xnode
 frameworks/core/components_ng/base/cmp_accessibility_registry.h @arkui_framework_xnode
 frameworks/core/components_ng/base/async_load_config.h @arkui_statemgmt
