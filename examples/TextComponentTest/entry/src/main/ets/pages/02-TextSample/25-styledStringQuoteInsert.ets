@@ -81,7 +81,7 @@ struct struct_02_TextSample_25_styledStringQuoteInsert {
       this.tipText = '当前没有可撤销的引用块';
       return;
     }
-    this.noteString.deleteString(this.lastInsertPos, this.lastInsertLength);
+    this.noteString.removeString(this.lastInsertPos, this.lastInsertLength);
     this.lastInsertPos = -1;
     this.lastInsertLength = 0;
     this.insertCount = Math.max(0, this.insertCount - 1);
