@@ -542,7 +542,7 @@ void ComponentSnapshot::CreateWithCleanup(
     node->SetActive();
     std::string imageIds = "";
     ProcessImageNode(node, imageIds);
-    TAG_LOGI(AceLogTag::ACE_COMPONENT_SNAPSHOT,
+    TAG_LOGD(AceLogTag::ACE_COMPONENT_SNAPSHOT,
         "Process off screen Node finished, root size = %{public}s Id=%{public}d Tag=%{public}s "
         "enableInspector=%{public}d imageIds=%{public}s",
         node->GetGeometryNode()->GetFrameSize().ToString().c_str(), node->GetId(), node->GetTag().c_str(),
@@ -564,7 +564,7 @@ void ComponentSnapshot::CreateWithCleanup(
     if (flag) {
         executor->PostTask(
             [node]() {
-                TAG_LOGI(AceLogTag::ACE_COMPONENT_SNAPSHOT, "Flush UI tasks with flag");
+                TAG_LOGD(AceLogTag::ACE_COMPONENT_SNAPSHOT, "Flush UI tasks with flag");
                 auto pipeline = node->GetContext();
                 CHECK_NULL_VOID(pipeline);
                 auto rsUIContext = GetRSUIContext(AceType::Claim(pipeline));
@@ -632,7 +632,7 @@ void ComponentSnapshot::BuilerTask(JsCallback&& callback, const RefPtr<FrameNode
         return;
     }
     auto rsRenderInterface = rsNode->GetRSUIContext()->GetRSRenderInterface();
-    TAG_LOGI(AceLogTag::ACE_COMPONENT_SNAPSHOT,
+    TAG_LOGD(AceLogTag::ACE_COMPONENT_SNAPSHOT,
         "Begin to take surfaceCapture for ui, rootId=" SEC_PLD(%{public}d) " depth=%{public}d param=%{public}s "
         "dfxInfo=%{public}s size=%{public}s, regionMode=%{public}d",
         SEC_PARAM(node->GetId()), node->GetDepth(), param.ToString().c_str(), dfxInfo.ToString().c_str(),

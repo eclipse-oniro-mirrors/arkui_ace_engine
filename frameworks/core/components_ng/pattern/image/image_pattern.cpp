@@ -305,9 +305,7 @@ void ImagePattern::OnCompleteInDataReady()
         geometryNode->GetFrameSize().Width(), geometryNode->GetFrameSize().Height(), 0,
         geometryNode->GetContentSize().Width(), geometryNode->GetContentSize().Height(),
         geometryNode->GetContentOffset().GetX(), geometryNode->GetContentOffset().GetY());
-    if (!isRecycledImage_) {
-        imageEventHub->FireCompleteEvent(event);
-    }
+    imageEventHub->FireCompleteEvent(event);
 }
 
 void ImagePattern::TriggerFirstVisibleAreaChange()
@@ -325,9 +323,7 @@ void ImagePattern::PrepareAnimation(const RefPtr<CanvasImage>& image)
         return;
     }
     SetRedrawCallback(image);
-    if (!isRecycledImage_) {
-        SetOnFinishCallback(image);
-    }
+    SetOnFinishCallback(image);
     RegisterVisibleAreaChange();
     TriggerFirstVisibleAreaChange();
 }
@@ -631,7 +627,7 @@ void ImagePattern::OnImageLoadSuccess()
         geometryNode->GetFrameSize().Width(), geometryNode->GetFrameSize().Height(), 1, paintRect.Width(),
         paintRect.Height(), paintRect.GetX(), paintRect.GetY());
     auto eventHub = GetEventHub<ImageEventHub>();
-    if (eventHub && !isRecycledImage_) {
+    if (eventHub) {
         eventHub->FireCompleteEvent(event);
     }
     isRecycledImage_ = false;
@@ -815,9 +811,7 @@ void ImagePattern::OnImageLoadFail(const std::string& errorMsg, const ImageError
     LoadImageFailEvent event(
         geometryNode->GetFrameSize().Width(), geometryNode->GetFrameSize().Height(), errorMsg, errorInfo);
     ReportPerfData(host, IMAGE_LOAD_FAIL);
-    if (!isRecycledImage_) {
-        imageEventHub->FireErrorEvent(event);
-    }
+    imageEventHub->FireErrorEvent(event);
 }
 
 void ImagePattern::SetExternalDecodeFormat(PixelFormat externalDecodeFormat)

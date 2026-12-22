@@ -162,6 +162,16 @@ public:
         attributes_ = attr;
     }
 
+    SvgBaseAttribute::InheritSnapshot TakeInheritSnapshot() const
+    {
+        return attributes_.TakeInheritSnapshot();
+    }
+
+    void RestoreInheritSnapshot(const SvgBaseAttribute::InheritSnapshot& snapshot)
+    {
+        attributes_.RestoreInheritSnapshot(snapshot);
+    }
+
     void SetImagePath(const std::string& path)
     {
         imagePath_ = path;

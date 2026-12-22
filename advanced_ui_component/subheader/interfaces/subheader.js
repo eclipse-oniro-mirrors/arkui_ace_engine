@@ -1477,10 +1477,6 @@ export class SubHeader extends ViewPU {
             Flex.create({ direction: FlexDirection.Row, alignItems: ItemAlign.Center });
             Flex.padding({
                 end: LengthMetrics.vp(getResourceValue('sys.float.padding_level6')),
-                top: this.fontSize >= MIN_FONT_SIZE ? LengthMetrics.vp(getResourceValue('sys.float.padding_level0'))
-                    : LengthMetrics.vp(getResourceValue('sys.float.subheader_content_padding')),
-                bottom: this.fontSize >= MIN_FONT_SIZE ? LengthMetrics.vp(getResourceValue('sys.float.padding_level0'))
-                    : LengthMetrics.vp(getResourceValue('sys.float.subheader_content_padding')),
             });
         }, Flex);
         this.observeComponentCreation2((l7, m7) => {
@@ -1529,6 +1525,12 @@ export class SubHeader extends ViewPU {
                 fontColor: this.subHeaderTheme.fontSecondaryColor,
             });
             Text.attributeModifier.bind(this)(ObservedObject.GetRawObject(this.secondaryTitleModifier));
+            Text.padding({
+                top: this.fontSize >= MIN_FONT_SIZE ? LengthMetrics.vp(getResourceValue('sys.float.padding_level0'))
+                    : LengthMetrics.vp(getResourceValue('sys.float.subheader_content_padding')),
+                bottom: this.fontSize >= MIN_FONT_SIZE ? LengthMetrics.vp(getResourceValue('sys.float.padding_level0'))
+                    : LengthMetrics.vp(getResourceValue('sys.float.subheader_content_padding')),
+            });
             Text.flexShrink(1);
         }, Text);
         Text.pop();
@@ -1588,10 +1590,6 @@ export class SubHeader extends ViewPU {
             Flex.create({ direction: FlexDirection.Row, alignItems: ItemAlign.Center });
             Flex.padding({
                 end: LengthMetrics.vp(getResourceValue('sys.float.padding_level6')),
-                top: this.fontSize >= MIN_FONT_SIZE ? LengthMetrics.vp(getResourceValue('sys.float.padding_level0'))
-                    : LengthMetrics.vp(getResourceValue('sys.float.subheader_content_padding')),
-                bottom: this.fontSize >= MIN_FONT_SIZE ? LengthMetrics.vp(getResourceValue('sys.float.padding_level0'))
-                    : LengthMetrics.vp(getResourceValue('sys.float.subheader_content_padding')),
             });
         }, Flex);
         this.observeComponentCreation2((e7, f7) => {
@@ -1603,6 +1601,12 @@ export class SubHeader extends ViewPU {
                 fontColor: this.subHeaderTheme.fontSecondaryColor,
             });
             Text.attributeModifier.bind(this)(ObservedObject.GetRawObject(this.secondaryTitleModifier));
+            Text.padding({
+                top: this.fontSize >= MIN_FONT_SIZE ? LengthMetrics.vp(getResourceValue('sys.float.padding_level0'))
+                    : LengthMetrics.vp(getResourceValue('sys.float.subheader_content_padding')),
+                bottom: this.fontSize >= MIN_FONT_SIZE ? LengthMetrics.vp(getResourceValue('sys.float.padding_level0'))
+                    : LengthMetrics.vp(getResourceValue('sys.float.subheader_content_padding')),
+            });
             Text.flexShrink(1);
         }, Text);
         Text.pop();
@@ -1639,13 +1643,6 @@ export class SubHeader extends ViewPU {
     PrimaryTitleStyle(q6, r6 = null) {
         this.observeComponentCreation2((u6, v6) => {
             Flex.create({ direction: FlexDirection.Row, alignItems: ItemAlign.Center });
-            Flex.padding({
-                end: LengthMetrics.vp(getResourceValue('sys.float.padding_level0')),
-                top: this.fontSize >= MIN_FONT_SIZE ? LengthMetrics.vp(getResourceValue('sys.float.padding_level0'))
-                    : LengthMetrics.vp(getResourceValue('sys.float.subheader_content_padding')),
-                bottom: this.fontSize >= MIN_FONT_SIZE ? LengthMetrics.vp(getResourceValue('sys.float.padding_level0'))
-                    : LengthMetrics.vp(getResourceValue('sys.float.subheader_content_padding')),
-            });
         }, Flex);
         this.observeComponentCreation2((s6, t6) => {
             Text.create(q6.content);
@@ -1656,6 +1653,12 @@ export class SubHeader extends ViewPU {
                 fontColor: this.subHeaderTheme.fontPrimaryColor,
             });
             Text.attributeModifier.bind(this)(ObservedObject.GetRawObject(this.primaryTitleModifier));
+            Text.padding({
+                top: this.fontSize >= MIN_FONT_SIZE ? LengthMetrics.vp(getResourceValue('sys.float.padding_level0'))
+                    : LengthMetrics.vp(getResourceValue('sys.float.subheader_content_padding')),
+                bottom: this.fontSize >= MIN_FONT_SIZE ? LengthMetrics.vp(getResourceValue('sys.float.padding_level0'))
+                    : LengthMetrics.vp(getResourceValue('sys.float.subheader_content_padding')),
+            });
             Text.flexShrink(1);
         }, Text);
         Text.pop();

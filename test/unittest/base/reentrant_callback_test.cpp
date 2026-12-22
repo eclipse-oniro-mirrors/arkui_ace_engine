@@ -23,6 +23,25 @@ namespace OHOS::Ace {
 namespace {
 class ReentrantCallbackTest : public testing::Test {};
 
+HWTEST_F(ReentrantCallbackTest, CompareWithNullptr, TestSize.Level1)
+{
+    auto expectState = [](const ReentrantCallback<void()>& callback, bool empty) {
+        static_assert(noexcept(callback == nullptr) && noexcept(nullptr == callback));
+        static_assert(noexcept(callback != nullptr) && noexcept(nullptr != callback));
+        EXPECT_EQ(callback == nullptr, empty);
+        EXPECT_EQ(nullptr == callback, empty);
+        EXPECT_EQ(callback != nullptr, !empty);
+        EXPECT_EQ(nullptr != callback, !empty);
+    };
+
+    ReentrantCallback<void()> slot;
+    expectState(slot, true);
+    slot = [] {};
+    expectState(slot, false);
+    slot = nullptr;
+    expectState(slot, true);
+}
+
 HWTEST_F(ReentrantCallbackTest, ReplacementIsVisibleToNestedDispatch, TestSize.Level1)
 {
     ReentrantCallback<int()> slot;

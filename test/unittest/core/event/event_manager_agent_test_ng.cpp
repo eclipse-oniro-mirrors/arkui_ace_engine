@@ -172,10 +172,13 @@ void CheckMouseSequence(AgentInputProbe& probe, const RefPtr<EventManager>& mana
             manager->touchTestResults_[event.CreateTouchPoint().id] = { targets.front(), targets.back() };
             manager->PrepareAgentMousePress(event);
         }
+        // The mouse-derived touch and the mouse event are two delivery channels of the same
+        // physical input; each channel reports the reached DENY node exactly once.
+        probe.reports.clear();
+        probe.ExpectReports(expected);
         probe.reports.clear();
         EXPECT_TRUE(manager->DispatchTouchEvent(event.CreateTouchPoint()));
         EXPECT_EQ(manager->DispatchMouseEventNG(event), denied);
-        // Mouse-derived touch and mouse dispatch together produce one report set per round.
         probe.ExpectReports(expected);
         ++dispatched;
         EXPECT_EQ(received.front(), dispatched);
@@ -191,7 +194,7 @@ void CheckMouseSequence(AgentInputProbe& probe, const RefPtr<EventManager>& mana
 
 /**
  * @tc.name: AgentTouchPropagation001
- * @tc.desc: Report reached nodes before business delivery; preserve human and ACL bypass.
+ * @tc.desc: Only explicit DENY nodes report before business delivery; human and ACL bypass remain unchanged.
  * @tc.type: FUNC
  */
 HWTEST_F(EventManagerTestNg, AgentTouchPropagation001, TestSize.Level1)
@@ -212,9 +215,8 @@ HWTEST_F(EventManagerTestNg, AgentTouchPropagation001, TestSize.Level1)
             auto event = MakeTouch();
             event.isAgent = agent;
             const bool denied = agent && permission && mode == DENY;
-            const std::vector<ExpectedReport> expected = agent ?
-                std::vector<ExpectedReport> { { child, true }, { parent, !denied } } :
-                std::vector<ExpectedReport> {};
+            const std::vector<ExpectedReport> expected = denied ?
+                std::vector<ExpectedReport> { { parent, false } } : std::vector<ExpectedReport> {};
             int32_t dispatched = 0;
             MockInputManager::agentInputReporter = [&](const AgentInputResult& result) {
                 EXPECT_EQ(result.nodeId == child->GetId() ? first->received : second->received,
@@ -225,8 +227,7 @@ HWTEST_F(EventManagerTestNg, AgentTouchPropagation001, TestSize.Level1)
                 probe.reports.clear();
                 event.type = type;
                 EXPECT_TRUE(manager->DispatchTouchEvent(event));
-                probe.ExpectReports(type == TouchType::MOVE ?
-                    std::vector<ExpectedReport> {} : expected);
+                probe.ExpectReports(expected);
                 EXPECT_EQ(first->received, ++dispatched);
                 EXPECT_EQ(second->received, denied ? 0 : dispatched);
             }
@@ -237,52 +238,133 @@ HWTEST_F(EventManagerTestNg, AgentTouchPropagation001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: SafFenceTC004AgentTouchDeny
+ * @tc.desc: A Touch event reaching an explicitly denied node is blocked and reported once
+ *           for every DOWN, MOVE and UP event.
+ * @tc.type: FUNC
+ */
+HWTEST_F(EventManagerTestNg, SafFenceTC004AgentTouchDeny, TestSize.Level1)
+{
+    AgentInputProbe probe;
+    auto manager = AceType::MakeRefPtr<EventManager>();
+    auto node = MakeNode(DENY);
+    auto target = AceType::MakeRefPtr<AgentTouchTarget>();
+    target->AttachFrameNode(node);
+    manager->touchTestResults_[POINTER_ID] = { target };
+    manager->touchInputHitNodes_[POINTER_ID] = node;
+    auto event = MakeTouch();
+
+    for (auto type : { TouchType::DOWN, TouchType::MOVE, TouchType::UP }) {
+        event.type = type;
+        probe.reports.clear();
+        EXPECT_TRUE(manager->DispatchTouchEvent(event));
+        probe.ExpectReports({ { node, false } });
+        EXPECT_EQ(target->received, 0);
+    }
+}
+
+/**
+ * @tc.name: SafFenceTC010AgentTouchPolicyFrozen
+ * @tc.desc: The policy captured at DOWN remains effective through the corresponding UP.
+ * @tc.type: FUNC
+ */
+HWTEST_F(EventManagerTestNg, SafFenceTC010AgentTouchPolicyFrozen, TestSize.Level1)
+{
+    AgentInputProbe probe;
+    auto manager = AceType::MakeRefPtr<EventManager>();
+    auto node = MakeNode(DENY);
+    auto target = AceType::MakeRefPtr<AgentTouchTarget>();
+    target->AttachFrameNode(node);
+    manager->touchTestResults_[POINTER_ID] = { target };
+    manager->touchInputHitNodes_[POINTER_ID] = node;
+    auto event = MakeTouch();
+
+    event.type = TouchType::DOWN;
+    EXPECT_TRUE(manager->DispatchTouchEvent(event));
+    probe.ExpectReports({ { node, false } });
+    node->SetAgentControlMode(ALLOW);
+    event.type = TouchType::UP;
+    probe.reports.clear();
+    EXPECT_TRUE(manager->DispatchTouchEvent(event));
+    probe.ExpectReports({ { node, false } });
+}
+
+/**
+ * @tc.name: SafFenceTC009ChildDenyStopsParent
+ * @tc.desc: A child DENY blocks the existing propagation chain before a parent ALLOW node
+ *           can receive the same agent event.
+ * @tc.type: FUNC
+ */
+HWTEST_F(EventManagerTestNg, SafFenceTC009ChildDenyStopsParent, TestSize.Level1)
+{
+    AgentInputProbe probe;
+    auto manager = AceType::MakeRefPtr<EventManager>();
+    auto child = MakeNode(DENY);
+    auto parent = MakeNode(ALLOW);
+    auto childTarget = AceType::MakeRefPtr<AgentTouchTarget>();
+    auto parentTarget = AceType::MakeRefPtr<AgentTouchTarget>();
+    childTarget->AttachFrameNode(child);
+    parentTarget->AttachFrameNode(parent);
+    manager->touchTestResults_[POINTER_ID] = { childTarget, parentTarget };
+    manager->touchInputHitNodes_[POINTER_ID] = child;
+    auto event = MakeTouch();
+    event.type = TouchType::DOWN;
+
+    EXPECT_TRUE(manager->DispatchTouchEvent(event));
+    probe.ExpectReports({ { child, false } });
+    EXPECT_EQ(childTarget->received, 0);
+    EXPECT_EQ(parentTarget->received, 0);
+}
+
+/**
  * @tc.name: AgentMousePropagation001
- * @tc.desc: Mouse and derived Touch share per-event reports; human and unprivileged input retain propagation.
+ * @tc.desc: Mouse and derived Touch report reached DENY nodes per event;
+             human and unprivileged input retain propagation.
  * @tc.type: FUNC
  */
 HWTEST_F(EventManagerTestNg, AgentMousePropagation001, TestSize.Level1)
 {
     for (auto api : { PlatformVersion::VERSION_TWELVE, PlatformVersion::VERSION_THIRTEEN }) {
-        for (const auto& [agent, permission] : { std::pair { true, true }, { false, true }, { true, false } }) {
-            AgentInputProbe probe;
-            AceApplicationInfo::GetInstance().SetApiTargetVersion(static_cast<int32_t>(api));
-            MockInputManager::controlComponentPermissionGranted = permission;
-            auto manager = AceType::MakeRefPtr<EventManager>();
-            auto child = MakeNode();
-            auto parent = MakeNode(DENY);
-            std::array<int32_t, 2> received {};
-            std::vector<RefPtr<AgentTouchTarget>> touchTargets;
-            MouseEvent event;
-            event.id = POINTER_ID;
-            event.button = MouseButton::LEFT_BUTTON;
-            event.sourceType = SourceType::MOUSE;
-            event.isAgent = agent;
-            event.hasSafSessionId = true;
-            event.safSessionId = SESSION_ID;
-            event.callingUid = CALLING_UID;
-            for (const auto& node : { child, parent }) {
-                const auto index = touchTargets.size();
-                auto target = AceType::MakeRefPtr<MouseEventTarget>("mouse", node->GetId());
-                target->AttachFrameNode(node);
-                target->SetCallback([&, index](MouseInfo&) { ++received[index]; });
-                manager->currMouseTestResultsMap_[event.id].emplace_back(target);
-                auto touch = AceType::MakeRefPtr<AgentTouchTarget>();
-                touch->AttachFrameNode(node);
-                touchTargets.emplace_back(touch);
+        for (auto button : { MouseButton::LEFT_BUTTON, MouseButton::RIGHT_BUTTON }) {
+            for (const auto& [agent, permission] : { std::pair { true, true }, { false, true }, { true, false } }) {
+                AgentInputProbe probe;
+                AceApplicationInfo::GetInstance().SetApiTargetVersion(static_cast<int32_t>(api));
+                MockInputManager::controlComponentPermissionGranted = permission;
+                auto manager = AceType::MakeRefPtr<EventManager>();
+                auto child = MakeNode();
+                auto parent = MakeNode(DENY);
+                std::array<int32_t, 2> received {};
+                std::vector<RefPtr<AgentTouchTarget>> touchTargets;
+                MouseEvent event;
+                event.id = POINTER_ID;
+                event.button = button;
+                event.sourceType = SourceType::MOUSE;
+                event.isAgent = agent;
+                event.hasSafSessionId = true;
+                event.safSessionId = SESSION_ID;
+                event.callingUid = CALLING_UID;
+                for (const auto& node : { child, parent }) {
+                    const auto index = touchTargets.size();
+                    auto target = AceType::MakeRefPtr<MouseEventTarget>("mouse", node->GetId());
+                    target->AttachFrameNode(node);
+                    target->SetCallback([&, index](MouseInfo&) { ++received[index]; });
+                    manager->currMouseTestResultsMap_[event.id].emplace_back(target);
+                    auto touch = AceType::MakeRefPtr<AgentTouchTarget>();
+                    touch->AttachFrameNode(node);
+                    touchTargets.emplace_back(touch);
+                }
+                const bool denied = agent && permission;
+                const std::vector<ExpectedReport> expected = denied ?
+                    std::vector<ExpectedReport> { { parent, false } } : std::vector<ExpectedReport> {};
+                CheckMouseSequence(probe, manager, event, touchTargets, received, expected, denied);
             }
-            const bool denied = agent && permission;
-            const std::vector<ExpectedReport> expected = agent ?
-                std::vector<ExpectedReport> { { child, true }, { parent, !denied } } :
-                std::vector<ExpectedReport> {};
-            CheckMouseSequence(probe, manager, event, touchTargets, received, expected, denied);
         }
     }
 }
 
 /**
  * @tc.name: AgentKeyInputControl002
- * @tc.desc: Enter follows existing focus bubbling, reports per node and respects human/ACL bypass.
+ * @tc.desc: Enter follows existing focus bubbling, reports reached DENY nodes and respects human/ACL bypass.
  * @tc.type: FUNC
  */
 HWTEST_F(EventManagerTestNg, AgentKeyInputControl002, TestSize.Level1)
@@ -292,6 +374,8 @@ HWTEST_F(EventManagerTestNg, AgentKeyInputControl002, TestSize.Level1)
         MockInputManager::controlComponentPermissionGranted = permission;
         auto pipeline = AceType::MakeRefPtr<MockPipelineContext>();
         auto child = MakeNode();
+        auto manager = AceType::MakeRefPtr<EventManager>();
+        pipeline->eventManager_ = manager;
         auto parent = MakeNode(DENY);
         child->AttachContext(AceType::RawPtr(pipeline));
         parent->AttachContext(AceType::RawPtr(pipeline));
@@ -316,12 +400,53 @@ HWTEST_F(EventManagerTestNg, AgentKeyInputControl002, TestSize.Level1)
             probe.reports.clear();
             event.action = action;
             EXPECT_EQ(parentFocus->HandleEvent(event), denied);
-            probe.ExpectReports(agent ? std::vector<ExpectedReport> { { child, true }, { parent, !denied } } :
+            probe.ExpectReports(denied ? std::vector<ExpectedReport> { { parent, false } } :
                 std::vector<ExpectedReport> {});
             EXPECT_EQ(childCalls, ++dispatched);
             EXPECT_EQ(parentCalls, denied ? 0 : dispatched);
         }
     }
+}
+
+/**
+ * @tc.name: SafFenceTC007AgentEnterDeny
+ * @tc.desc: Enter DENY reports the calling UID and session on each delivered key event,
+ *           while the denied parent is not invoked. The sensitive-input listener sees DOWN and UP.
+ * @tc.type: FUNC
+ */
+HWTEST_F(EventManagerTestNg, SafFenceTC007AgentEnterDeny, TestSize.Level1)
+{
+    AgentInputProbe probe;
+    auto pipeline = AceType::MakeRefPtr<MockPipelineContext>();
+    auto manager = AceType::MakeRefPtr<EventManager>();
+    pipeline->eventManager_ = manager;
+    auto child = MakeNode();
+    auto parent = MakeNode(DENY);
+    child->AttachContext(AceType::RawPtr(pipeline));
+    parent->AttachContext(AceType::RawPtr(pipeline));
+    auto childFocus = child->GetOrCreateFocusHub();
+    auto parentFocus = parent->GetOrCreateFocusHub();
+    childFocus->currentFocus_ = parentFocus->currentFocus_ = true;
+    childFocus->focusType_ = FocusType::NODE;
+    parentFocus->focusType_ = FocusType::SCOPE;
+    parentFocus->lastWeakFocusNode_ = childFocus;
+    childFocus->SetOnKeyEventInternal([](const KeyEvent&) { return false; });
+    parentFocus->SetOnKeyEventInternal([](const KeyEvent&) { return false; });
+    auto event = MakeKey();
+
+    for (auto action : { KeyAction::DOWN, KeyAction::UP }) {
+        event.action = action;
+        probe.reports.clear();
+        EXPECT_TRUE(parentFocus->HandleEvent(event));
+        ASSERT_EQ(probe.reports.size(), 1U);
+        EXPECT_EQ(probe.reports.front().callingUid, CALLING_UID);
+        EXPECT_EQ(probe.reports.front().sessionId, SESSION_ID);
+        EXPECT_EQ(probe.reports.front().nodeId, parent->GetId());
+        EXPECT_FALSE(probe.reports.front().allowed);
+    }
+    ASSERT_EQ(probe.notifications.size(), 2U);
+    EXPECT_EQ(probe.notifications[0], (std::pair<int32_t, bool> { child->GetId(), true }));
+    EXPECT_EQ(probe.notifications[1], (std::pair<int32_t, bool> { child->GetId(), true }));
 }
 
 /**
@@ -358,8 +483,7 @@ HWTEST_F(EventManagerTestNg, AgentClickInputControl001, TestSize.Level1)
         event.sourceType = SourceType::TOUCH;
         event.sourceTool = SourceTool::FINGER;
         event.childTouchTestList = { "" };
-        // With per-recognizer denial, both children report even when the first is denied.
-        const std::vector<ExpectedReport> expected = { { nodes.front(), mode == ALLOW }, { nodes.back(), false } };
+        const std::vector<ExpectedReport> expected = { { mode == DENY ? nodes.front() : nodes.back(), false } };
         for (auto type : { TouchType::DOWN, TouchType::UP }) {
             probe.reports.clear();
             event.type = type;
@@ -373,13 +497,15 @@ HWTEST_F(EventManagerTestNg, AgentClickInputControl001, TestSize.Level1)
 
 /**
  * @tc.name: AgentKeyCancel001
- * @tc.desc: Cancel closes the operation; the next DOWN reads fresh policy and reuses the application ACL.
+ * @tc.desc: Cancel closes the operation; the next DOWN reads fresh policy and re-checks the permission once.
  * @tc.type: FUNC
  */
 HWTEST_F(EventManagerTestNg, AgentKeyCancel001, TestSize.Level1)
 {
     AgentInputProbe probe;
     auto pipeline = AceType::MakeRefPtr<MockPipelineContext>();
+    auto manager = AceType::MakeRefPtr<EventManager>();
+    pipeline->eventManager_ = manager;
     auto node = MakeNode();
     node->AttachContext(AceType::RawPtr(pipeline));
     auto focus = node->GetOrCreateFocusHub();
@@ -398,7 +524,8 @@ HWTEST_F(EventManagerTestNg, AgentKeyCancel001, TestSize.Level1)
     EXPECT_TRUE(focus->HandleEvent(event));
     probe.ExpectReports({ { node, false } });
     EXPECT_EQ(calls, 2);
-    EXPECT_EQ(MockInputManager::controlComponentPermissionCheckCount, 1);
+    // Each new key gesture freezes its targets once, so the permission is checked once per DOWN.
+    EXPECT_EQ(MockInputManager::controlComponentPermissionCheckCount, 2);
     event.action = KeyAction::CANCEL;
     EXPECT_TRUE(focus->HandleEvent(event));
 }
