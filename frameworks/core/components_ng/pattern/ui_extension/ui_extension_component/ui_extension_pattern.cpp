@@ -1795,7 +1795,7 @@ void UIExtensionPattern::FireOnResultCallback(int32_t code, const AAFwk::Want& w
 bool UIExtensionPattern::IsCompatibleOldVersion()
 {
     ContainerScope scope(instanceId_);
-    return (sessionType_ == SessionType::UI_EXTENSION_ABILITY) && !onTerminatedCallback_;
+    return (sessionType_ == SessionType::UI_EXTENSION_ABILITY) && (onTerminatedCallback_ == nullptr);
 }
 
 void UIExtensionPattern::SetOnTerminatedCallback(
