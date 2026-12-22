@@ -202,7 +202,7 @@ void CalendarDialogView::SetWeekTextDirection(const TextDirection& dialogDirecti
 {
     RefPtr<CalendarTheme> theme = weekNode->GetTheme<CalendarTheme>(true);
     CHECK_NULL_VOID(theme);
-    std::vector<std::string> weekNumbers = DateTimeLocalization::GetWeekdays(true);
+    std::vector<std::string> weekNumbers = DateTimeLocalization::GetWeekdaysForPicker();
     if (weekNumbers.size() < static_cast<size_t>(DAYS_OF_WEEK)) {
         return;
     }

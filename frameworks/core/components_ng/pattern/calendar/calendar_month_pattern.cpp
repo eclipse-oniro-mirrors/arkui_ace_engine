@@ -443,7 +443,7 @@ void CalendarMonthPattern::OnLanguageConfigurationUpdate()
     auto rowNode = columnNode->GetChildAtIndex(WEEK_ROW_INDEX);
     CHECK_NULL_VOID(rowNode);
     auto textNodes = rowNode->GetChildren();
-    std::vector<std::string> weekNumbers = DateTimeLocalization::GetWeekdays(true);
+    std::vector<std::string> weekNumbers = DateTimeLocalization::GetWeekdaysForPicker();
     if (weekNumbers.size() < static_cast<size_t>(CALENDAR_WEEK_DAYS)) {
         return;
     }

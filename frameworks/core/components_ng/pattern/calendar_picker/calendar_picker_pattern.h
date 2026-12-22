@@ -94,7 +94,10 @@ public:
     {
         CalendarSettingData settingData = data;
         settingData.selectedDate = PickerDate::AdjustDateToRange(data.selectedDate, data.startDate, data.endDate);
+        // Keep the current firstDayOfWeek which can only be set through the attribute.
+        int32_t firstDayOfWeek = calendarData_.firstDayOfWeek;
         calendarData_ = settingData;
+        calendarData_.firstDayOfWeek = firstDayOfWeek;
     }
 
     CalendarSettingData GetCalendarData() const

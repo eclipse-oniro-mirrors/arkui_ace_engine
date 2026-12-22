@@ -38,6 +38,7 @@ public:
     static const std::string FormatDateTime(DateTime dateTime, DateTimeStyle dateStyle, DateTimeStyle timeStyle);
     static std::vector<std::string> GetMonths(bool isShortType = false, const std::string& calendarType = "");
     static std::vector<std::string> GetWeekdays(bool isShortType = false);
+    static std::vector<std::string> GetWeekdaysForPicker();
     static std::vector<std::string> GetAmPmStrings();
     static std::string GetRelativeDateTime(double offset);
     static LunarDate GetLunarDate(Date date);

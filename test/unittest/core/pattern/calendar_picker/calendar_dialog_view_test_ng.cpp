@@ -81,17 +81,17 @@ class CalendarDialogViewTestNg : public testing::Test {
 public:
     static void SetUpTestCase();
     static void TearDownTestCase();
-    void MockPipelineContextGetTheme();
+    void SetUp() override;
+    void TearDown() override;
+    static void MockPipelineContextGetTheme();
 
 protected:
     static void CreateCalendarPicker();
     static RefPtr<FrameNode> CalendarDialogShow(RefPtr<FrameNode> entryNode);
 };
 
-void CalendarDialogViewTestNg::SetUpTestCase()
+void CalendarDialogViewTestNg::MockPipelineContextGetTheme()
 {
-    MockPipelineContext::SetUp();
-    MockContainer::SetUp();
     auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
     auto getThemeByType = [](ThemeType type) -> RefPtr<Theme> {
         if (type == CalendarTheme::TypeId()) {
@@ -111,6 +111,26 @@ void CalendarDialogViewTestNg::SetUpTestCase()
             return getThemeByType(type);
         });
     MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+}
+
+void CalendarDialogViewTestNg::SetUpTestCase()
+{
+    MockPipelineContext::SetUp();
+    MockContainer::SetUp();
+    MockPipelineContextGetTheme();
+}
+
+void CalendarDialogViewTestNg::SetUp()
+{
+    if (!MockPipelineContext::GetCurrent()) {
+        SetUpTestCase();
+    } else {
+        MockPipelineContextGetTheme();
+    }
+}
+
+void CalendarDialogViewTestNg::TearDown()
+{
 }
 
 void CalendarDialogViewTestNg::TearDownTestCase()
@@ -695,5 +715,107 @@ HWTEST_F(CalendarDialogViewTestNg, CalendarDialogViewShowWithCustomStyle001, Tes
     dialogProperties.customStyle = true;
     CalendarDialogView::UpdateBackgroundStyle(renderContext, dialogProperties, calendarTheme, dialogNode);
     SUCCEED();
+}
+
+/**
+ * @tc.name: SetWeekTextDirection001
+ * @tc.desc: Test SetWeekTextDirection creates 7 week text nodes with non-empty content (LTR).
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarDialogViewTestNg, SetWeekTextDirection001, TestSize.Level1)
+{
+    CreateCalendarPicker();
+    auto weekFrameNode = FrameNode::CreateFrameNode(V2::ROW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    ASSERT_NE(weekFrameNode, nullptr);
+
+    CalendarDialogView::SetWeekTextDirection(TextDirection::LTR, TextDirection::LTR, weekFrameNode, 0);
+
+    int32_t childCount = 0;
+    for (auto& child : weekFrameNode->GetChildren()) {
+        auto textNode = AceType::DynamicCast<FrameNode>(child);
+        ASSERT_NE(textNode, nullptr);
+        auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+        ASSERT_NE(textLayoutProperty, nullptr);
+        auto content = textLayoutProperty->GetContent();
+        EXPECT_TRUE(content.has_value());
+        EXPECT_FALSE(content->empty());
+        ++childCount;
+    }
+    EXPECT_EQ(childCount, 7);
+}
+
+/**
+ * @tc.name: SetWeekTextDirection002
+ * @tc.desc: Test SetWeekTextDirection sets text align to CENTER for each week text node.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarDialogViewTestNg, SetWeekTextDirection002, TestSize.Level1)
+{
+    CreateCalendarPicker();
+    auto weekFrameNode = FrameNode::CreateFrameNode(V2::ROW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    ASSERT_NE(weekFrameNode, nullptr);
+
+    CalendarDialogView::SetWeekTextDirection(TextDirection::LTR, TextDirection::LTR, weekFrameNode, 0);
+
+    for (auto& child : weekFrameNode->GetChildren()) {
+        auto textNode = AceType::DynamicCast<FrameNode>(child);
+        ASSERT_NE(textNode, nullptr);
+        auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+        ASSERT_NE(textLayoutProperty, nullptr);
+        EXPECT_EQ(textLayoutProperty->GetTextAlign().value_or(TextAlign::START), TextAlign::CENTER);
+    }
+}
+
+/**
+ * @tc.name: SetWeekTextDirection003
+ * @tc.desc: Test SetWeekTextDirection with RTL calendar direction still creates 7 text nodes.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarDialogViewTestNg, SetWeekTextDirection003, TestSize.Level1)
+{
+    CreateCalendarPicker();
+    auto weekFrameNode = FrameNode::CreateFrameNode(V2::ROW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    ASSERT_NE(weekFrameNode, nullptr);
+
+    CalendarDialogView::SetWeekTextDirection(TextDirection::LTR, TextDirection::RTL, weekFrameNode, 0);
+
+    int32_t childCount = 0;
+    for (auto& child : weekFrameNode->GetChildren()) {
+        auto textNode = AceType::DynamicCast<FrameNode>(child);
+        ASSERT_NE(textNode, nullptr);
+        auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+        ASSERT_NE(textLayoutProperty, nullptr);
+        auto content = textLayoutProperty->GetContent();
+        EXPECT_TRUE(content.has_value());
+        EXPECT_FALSE(content->empty());
+        ++childCount;
+    }
+    EXPECT_EQ(childCount, 7);
+}
+
+/**
+ * @tc.name: SetWeekTextDirection004
+ * @tc.desc: Test SetWeekTextDirection with non-zero resolvedFirstDay creates 7 text nodes.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarDialogViewTestNg, SetWeekTextDirection004, TestSize.Level1)
+{
+    CreateCalendarPicker();
+    auto weekFrameNode = FrameNode::CreateFrameNode(V2::ROW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    ASSERT_NE(weekFrameNode, nullptr);
+
+    CalendarDialogView::SetWeekTextDirection(TextDirection::LTR, TextDirection::LTR, weekFrameNode, 1);
+
+    int32_t childCount = 0;
+    for (auto& child : weekFrameNode->GetChildren()) {
+        auto textNode = AceType::DynamicCast<FrameNode>(child);
+        ASSERT_NE(textNode, nullptr);
+        ++childCount;
+    }
+    EXPECT_EQ(childCount, 7);
 }
 } // namespace OHOS::Ace::NG

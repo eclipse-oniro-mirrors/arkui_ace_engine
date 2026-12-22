@@ -162,6 +162,15 @@ std::vector<std::string> DateTimeLocalization::GetWeekdays(bool isShortType)
     return weekdays;
 }
 
+std::vector<std::string> DateTimeLocalization::GetWeekdaysForPicker()
+{
+    std::vector<std::string> weekdays;
+    for (int32_t i = 0; i < DAY_COUNTS_OF_WEEK; i++) {
+        weekdays.push_back(std::to_string(i));
+    }
+    return weekdays;
+}
+
 std::string Localization::NumberFormat(double number)
 {
     return std::to_string(number);
