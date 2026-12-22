@@ -61,22 +61,58 @@ struct SnapshotOptions {
         : scale(scale), waitUntilRenderFinished(waitUntilRenderFinished), regionMode(regionMode) {}
     std::string ToString() const
     {
-        std::string region = (regionMode == SnapshotRegionMode::COMMON ? "{Common, " : "{Localized, ") +
-            std::to_string(snapshotRegion.start) + ", " + std::to_string(snapshotRegion.top) + ", " +
-            std::to_string(snapshotRegion.end) + ", " + std::to_string(snapshotRegion.bottom) + "}";
-        std::string colorSpaceStr =
-            "{ColorSpace: " +
-            (colorSpaceModeOptions.isAuto ? "AUTO"
-                                          : std::to_string(static_cast<int>(colorSpaceModeOptions.colorSpaceMode))) +
-            "}";
-        std::string dynamicRangeStr =
-            "{DynamicRangeMode: " +
-            (dynamicRangeModeOptions.isAuto
-                    ? "AUTO"
-                    : std::to_string(static_cast<int>(dynamicRangeModeOptions.dynamicRangeMode))) +
-            "}";
-        return "{" + std::to_string(scale) + ", " + (waitUntilRenderFinished ? "true, " : "false, ") + region + ", " +
-               colorSpaceStr + ", " + dynamicRangeStr + "}";
+        // Log arguments are evaluated even when the log level filters the line out, so fill
+        // one reserved buffer instead of chaining operator+, which builds a temporary
+        // string for every literal and every number.
+        std::string result;
+        result.reserve(TO_STRING_CAPACITY);
+        result.append("{");
+        AppendFixed(result, scale);
+        result.append(waitUntilRenderFinished ? ", true, " : ", false, ");
+        result.append(regionMode == SnapshotRegionMode::COMMON ? "{Common, " : "{Localized, ");
+        AppendFixed(result, snapshotRegion.start);
+        result.append(", ");
+        AppendFixed(result, snapshotRegion.top);
+        result.append(", ");
+        AppendFixed(result, snapshotRegion.end);
+        result.append(", ");
+        AppendFixed(result, snapshotRegion.bottom);
+        result.append("}, {ColorSpace: ");
+        if (colorSpaceModeOptions.isAuto) {
+            result.append("AUTO");
+        } else {
+            result.append(std::to_string(static_cast<int>(colorSpaceModeOptions.colorSpaceMode)));
+        }
+        result.append("}, {DynamicRangeMode: ");
+        if (dynamicRangeModeOptions.isAuto) {
+            result.append("AUTO");
+        } else {
+            result.append(std::to_string(static_cast<int>(dynamicRangeModeOptions.dynamicRangeMode)));
+        }
+        result.append("}}");
+        return result;
+    }
+
+private:
+    static constexpr size_t TO_STRING_CAPACITY = 128;
+    static constexpr double INTEGRAL_LIMIT = 9.2e18;
+
+    // Appends the same text as std::to_string(double) ("%f").
+    static void AppendFixed(std::string& out, double value)
+    {
+        // An integral value within long long range prints as "<digits>.000000", so the default
+        // region (-1) and scale (1) take this path and skip the floating point formatting. The
+        // range check also rejects nan and infinities, so the cast below is always defined.
+        // Zero is left to std::to_string to keep "-0.000000" intact.
+        if (value > -INTEGRAL_LIMIT && value < INTEGRAL_LIMIT && value != 0.0) {
+            const long long integral = static_cast<long long>(value);
+            if (static_cast<double>(integral) == value) {
+                out.append(std::to_string(integral));
+                out.append(".000000");
+                return;
+            }
+        }
+        out.append(std::to_string(value));
     }
 };
 
