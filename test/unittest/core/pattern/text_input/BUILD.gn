@@ -79,6 +79,7 @@ if (is_host_product) {
 
 text_field_test_ng_sources = [
   "text_area_layout_algorithm_battery_test.cpp",
+  "text_field_pattern_battery_test.cpp",
   "text_field_layout_algorithm_test.cpp",
   "text_field_layout_algorithm_test_two.cpp",
   "text_field_pattern_func_test_two.cpp",
