@@ -108,7 +108,7 @@ public:
     {
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            TAG_LOGI(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "clean:%{public}s", media_.c_str());
+            TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "clean:%{public}s", media_.c_str());
             CleanListenerSet();
         }
         if (vm_ == nullptr) {
@@ -186,30 +186,30 @@ public:
                 if (delayDeleteCallbacks_->find(cbRef) != delayDeleteCallbacks_->end()) {
                     continue;
                 }
-                TAG_LOGI(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "trigger:%{public}s matches:%{public}d",
+                TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "trigger:%{public}s matches:%{public}d",
                     listener->media_.c_str(), listener->matches_);
                 ani_wref cbWref;
                 if (ANI_OK != env->WeakReference_Create(cbRef, &cbWref)) {
-                    TAG_LOGI(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "!WeakReference_Create");
+                    TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "!WeakReference_Create");
                     return;
                 }
                 ani_ref ref;
                 ani_boolean wasReleased;
                 if (ANI_OK != env->WeakReference_GetReference(cbWref, &wasReleased, &ref)) {
-                    TAG_LOGI(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "!listener->env_->WeakReference_GetReference");
+                    TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "!listener->env_->WeakReference_GetReference");
                     return;
                 }
                 ani_object result = {};
                 listener->MediaQueryResult::AniResultSerializer(env, result);
                 ani_ref resultRef = static_cast<ani_ref>(result);
                 if (resultRef == nullptr) {
-                    TAG_LOGI(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "resultRef == nullptr");
+                    TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "resultRef == nullptr");
                     return;
                 }
                 ani_ref fnReturnVal;
                 if (ANI_OK != env->FunctionalObject_Call(static_cast<ani_fn_object>(ref), 1,
                     &resultRef, &fnReturnVal)) {
-                    TAG_LOGI(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "FunctionalObject_Call fail");
+                    TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "FunctionalObject_Call fail");
                 }
             }
         }
@@ -240,31 +240,31 @@ public:
         size_t argc = ParseArgs(env, object, callback);
         if (argc != TWO_ARGS) {
             env->DestroyLocalScope();
-            TAG_LOGI(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "mediaquery argc == TWO_ARGS");
+            TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "mediaquery argc == TWO_ARGS");
             return;
         }
         MediaQueryListener* listener = GetListener(env, object);
         if (!listener) {
             env->DestroyLocalScope();
-            TAG_LOGI(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "mediaquery listener");
+            TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "mediaquery listener");
             return;
         }
         auto arkTsFrontend = MediaQueryListener::GetFronted();
         if (!arkTsFrontend) {
-            TAG_LOGI(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "mediaquery arktsFrontend");
+            TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "mediaquery arktsFrontend");
             return;
         }
         arkTsFrontend->RegisterMediaUpdateCallback(MediaQueryListener::IdlCallback);
         auto iter = listener->FindCbList(callback);
         if (iter != listener->cbList_.end()) {
             env->DestroyLocalScope();
-            TAG_LOGI(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "mediaquery iter != listener->cbList_.end()");
+            TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "mediaquery iter != listener->cbList_.end()");
             return;
         }
         ani_ref ref;
         env->GlobalReference_Create(static_cast<ani_ref>(callback), &ref);
         listener->cbList_.emplace_back(ref);
-        TAG_LOGI(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "on:%{public}s num=%{public}d", listener->media_.c_str(),
+        TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "on:%{public}s num=%{public}d", listener->media_.c_str(),
             static_cast<int>(listener->cbList_.size()));
         env->DestroyLocalScope();
     }
@@ -301,7 +301,7 @@ public:
                 listener->cbList_.erase(iter);
             }
         }
-        TAG_LOGI(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "off:%{public}s num=%{public}d", listener->media_.c_str(),
+        TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "off:%{public}s num=%{public}d", listener->media_.c_str(),
             static_cast<int>(listener->cbList_.size()));
         return;
     }
@@ -349,7 +349,7 @@ private:
         env->DestroyLocalScope();
         auto arkTsFrontend = MediaQueryListener::GetFronted();
         if (!arkTsFrontend) {
-            TAG_LOGI(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "!arkTsFrontend");
+            TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "!arkTsFrontend");
             return;
         }
         {
