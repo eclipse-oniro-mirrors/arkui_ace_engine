@@ -309,7 +309,7 @@ void TextPickerPattern::CalculateButtonMetrics(RefPtr<UINode> child, RefPtr<Pick
     if (layoutProperty->HasSelectedBorderRadius()) {
         buttonModifier->updateBorderRadiusToLayoutProp(buttonHandle, layoutProperty->GetSelectedBorderRadiusValue());
     } else {
-        buttonModifier->updateBorderRadiusToLayoutProp(buttonHandle, BorderRadiusProperty(selectorItemRadius_));
+        buttonModifier->updateBorderRadiusToLayoutProp(buttonHandle, pickerTheme->GetSelectedBorderRadius());
     }
     auto buttonHeight = CalculateHeight() - PRESS_INTERVAL.ConvertToPx() * (useButtonFocusArea_ ? 1 : RATE);
     if (resizeFlag_) {
@@ -1273,7 +1273,7 @@ void TextPickerPattern::GetInnerFocusPaintRect(RoundRect& paintRect)
     if (layoutProperty->HasSelectedBorderRadius()) {
         SetFocusCornerRadius(paintRect, layoutProperty->GetSelectedBorderRadiusValue());
     } else {
-        SetFocusCornerRadius(paintRect, NG::BorderRadiusProperty(selectorItemRadius_));
+        SetFocusCornerRadius(paintRect, NG::BorderRadiusProperty(PRESS_RADIUS));
     }
 }
 

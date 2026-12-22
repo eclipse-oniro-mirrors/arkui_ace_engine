@@ -273,17 +273,12 @@ void TextPickerPaintMethod::PaintSelectedBackgroundColor(RSCanvas& canvas, std::
         auto buttonRect = buttonGeometryNode->GetFrameRect();
         auto height = buttonRect.Height();
         auto width = buttonRect.Width();
-        auto maxRadius = std::min(height, width) / 2;
         auto left = stackRect.GetX() + buttonRect.GetX();
         auto top = stackRect.GetY() + buttonRect.GetY();
-        auto topLeft = GreatNotEqual(borderRadius.radiusTopLeft->ConvertToPx(), maxRadius) ?
-            maxRadius : borderRadius.radiusTopLeft->ConvertToPx();
-        auto topRight = GreatNotEqual(borderRadius.radiusTopRight->ConvertToPx(), maxRadius) ?
-            maxRadius : borderRadius.radiusTopRight->ConvertToPx();
-        auto bottomLeft = GreatNotEqual(borderRadius.radiusBottomLeft->ConvertToPx(), maxRadius) ?
-            maxRadius : borderRadius.radiusBottomLeft->ConvertToPx();
-        auto bottomRight = GreatNotEqual(borderRadius.radiusBottomRight->ConvertToPx(), maxRadius) ?
-            maxRadius : borderRadius.radiusBottomRight->ConvertToPx();
+        auto topLeft = borderRadius.radiusTopLeft->ConvertToPx();
+        auto topRight = borderRadius.radiusTopRight->ConvertToPx();
+        auto bottomLeft = borderRadius.radiusBottomLeft->ConvertToPx();
+        auto bottomRight = borderRadius.radiusBottomRight->ConvertToPx();
         canvas.Save();
         RSBrush brush;
         brush.SetColor(color.GetValue());
