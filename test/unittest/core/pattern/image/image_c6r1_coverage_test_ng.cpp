@@ -860,12 +860,40 @@ HWTEST_F(ImageC6r1CoverageTestNg, DumpOtherInfoImage001, TestSize.Level1)
     ASSERT_NE(pattern, nullptr);
     auto imageBefore = pattern->image_;
     pattern->image_ = AceType::MakeRefPtr<MockCanvasImage>();
-
+    auto debugEnabled = SystemProperties::debugEnabled_;
+    SystemProperties::debugEnabled_ = true;
     {
         DumpLogScope dumpScope;
         pattern->DumpInfo();
         EXPECT_TRUE(C6r1DescContains("PixelSamplingDump:"));
     }
+    SystemProperties::debugEnabled_ = debugEnabled;
+    pattern->image_ = imageBefore;
+}
+
+/**
+ * @tc.name: DumpOtherInfoImage002
+ * @tc.desc: DumpOtherInfo with a canvas image present takes the image_ true
+ *  side but not dump; the DumpLog singleton is restored
+ *  in the same case.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ImageC6r1CoverageTestNg, DumpOtherInfoImage002, TestSize.Level1)
+{
+    auto frameNode = CreateImageNode(C6R1_SRC, "", nullptr);
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ImagePattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto imageBefore = pattern->image_;
+    pattern->image_ = AceType::MakeRefPtr<MockCanvasImage>();
+    auto debugEnabled = SystemProperties::debugEnabled_;
+    SystemProperties::debugEnabled_ = false;
+    {
+        DumpLogScope dumpScope;
+        pattern->DumpInfo();
+        EXPECT_FALSE(C6r1DescContains("PixelSamplingDump:"));
+    }
+    SystemProperties::debugEnabled_ = debugEnabled;
     pattern->image_ = imageBefore;
 }
 
