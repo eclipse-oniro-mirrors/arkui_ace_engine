@@ -358,13 +358,19 @@ export struct SubHeader {
   }
 
   @Styles
-  private commonListPadding() {
+  private commonContentTextPadding() {
     .padding({
-      end: LengthMetrics.vp(getResourceValue('sys.float.padding_level6')),
       top: this.fontSize >= MIN_FONT_SIZE ? LengthMetrics.vp(getResourceValue('sys.float.padding_level0'))
         : LengthMetrics.vp(getResourceValue('sys.float.subheader_content_padding')),
       bottom: this.fontSize >= MIN_FONT_SIZE ? LengthMetrics.vp(getResourceValue('sys.float.padding_level0'))
         : LengthMetrics.vp(getResourceValue('sys.float.subheader_content_padding')),
+    })
+  }
+
+  @Styles
+  private commonListPadding() {
+    .padding({
+      end: LengthMetrics.vp(getResourceValue('sys.float.padding_level6')),
     })
   }
 
@@ -834,6 +840,7 @@ export struct SubHeader {
           fontColor: this.subHeaderTheme.fontSecondaryColor,
         })
         .attributeModifier(this.secondaryTitleModifier)
+        .commonContentTextPadding()
         .flexShrink(1)
       this.endTitleIcon()
     }
@@ -883,6 +890,7 @@ export struct SubHeader {
           fontColor: this.subHeaderTheme.fontSecondaryColor,
         })
         .attributeModifier(this.secondaryTitleModifier)
+        .commonContentTextPadding()
         .flexShrink(1)
       this.endTitleIcon()
     }
@@ -924,10 +932,10 @@ export struct SubHeader {
           fontColor: this.subHeaderTheme.fontPrimaryColor,
         })
         .attributeModifier(this.primaryTitleModifier)
+        .commonContentTextPadding()
         .flexShrink(1)
       this.endTitleIcon()
     }
-    .commonContentPadding()
   }
 
   @Builder
