@@ -49,6 +49,7 @@ RefPtr<CheckboxComponent> DOMCheckboxUtil::CreateComponentAndSetChildAttr(
     }
     // set the default hot zone
     auto pipelineContext = node.GetPipelineContext().Upgrade();
+    CHECK_NULL_RETURN(pipelineContext, nullptr);
     if (pipelineContext->UseLiteStyle()) {
         component->SetHorizontalPadding(Dimension(0));
         component->SetHotZoneVerticalPadding(Dimension(0));

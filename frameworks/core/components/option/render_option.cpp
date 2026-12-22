@@ -438,6 +438,7 @@ void RenderOption::UpdateTextColor(bool selected, bool focused)
     auto style = component->GetTextStyle();
 
     auto context = context_.Upgrade();
+    CHECK_NULL_VOID(context);
     if (context->GetIsDeclarative()) {
         if (focused) {
             style.SetTextColor(Color(0xE6000000));

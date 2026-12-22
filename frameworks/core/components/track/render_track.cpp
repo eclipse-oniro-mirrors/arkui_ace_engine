@@ -53,6 +53,7 @@ void RenderTrack::Update(const RefPtr<Component>& component)
 
     paintData_.startDegree = track->GetStartDegree();
     auto context = context_.Upgrade();
+    CHECK_NULL_VOID(context);
     if (context->GetIsDeclarative()) {
         double endDegree = track->GetSweepDegree();
         double startAngle = paintData_.startDegree;
