@@ -20,6 +20,12 @@
     __cfi_check*;
     extern "C++" {
       OHOS::Ace::*;
+      # init guards of static inline BrokerDelegator delegator_ members: the
+      # variables themselves match OHOS::Ace::*, but their demangled guard
+      # names do not, so both guards must be exported to keep interposition
+      # whole across DSOs.
+      _ZGVN4OHOS3Ace21UIContentServiceProxy10delegator_E;
+      _ZGVN4OHOS3Ace13UiReportProxy10delegator_E;
       "vtable for OHOS::Ace::UIContentServiceProxy";
       "VTT for OHOS::Ace::UIContentServiceProxy";
       "typeinfo for OHOS::Ace::UIContentServiceProxy";

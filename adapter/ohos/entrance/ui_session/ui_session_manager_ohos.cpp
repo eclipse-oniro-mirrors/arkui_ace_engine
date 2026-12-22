@@ -823,13 +823,14 @@ int32_t UiSessionManagerOhos::SaveReportProxy(sptr<IRemoteObject> reportProxy, i
             ErasePendingPageSceneRulesLocked(processId);
             pageSceneRuleRegistered_.store(splitPageSceneRegistration_.has_value() ||
                 !searchPageSceneRuleSets_.empty() || HasRegisteredPageSceneRuleLocked(PAGE_SCENE_TEXT_EDITOR_SCENE));
-            if (responseObserverFunction_.clearProcess) {
-                responseObserverFunction_.clearProcess(processId);
-            }
+        }
+        auto responseObserverFunction = GetPageSceneResponseObserverFunction();
+        if (responseObserverFunction.clearProcess) {
+            responseObserverFunction.clearProcess(processId);
         }
         // Refresh the global toggle from the surviving registrations after this process was cleaned.
-        if (responseObserverFunction_.setActive && responseObserverFunction_.hasRegisteredRules) {
-            responseObserverFunction_.setActive(responseObserverFunction_.hasRegisteredRules());
+        if (responseObserverFunction.setActive && responseObserverFunction.hasRegisteredRules) {
+            responseObserverFunction.setActive(responseObserverFunction.hasRegisteredRules());
         }
         for (const auto& removal : pageSceneRemovals) {
             TriggerPageSceneDetect(processId, removal, false);
@@ -956,18 +957,19 @@ int32_t UiSessionManagerOhos::RegisterLegacyPageSceneRules(
 
 int32_t UiSessionManagerOhos::RegisterResponsePageSceneRules(int32_t processId, const std::string& ruleJson)
 {
-    if (!responseObserverFunction_.registerRuleSet) {
+    auto responseObserverFunction = GetPageSceneResponseObserverFunction();
+    if (!responseObserverFunction.registerRuleSet) {
         LOGW("RegisterPageSceneRules response observer is null, process id:%{public}d", processId);
         return NOT_CONNECTED;
     }
-    int32_t observerRet = responseObserverFunction_.registerRuleSet(processId, ruleJson);
+    int32_t observerRet = responseObserverFunction.registerRuleSet(processId, ruleJson);
     if (observerRet != NO_ERROR) {
         LOGW("RegisterPageSceneRules invalid response rule json, process id:%{public}d", processId);
         return observerRet;
     }
     SaveProcessId("pageScene", processId);
-    if (responseObserverFunction_.setActive) {
-        responseObserverFunction_.setActive(true);
+    if (responseObserverFunction.setActive) {
+        responseObserverFunction.setActive(true);
     }
     return NO_ERROR;
 }
@@ -1198,8 +1200,9 @@ int32_t UiSessionManagerOhos::UnregisterPageSceneRules(int32_t processId, const 
         return UnregisterSplitPageSceneRules(processId, ruleSetId);
     }
     // RESPONSE ruleSets live in the NG manager; the adapter mirrors TEXT_EDITOR/search only.
-    int32_t responseRet = responseObserverFunction_.unregisterRuleSet
-        ? responseObserverFunction_.unregisterRuleSet(processId, ruleSetId) : NO_ERROR;
+    auto responseObserverFunction = GetPageSceneResponseObserverFunction();
+    int32_t responseRet = responseObserverFunction.unregisterRuleSet
+        ? responseObserverFunction.unregisterRuleSet(processId, ruleSetId) : NO_ERROR;
     bool isSearchRuleSet = false;
     bool isLegacyRuleSet = false;
     bool hasSearchRules = false;
@@ -1221,8 +1224,8 @@ int32_t UiSessionManagerOhos::UnregisterPageSceneRules(int32_t processId, const 
         return PARAM_INVALID;
     }
     // Refresh the toggle from surviving RESPONSE registrations after this unregister.
-    if (responseObserverFunction_.setActive && responseObserverFunction_.hasRegisteredRules) {
-        responseObserverFunction_.setActive(responseObserverFunction_.hasRegisteredRules());
+    if (responseObserverFunction.setActive && responseObserverFunction.hasRegisteredRules) {
+        responseObserverFunction.setActive(responseObserverFunction.hasRegisteredRules());
     }
     // Web side: unregister rules via callback (decoupled from singleton)
     WebPageSceneFunction webPageSceneFunc;
@@ -1443,14 +1446,18 @@ int32_t UiSessionManagerOhos::GetPageScene(int32_t processId, const std::string&
 bool UiSessionManagerOhos::GetPageSceneRulesRegistered()
 {
     // RESPONSE rules live in the NG manager; keep the detect pipeline active for them too.
-    return pageSceneRuleRegistered_.load() ||
-        (responseObserverFunction_.hasRegisteredRules && responseObserverFunction_.hasRegisteredRules());
+    if (pageSceneRuleRegistered_.load()) {
+        return true;
+    }
+    auto responseObserverFunction = GetPageSceneResponseObserverFunction();
+    return responseObserverFunction.hasRegisteredRules && responseObserverFunction.hasRegisteredRules();
 }
 
 std::vector<std::pair<int32_t, std::string>> UiSessionManagerOhos::GetActivePageSceneRuleJsons()
 {
-    if (responseObserverFunction_.getActiveRuleJsons) {
-        return responseObserverFunction_.getActiveRuleJsons();
+    auto responseObserverFunction = GetPageSceneResponseObserverFunction();
+    if (responseObserverFunction.getActiveRuleJsons) {
+        return responseObserverFunction.getActiveRuleJsons();
     }
     return {};
 }
@@ -1611,8 +1618,9 @@ void UiSessionManagerOhos::FlushPageSceneNodeChanged()
         TriggerPageSceneDetect(pid, ruleJson, false);
     }
     // Stable point reached; consume settled RESPONSE operations once even with no TEXT_EDITOR rules.
-    if (responseObserverFunction_.onContentStable) {
-        responseObserverFunction_.onContentStable();
+    auto responseObserverFunction = GetPageSceneResponseObserverFunction();
+    if (responseObserverFunction.onContentStable) {
+        responseObserverFunction.onContentStable();
     }
 }
 
@@ -1629,7 +1637,14 @@ void UiSessionManagerOhos::SavePageSceneDetectFunction(PageSceneDetectFunction&&
 
 void UiSessionManagerOhos::SavePageSceneResponseObserverFunction(PageSceneResponseObserverFunction&& function)
 {
+    std::lock_guard<std::mutex> lock(responseObserverFunctionMutex_);
     responseObserverFunction_ = std::move(function);
+}
+
+UiSessionManager::PageSceneResponseObserverFunction UiSessionManagerOhos::GetPageSceneResponseObserverFunction()
+{
+    std::lock_guard<std::mutex> lock(responseObserverFunctionMutex_);
+    return responseObserverFunction_;
 }
 
 void UiSessionManagerOhos::ErasePendingPageSceneRulesLocked(int32_t processId)

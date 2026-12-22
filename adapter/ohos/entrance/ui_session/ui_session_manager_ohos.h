@@ -317,6 +317,7 @@ private:
     void ErasePendingPageSceneRulesLocked(int32_t processId);
     void ErasePendingLegacyPageSceneRulesLocked(int32_t processId);
     void ErasePendingSearchPageSceneRulesLocked(int32_t processId, const std::string& ruleSetId);
+    PageSceneResponseObserverFunction GetPageSceneResponseObserverFunction();
     void TriggerPageSceneDetect(int32_t processId, const std::string& ruleJson, bool isGetResult);
     int32_t ExtractRuleJsonAndWebEnabled(int32_t processId, const std::string& ruleJsonOrRuleSetId,
         std::string& ruleJson, bool& webEnabled, std::string* splitRuleJson = nullptr);
@@ -363,6 +364,7 @@ private:
     std::set<std::pair<int32_t, std::string>> pendingPageSceneDetectRules_;
     std::set<std::pair<int32_t, std::string>> pendingSearchPageSceneDetectRules_;
     SendCommandWithResultFunction relaxedCommandWithResultFunction_;
+    std::mutex responseObserverFunctionMutex_;
     PageSceneResponseObserverFunction responseObserverFunction_;
 };
 
