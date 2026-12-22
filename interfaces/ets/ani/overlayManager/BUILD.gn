@@ -20,6 +20,7 @@ ohos_shared_library("overlayManager_ani") {
   branch_protector_ret = "pac_ret"
   deps = [
     "$ace_root/build:libace_compatible",
+    "$ace_root/frameworks/core:ace_container_scope",
     "//foundation/arkui/ace_engine/interfaces/ets/ani/utils:ani_utils",
   ]
   include_dirs = [
@@ -27,7 +28,6 @@ ohos_shared_library("overlayManager_ani") {
     "//foundation/arkui/ace_engine/interfaces/ets/ani/utils",
   ]
   sources = [
-    "${ace_root}/frameworks/core/common/container_scope.cpp",
     "./src/overlayManager.cpp",
     "./src/overlay_params.cpp",
   ]
