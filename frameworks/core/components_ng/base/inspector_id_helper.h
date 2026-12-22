@@ -61,9 +61,8 @@ constexpr size_t INDEX_PLUS_THREE = 3;
  * This class provides common functionality for Inspector ID generation,
  * extraction, and management to reduce code duplication.
  *
- * ACE_FORCE_EXPORT: component SOs (e.g. libarkui_counter, -z defs) resolve these
- * symbols from libace_compatible; default visibility keeps them as dynamic exports
- * under ThinLTO (avoid local internalization / GC of unused Helper APIs).
+ * ACE_FORCE_EXPORT + libace.map: component SOs (e.g. libarkui_counter, -z defs)
+ * resolve InspectorIdHelper from libace_compatible. Keep this TU in base_ng only.
  */
 class ACE_FORCE_EXPORT InspectorIdHelper {
 public:
@@ -423,12 +422,6 @@ public:
             }
         }
     }
-
-    /**
-     * Touch Helper entry points used by component SOs (Counter etc.) so ThinLTO keeps
-     * them as dynamic exports in libace_compatible under -z defs linking.
-     * Safe no-ops on null/empty inputs; called from Inspector::GetInspectorByKey.
-     */
 
 private:
     /**
