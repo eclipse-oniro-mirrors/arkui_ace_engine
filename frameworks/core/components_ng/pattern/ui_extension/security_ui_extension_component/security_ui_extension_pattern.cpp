@@ -799,7 +799,7 @@ void SecurityUIExtensionPattern::FireSyncCallbacks()
 {
     PLATFORM_LOGI("The size of sync callbacks = %{public}zu.", onSyncOnCallbackList_.size());
     ContainerScope scope(instanceId_);
-    auto callbacks = onSyncOnCallbackList_;
+    const auto callbacks = onSyncOnCallbackList_;
     for (const auto& callback : callbacks) {
         if (callback) {
             callback(MakeRefPtr<SecurityUIExtensionProxy>(sessionWrapper_, Claim(this)));
@@ -815,9 +815,9 @@ void SecurityUIExtensionPattern::SetAsyncCallbacks(
 
 void SecurityUIExtensionPattern::FireAsyncCallbacks()
 {
-    PLATFORM_LOGI("The size of async callbacks = %{public}zu.", onSyncOnCallbackList_.size());
+    PLATFORM_LOGI("The size of async callbacks = %{public}zu.", onAsyncOnCallbackList_.size());
     ContainerScope scope(instanceId_);
-    auto callbacks = onAsyncOnCallbackList_;
+    const auto callbacks = onAsyncOnCallbackList_;
     for (const auto& callback : callbacks) {
         if (callback) {
             callback(MakeRefPtr<SecurityUIExtensionProxy>(sessionWrapper_, Claim(this)));

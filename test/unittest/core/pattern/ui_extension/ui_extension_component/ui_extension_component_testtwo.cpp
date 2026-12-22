@@ -150,6 +150,35 @@ RefPtr<FrameNode> UIExtensionComponentTestTwoNg::CreateUecNode()
     return uiExtNode;
 }
 
+#ifdef OHOS_STANDARD_SYSTEM
+template<typename ExtensionPattern>
+static void VerifyCallbackReplacement()
+{
+    auto pattern = AceType::MakeRefPtr<ExtensionPattern>();
+    int32_t calls = 0;
+    auto count = [&](const auto&) { ++calls; };
+    pattern->SetSyncCallbacks({ [&](const auto&) { pattern->SetSyncCallbacks({}); }, count });
+    pattern->SetAsyncCallbacks({ [&](const auto&) { pattern->SetAsyncCallbacks({}); }, count });
+    pattern->FireSyncCallbacks();
+    EXPECT_EQ(calls, 1);
+    pattern->FireAsyncCallbacks();
+    EXPECT_EQ(calls, 2);
+    pattern->FireSyncCallbacks();
+    pattern->FireAsyncCallbacks();
+    EXPECT_EQ(calls, 2);
+}
+
+HWTEST_F(UIExtensionComponentTestTwoNg, ReplaceCallbacksDuringDispatch, TestSize.Level1)
+{
+    VerifyCallbackReplacement<UIExtensionPattern>();
+}
+
+HWTEST_F(UIExtensionComponentTestTwoNg, ReplaceSecurityCallbacksDuringDispatch, TestSize.Level1)
+{
+    VerifyCallbackReplacement<SecurityUIExtensionPattern>();
+}
+#endif
+
 /**
  * @tc.name: UIExtensionComponentTestTwoNg
  * @tc.desc: Test the method of pattern OnDisconnect and GetInstanceId

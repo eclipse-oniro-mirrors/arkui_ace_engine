@@ -74,6 +74,7 @@ void NativeTexture::Create(const std::function<void(int64_t)>& onCreate, const s
 void NativeTexture::CreateTexture(const std::function<void(int64_t)>& onCreate, const std::string& idStr)
 {
     auto context = context_.Upgrade();
+    CHECK_NULL_VOID(context);
     auto resRegister = context->GetPlatformResRegister();
     if (resRegister == nullptr) {
         LOGE("NativeTexture::CreateTexture resRegister = null");

@@ -25,6 +25,7 @@
 #include "ui/base/utils/utils.h"
 
 #include "base/log/ace_trace.h"
+#include "base/utils/napi_scope_raii.h"
 #include "base/utils/utils.h"
 #include "bridge/common/utils/engine_helper.h"
 #include "bridge/declarative_frontend/engine/js_types.h"
@@ -278,8 +279,9 @@ void* ConvertImageAIOptionsToNapi(const Local<JSValueRef>& imageAIOptionsArg)
     CHECK_NULL_RETURN(nativeEngine, nullptr);
     Local<JSValueRef> value = imageAIOptionsArg;
     JSValueWrapper valueWrapper = value;
-    Framework::ScopeRAII scope(reinterpret_cast<napi_env>(nativeEngine));
-    return nativeEngine->ValueToNapiValue(valueWrapper);
+    EscapableScopeRAII scope(reinterpret_cast<napi_env>(nativeEngine));
+    CHECK_NULL_RETURN(scope, nullptr);
+    return scope.Escape(nativeEngine->ValueToNapiValue(valueWrapper));
 }
 
 XComponentType ToXComponentType(const std::string& type)
