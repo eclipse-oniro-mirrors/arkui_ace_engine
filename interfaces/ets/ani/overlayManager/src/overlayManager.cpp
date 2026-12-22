@@ -25,8 +25,7 @@
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/pattern/overlay/dialog_manager_static.h"
 #include "core/components_ng/pattern/overlay/overlay_manager.h"
-#include "core/interfaces/native/implementation/frame_node_peer_impl.h"
-#include "core/interfaces/native/implementation/level_order_peer.h"
+#include "frameworks/core/interfaces/native/ani/frame_node_peer_impl.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "ui/base/referenced.h"
 

@@ -14,6 +14,7 @@
  */
 
 #include "core/components_ng/base/view_abstract_model_ng.h"
+#include "core/components_ng/base/popup_resource_type.h"
 #include "core/accessibility/accessibility_manager.h"
 
 #include "base/geometry/dimension_offset.h"

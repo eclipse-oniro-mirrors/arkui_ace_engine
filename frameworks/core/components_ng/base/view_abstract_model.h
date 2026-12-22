@@ -76,18 +76,11 @@ enum class ResponseType : int32_t {
     RIGHT_CLICK = 0,
     LONG_PRESS,
 };
+// PopupType / PopupOptionsType identify which popup property a resource
+// object updates; the enum definitions live in popup_resource_type.h.
+enum PopupType : int;
+enum PopupOptionsType : int;
 class SpanString;
-enum PopupType { POPUPTYPE_TEXTCOLOR, POPUPTYPE_POPUPCOLOR, POPUPTYPE_MASKCOLOR };
-enum PopupOptionsType {
-    POPUP_OPTIONTYPE_WIDTH,
-    POPUP_OPTIONTYPE_ARROWWIDTH,
-    POPUP_OPTIONTYPE_ARROWHEIGHT,
-    POPUP_OPTIONTYPE_RADIUS,
-    POPUP_OPTIONTYPE_OUTLINEWIDTH,
-    POPUP_OPTIONTYPE_BORDERWIDTH,
-    POPUP_OPTIONTYPE_OFFSETDX,
-    POPUP_OPTIONTYPE_OFFSETDY,
-};
 class ACE_FORCE_EXPORT ViewAbstractModel {
 public:
     static ViewAbstractModel* GetInstance();

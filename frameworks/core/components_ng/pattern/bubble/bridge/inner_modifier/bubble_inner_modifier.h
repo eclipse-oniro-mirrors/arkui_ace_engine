@@ -26,7 +26,6 @@
 #include "base/memory/ace_type.h"
 #include "base/memory/referenced.h"
 #include "base/geometry/ng/offset_t.h"
-#include "core/components_ng/base/view_abstract_model.h"
 
 namespace OHOS::Ace {
 class Color;
@@ -34,6 +33,9 @@ class CalcDimension;
 class ResourceObject;
 class Offset;
 class PopupParam;
+class SpanString;
+enum PopupType : int;
+enum PopupOptionsType : int;
 } // namespace OHOS::Ace
 
 namespace OHOS::Ace::NG {

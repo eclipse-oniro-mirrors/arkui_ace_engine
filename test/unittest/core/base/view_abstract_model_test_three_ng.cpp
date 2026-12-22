@@ -34,6 +34,7 @@
 #include "core/components_ng/pattern/overlay/overlay_manager.h"
 #include "core/components_ng/pattern/pattern.h"
 #include "ui/event/touch_event.h"
+#include "core/components_ng/base/popup_resource_type.h"
 
 #undef private
 #undef protected
