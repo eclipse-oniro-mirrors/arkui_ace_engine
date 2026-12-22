@@ -14,6 +14,7 @@
 import("//foundation/arkui/ace_engine/test/unittest/ace_unittest.gni")
 
 test_sources = [
+  "calendar_dialog_pattern_coverage_test.cpp",
   "calendar_dialog_pattern_test_ng.cpp",
   "calendar_dialog_view_test_ng.cpp",
   "calendar_picker_layout_algorithm_test.cpp",
