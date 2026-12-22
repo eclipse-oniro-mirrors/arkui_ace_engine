@@ -770,7 +770,7 @@ HWTEST_F(XComponentTestNg, ReplaceLoadCallbackDuringDispatch, TestSize.Level1)
     auto hub = AceType::MakeRefPtr<XComponentEventHub>();
     std::weak_ptr<int> oldTarget;
     std::vector<std::string> received;
-    auto replace = [&] {
+    auto replace = [&hub, &received, &oldTarget] {
         hub->SetOnLoad([&received](const std::string& id) { received.push_back(id); });
         EXPECT_FALSE(oldTarget.expired());
         hub->FireLoadEvent("nested");

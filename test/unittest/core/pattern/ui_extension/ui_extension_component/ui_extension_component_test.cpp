@@ -229,16 +229,17 @@ HWTEST_F(UIExtensionComponentTestNg, UnregisterReceiveDuringDispatch, TestSize.L
     AAFwk::WantParams params;
     std::weak_ptr<int> oldTarget;
     int calls = 0;
-    auto unregister = [&] {
+    auto unregister = [&pattern, &oldTarget, &params] {
         pattern->SetOnReceiveCallback(nullptr);
         EXPECT_FALSE(oldTarget.expired());
         pattern->FireOnReceiveCallback(params);
     };
-    pattern->SetOnReceiveCallback([&, token = std::make_shared<int>(0)](const AAFwk::WantParams&) {
-        oldTarget = token;
-        ++calls;
-        unregister();
-    });
+    pattern->SetOnReceiveCallback(
+        [&oldTarget, &calls, &unregister, token = std::make_shared<int>(0)](const AAFwk::WantParams&) {
+            oldTarget = token;
+            ++calls;
+            unregister();
+        });
     pattern->FireOnReceiveCallback(params);
     EXPECT_TRUE(oldTarget.expired());
     pattern->FireOnReceiveCallback(params);
