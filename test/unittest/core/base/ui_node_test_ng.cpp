@@ -13,8 +13,11 @@
  * limitations under the License.
  */
 
+#include <chrono>
 #include <memory>
 #include <ostream>
+#include <sstream>
+#include <thread>
 #include <utility>
 
 #include "gtest/gtest.h"
@@ -28,6 +31,7 @@
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
 #include "base/log/dump_log.h"
+#include "base/log/dump_perf.h"
 #include "base/log/log_wrapper.h"
 #include "core/common/builder_util.h"
 #include "core/components/button/button_theme.h"
@@ -2402,6 +2406,136 @@ HWTEST_F(UINodeTestNg, UINodeTestGetPath004, TestSize.Level1)
 
     auto path2 = child2->GetPath();
     EXPECT_TRUE(path2.find("[2]") != std::string::npos);
+}
+
+/**
+ * @tc.name: DumpSimplifyPerf001
+ * @tc.desc: Test RecordSlowNode keeps the top N slowest custom nodes in descending order.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UINodeTestNg, DumpSimplifyPerf001, TestSize.Level1)
+{
+    DumpSimplifyPerf perf;
+    for (int32_t i = 0; i < 10; ++i) {
+        perf.RecordSlowNode(i, (i + 1) * 1000000, i + 1);
+    }
+    EXPECT_EQ(perf.slowNodes.size(), static_cast<size_t>(DumpSimplifyPerf::MAX_SLOW_NODE_COUNT));
+    EXPECT_EQ(perf.slowNodes[0].nodeId, 9);
+    EXPECT_EQ(perf.slowNodes[0].stateCount, 10);
+    EXPECT_EQ(perf.slowNodes[7].nodeId, 2);
+    EXPECT_EQ(perf.slowNodes[7].stateCount, 3);
+
+    perf.RecordSlowNode(100, 1000000, 1);
+    for (const auto& node : perf.slowNodes) {
+        EXPECT_NE(node.nodeId, 100);
+    }
+    perf.RecordSlowNode(11, 20000000, 100);
+    EXPECT_EQ(perf.slowNodes[0].nodeId, 11);
+    EXPECT_EQ(perf.slowNodes[1].nodeId, 9);
+    EXPECT_EQ(perf.slowNodes[7].nodeId, 3);
+
+    perf.Reset();
+    EXPECT_EQ(perf.nodeCount, 0u);
+    EXPECT_EQ(perf.slowNodes[0].nodeId, -1);
+}
+
+/**
+ * @tc.name: DumpTreePerf001
+ * @tc.desc: Test DumpTree counts visited nodes and maximum depth.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UINodeTestNg, DumpTreePerf001, TestSize.Level1)
+{
+    auto root = FrameNode::CreateFrameNode("perfRoot", ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<Pattern>(), true);
+    auto child = FrameNode::CreateFrameNode("perfChild", ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<Pattern>(), true);
+    auto grandChild = FrameNode::CreateFrameNode("perfGrandChild", ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<Pattern>(), true);
+    root->AddChild(child);
+    child->AddChild(grandChild);
+    root->SetActive(true);
+    child->SetActive(true);
+    grandChild->SetActive(true);
+
+    auto& dumpLog = DumpLog::GetInstance();
+    auto previousStream = std::move(dumpLog.ostream_);
+    auto previousResult = std::move(dumpLog.result_);
+    auto previousDescriptions = std::move(dumpLog.description_);
+    auto previousPerf = GetDumpSimplifyPerf();
+    dumpLog.SetDumpFile(std::make_unique<std::ostringstream>());
+    dumpLog.result_.clear();
+    dumpLog.description_.clear();
+    GetDumpSimplifyPerf().Reset();
+
+    root->DumpTree(0);
+
+    auto& perf = GetDumpSimplifyPerf();
+    EXPECT_EQ(perf.nodeCount, 3u);
+    EXPECT_EQ(perf.maxDepth, 2);
+    dumpLog.SetDumpFile(std::move(previousStream));
+    dumpLog.result_ = std::move(previousResult);
+    dumpLog.description_ = std::move(previousDescriptions);
+    GetDumpSimplifyPerf() = previousPerf;
+}
+
+/**
+ * @tc.name: CustomNodeDumpPerf001
+ * @tc.desc: Test CustomNode::DumpInfo accumulates custom node and state counts.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UINodeTestNg, CustomNodeDumpPerf001, TestSize.Level1)
+{
+    auto customNode = CustomNode::CreateCustomNode(ElementRegister::GetInstance()->MakeUniqueId(), "dumpPerfCustom");
+    ASSERT_NE(customNode, nullptr);
+    const std::string dumpInfo = R"({
+        "viewInfo": {
+            "ComponentName": "TestComponent",
+            "isV2": true,
+            "isCompFreezeAllowed_": false,
+            "isViewActive_": true
+        },
+        "observedPropertiesInfo": [
+            {
+                "decorator": "@State",
+                "propertyName": "count",
+                "value": "1",
+                "id": 1,
+                "inRenderingElementId": 10,
+                "dependentElementIds": [100, 101]
+            },
+            {
+                "decorator": "@Prop",
+                "propertyName": "title",
+                "value": "hello",
+                "id": 2,
+                "inRenderingElementId": 11,
+                "dependentElementIds": []
+            }
+        ]
+    })";
+    customNode->SetOnDumpInspectorFunc([dumpInfo]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        return dumpInfo;
+    });
+
+    auto& dumpLog = DumpLog::GetInstance();
+    auto previousDescriptions = std::move(dumpLog.description_);
+    auto previousPerf = GetDumpSimplifyPerf();
+    dumpLog.description_.clear();
+    GetDumpSimplifyPerf().Reset();
+
+    customNode->DumpInfo();
+
+    auto& perf = GetDumpSimplifyPerf();
+    EXPECT_EQ(perf.customNodeCount, 1u);
+    EXPECT_EQ(perf.stateCount, 2u);
+    EXPECT_GT(perf.jsCostNs, 0);
+    EXPECT_GE(perf.parseCostNs, 0);
+    EXPECT_EQ(perf.slowNodes[0].nodeId, customNode->GetId());
+    EXPECT_EQ(perf.slowNodes[0].stateCount, 2);
+    dumpLog.description_ = std::move(previousDescriptions);
+    GetDumpSimplifyPerf() = previousPerf;
 }
 
 /**

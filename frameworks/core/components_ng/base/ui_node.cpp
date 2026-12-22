@@ -23,6 +23,7 @@
 #include "base/log/ace_performance_check.h"
 #include "base/log/ace_checker.h"
 #include "base/log/dump_log.h"
+#include "base/log/dump_perf.h"
 #include "base/utils/feature_param.h"
 #include "base/utils/utils.h"
 #include "bridge/common/utils/engine_helper.h"
@@ -1469,6 +1470,11 @@ void UINode::DumpBasicInfo(int32_t depth, bool hasJson, const std::string& desc)
 
 void UINode::DumpTree(int32_t depth, bool hasJson, const std::string& desc)
 {
+    auto& dumpPerf = GetDumpSimplifyPerf();
+    ++dumpPerf.nodeCount;
+    if (depth > dumpPerf.maxDepth) {
+        dumpPerf.maxDepth = depth;
+    }
     if (hasJson) {
         std::unique_ptr<JsonValue> json = JsonUtil::Create(true);
         std::unique_ptr<JsonValue> children = JsonUtil::Create(true);
