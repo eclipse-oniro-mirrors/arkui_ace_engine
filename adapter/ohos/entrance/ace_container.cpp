@@ -1381,7 +1381,7 @@ void AceContainer::InitForceSplitManager()
         mgr->SetAppIconId(appInfo->iconId);
         return;
     }
-    TAG_LOGW(AceLogTag::ACE_ROUTER, "failed to get app iconId");
+    TAG_LOGD(AceLogTag::ACE_ROUTER, "failed to get app iconId");
 }
 
 void AceContainer::InitializeCallback()
