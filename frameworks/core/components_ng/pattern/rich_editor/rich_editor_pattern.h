@@ -654,6 +654,8 @@ public:
         bool shouldCommitInput);
     void InsertValueOperation(const std::u16string& insertValue, OperationRecord* const record = nullptr,
         OperationType operationType = OperationType::IME, bool shouldCommitInput = false);
+    bool CheckTargetSpanNodeNull(const RefPtr<SpanNode>& targetSpanNode, TextInsertValueInfo& info,
+        const RefPtr<FrameNode>& host);
     void DeleteByRange(OperationRecord* const record, int32_t start, int32_t end);
     void InsertDiffStyleValueInSpan(RefPtr<SpanNode>& spanNode, const TextInsertValueInfo& info,
         const std::u16string& insertValue);
