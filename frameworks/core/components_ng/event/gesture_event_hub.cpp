@@ -26,6 +26,7 @@
 #include "core/components_ng/event/focus_hub.h"
 #include "core/components_ng/event/scrollable_event.h"
 #include "core/components_ng/gestures/gesture_group.h"
+#include "core/components_ng/gestures/tap_gesture.h"
 #include "core/components_ng/gestures/recognizers/click_recognizer.h"
 #include "core/components_ng/gestures/recognizers/exclusive_recognizer.h"
 #include "core/components_ng/gestures/recognizers/multi_fingers_recognizer.h"
@@ -1262,6 +1263,75 @@ bool GestureEventHub::IsAccessibilityClickable()
 bool GestureEventHub::IsAccessibilityLongClickable()
 {
     return IsLongClickable() || GetAccessibilityRecognizer<LongPressRecognizer>() != nullptr;
+}
+
+bool GestureEventHub::HasTouchEvent() const
+{
+    return touchEventActuator_ && touchEventActuator_->HasTouchEvent();
+}
+
+namespace {
+bool HasTapGestureInGesture(const RefPtr<Gesture>& gesture)
+{
+    if (AceType::DynamicCast<TapGesture>(gesture)) {
+        return true;
+    }
+    auto group = AceType::DynamicCast<GestureGroup>(gesture);
+    if (!group) {
+        return false;
+    }
+    for (const auto& child : group->GetGestures()) {
+        if (HasTapGestureInGesture(child)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool HasTapGestureInRecognizer(const RefPtr<NGGestureRecognizer>& recognizer)
+{
+    if (!recognizer) {
+        return false;
+    }
+    if (recognizer->GetRecognizerType() == GestureTypeName::TAP_GESTURE) {
+        return true;
+    }
+    auto group = AceType::DynamicCast<RecognizerGroup>(recognizer);
+    if (!group) {
+        return false;
+    }
+    for (const auto& child : group->GetGroupRecognizer()) {
+        if (HasTapGestureInRecognizer(child)) {
+            return true;
+        }
+    }
+    return false;
+}
+} // namespace
+
+bool GestureEventHub::HasTapGesture() const
+{
+    for (const auto& gesture : gestures_) {
+        if (HasTapGestureInGesture(gesture)) {
+            return true;
+        }
+    }
+    for (const auto& gesture : modifierGestures_) {
+        if (HasTapGestureInGesture(gesture)) {
+            return true;
+        }
+    }
+    for (const auto& recognizer : gestureHierarchy_) {
+        if (HasTapGestureInRecognizer(recognizer)) {
+            return true;
+        }
+    }
+    for (const auto& recognizer : modifierGestureHierarchy_) {
+        if (HasTapGestureInRecognizer(recognizer)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool GestureEventHub::GetMonopolizeEvents() const
