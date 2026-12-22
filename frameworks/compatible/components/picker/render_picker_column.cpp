@@ -28,6 +28,8 @@ const std::string& VIBRATOR_TYPE_WATCH_CROWN_STRENGTH2 = "watchhaptic.crown.stre
 
 }
 
+RenderPickerColumn::~RenderPickerColumn() = default;
+
 void RenderPickerColumn::Update(const RefPtr<Component>& component)
 {
     auto column = AceType::DynamicCast<PickerColumnComponent>(component);
@@ -219,10 +221,10 @@ void RenderPickerColumn::PerformLayout()
         if (LessNotEqual(y, 0)) {
             y = 0.0;
         }
-        AceType::DynamicCast<RenderClip>(clip_)->SetHeight(size.Height());
+        clip_->SetHeight(size.Height());
         size.SetWidth(size.Width() - columnMargin_.Value());
         size.SetHeight(size.Height() + y);
-        AceType::DynamicCast<RenderClip>(clip_)->SetOffsetY(y);
+        clip_->SetOffsetY(y);
         clip_->SetPosition(Offset(x, 0.0 - y));
         LayoutParam layout;
         layout.SetFixedSize(size);

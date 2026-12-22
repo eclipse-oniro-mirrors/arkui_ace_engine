@@ -51,6 +51,7 @@ class MouseListenerComponent;
 class MultimodalComponent;
 class PositionedComponent;
 class SharedTransitionComponent;
+class TweenComponentAccessor;
 }
 
 namespace OHOS::Ace::Framework {
@@ -738,7 +739,7 @@ private:
     void UpdateFocusableEventComponents();
     void UpdatePositionComponent();
     void UpdatePositionProps();
-    void UpdateTweenPosition(const RefPtr<Component>& tweenComponent);
+    void UpdateTweenPosition(TweenComponentAccessor* accessor);
 #ifndef WEARABLE_PRODUCT
     void UpdateMultimodalComponent();
 #endif

@@ -30,11 +30,14 @@
 
 namespace OHOS::Ace {
 
+class RenderClip;
+
 class RenderPickerColumn : public RenderNode {
     DECLARE_ACE_TYPE(RenderPickerColumn, RenderNode);
 
 public:
     static RefPtr<RenderNode> Create();
+    ~RenderPickerColumn() override;
 
     void Update(const RefPtr<Component>& component) override;
     void PerformLayout() override;
@@ -140,7 +143,7 @@ private:
 
     void UpdatePositionY(double y);
 
-    RefPtr<RenderNode> clip_;
+    RefPtr<RenderClip> clip_;
     RefPtr<RenderFlex> column_;
     RefPtr<RenderDisplay> display_;
     RefPtr<RenderText> splitter_;

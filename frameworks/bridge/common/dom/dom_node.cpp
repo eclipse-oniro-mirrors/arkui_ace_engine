@@ -1464,12 +1464,17 @@ void DOMNode::CompositeComponents()
     }
     if (tweenComponent_) {
         auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
-        if (auto accessor = tweenModifier ? tweenModifier->getTweenComponentAccessor(tweenComponent_) : nullptr) {
+        auto accessor = tweenModifier ? tweenModifier->getTweenComponentAccessor(tweenComponent_) : nullptr;
+        if (accessor) {
             accessor->SetLeafNode(IsLeafNode());
-        }
-        auto tween = AceType::DynamicCast<SingleChild>(tweenComponent_);
-        if (tween) {
-            components.emplace_back(tween);
+            auto tween = AceType::DynamicCast<SingleChild>(tweenComponent_);
+            if (tween) {
+                components.emplace_back(tween);
+            } else {
+                LOGE("DOMNode: tween component is not a SingleChild, skip it.");
+            }
+        } else {
+            LOGE("DOMNode: tween accessor is null, skip tween component.");
         }
     }
     if (displayComponent_) {
@@ -1926,6 +1931,9 @@ void DOMNode::UpdateTweenComponent()
     // Only check animation style here.
     if (animationStyle.IsValid() && animationStyle.tweenOption.IsValid() && animationStyleUpdated_) {
         auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+        if (tweenModifier == nullptr) {
+            LOGE("DOMNode: tween compatible modifier is null, animation style skipped.");
+        }
         if (!tweenComponent_) {
             tweenComponent_ =
                 tweenModifier ? tweenModifier->createTweenComponent(
@@ -2291,7 +2299,7 @@ void DOMNode::UpdatePositionProps()
     auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
     auto tweenAccessor = tweenModifier ? tweenModifier->getTweenComponentAccessor(tweenChild) : nullptr;
     if (tweenAccessor) {
-        UpdateTweenPosition(tweenChild);
+        UpdateTweenPosition(tweenAccessor);
         UpdatePositionAnimations(tweenChild);
     } else {
         // Set position props to first RenderComponent of node
@@ -2329,14 +2337,9 @@ void DOMNode::UpdatePositionProps()
     }
 }
 
-void DOMNode::UpdateTweenPosition(const RefPtr<Component>& tweenComponent)
+void DOMNode::UpdateTweenPosition(TweenComponentAccessor* accessor)
 {
-    if (!declaration_ || !tweenComponent) {
-        return;
-    }
-    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
-    auto accessor = tweenModifier ? tweenModifier->getTweenComponentAccessor(tweenComponent) : nullptr;
-    if (!accessor) {
+    if (!declaration_ || !accessor) {
         return;
     }
     accessor->SetHasLeft(declaration_->HasLeft());
