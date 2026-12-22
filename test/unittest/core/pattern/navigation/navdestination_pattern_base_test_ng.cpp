@@ -4003,6 +4003,7 @@ HWTEST_F(NavDestinationPatternBaseTestNg, OnScrollEffectOptionsToggled003, TestS
     auto context = CreateScrollEffectTitleBarContext();
     ASSERT_NE(context.pattern, nullptr);
     ASSERT_NE(context.titleBarPattern, nullptr);
+    context.node->AddChild(context.titleBarNode);
     auto scrollNode = CreateScrollableNodeWithOffset(55.0);
     ASSERT_NE(scrollNode, nullptr);
     context.pattern->SetScrollableNode(WeakPtr<FrameNode>(scrollNode));
@@ -4031,6 +4032,7 @@ HWTEST_F(NavDestinationPatternBaseTestNg, OnScrollEffectOptionsToggled004, TestS
     auto context = CreateScrollEffectTitleBarContext();
     ASSERT_NE(context.pattern, nullptr);
     ASSERT_NE(context.titleBarPattern, nullptr);
+    context.node->AddChild(context.titleBarNode);
     auto scrollNode = CreateScrollableNodeWithOffset(5.0);
     ASSERT_NE(scrollNode, nullptr);
     context.pattern->SetScrollableNode(WeakPtr<FrameNode>(scrollNode));
@@ -4057,6 +4059,7 @@ HWTEST_F(NavDestinationPatternBaseTestNg, OnScrollEffectOptionsToggled005, TestS
     auto context = CreateScrollEffectTitleBarContext();
     ASSERT_NE(context.pattern, nullptr);
     ASSERT_NE(context.titleBarPattern, nullptr);
+    context.node->AddChild(context.titleBarNode);
     auto scrollNode = CreateScrollableNodeWithOffset(120.0);
     ASSERT_NE(scrollNode, nullptr);
     context.pattern->SetScrollableNode(WeakPtr<FrameNode>(scrollNode));
