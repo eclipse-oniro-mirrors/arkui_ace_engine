@@ -309,7 +309,7 @@ void TextPickerPattern::CalculateButtonMetrics(RefPtr<UINode> child, RefPtr<Pick
     if (layoutProperty->HasSelectedBorderRadius()) {
         buttonModifier->updateBorderRadiusToLayoutProp(buttonHandle, layoutProperty->GetSelectedBorderRadiusValue());
     } else {
-        buttonModifier->updateBorderRadiusToLayoutProp(buttonHandle, BorderRadiusProperty(selectorItemRadius_));
+        buttonModifier->updateBorderRadiusToLayoutProp(buttonHandle, pickerTheme->GetSelectedBorderRadius());
     }
     auto buttonHeight = CalculateHeight() - PRESS_INTERVAL.ConvertToPx() * (useButtonFocusArea_ ? 1 : RATE);
     if (resizeFlag_) {
