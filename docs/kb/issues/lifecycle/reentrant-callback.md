@@ -40,6 +40,8 @@ bool FireChange(const EventInfo& event) const
 
 空 `std::function` 和 `nullptr` 都表示注销。空槽不能直接调用；按原业务约定判空并返回，不给所有非 void 回调指定统一默认值。
 
+迁移时可以保留原有的 `callback == nullptr`、`nullptr != callback` 等判空表达式和 `EXPECT_NE(callback, nullptr)` 等断言。`==` 与 `!=` 都支持将 `nullptr` 放在任意一侧；它们只判断是否注册了回调，不比较两个回调是否相同。
+
 ## 关联变更
 
 [Issue #84921](https://gitcode.com/openharmony/arkui_ace_engine/issues/84921) 跟踪工具的引入；[PR !92215](https://gitcode.com/openharmony/arkui_ace_engine/merge_requests/92215) 包含实现和单测，不包含业务组件迁移。

@@ -16,6 +16,7 @@
 #ifndef FOUNDATION_ACE_FRAMEWORKS_BASE_UTILS_REENTRANT_CALLBACK_H
 #define FOUNDATION_ACE_FRAMEWORKS_BASE_UTILS_REENTRANT_CALLBACK_H
 
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <utility>
@@ -43,6 +44,26 @@ public:
     explicit operator bool() const noexcept
     {
         return static_cast<bool>(current_);
+    }
+
+    friend bool operator==(const ReentrantCallback& callback, std::nullptr_t) noexcept
+    {
+        return !callback;
+    }
+
+    friend bool operator==(std::nullptr_t, const ReentrantCallback& callback) noexcept
+    {
+        return !callback;
+    }
+
+    friend bool operator!=(const ReentrantCallback& callback, std::nullptr_t) noexcept
+    {
+        return static_cast<bool>(callback);
+    }
+
+    friend bool operator!=(std::nullptr_t, const ReentrantCallback& callback) noexcept
+    {
+        return static_cast<bool>(callback);
     }
 
     Result operator()(Args... args) const
