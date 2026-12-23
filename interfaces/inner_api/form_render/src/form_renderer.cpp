@@ -34,7 +34,7 @@ constexpr char CONNECT_TO_RENDER[] = "ohos.connect.to.render";
 constexpr char TRANSPARENT_COLOR[] = "#00FFFFFF";
 constexpr int32_t DOUBLE = 2;
 // Delay before moving the shared surface so the old host can mount its snapshot first.
-constexpr int64_t SURFACE_HANDOVER_DELAY_TIME = 50;
+constexpr int64_t SURFACE_HANDOVER_DELAY_TIME = 10;
 } // namespace
 
 using EventHandler = OHOS::AppExecFwk::EventHandler;
