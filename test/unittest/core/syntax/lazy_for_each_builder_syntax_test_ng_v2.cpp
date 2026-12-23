@@ -57,6 +57,7 @@ constexpr int32_t INDEX_3 = 3;
 constexpr int32_t INDEX_8 = 8;
 constexpr int32_t INDEX_GREATER_THAN_END_INDEX = 20;
 constexpr int32_t INDEX_EQUAL_WITH_START_INDEX = 1;
+constexpr int64_t CACHE_TASK_DELAY_TIME = 2000000000; // 2 seconds in nanoseconds
 constexpr int32_t MEMORY_LEVEL_LOW = 1;
 constexpr int32_t MEMORY_LEVEL_CRITICAL = 2;
 constexpr int32_t MEMORY_LEVEL_NORMAL = 0;
@@ -1742,6 +1743,1749 @@ HWTEST_F(LazyForEachBuilderTestNg, LazyForEachNodeScheduleRestoreCacheTask002, T
 
     EXPECT_TRUE(lazyForEachNode->pendingRestoreCache_);
     EXPECT_EQ(lazyForEachNode->cacheTaskPostTime_, originalTimestamp);
+}
+
+/**
+ * @tc.name: LazyForEachNodeTryExecuteScheduledCacheTask001
+ * @tc.desc: Test TryExecuteScheduledCacheTask when no tasks are pending
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachNodeTryExecuteScheduledCacheTask001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a LazyForEachNode with no pending tasks
+     * @tc.expected: LazyForEachNode is created successfully
+     */
+    auto lazyForEachNode = CreateLazyForEachNode();
+    ASSERT_NE(lazyForEachNode, nullptr);
+    ASSERT_FALSE(lazyForEachNode->pendingCleanCache_);
+    ASSERT_FALSE(lazyForEachNode->pendingRestoreCache_);
+
+    /**
+     * @tc.steps: step2. Call TryExecuteScheduledCacheTask
+     * @tc.expected: Should return early without crashing (CHECK_EQUAL_VOID)
+     */
+    lazyForEachNode->TryExecuteScheduledCacheTask();
+
+    // No IdleTask posted
+    EXPECT_FALSE(lazyForEachNode->needPredict_);
+}
+
+/**
+ * @tc.name: LazyForEachNodeTryExecuteScheduledCacheTask002
+ * @tc.desc: Test TryExecuteScheduledCacheTask when delay time hasn't elapsed
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachNodeTryExecuteScheduledCacheTask002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a LazyForEachNode and schedule a clean task
+     * @tc.expected: LazyForEachNode is created with pendingCleanCache_ = true
+     */
+    auto lazyForEachNode = CreateLazyForEachNode();
+    ASSERT_NE(lazyForEachNode, nullptr);
+    lazyForEachNode->ScheduleCleanCacheTask();
+
+    /**
+     * @tc.steps: step2. Call TryExecuteScheduledCacheTask immediately (delay hasn't elapsed)
+     * @tc.expected: Should return early without executing task (CHECK_EQUAL_VOID)
+     */
+    lazyForEachNode->TryExecuteScheduledCacheTask();
+
+    EXPECT_TRUE(lazyForEachNode->pendingCleanCache_);
+}
+
+/**
+ * @tc.name: LazyForEachNodeTryExecuteScheduledCacheTask003
+ * @tc.desc: Test TryExecuteScheduledCacheTask executes clean cache task
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachNodeTryExecuteScheduledCacheTask003, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a LazyForEachNode and schedule a task with old timestamp
+     * @tc.expected: LazyForEachNode is created with pendingCleanCache_ = true
+     */
+    auto lazyForEachNode = CreateLazyForEachNode();
+    ASSERT_NE(lazyForEachNode, nullptr);
+    lazyForEachNode->ScheduleCleanCacheTask();
+
+    /**
+     * @tc.steps: step2. Manually set cacheTaskPostTime_ and setActiveRangeTime_ to simulate elapsed delay
+     * @tc.expected: Timestamps are set to past
+     */
+    lazyForEachNode->cacheTaskPostTime_ = GetSysTimestamp() - CACHE_TASK_DELAY_TIME - 1000000;
+    lazyForEachNode->setActiveRangeTime_ = GetSysTimestamp() - CACHE_TASK_DELAY_TIME - 1000000;
+
+    /**
+     * @tc.steps: step3. Call TryExecuteScheduledCacheTask
+     * @tc.expected: Should execute task and clear pendingCleanCache_
+     */
+    lazyForEachNode->TryExecuteScheduledCacheTask();
+
+    EXPECT_FALSE(lazyForEachNode->pendingCleanCache_);
+}
+
+/**
+ * @tc.name: LazyForEachNodeTryExecuteScheduledCacheTask004
+ * @tc.desc: Test TryExecuteScheduledCacheTask executes restore cache task
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachNodeTryExecuteScheduledCacheTask004, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a LazyForEachNode and schedule a task with old timestamp
+     * @tc.expected: LazyForEachNode is created with pendingRestoreCache_ = true
+     */
+    auto lazyForEachNode = CreateLazyForEachNode();
+    ASSERT_NE(lazyForEachNode, nullptr);
+    lazyForEachNode->ScheduleRestoreCacheTask();
+
+    lazyForEachNode->cacheTaskPostTime_ = GetSysTimestamp() - CACHE_TASK_DELAY_TIME - 1000000;
+    lazyForEachNode->setActiveRangeTime_ = GetSysTimestamp() - CACHE_TASK_DELAY_TIME - 1000000;
+
+    /**
+     * @tc.steps: step2. Call TryExecuteScheduledCacheTask
+     * @tc.expected: Should execute task and clear pendingRestoreCache_
+     */
+    lazyForEachNode->TryExecuteScheduledCacheTask();
+
+    EXPECT_FALSE(lazyForEachNode->pendingRestoreCache_);
+}
+
+/**
+ * @tc.name: LazyForEachNodeCleanCache001
+ * @tc.desc: Test CleanCache with syncClean=true
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachNodeCleanCache001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a LazyForEachNode with builder
+     * @tc.expected: LazyForEachNode is created successfully
+     */
+    auto lazyForEachNode = CreateLazyForEachNode();
+    ASSERT_NE(lazyForEachNode, nullptr);
+
+    auto builder = lazyForEachNode->builder_;
+    ASSERT_NE(builder, nullptr);
+
+    lazyForEachNode->pendingCleanCache_ = true;
+    lazyForEachNode->pendingRestoreCache_ = true;
+    builder->reduceCache_ = true;
+
+    /**
+     * @tc.steps: step2. Call CleanCache with syncClean=true
+     * @tc.expected: Should call builder->CleanCache with sync mode and reset flags
+     */
+    lazyForEachNode->CleanCache(true);
+
+    EXPECT_FALSE(lazyForEachNode->pendingCleanCache_);
+    EXPECT_FALSE(lazyForEachNode->pendingRestoreCache_);
+    EXPECT_FALSE(builder->reduceCache_);
+}
+
+/**
+ * @tc.name: LazyForEachNodeCleanCache002
+ * @tc.desc: Test CleanCache with syncClean=false (async mode)
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachNodeCleanCache002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a LazyForEachNode with builder
+     * @tc.expected: LazyForEachNode is created successfully
+     */
+    auto lazyForEachNode = CreateLazyForEachNode();
+    ASSERT_NE(lazyForEachNode, nullptr);
+
+    auto builder = lazyForEachNode->builder_;
+    ASSERT_NE(builder, nullptr);
+
+    lazyForEachNode->pendingCleanCache_ = true;
+    lazyForEachNode->pendingRestoreCache_ = true;
+
+    /**
+     * @tc.steps: step2. Call CleanCache with syncClean=false
+     * @tc.expected: Should call builder->CleanCache with async mode and reset flags
+     */
+    lazyForEachNode->CleanCache(false);
+
+    EXPECT_FALSE(lazyForEachNode->pendingCleanCache_);
+    EXPECT_FALSE(lazyForEachNode->pendingRestoreCache_);
+    EXPECT_TRUE(builder->reduceCache_);
+}
+
+/**
+ * @tc.name: LazyForEachNodeCleanCache003
+ * @tc.desc: Test CleanCache with syncClean=false (async mode)
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachNodeCleanCache003, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a LazyForEachNode with builder
+     * @tc.expected: LazyForEachNode is created successfully
+     */
+    auto lazyForEachNode = CreateLazyForEachNode();
+    ASSERT_NE(lazyForEachNode, nullptr);
+
+    lazyForEachNode->builder_ = nullptr;
+
+    lazyForEachNode->pendingCleanCache_ = true;
+    lazyForEachNode->pendingRestoreCache_ = true;
+
+    /**
+     * @tc.steps: step2. Call CleanCache with syncClean=false
+     * @tc.expected: Should call builder->CleanCache with async mode and reset flags
+     */
+    lazyForEachNode->CleanCache(false);
+
+    EXPECT_FALSE(lazyForEachNode->pendingCleanCache_);
+    EXPECT_FALSE(lazyForEachNode->pendingRestoreCache_);
+}
+
+/**
+ * @tc.name: LazyForEachNodeCleanCache004
+ * @tc.desc: Test CleanCache with syncClean=true
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachNodeCleanCache004, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a LazyForEachNode with builder
+     * @tc.expected: LazyForEachNode is created successfully
+     */
+    auto lazyForEachNode = CreateLazyForEachNode();
+    ASSERT_NE(lazyForEachNode, nullptr);
+
+    auto builder = lazyForEachNode->builder_;
+    ASSERT_NE(builder, nullptr);
+
+    lazyForEachNode->pendingCleanCache_ = true;
+    lazyForEachNode->pendingRestoreCache_ = true;
+    builder->reduceCache_ = true;
+    builder->SetLazyForEachNode(nullptr);
+
+    /**
+     * @tc.steps: step2. Call CleanCache with syncClean=true
+     * @tc.expected: Should call builder->CleanCache with sync mode and reset flags
+     */
+    lazyForEachNode->CleanCache(true);
+
+    EXPECT_FALSE(lazyForEachNode->pendingCleanCache_);
+    EXPECT_FALSE(lazyForEachNode->pendingRestoreCache_);
+    EXPECT_FALSE(builder->reduceCache_);
+}
+
+/**
+ * @tc.name: LazyForEachNodeCleanCache005
+ * @tc.desc: Test CleanCache forwards clearAll to builder (sync resets flag, async keeps it)
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachNodeCleanCache005, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a LazyForEachNode with builder
+     * @tc.expected: LazyForEachNode is created successfully
+     */
+    auto lazyForEachNode = CreateLazyForEachNode();
+    ASSERT_NE(lazyForEachNode, nullptr);
+
+    auto builder = lazyForEachNode->builder_;
+    ASSERT_NE(builder, nullptr);
+
+    /**
+     * @tc.steps: step2. Call CleanCache with syncClean=false and clearAll=true
+     * @tc.expected: Builder keeps clearAllCache_ and reduceCache_ pending for the deferred clean
+     */
+    lazyForEachNode->CleanCache(false, true);
+    EXPECT_TRUE(builder->clearAllCache_);
+    EXPECT_TRUE(builder->reduceCache_);
+
+    /**
+     * @tc.steps: step3. Call CleanCache with syncClean=true and clearAll=true
+     * @tc.expected: Builder executes the sync clean and resets both flags
+     */
+    lazyForEachNode->CleanCache(true, true);
+    EXPECT_FALSE(builder->clearAllCache_);
+    EXPECT_FALSE(builder->reduceCache_);
+
+    /**
+     * @tc.steps: step4. Call CleanCache with syncClean=true and clearAll=false (default)
+     * @tc.expected: clearAllCache_ stays false
+     */
+    lazyForEachNode->CleanCache(true);
+    EXPECT_FALSE(builder->clearAllCache_);
+    EXPECT_FALSE(builder->reduceCache_);
+}
+
+/**
+ * @tc.name: LazyForEachNodeRestoreCache001
+ * @tc.desc: Test RestoreCache
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachNodeRestoreCache001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a LazyForEachNode with builder
+     * @tc.expected: LazyForEachNode is created successfully
+     */
+    auto lazyForEachNode = CreateLazyForEachNode();
+    ASSERT_NE(lazyForEachNode, nullptr);
+
+    auto builder = lazyForEachNode->builder_;
+    ASSERT_NE(builder, nullptr);
+
+    lazyForEachNode->pendingCleanCache_ = true;
+    lazyForEachNode->pendingRestoreCache_ = true;
+    builder->reduceCache_ = true;
+
+    /**
+     * @tc.steps: step2. Call RestoreCache
+     * @tc.expected: Should call builder->RestoreCache and reset flags
+     */
+    lazyForEachNode->RestoreCache();
+
+    EXPECT_FALSE(lazyForEachNode->pendingCleanCache_);
+    EXPECT_FALSE(lazyForEachNode->pendingRestoreCache_);
+    EXPECT_FALSE(builder->reduceCache_);
+}
+
+/**
+ * @tc.name: LazyForEachNodeRestoreCache002
+ * @tc.desc: Test RestoreCache
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachNodeRestoreCache002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a LazyForEachNode with builder
+     * @tc.expected: LazyForEachNode is created successfully
+     */
+    auto lazyForEachNode = CreateLazyForEachNode();
+    ASSERT_NE(lazyForEachNode, nullptr);
+
+    lazyForEachNode->builder_ = nullptr;
+
+    lazyForEachNode->pendingCleanCache_ = true;
+    lazyForEachNode->pendingRestoreCache_ = true;
+
+    /**
+     * @tc.steps: step2. Call RestoreCache
+     * @tc.expected: Should call builder->RestoreCache and reset flags
+     */
+    lazyForEachNode->RestoreCache();
+
+    EXPECT_FALSE(lazyForEachNode->pendingCleanCache_);
+    EXPECT_FALSE(lazyForEachNode->pendingRestoreCache_);
+}
+
+/**
+ * @tc.name: LazyForEachBuilderReduceCacheCount001
+ * @tc.desc: Test ReduceCacheCount with count > maxCacheCount
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachBuilderReduceCacheCount001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a LazyForEachBuilder
+     * @tc.expected: Builder is created successfully
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Call ReduceCacheCount with count > maxCacheCount (2)
+     * @tc.expected: Should return maxCacheCount (2)
+     */
+    lazyForEachBuilder->reduceCache_ = true;
+    int32_t result = lazyForEachBuilder->ReduceCacheCount(10);
+
+    EXPECT_EQ(result, 2); // maxCacheCount
+}
+
+/**
+ * @tc.name: LazyForEachBuilderReduceCacheCount002
+ * @tc.desc: Test ReduceCacheCount with count < maxCacheCount
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachBuilderReduceCacheCount002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a LazyForEachBuilder
+     * @tc.expected: Builder is created successfully
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Call ReduceCacheCount with count < maxCacheCount (2)
+     * @tc.expected: Should return original count
+     */
+    int32_t result = lazyForEachBuilder->ReduceCacheCount(1);
+
+    EXPECT_EQ(result, 1); // Original count
+}
+
+/**
+ * @tc.name: LazyForEachBuilderReduceCacheCount003
+ * @tc.desc: Test ReduceCacheCount with count == maxCacheCount
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachBuilderReduceCacheCount003, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a LazyForEachBuilder
+     * @tc.expected: Builder is created successfully
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Call ReduceCacheCount with count == maxCacheCount (2)
+     * @tc.expected: Should return maxCacheCount (2)
+     */
+    int32_t result = lazyForEachBuilder->ReduceCacheCount(2);
+
+    EXPECT_EQ(result, 2); // maxCacheCount
+}
+
+/**
+ * @tc.name: LazyForEachBuilderReduceCacheCount004
+ * @tc.desc: Test ReduceCacheCount on a low-memory device (deviceMemory <= 6G -> maxCacheCount = 0)
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachBuilderReduceCacheCount004, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    int32_t originDdrSize = SystemProperties::bootVendorDdrSize_;
+    lazyForEachBuilder->reduceCache_ = true;
+    SystemProperties::bootVendorDdrSize_ = 6; // deviceMemory <= 6G -> maxCacheCount = 0
+
+    /**
+     * @tc.steps: Call ReduceCacheCount with various counts under low memory
+     * @tc.expected: All counts are capped to 0
+     */
+    EXPECT_EQ(lazyForEachBuilder->ReduceCacheCount(4), 0);
+    EXPECT_EQ(lazyForEachBuilder->ReduceCacheCount(2), 0);
+    EXPECT_EQ(lazyForEachBuilder->ReduceCacheCount(0), 0);
+
+    SystemProperties::bootVendorDdrSize_ = originDdrSize; // restore mock default
+}
+
+/**
+ * @tc.name: LazyForEachBuilderReduceCacheCount005
+ * @tc.desc: Test ReduceCacheCount retains nothing while clearAllCache_ is set
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachBuilderReduceCacheCount005, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a LazyForEachBuilder
+     * @tc.expected: Builder is created successfully
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Call ReduceCacheCount with clearAllCache_ during an active clean
+     * @tc.expected: Retained idle cache count is 0 (controller clearCache releases all)
+     */
+    lazyForEachBuilder->reduceCache_ = true;
+    lazyForEachBuilder->clearAllCache_ = true;
+    EXPECT_EQ(lazyForEachBuilder->ReduceCacheCount(10), 0);
+
+    /**
+     * @tc.steps: step3. clearAllCache_ takes precedence over the reduceCache_ early return
+     * @tc.expected: Retained idle cache count is still 0
+     */
+    lazyForEachBuilder->reduceCache_ = false;
+    lazyForEachBuilder->clearAllCache_ = true;
+    EXPECT_EQ(lazyForEachBuilder->ReduceCacheCount(10), 0);
+
+    /**
+     * @tc.steps: step4. clearAllCache_ takes precedence over startShowCached_ early return
+     * @tc.expected: Retained idle cache count is still 0
+     */
+    lazyForEachBuilder->reduceCache_ = true;
+    lazyForEachBuilder->startShowCached_ = 1;
+    lazyForEachBuilder->endShowCached_ = 0;
+    lazyForEachBuilder->clearAllCache_ = true;
+    EXPECT_EQ(lazyForEachBuilder->ReduceCacheCount(10), 0);
+
+    /**
+     * @tc.steps: step5. Without clearAllCache_ the normal cap applies again
+     * @tc.expected: Retained idle cache count is capped at 2
+     */
+    lazyForEachBuilder->startShowCached_ = 0;
+    lazyForEachBuilder->clearAllCache_ = false;
+    EXPECT_EQ(lazyForEachBuilder->ReduceCacheCount(10), 2);
+}
+
+/**
+ * @tc.name: LazyForEachBuilderCleanCache001
+ * @tc.desc: Test CleanCache clearAllCache_ flag lifecycle (async keeps, sync resets, RestoreCache resets)
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachBuilderCleanCache001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a LazyForEachBuilder
+     * @tc.expected: Builder is created successfully
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Call CleanCache with syncClean=false and clearAll=true
+     * @tc.expected: clearAllCache_ stays pending together with reduceCache_ for the deferred clean
+     */
+    lazyForEachBuilder->CleanCache(false, true);
+    EXPECT_TRUE(lazyForEachBuilder->clearAllCache_);
+    EXPECT_TRUE(lazyForEachBuilder->reduceCache_);
+
+    /**
+     * @tc.steps: step3. While the deferred clean is pending no idle cache is retained
+     * @tc.expected: ReduceCacheCount returns 0
+     */
+    EXPECT_EQ(lazyForEachBuilder->ReduceCacheCount(5), 0);
+
+    /**
+     * @tc.steps: step4. Call CleanCache with syncClean=true and clearAll=true
+     * @tc.expected: The clean runs and both flags are reset
+     */
+    lazyForEachBuilder->CleanCache(true, true);
+    EXPECT_FALSE(lazyForEachBuilder->clearAllCache_);
+    EXPECT_FALSE(lazyForEachBuilder->reduceCache_);
+
+    /**
+     * @tc.steps: step5. RestoreCache also cancels a pending clearAll clean
+     * @tc.expected: Both flags are reset
+     */
+    lazyForEachBuilder->CleanCache(false, true);
+    EXPECT_TRUE(lazyForEachBuilder->clearAllCache_);
+    lazyForEachBuilder->RestoreCache();
+    EXPECT_FALSE(lazyForEachBuilder->clearAllCache_);
+    EXPECT_FALSE(lazyForEachBuilder->reduceCache_);
+    EXPECT_EQ(lazyForEachBuilder->ReduceCacheCount(1), 1);
+}
+
+/**
+ * @tc.name: RemovingExpiringItemEmptyTest
+ * @tc.desc: Test RemovingExpiringItem with empty removingNodeList_
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, RemovingExpiringItemEmptyTest, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create LazyForEachBuilder
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Ensure removingNodeList_ is empty
+     * @tc.expected: removingNodeList_ is empty
+     */
+    EXPECT_TRUE(lazyForEachBuilder->removingNodeList_.empty());
+
+    /**
+     * @tc.steps: step3. Call RemovingExpiringItem with far deadline
+     * @tc.expected: No crash, method returns immediately
+     */
+    int64_t deadline = GetSysTimestamp() + 10000;  // 很远的时间
+    lazyForEachBuilder->RemovingExpiringItem(deadline);
+    EXPECT_TRUE(lazyForEachBuilder->removingNodeList_.empty());
+}
+
+/**
+ * @tc.name: SetEnableSyncLoadTest001
+ * @tc.desc: Test LazyForEachBuilder::SetEnableSyncLoad
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, SetEnableSyncLoadTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    lazyForEachBuilder->SetEnableSyncLoad(true);
+    EXPECT_EQ(lazyForEachBuilder->enableSyncLoad_, true);
+
+    lazyForEachBuilder->SetEnableSyncLoad(false);
+    EXPECT_EQ(lazyForEachBuilder->enableSyncLoad_, false);
+}
+
+/**
+ * @tc.name: SetIsSyncLoadTest001
+ * @tc.desc: Test LazyForEachBuilder::SetIsSyncLoad with true value
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, SetIsSyncLoadTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    lazyForEachBuilder->SetIsSyncLoad(true);
+    EXPECT_EQ(lazyForEachBuilder->isSyncLoad_, true);
+
+    lazyForEachBuilder->SetIsSyncLoad(false);
+    EXPECT_EQ(lazyForEachBuilder->isSyncLoad_, false);
+}
+
+/**
+ * @tc.name: ProcessSyncLoadTempChildrenTest001
+ * @tc.desc: Test LazyForEachBuilder::ProcessSyncLoadTempChildren when enableSyncLoad is true
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, ProcessSyncLoadTempChildrenTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+    std::list<RefPtr<UINode>> children;
+    RefPtr<UINode> node = AceType::MakeRefPtr<FrameNode>("node", 666, AceType::MakeRefPtr<Pattern>());
+    lazyForEachBuilder->activeRangeStart_ = 0;
+    lazyForEachBuilder->activeRangeEnd_ = 5;
+
+    lazyForEachBuilder->SetEnableSyncLoad(true);
+    lazyForEachBuilder->SetIsSyncLoad(true);
+    lazyForEachBuilder->syncLoadCache_.try_emplace(0, AceType::WeakClaim(AceType::RawPtr(node)));
+    lazyForEachBuilder->ProcessSyncLoadTempChildren(children);
+    EXPECT_TRUE(children.empty());
+
+    lazyForEachBuilder->SetEnableSyncLoad(true);
+    lazyForEachBuilder->SetIsSyncLoad(false);
+    lazyForEachBuilder->syncLoadCache_.try_emplace(0, AceType::WeakClaim(AceType::RawPtr(node)));
+    lazyForEachBuilder->ProcessSyncLoadTempChildren(children);
+    EXPECT_TRUE(children.empty());
+
+    lazyForEachBuilder->SetEnableSyncLoad(false);
+    lazyForEachBuilder->SetIsSyncLoad(true);
+    lazyForEachBuilder->syncLoadCache_.try_emplace(0, AceType::WeakClaim(AceType::RawPtr(node)));
+    lazyForEachBuilder->ProcessSyncLoadTempChildren(children);
+    EXPECT_TRUE(children.empty());
+
+    lazyForEachBuilder->SetEnableSyncLoad(false);
+    lazyForEachBuilder->SetIsSyncLoad(false);
+    lazyForEachBuilder->syncLoadCache_.try_emplace(0, AceType::WeakClaim(AceType::RawPtr(node)));
+    lazyForEachBuilder->ProcessSyncLoadTempChildren(children);
+    EXPECT_FALSE(children.empty());
+}
+
+/**
+ * @tc.name: ProcessSyncLoadTempChildrenTest002
+ * @tc.desc: Test LazyForEachBuilder::ProcessSyncLoadTempChildren skips duplicated sync load child
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, ProcessSyncLoadTempChildrenTest002, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+    lazyForEachBuilder->SetEnableSyncLoad(false);
+    lazyForEachBuilder->SetIsSyncLoad(false);
+    RefPtr<UINode> node = AceType::MakeRefPtr<FrameNode>("node", 667, AceType::MakeRefPtr<Pattern>());
+
+    /**
+     * @tc.steps: step1. Adjacent indexes in syncLoadCache_ resolve to the same node
+     * @tc.expected: The duplicated node is skipped and children size is 1
+     */
+    std::list<RefPtr<UINode>> children;
+    lazyForEachBuilder->activeRangeStart_ = 0;
+    lazyForEachBuilder->activeRangeEnd_ = 5;
+    lazyForEachBuilder->syncLoadCache_.clear();
+    lazyForEachBuilder->syncLoadCache_.try_emplace(0, AceType::WeakClaim(AceType::RawPtr(node)));
+    lazyForEachBuilder->syncLoadCache_.try_emplace(1, AceType::WeakClaim(AceType::RawPtr(node)));
+    lazyForEachBuilder->ProcessSyncLoadTempChildren(children);
+    EXPECT_EQ(children.size(), 1);
+
+    /**
+     * @tc.steps: step2. Existing children already hold the node resolved by syncLoadCache_
+     * @tc.expected: Stop appending and children size stays unchanged
+     */
+    std::list<RefPtr<UINode>> preloadedChildren;
+    preloadedChildren.push_back(node);
+    lazyForEachBuilder->syncLoadCache_.clear();
+    lazyForEachBuilder->syncLoadCache_.try_emplace(1, AceType::WeakClaim(AceType::RawPtr(node)));
+    lazyForEachBuilder->ProcessSyncLoadTempChildren(preloadedChildren);
+    EXPECT_EQ(preloadedChildren.size(), 1);
+}
+
+/**
+ * @tc.name: PreBuildSyncLoadTest001
+ * @tc.desc: Test LazyForEachBuilder::PreBuild
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, PreBuildSyncLoadTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+    LayoutConstraintF layoutConstraint;
+    layoutConstraint.parentIdealSize = OptionalSizeF(768, 1024);
+    layoutConstraint.selfIdealSize = OptionalSizeF(480, 960);
+
+    lazyForEachBuilder->SetEnableSyncLoad(true);
+    lazyForEachBuilder->SetIsSyncLoad(false);
+    bool result = lazyForEachBuilder->PreBuild(10, layoutConstraint, true);
+    EXPECT_TRUE(result);
+
+    lazyForEachBuilder->SetEnableSyncLoad(false);
+    lazyForEachBuilder->SetIsSyncLoad(true);
+    result = lazyForEachBuilder->PreBuild(10, layoutConstraint, true);
+    EXPECT_TRUE(result);
+
+    lazyForEachBuilder->SetEnableSyncLoad(false);
+    lazyForEachBuilder->SetIsSyncLoad(false);
+    result = lazyForEachBuilder->PreBuild(10, layoutConstraint, true);
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name: ReduceCacheCountTest001
+ * @tc.desc: Test ReduceCacheCount with various conditions
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, ReduceCacheCountTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    lazyForEachBuilder->reduceCache_ = true;
+    lazyForEachBuilder->startShowCached_ = 0;
+    lazyForEachBuilder->endShowCached_ = 0;
+    EXPECT_EQ(lazyForEachBuilder->ReduceCacheCount(1), 1);
+    EXPECT_EQ(lazyForEachBuilder->ReduceCacheCount(3), 2);
+
+    lazyForEachBuilder->startShowCached_ = 0;
+    lazyForEachBuilder->endShowCached_ = 1;
+    EXPECT_EQ(lazyForEachBuilder->ReduceCacheCount(1), 1);
+    EXPECT_EQ(lazyForEachBuilder->ReduceCacheCount(3), 3);
+
+    lazyForEachBuilder->startShowCached_ = 1;
+    lazyForEachBuilder->endShowCached_ = 0;
+    EXPECT_EQ(lazyForEachBuilder->ReduceCacheCount(1), 1);
+    EXPECT_EQ(lazyForEachBuilder->ReduceCacheCount(3), 3);
+
+    lazyForEachBuilder->startShowCached_ = 1;
+    lazyForEachBuilder->endShowCached_ = 1;
+    EXPECT_EQ(lazyForEachBuilder->ReduceCacheCount(1), 1);
+    EXPECT_EQ(lazyForEachBuilder->ReduceCacheCount(3), 3);
+}
+
+/**
+ * @tc.name: LazyForEachBuilderReleaseExpiringNode001
+ * @tc.desc: Test LazyForEachBuilder::ReleaseExpiringNode with non-existent reuseId
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachBuilderReleaseExpiringNode001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create LazyForEachBuilder
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Call ReleaseExpiringNode with non-existent reuseId
+     * @tc.expected: Should return false
+     */
+    bool result = lazyForEachBuilder->ReleaseExpiringNode("non_existent_reuse_id");
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name: LazyForEachBuilderReleaseExpiringNode002
+ * @tc.desc: Test LazyForEachBuilder::ReleaseExpiringNode with valid reuseId
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachBuilderReleaseExpiringNode002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create LazyForEachBuilder
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Setup test data with recyclable nodes
+     */
+    std::string reuseId = "test_reuse_id";
+    std::string key = "test_key";
+    FillRecyclableNodes(lazyForEachBuilder, reuseId, key, 5);
+
+    /**
+     * @tc.steps: step3. Call ReleaseExpiringNode
+     * @tc.expected: Should return true and release at least 5 nodes
+     */
+    bool result = lazyForEachBuilder->ReleaseExpiringNode(reuseId);
+    EXPECT_TRUE(result);
+}
+
+/**
+ * @tc.name: LazyForEachBuilderReleaseExpiringNode003
+ * @tc.desc: Test LazyForEachBuilder::ReleaseExpiringNode with insufficient nodes
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachBuilderReleaseExpiringNode003, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create LazyForEachBuilder
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Setup test data with insufficient nodes (< 5)
+     */
+    std::string reuseId = "test_reuse_id";
+    std::string key = "test_key";
+    FillRecyclableNodes(lazyForEachBuilder, reuseId, key, 3);
+
+    /**
+     * @tc.steps: step3. Call ReleaseExpiringNode with insufficient nodes
+     * @tc.expected: Should return false (less than MIN_RELEASE_COUNT)
+     */
+    bool result = lazyForEachBuilder->ReleaseExpiringNode(reuseId);
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name: LazyForEachBuilderRecordRecyclableNode001
+ * @tc.desc: Test LazyForEachBuilder::RecordRecyclableNode with new reuseId
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachBuilderRecordRecyclableNode001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create LazyForEachBuilder
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Record recyclable node with new reuseId
+     */
+    std::string reuseId = "new_reuse_id";
+    std::string key = "test_key";
+    auto node = CreateTextNode(1001);
+
+    lazyForEachBuilder->RecordRecyclableNode(reuseId, key, AceType::WeakClaim(AceType::RawPtr(node)));
+
+    /**
+     * @tc.steps: step3. Verify recyclableNodeSet_ contains the new reuseId
+     */
+    auto reuseIds = lazyForEachBuilder->GetReuseIdsCanBeRecycled();
+    EXPECT_TRUE(reuseIds.find(reuseId) != reuseIds.end());
+    EXPECT_EQ(reuseIds.size(), 1);
+}
+
+/**
+ * @tc.name: LazyForEachBuilderRecordRecyclableNode002
+ * @tc.desc: Test LazyForEachBuilder::RecordRecyclableNode with existing reuseId
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachBuilderRecordRecyclableNode002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create LazyForEachBuilder
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Record multiple nodes with same reuseId but different keys
+     */
+    std::string reuseId = "existing_reuse_id";
+    auto node1 = CreateTextNode(1001);
+    auto node2 = CreateTextNode(1002);
+    auto node3 = CreateTextNode(1003);
+
+    lazyForEachBuilder->RecordRecyclableNode(reuseId, "key1", AceType::WeakClaim(AceType::RawPtr(node1)));
+    lazyForEachBuilder->RecordRecyclableNode(reuseId, "key2", AceType::WeakClaim(AceType::RawPtr(node2)));
+    lazyForEachBuilder->RecordRecyclableNode(reuseId, "key3", AceType::WeakClaim(AceType::RawPtr(node3)));
+
+    /**
+     * @tc.steps: step3. Verify recyclableNodeSet_ contains all keys under the reuseId
+     */
+    auto reuseIds = lazyForEachBuilder->GetReuseIdsCanBeRecycled();
+    EXPECT_TRUE(reuseIds.find(reuseId) != reuseIds.end());
+    EXPECT_EQ(reuseIds.size(), 1);
+}
+
+/**
+ * @tc.name: LazyForEachBuilderRecordRecyclableNode003
+ * @tc.desc: Test LazyForEachBuilder::RecordRecyclableNode adding nodes to existing key
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachBuilderRecordRecyclableNode003, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create LazyForEachBuilder
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Add multiple nodes with same reuseId and key
+     */
+    std::string reuseId = "test_reuse_id";
+    std::string key = "same_key";
+    auto node1 = CreateTextNode(1001);
+    auto node2 = CreateTextNode(1002);
+
+    lazyForEachBuilder->RecordRecyclableNode(reuseId, key, AceType::WeakClaim(AceType::RawPtr(node1)));
+    lazyForEachBuilder->RecordRecyclableNode(reuseId, key, AceType::WeakClaim(AceType::RawPtr(node2)));
+
+    /**
+     * @tc.steps: step3. Verify both nodes are recorded
+     */
+    auto reuseIds = lazyForEachBuilder->GetReuseIdsCanBeRecycled();
+    EXPECT_TRUE(reuseIds.find(reuseId) != reuseIds.end());
+}
+
+/**
+ * @tc.name: LazyForEachBuilderGetReuseIdsCanBeRecycled001
+ * @tc.desc: Test LazyForEachBuilder::GetReuseIdsCanBeRecycled with empty set
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachBuilderGetReuseIdsCanBeRecycled001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create LazyForEachBuilder
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Get reusable IDs when none are registered
+     * @tc.expected: Should return empty set
+     */
+    auto reuseIds = lazyForEachBuilder->GetReuseIdsCanBeRecycled();
+    EXPECT_TRUE(reuseIds.empty());
+}
+
+/**
+ * @tc.name: LazyForEachBuilderGetReuseIdsCanBeRecycled002
+ * @tc.desc: Test LazyForEachBuilder::GetReuseIdsCanBeRecycled with multiple reuseIds
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachBuilderGetReuseIdsCanBeRecycled002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create LazyForEachBuilder
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Register multiple recyclable nodes with different reuseIds
+     */
+    auto node1 = CreateTextNode(1001);
+    auto node2 = CreateTextNode(1002);
+
+    lazyForEachBuilder->RecordRecyclableNode("reuse_id_1", "key1", AceType::WeakClaim(AceType::RawPtr(node1)));
+    lazyForEachBuilder->RecordRecyclableNode("reuse_id_2", "key2", AceType::WeakClaim(AceType::RawPtr(node2)));
+
+    /**
+     * @tc.steps: step3. Get all reusable IDs
+     * @tc.expected: Should return set containing both reuse IDs
+     */
+    auto reuseIds = lazyForEachBuilder->GetReuseIdsCanBeRecycled();
+    EXPECT_EQ(reuseIds.size(), 2);
+    EXPECT_TRUE(reuseIds.find("reuse_id_1") != reuseIds.end());
+    EXPECT_TRUE(reuseIds.find("reuse_id_2") != reuseIds.end());
+}
+
+/**
+ * @tc.name: LazyForEachBuilderSetLazyForEachNode001
+ * @tc.desc: Test LazyForEachBuilder::SetLazyForEachNode
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachBuilderSetLazyForEachNode001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create LazyForEachBuilder
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Create LazyForEachNode and set it to builder
+     */
+    auto lazyForEachNode = CreateLazyForEachNode();
+    ASSERT_NE(lazyForEachNode, nullptr);
+
+    lazyForEachBuilder->SetLazyForEachNode(AceType::WeakClaim(AceType::RawPtr(lazyForEachNode)));
+
+    /**
+     * @tc.steps: step3. Verify the LazyForEachNode is set correctly
+     */
+    auto retrievedNode = lazyForEachBuilder->GetLazyForEachNode();
+    EXPECT_EQ(retrievedNode, lazyForEachNode);
+}
+
+/**
+ * @tc.name: LazyForEachBuilderGetLazyForEachNode001
+ * @tc.desc: Test LazyForEachBuilder::GetLazyForEachNode when not set
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachBuilderGetLazyForEachNode001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create LazyForEachBuilder
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Get LazyForEachNode without setting it
+     * @tc.expected: Should return nullptr
+     */
+    auto retrievedNode = lazyForEachBuilder->GetLazyForEachNode();
+    EXPECT_EQ(retrievedNode, nullptr);
+}
+
+/**
+ * @tc.name: LazyForEachBuilderGetLazyForEachNode002
+ * @tc.desc: Test LazyForEachBuilder::GetLazyForEachNode after setting
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachBuilderGetLazyForEachNode002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create LazyForEachBuilder and LazyForEachNode
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    auto lazyForEachNode = CreateLazyForEachNode();
+    ASSERT_NE(lazyForEachNode, nullptr);
+
+    /**
+     * @tc.steps: step2. Set LazyForEachNode and then retrieve it
+     */
+    lazyForEachBuilder->SetLazyForEachNode(AceType::WeakClaim(AceType::RawPtr(lazyForEachNode)));
+    auto retrievedNode = lazyForEachBuilder->GetLazyForEachNode();
+
+    /**
+     * @tc.steps: step3. Verify the retrieved node matches the original
+     */
+    EXPECT_EQ(retrievedNode, lazyForEachNode);
+    EXPECT_EQ(retrievedNode->GetTag(), V2::JS_LAZY_FOR_EACH_ETS_TAG);
+}
+
+/**
+ * @tc.name: LazyForEachOnDataReloadedWithReuseImmediately001
+ * @tc.desc: Test LazyForEachBuilder::OnDataReloaded with reuseImmediately=false
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachOnDataReloadedWithReuseImmediately001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create LazyForEachBuilder
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Add some cached items
+     */
+    FillCachedItemsWithTextNodes(lazyForEachBuilder);
+
+    /**
+     * @tc.steps: step3. Call OnDataReloaded with reuseImmediately=false
+     * @tc.expected: Should clear cached items normally
+     */
+    lazyForEachBuilder->OnDataReloaded(false);
+    EXPECT_TRUE(lazyForEachBuilder->cachedItems_.empty());
+}
+
+/**
+ * @tc.name: LazyForEachOnDataReloadedWithReuseImmediately002
+ * @tc.desc: Test LazyForEachBuilder::OnDataReloaded with reuseImmediately=true
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachOnDataReloadedWithReuseImmediately002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create LazyForEachBuilder and set LazyForEachNode
+     */
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    auto lazyForEachNode = CreateLazyForEachNode();
+    ASSERT_NE(lazyForEachNode, nullptr);
+    lazyForEachBuilder->SetLazyForEachNode(AceType::WeakClaim(AceType::RawPtr(lazyForEachNode)));
+
+    /**
+     * @tc.steps: step2. Add some cached items with valid nodes
+     */
+    FillCachedItemsWithTextNodes(lazyForEachBuilder);
+
+    /**
+     * @tc.steps: step3. Call OnDataReloaded with reuseImmediately=true
+     * @tc.expected: Should clear recyclableNodeSet_
+     */
+    lazyForEachBuilder->OnDataReloaded(true);
+    EXPECT_TRUE(lazyForEachBuilder->recyclableNodeSet_.empty());
+}
+
+/**
+ * @tc.name: LazyForEachTryTriggleAdditionalLayout001
+ * @tc.desc: Test TryTriggleAdditionalLayout
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, LazyForEachTryTriggleAdditionalLayout001, TestSize.Level1)
+{
+    auto lazyForEachNode = CreateLazyForEachNode();
+    ASSERT_NE(lazyForEachNode, nullptr);
+    LazyForEachUtils::SetEnableLazyForEachAdditionalLayout(true);
+
+    lazyForEachNode->childrenDepth_ = 0;
+    lazyForEachNode->DoSetActiveChildRange(0, 0, 0, 0, false);
+    EXPECT_FALSE(lazyForEachNode->hasSetActiveChildRangeInGetChildren_);
+
+    lazyForEachNode->childrenDepth_ = 1;
+    lazyForEachNode->DoSetActiveChildRange(0, 0, 0, 0, false);
+    EXPECT_TRUE(lazyForEachNode->hasSetActiveChildRangeInGetChildren_);
+
+    lazyForEachNode->TryTriggleAdditionalLayout();
+    EXPECT_FALSE(lazyForEachNode->hasSetActiveChildRangeInGetChildren_);
+
+    lazyForEachNode->builder_ = nullptr;
+    lazyForEachNode->hasSetActiveChildRangeInGetChildren_ = true;
+    lazyForEachNode->TryTriggleAdditionalLayout();
+    EXPECT_FALSE(lazyForEachNode->hasSetActiveChildRangeInGetChildren_);
+}
+
+/**
+ * @tc.name: OnDataReloadedEnableSyncLoadTest001
+ * @tc.desc: Test OnDataReloaded with enableSyncLoad_=true
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, OnDataReloadedEnableSyncLoadTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Clear existing items, set enableSyncLoad_=true and add cached items
+     * @tc.expected: node.second is true, enableSyncLoad_ is true
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    lazyForEachBuilder->enableSyncLoad_ = true;
+    FillCachedItemsWithTextNodes(lazyForEachBuilder);
+
+    /**
+     * @tc.steps: step3. Call OnDataReloaded
+     * @tc.expected: Should NOT add to syncLoadCache_
+     */
+    lazyForEachBuilder->OnDataReloaded(false);
+    EXPECT_TRUE(lazyForEachBuilder->syncLoadCache_.empty());
+}
+
+/**
+ * @tc.name: OnDataReloadedEnableSyncLoadTest002
+ * @tc.desc: Test OnDataReloaded with enableSyncLoad_=false
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, OnDataReloadedEnableSyncLoadTest002, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Clear existing items and set enableSyncLoad_=false
+     * @tc.expected: node.second is true, enableSyncLoad_ is false
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    lazyForEachBuilder->enableSyncLoad_ = false;
+    FillCachedItemsWithTextNodes(lazyForEachBuilder);
+
+    /**
+     * @tc.steps: step3. Call OnDataReloaded
+     * @tc.expected: Should add to syncLoadCache_
+     */
+    lazyForEachBuilder->OnDataReloaded(false);
+    EXPECT_EQ(lazyForEachBuilder->syncLoadCache_.size(), 2);
+}
+
+/**
+ * @tc.name: OnDataReloadedNodeNullTest001
+ * @tc.desc: Test OnDataReloaded with node.second=nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, OnDataReloadedNodeNullTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Clear existing items and add cached items with nullptr
+     * @tc.expected: node.second is false (nullptr)
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    lazyForEachBuilder->cachedItems_[0] = LazyForEachChild("key1", nullptr);
+    lazyForEachBuilder->cachedItems_[1] = LazyForEachChild("key2", nullptr);
+
+    /**
+     * @tc.steps: step3. Call OnDataReloaded
+     * @tc.expected: Should not crash, expiringItem_ remains empty
+     */
+    lazyForEachBuilder->OnDataReloaded(false);
+    EXPECT_TRUE(lazyForEachBuilder->expiringItem_.empty());
+    EXPECT_TRUE(lazyForEachBuilder->cachedItems_.empty());
+}
+
+/**
+ * @tc.name: OnDataReloadedReuseImmediatelyTest001
+ * @tc.desc: Test OnDataReloaded with reuseImmediately=true and valid nodes
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, OnDataReloadedReuseImmediatelyTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Create LazyForEachNode and set to builder
+     */
+    auto lazyForEachNode = CreateLazyForEachNode();
+    ASSERT_NE(lazyForEachNode, nullptr);
+    lazyForEachBuilder->SetLazyForEachNode(AceType::WeakClaim(AceType::RawPtr(lazyForEachNode)));
+
+    /**
+     * @tc.steps: step3. Add expiringItem_ with valid nodes
+     * @tc.expected: node.second is true (has valid node)
+     */
+    lazyForEachBuilder->expiringItem_["key1"] = LazyForEachCacheChild(0, CreateTextNode(1001));
+    lazyForEachBuilder->expiringItem_["key2"] = LazyForEachCacheChild(1, CreateTextNode(1002));
+
+    /**
+     * @tc.steps: step4. Call OnDataReloaded with reuseImmediately=true
+     * @tc.expected: Should call TryRecordRecyclableNodeRecursively
+     */
+    lazyForEachBuilder->OnDataReloaded(true);
+}
+
+/**
+ * @tc.name: SetActiveChildRangeFrameNodeNullTest001
+ * @tc.desc: Test SetActiveChildRange when frameNode is nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, SetActiveChildRangeFrameNodeNullTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Clear existing items and add cached item with node but GetFrameChildByIndex returns nullptr
+     * @tc.expected: node.second exists (MockUINode), but frameNode will be nullptr
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    auto mockNode = CreateMockNode(1001);
+    lazyForEachBuilder->cachedItems_[0] = LazyForEachChild("key1", mockNode);
+
+    /**
+     * @tc.steps: step3. Call SetActiveChildRange with range excluding index 0
+     * @tc.expected: Still moves node to expiringItem_
+     * @tc.expected: needBuild = true
+     */
+    bool result = lazyForEachBuilder->SetActiveChildRange(1, 5);
+    EXPECT_TRUE(result);  // needBuild = true
+    EXPECT_EQ(lazyForEachBuilder->expiringItem_.size(), 1);  // Node moved to expiringItem_
+}
+
+/**
+ * @tc.name: SetActiveChildRangeFrameNodeValidTest001
+ * @tc.desc: Test SetActiveChildRange when frameNode is valid and in range
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, SetActiveChildRangeFrameNodeValidTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Clear existing items and add valid FrameNode to cached items
+     * @tc.expected: frameNode is valid
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    auto node1 = CreateTextNodeWithChild(1001);
+    lazyForEachBuilder->cachedItems_[0] = LazyForEachChild("key1", node1);
+
+    /**
+     * @tc.steps: step3. Call SetActiveChildRange with range including index 0
+     * @tc.expected: Should call SetActive(true) and node stays in cachedItems_
+     */
+    bool result = lazyForEachBuilder->SetActiveChildRange(0, 5);
+    EXPECT_FALSE(result);  // doesn't set needBuild, only continues
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_.size(), 1);  // Node stays in cachedItems_
+    EXPECT_TRUE(lazyForEachBuilder->expiringItem_.empty());  // Nothing in expiringItem_
+}
+
+/**
+ * @tc.name: SetActiveChildRangeFrameNodeValidInTargetRangeTest001
+ * @tc.desc: Test SetActiveChildRange when frameNode is valid and in target range
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, SetActiveChildRangeFrameNodeValidInTargetRangeTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Clear existing items and add valid FrameNode to cached items
+     * @tc.expected: frameNode is valid but will be out of range
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    auto node1 = CreateTextNodeWithChild(1001);
+    lazyForEachBuilder->cachedItems_[0] = LazyForEachChild("key1", node1);
+
+    /**
+     * @tc.steps: step3. Call SetActiveChildRange with range excluding index 0
+     * @tc.expected: Should call SetActive(false) and move to expiringItem_
+     */
+    bool result = lazyForEachBuilder->SetActiveChildRange(1, 5);
+    EXPECT_TRUE(result);  // needBuild = true
+    EXPECT_EQ(lazyForEachBuilder->expiringItem_.size(), 1);  // Node moved to expiringItem_
+}
+
+/**
+ * @tc.name: SetActiveChildRangeExpiringToCachedTest001
+ * @tc.desc: Test SetActiveChildRange moving from expiringItem_ to cachedItems_
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, SetActiveChildRangeExpiringToCachedTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Clear existing items and add item to cachedItems_ with nullptr and expiringItem_
+     * with valid node
+     * @tc.expected: node.second is nullptr in cachedItems_
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    auto node1 = CreateTextNodeWithChild(1001);
+    lazyForEachBuilder->cachedItems_[0] = LazyForEachChild("key1", nullptr);
+    lazyForEachBuilder->expiringItem_["key1"] = LazyForEachCacheChild(0, node1);
+
+    /**
+     * @tc.steps: step3. Call SetActiveChildRange with range including index 0
+     * @tc.expected: Should move node from expiringItem_ to cachedItems_ and call SetActive(true)
+     */
+    bool result = lazyForEachBuilder->SetActiveChildRange(0, 5);
+    EXPECT_TRUE(result);
+    EXPECT_NE(lazyForEachBuilder->cachedItems_[0].second, nullptr);
+    EXPECT_TRUE(lazyForEachBuilder->expiringItem_.empty());
+}
+
+/**
+ * @tc.name: SetActiveChildRangeWrapAroundRangeTest001
+ * @tc.desc: Test SetActiveChildRange with wrap-around active range (start > end, loop mode)
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, SetActiveChildRangeWrapAroundRangeTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Fill cached items 0..6, total count is 7
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    for (int32_t i = 0; i < 7; i++) {
+        lazyForEachBuilder->cachedItems_[i] = LazyForEachChild("k" + std::to_string(i), CreateMockNode(1000 + i));
+    }
+
+    /**
+     * @tc.steps: step3. Call SetActiveChildRange with wrap-around range [5, 1]
+     * @tc.expected: indices 0, 1, 5, 6 are in range and stay cached; 2, 3, 4 move to expiringItem_
+     */
+    bool result = lazyForEachBuilder->SetActiveChildRange(5, 1);
+    EXPECT_TRUE(result);  // needBuild = true, out-of-range nodes moved
+    EXPECT_EQ(lazyForEachBuilder->expiringItem_.size(), 3);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_.size(), 7);
+    EXPECT_NE(lazyForEachBuilder->expiringItem_.count("k2"), 0U);
+    EXPECT_NE(lazyForEachBuilder->expiringItem_.count("k4"), 0U);
+    EXPECT_NE(lazyForEachBuilder->cachedItems_[0].second, nullptr);
+    EXPECT_NE(lazyForEachBuilder->cachedItems_[1].second, nullptr);
+    EXPECT_NE(lazyForEachBuilder->cachedItems_[5].second, nullptr);
+    EXPECT_NE(lazyForEachBuilder->cachedItems_[6].second, nullptr);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[2].second, nullptr);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[3].second, nullptr);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[4].second, nullptr);
+}
+
+/**
+ * @tc.name: SetActiveChildRangeIndexBeyondCountTest001
+ * @tc.desc: Test SetActiveChildRange treats index >= total count as out of range even if covered by range
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, SetActiveChildRangeIndexBeyondCountTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Cached items {0, 3}, total count from OnGetTotalCount is 2
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    lazyForEachBuilder->cachedItems_[0] = LazyForEachChild("k0", CreateMockNode());
+    lazyForEachBuilder->cachedItems_[3] = LazyForEachChild("k3", CreateMockNode());
+
+    /**
+     * @tc.steps: step3. Call SetActiveChildRange(0, 3) whose interval covers index 3, but count is 2
+     * @tc.expected: index 3 is out of range because 3 >= count, moved to expiringItem_; index 0 stays
+     */
+    bool result = lazyForEachBuilder->SetActiveChildRange(0, 3);
+    EXPECT_TRUE(result);
+    EXPECT_EQ(lazyForEachBuilder->expiringItem_.size(), 1);
+    EXPECT_NE(lazyForEachBuilder->expiringItem_.count("k3"), 0U);
+    EXPECT_NE(lazyForEachBuilder->cachedItems_[0].second, nullptr);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[3].second, nullptr);
+}
+
+/**
+ * @tc.name: SetActiveChildRangeSingleSlotBoundaryTest001
+ * @tc.desc: Test SetActiveChildRange boundary equality when start == end == index
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, SetActiveChildRangeSingleSlotBoundaryTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Cached items {0, 1, 2}, total count is 3
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    for (int32_t i = 0; i < 3; i++) {
+        lazyForEachBuilder->cachedItems_[i] = LazyForEachChild("k" + std::to_string(i), CreateMockNode(1000 + i));
+    }
+
+    /**
+     * @tc.steps: step3. Call SetActiveChildRange(1, 1): only index == start == end is in range
+     * @tc.expected: index 1 stays cached, indices 0 and 2 move to expiringItem_
+     */
+    bool result = lazyForEachBuilder->SetActiveChildRange(1, 1);
+    EXPECT_TRUE(result);
+    EXPECT_EQ(lazyForEachBuilder->expiringItem_.size(), 2);
+    EXPECT_NE(lazyForEachBuilder->expiringItem_.count("k0"), 0U);
+    EXPECT_NE(lazyForEachBuilder->expiringItem_.count("k2"), 0U);
+    EXPECT_NE(lazyForEachBuilder->cachedItems_[1].second, nullptr);
+}
+
+/**
+ * @tc.name: SetActiveChildRangeNullNodeOutOfRangeTest001
+ * @tc.desc: Test SetActiveChildRange out-of-range null-node entries: erased only when key not expiring
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, SetActiveChildRangeNullNodeOutOfRangeTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Indices 0..4 in range with nodes; index 5 null without expiring entry,
+     *            index 6 null with expiring entry
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    for (int32_t i = 0; i < 5; i++) {
+        lazyForEachBuilder->cachedItems_[i] = LazyForEachChild("k" + std::to_string(i), CreateMockNode(1000 + i));
+    }
+    lazyForEachBuilder->cachedItems_[5] = LazyForEachChild("k5", nullptr);
+    lazyForEachBuilder->cachedItems_[6] = LazyForEachChild("k6", nullptr);
+    lazyForEachBuilder->expiringItem_["k6"] = LazyForEachCacheChild(6, CreateMockNode());
+
+    /**
+     * @tc.steps: step3. Call SetActiveChildRange(0, 4): indices 5 and 6 out of range with null node
+     * @tc.expected: entry 5 erased (key not in expiringItem_), entry 6 kept (key in expiringItem_),
+     *               no needBuild from the null-node branch
+     */
+    bool result = lazyForEachBuilder->SetActiveChildRange(0, 4);
+    EXPECT_FALSE(result);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_.size(), 6);  // 0..4 + 6, entry 5 erased
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_.count(5), 0U);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[6].second, nullptr);
+    EXPECT_NE(lazyForEachBuilder->expiringItem_.count("k6"), 0U);  // expiring entry untouched
+}
+
+/**
+ * @tc.name: SetActiveChildRangeDuplicateKeyToExpiringTest001
+ * @tc.desc: Test SetActiveChildRange moving an out-of-range node whose key already exists in expiringItem_
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, SetActiveChildRangeDuplicateKeyToExpiringTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Out-of-range cached node with key "dupKey"; expiringItem_ already holds "dupKey"
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    auto nodeA = CreateTextNodeWithChild(1001);
+    auto nodeB = CreateMockNode();
+    lazyForEachBuilder->cachedItems_[0] = LazyForEachChild("dupKey", nodeA);
+    lazyForEachBuilder->expiringItem_["dupKey"] = LazyForEachCacheChild(9, nodeB);
+
+    /**
+     * @tc.steps: step3. Call SetActiveChildRange(1, 5): index 0 out of range, try_emplace fails
+     * @tc.expected: expiringItem_ keeps the old nodeB entry, cached entry becomes a null shell,
+     *               nodeA goes through ProcessOffscreenNode, needBuild = true
+     */
+    bool result = lazyForEachBuilder->SetActiveChildRange(1, 5);
+    EXPECT_TRUE(result);
+    EXPECT_EQ(lazyForEachBuilder->expiringItem_.size(), 1);
+    EXPECT_EQ(lazyForEachBuilder->expiringItem_["dupKey"].second, nodeB);  // old entry preserved
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[0].second, nullptr);        // null shell kept
+}
+
+/**
+ * @tc.name: SetActiveChildRangeNullFrameNodeInRangeTest001
+ * @tc.desc: Test SetActiveChildRange in-range node whose GetFrameChildByIndex returns nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, SetActiveChildRangeNullFrameNodeInRangeTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Cached node is a MockUINode whose GetFrameChildByIndex returns nullptr
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    auto mockNode = CreateMockNode(1001);
+    lazyForEachBuilder->cachedItems_[0] = LazyForEachChild("k0", mockNode);
+
+    /**
+     * @tc.steps: step3. Call SetActiveChildRange(0, 0): in range, ActivateChild gets null frameNode
+     * @tc.expected: no crash, no SetActive call, node stays in cachedItems_, needBuild = false
+     */
+    bool result = lazyForEachBuilder->SetActiveChildRange(0, 0);
+    EXPECT_FALSE(result);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[0].second, mockNode);
+    EXPECT_TRUE(lazyForEachBuilder->expiringItem_.empty());
+}
+
+/**
+ * @tc.name: SetActiveChildRangeRestoreMissAndNullTest001
+ * @tc.desc: Test SetActiveChildRange restoring an in-range null entry whose key is missing or null in expiring
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, SetActiveChildRangeRestoreMissAndNullTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. In-range null entry, key not in expiringItem_
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    lazyForEachBuilder->cachedItems_[0] = LazyForEachChild("k0", nullptr);
+
+    /**
+     * @tc.steps: step3. Call SetActiveChildRange(0, 0): key missing in expiringItem_
+     * @tc.expected: early return, entry stays null, needBuild still true
+     */
+    bool result = lazyForEachBuilder->SetActiveChildRange(0, 0);
+    EXPECT_TRUE(result);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[0].second, nullptr);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_.size(), 1);
+
+    /**
+     * @tc.steps: step4. Put a null-node entry into expiringItem_ and call again
+     * @tc.expected: found but null node, early return, nothing restored or erased
+     */
+    lazyForEachBuilder->expiringItem_["k0"] = LazyForEachCacheChild(0, nullptr);
+    result = lazyForEachBuilder->SetActiveChildRange(0, 0);
+    EXPECT_TRUE(result);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[0].second, nullptr);
+    EXPECT_NE(lazyForEachBuilder->expiringItem_.count("k0"), 0U);  // null entry not consumed
+}
+
+/**
+ * @tc.name: SetActiveChildRangeReentrantEraseCurrentTest001
+ * @tc.desc: Test SetActiveChildRange when reentrant callback erases the entry being processed
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, SetActiveChildRangeReentrantEraseCurrentTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Out-of-range items; the node at index 1 erases its own cachedItems_ entry
+     *            from inside GetFrameChildByIndex (simulating a data-change reentry)
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    lazyForEachBuilder->cachedItems_[0] = LazyForEachChild("k0", CreateMockNode());
+    lazyForEachBuilder->cachedItems_[2] = LazyForEachChild("k2", CreateMockNode());
+    auto reentrantNode = CreateReentrantNodeWithChild([builderRaw = AceType::RawPtr(lazyForEachBuilder)]() {
+        if (builderRaw) {
+            builderRaw->cachedItems_.erase(1);
+        }
+    });
+    lazyForEachBuilder->cachedItems_[1] = LazyForEachChild("k1", reentrantNode);
+
+    /**
+     * @tc.steps: step3. Call SetActiveChildRange(5, 6): all indices out of range
+     * @tc.expected: no crash; the erased entry's node is still moved into expiringItem_ alive,
+     *               no null shell is written back, iteration continues to index 2
+     */
+    bool result = lazyForEachBuilder->SetActiveChildRange(5, 6);
+    EXPECT_TRUE(result);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_.count(1), 0U);            // entry stays erased
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[0].second, nullptr);      // moved out normally
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[2].second, nullptr);      // loop reached index 2
+    EXPECT_EQ(lazyForEachBuilder->expiringItem_.size(), 3);
+    EXPECT_EQ(lazyForEachBuilder->expiringItem_["k1"].second, reentrantNode);  // node kept alive
+}
+
+/**
+ * @tc.name: SetActiveChildRangeReentrantEraseLaterEntryTest001
+ * @tc.desc: Test SetActiveChildRange when reentrant callback erases a later entry
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, SetActiveChildRangeReentrantEraseLaterEntryTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. In-range items; the node at index 0 erases entry 2 from GetFrameChildByIndex
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    auto node1 = CreateMockNode(1003);
+    auto node2 = CreateMockNode(1004);
+    auto reentrantNode = CreateReentrantNodeWithChild([builderRaw = AceType::RawPtr(lazyForEachBuilder)]() {
+        if (builderRaw) {
+            builderRaw->cachedItems_.erase(2);
+        }
+    });
+    lazyForEachBuilder->cachedItems_[0] = LazyForEachChild("k0", reentrantNode);
+    lazyForEachBuilder->cachedItems_[1] = LazyForEachChild("k1", node1);
+    lazyForEachBuilder->cachedItems_[2] = LazyForEachChild("k2", node2);
+
+    /**
+     * @tc.steps: step3. Call SetActiveChildRange(0, 2): all in range, entry 2 erased during activation of 0
+     * @tc.expected: no crash; loop re-locates via upper_bound, processes index 1, ends before erased 2
+     */
+    bool result = lazyForEachBuilder->SetActiveChildRange(0, 2);
+    EXPECT_FALSE(result);  // activation path only, no needBuild
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_.count(2), 0U);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[0].second, reentrantNode);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[1].second, node1);
+    EXPECT_TRUE(lazyForEachBuilder->expiringItem_.empty());
+}
+
+/**
+ * @tc.name: SetActiveChildRangeReentrantInsertSkippedTest001
+ * @tc.desc: Test SetActiveChildRange skips entries inserted at or below the current index during reentry
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, SetActiveChildRangeReentrantInsertSkippedTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Items {1, 2}; the node at index 1 inserts a null entry at new index 0 during reentry
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    auto node2 = CreateMockNode(1003);
+    auto reentrantNode = CreateReentrantNodeWithChild([builderRaw = AceType::RawPtr(lazyForEachBuilder)]() {
+        if (builderRaw) {
+            builderRaw->cachedItems_[0] = LazyForEachChild("k0", nullptr);
+        }
+    });
+    lazyForEachBuilder->cachedItems_[1] = LazyForEachChild("k1", reentrantNode);
+    lazyForEachBuilder->cachedItems_[2] = LazyForEachChild("k2", node2);
+
+    /**
+     * @tc.steps: step3. Call SetActiveChildRange(1, 1): index 1 in range, index 2 out of range by count
+     * @tc.expected: no crash; the entry inserted at index 0 (< current index 1) is not visited in this
+     *               pass and stays a null shell (had it been visited it would have been erased)
+     */
+    bool result = lazyForEachBuilder->SetActiveChildRange(1, 1);
+    EXPECT_TRUE(result);  // needBuild from moving index 2 out
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_.size(), 3);
+    EXPECT_NE(lazyForEachBuilder->cachedItems_.count(0), 0U);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[0].second, nullptr);        // inserted entry skipped
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[1].second, reentrantNode);  // activated, stays
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[2].second, nullptr);        // moved to expiring
+    EXPECT_NE(lazyForEachBuilder->expiringItem_.count("k2"), 0U);
+}
+
+/**
+ * @tc.name: SetActiveChildRangeReentrantInsertVisitedTest001
+ * @tc.desc: Test SetActiveChildRange still processes entries inserted above the current index during reentry
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, SetActiveChildRangeReentrantInsertVisitedTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Items {0, 1, 3}; the node at index 0 inserts a node entry at index 2 during reentry
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    auto node1 = CreateMockNode(1003);
+    auto node3 = CreateMockNode(1004);
+    auto insertedNode = CreateMockNode(1005);
+    auto reentrantNode = CreateReentrantNodeWithChild(
+        [builderRaw = AceType::RawPtr(lazyForEachBuilder), insertedNode]() {
+        if (builderRaw) {
+            builderRaw->cachedItems_[2] = LazyForEachChild("k2", insertedNode);
+        }
+    });
+    lazyForEachBuilder->cachedItems_[0] = LazyForEachChild("k0", reentrantNode);
+    lazyForEachBuilder->cachedItems_[1] = LazyForEachChild("k1", node1);
+    lazyForEachBuilder->cachedItems_[3] = LazyForEachChild("k3", node3);
+
+    /**
+     * @tc.steps: step3. Call SetActiveChildRange(0, 1): indices 0, 1 in range; 2 (inserted) and 3 out
+     * @tc.expected: the entry inserted at index 2 (> current index 0) is processed in the same pass
+     *               and moved to expiringItem_ with index 3
+     */
+    bool result = lazyForEachBuilder->SetActiveChildRange(0, 1);
+    EXPECT_TRUE(result);
+    EXPECT_EQ(lazyForEachBuilder->expiringItem_.size(), 2);
+    EXPECT_NE(lazyForEachBuilder->expiringItem_.count("k2"), 0U);  // inserted entry visited
+    EXPECT_NE(lazyForEachBuilder->expiringItem_.count("k3"), 0U);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[0].second, reentrantNode);  // activated, stays
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[1].second, node1);
+}
+
+/**
+ * @tc.name: MoveChildToExpiringEntryReplacedTest001
+ * @tc.desc: Test MoveChildToExpiring keeps the cached entry when it no longer refers to the moved node
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyForEachBuilderTestNg, MoveChildToExpiringEntryReplacedTest001, TestSize.Level1)
+{
+    auto lazyForEachBuilder = CreateLazyForEachBuilder();
+    ASSERT_NE(lazyForEachBuilder, nullptr);
+
+    /**
+     * @tc.steps: step2. Entry at index 0 holds nodeB; move nodeA into expiring under the same key
+     */
+    ClearBuilderItems(lazyForEachBuilder);
+    auto nodeA = CreateMockNode(1001);
+    auto nodeB = CreateMockNode(1002);
+    lazyForEachBuilder->cachedItems_[0] = LazyForEachChild("k0", nodeB);
+
+    /**
+     * @tc.steps: step3. Call MoveChildToExpiring with nodeA while the entry holds nodeB
+     * @tc.expected: nodeA lands in expiringItem_, the cached entry keeps nodeB (not nulled)
+     */
+    lazyForEachBuilder->MoveChildToExpiring(0, "k0", nodeA);
+    EXPECT_EQ(lazyForEachBuilder->expiringItem_["k0"].second, nodeA);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_[0].second, nodeB);
 }
 
 } // namespace OHOS::Ace::NG
