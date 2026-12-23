@@ -21,6 +21,7 @@
 #define protected public
 #include "session/host/include/extension_session.h"
 #include "session/host/include/session.h"
+#include "session_manager/include/extension_session_manager.h"
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
@@ -180,6 +181,30 @@ void AttachSession(const TddSessionHost& host, int32_t persistentId = 0)
     host.wrapper->persistentId_ = persistentId;
 }
 
+// Flushes pending async tasks of the ExtensionSessionManager singleton thread. RequestExtensionSession
+// posts a synchronous task with the same IMMEDIATE priority as the async ones, so it queues behind all
+// pending tasks and blocks until they finish; without it, tasks queued during a test (activation,
+// background, destruction) would run during singleton static destruction at process exit. The empty
+// SessionInfo is safe: the request only builds a local session and logs, no IPC is involved.
+void DrainExtensionSessionManagerTasks()
+{
+    Rosen::SessionInfo sessionInfo;
+    Rosen::ExtensionSessionManager::GetInstance().RequestExtensionSession(sessionInfo);
+}
+
+class ExtensionSessionManagerDrainEnvironment : public testing::Environment {
+public:
+    void TearDown() override
+    {
+        DrainExtensionSessionManagerTasks();
+    }
+};
+
+[[maybe_unused]] const bool g_extensionSessionManagerDrainEnvRegistered = []() {
+    testing::AddGlobalTestEnvironment(new ExtensionSessionManagerDrainEnvironment());
+    return true;
+}();
+
 bool GetBoolWantParam(const AAFwk::WantParams& params, const std::string& key)
 {
     AAFwk::Want want;
@@ -244,8 +269,14 @@ public:
 
     static void TearDownTestSuite()
     {
+        DrainExtensionSessionManagerTasks();
         MockPipelineContext::TearDown();
         MockContainer::TearDown();
+    }
+
+    void TearDown() override
+    {
+        DrainExtensionSessionManagerTasks();
     }
 };
 
