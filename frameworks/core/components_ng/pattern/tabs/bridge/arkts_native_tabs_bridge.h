@@ -20,6 +20,10 @@
 #include "bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_common_bridge.h"
 #include "core/components_ng/pattern/tabs/tabs_model.h"
 
+namespace OHOS::Ace {
+struct MiniBarParameters;
+} // namespace OHOS::Ace
+
 namespace OHOS::Ace::NG {
 class TabsBridge : public CommonBridge {
 public:
@@ -179,6 +183,8 @@ private:
     static void ParseBarFloatingOffset(EcmaVM* vm, Local<JSValueRef> offsetVal,
         ParametersType& parameters,
         RefPtr<ResourceObject>& offsetXObj, RefPtr<ResourceObject>& offsetYObj);
+    static void ParseMiniBarStyle(EcmaVM* vm, const Local<JSValueRef>& miniBarVal, MiniBarParameters& miniBar);
+    static void ParseMiniBarWidths(EcmaVM* vm, const Local<JSValueRef>& miniBarObject, MiniBarParameters& miniBar);
 };
 } // namespace OHOS::Ace::NG
 

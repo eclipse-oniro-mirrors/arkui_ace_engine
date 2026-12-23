@@ -3218,6 +3218,158 @@ void TabsBridge::ParseBarFloatingOffset(EcmaVM* vm, Local<JSValueRef> offsetVal,
     }
 }
 
+namespace {
+struct MiniBarEnumRange {
+    const char* name = nullptr;
+    int32_t minVal = 0;
+    int32_t maxVal = 0;
+};
+
+template<typename T>
+void ParseMiniBarEnum(EcmaVM* vm, const Local<JSValueRef>& obj, const MiniBarEnumRange& range,
+    std::optional<T>& target)
+{
+    auto val = ArkTSUtils::GetProperty(vm, obj, range.name);
+    if (!val->IsNumber()) {
+        return;
+    }
+    auto num = val->Int32Value(vm);
+    if (num >= range.minVal && num <= range.maxVal) {
+        target = static_cast<T>(num);
+    }
+}
+
+void BindMiniBarStyleCallback(EcmaVM* vm, const Local<JSValueRef>& funcVal,
+    std::function<void(TabsMiniBarStyle)>& target)
+{
+    panda::Local<panda::FunctionRef> func = funcVal->ToObject(vm);
+    target = [func = panda::CopyableGlobal(vm, func)](TabsMiniBarStyle style) {
+        auto vm = func.GetEcmaVM();
+        panda::LocalScope pandaScope(vm);
+        panda::TryCatch trycatch(vm);
+        auto styleParam = panda::IntegerRef::New(vm, static_cast<int32_t>(style));
+        panda::Local<panda::JSValueRef> params[1] = { styleParam };
+        func->Call(vm, func.ToLocal(), params, 1);
+        if (trycatch.HasCaught()) {
+            TAG_LOGW(AceLogTag::ACE_TABS, "MiniBar style callback execute failed.");
+        }
+    };
+}
+
+void BindMiniBarStyleChangeCallback(EcmaVM* vm, const Local<JSValueRef>& funcVal,
+    std::function<void(TabsMiniBarStyle, TabsMiniBarStyle, float, float, TabsMiniBarChangeMode)>& target)
+{
+    panda::Local<panda::FunctionRef> func = funcVal->ToObject(vm);
+    target = [func = panda::CopyableGlobal(vm, func)](TabsMiniBarStyle style, TabsMiniBarStyle tabBarStyle,
+        float miniBarWidth, float tabBarWidth, TabsMiniBarChangeMode mode) {
+        auto vm = func.GetEcmaVM();
+        panda::LocalScope pandaScope(vm);
+        panda::TryCatch trycatch(vm);
+        auto styleParam = panda::IntegerRef::New(vm, static_cast<int32_t>(style));
+        auto tabBarStyleParam = panda::IntegerRef::New(vm, static_cast<int32_t>(tabBarStyle));
+        auto miniBarWidthParam = panda::NumberRef::New(vm, miniBarWidth);
+        auto tabBarWidthParam = panda::NumberRef::New(vm, tabBarWidth);
+        auto modeParam = panda::IntegerRef::New(vm, static_cast<int32_t>(mode));
+        // 5: Array length
+        panda::Local<panda::JSValueRef> params[5] = { styleParam, tabBarStyleParam, miniBarWidthParam,
+            tabBarWidthParam, modeParam };
+        func->Call(vm, func.ToLocal(), params, 5); // 5: Array length
+        if (trycatch.HasCaught()) {
+            TAG_LOGW(AceLogTag::ACE_TABS, "MiniBar style change callback execute failed.");
+        }
+    };
+}
+
+void BindMiniBarStyleWidthCallback(EcmaVM* vm, const Local<JSValueRef>& funcVal,
+    std::function<void(TabsMiniBarStyle, float)>& target)
+{
+    panda::Local<panda::FunctionRef> func = funcVal->ToObject(vm);
+    target = [func = panda::CopyableGlobal(vm, func)](TabsMiniBarStyle style, float width) {
+        auto vm = func.GetEcmaVM();
+        panda::LocalScope pandaScope(vm);
+        panda::TryCatch trycatch(vm);
+        auto styleParam = panda::IntegerRef::New(vm, static_cast<int32_t>(style));
+        auto widthParam = panda::NumberRef::New(vm, width);
+        panda::Local<panda::JSValueRef> params[2] = { styleParam, widthParam }; // 2: Array length
+        func->Call(vm, func.ToLocal(), params, 2); // 2: Array length
+        if (trycatch.HasCaught()) {
+            TAG_LOGW(AceLogTag::ACE_TABS, "MiniBar animation callback execute failed.");
+        }
+    };
+}
+
+} // namespace
+
+void TabsBridge::ParseMiniBarWidths(EcmaVM* vm, const Local<JSValueRef>& miniBarObject, MiniBarParameters& miniBar)
+{
+    auto miniBarWidthVal = ArkTSUtils::GetProperty(vm, miniBarObject, "miniBarWidth");
+    if (!miniBarWidthVal->IsObject(vm)) {
+        return;
+    }
+    auto miniBarWidthObject = miniBarWidthVal->ToObject(vm);
+    miniBar.smallWidth = TabsBridge::ParseBarFloatingDimension(
+        vm, ArkTSUtils::GetProperty(vm, miniBarWidthObject, "smallBarWidth"), miniBar.smallWidthObject);
+    miniBar.mediumWidth = TabsBridge::ParseBarFloatingDimension(
+        vm, ArkTSUtils::GetProperty(vm, miniBarWidthObject, "mediumBarWidth"), miniBar.mediumWidthObject);
+    miniBar.largeWidth = TabsBridge::ParseBarFloatingDimension(
+        vm, ArkTSUtils::GetProperty(vm, miniBarWidthObject, "largeBarWidth"), miniBar.largeWidthObject);
+}
+
+namespace {
+void ParseMiniBarBuilder(EcmaVM* vm, const Local<JSValueRef>& miniBarObject, MiniBarParameters& miniBar)
+{
+    using namespace OHOS::Ace::Framework;
+    auto builderVal = ArkTSUtils::GetProperty(vm, miniBarObject, "builder");
+    if (builderVal->IsNull() || builderVal->IsUndefined() || !builderVal->IsObject(vm)) {
+        return;
+    }
+    auto builderObject = builderVal->ToObject(vm);
+    auto builderNode = ArkTSUtils::GetProperty(vm, builderObject, "builderNode_");
+    if (!builderNode->IsObject(vm)) {
+        return;
+    }
+    auto builderNodeObject = builderNode->ToObject(vm);
+    auto nodePtrVal = ArkTSUtils::GetProperty(vm, builderNodeObject, "nodePtr_");
+    if (!nodePtrVal.IsEmpty() && nodePtrVal->IsNativePointer(vm)) {
+        ArkUINodeHandle contentNode = nodePtr(nodePtrVal->ToNativePointer(vm)->Value());
+        miniBar.contentNode = reinterpret_cast<FrameNode*>(contentNode);
+    }
+}
+} // namespace
+
+void TabsBridge::ParseMiniBarStyle(EcmaVM* vm, const Local<JSValueRef>& miniBarVal, MiniBarParameters& miniBar)
+{
+    auto miniBarObject = miniBarVal->ToObject(vm);
+    ParseMiniBarWidths(vm, miniBarObject, miniBar);
+
+    ParseMiniBarEnum<TabsMiniBarStyle>(vm, miniBarObject,
+        { "miniBarStyle", static_cast<int32_t>(TabsMiniBarStyle::COLLAPSE),
+            static_cast<int32_t>(TabsMiniBarStyle::EXPAND) },
+        miniBar.miniBarStyle);
+    ParseMiniBarEnum<TabsMiniBarLayoutMode>(vm, miniBarObject,
+        { "barLayoutMode", static_cast<int32_t>(TabsMiniBarLayoutMode::HORIZONTAL),
+            static_cast<int32_t>(TabsMiniBarLayoutMode::VERTICAL) },
+        miniBar.barLayoutMode);
+    ParseMiniBarBuilder(vm, miniBarObject, miniBar);
+
+    auto onBarStyleChangeVal = ArkTSUtils::GetProperty(vm, miniBarObject, "onBarStyleChange");
+    if (onBarStyleChangeVal->IsFunction(vm)) {
+        BindMiniBarStyleChangeCallback(vm, onBarStyleChangeVal, miniBar.onBarStyleChange);
+    }
+    auto onMiniBarAnimationStartVal = ArkTSUtils::GetProperty(vm, miniBarObject, "onMiniBarAnimationStart");
+    if (onMiniBarAnimationStartVal->IsFunction(vm)) {
+        BindMiniBarStyleWidthCallback(vm, onMiniBarAnimationStartVal, miniBar.onMiniBarAnimationStart);
+    }
+    auto onMiniBarAnimationEndVal = ArkTSUtils::GetProperty(vm, miniBarObject, "onMiniBarAnimationEnd");
+    if (onMiniBarAnimationEndVal->IsFunction(vm)) {
+        BindMiniBarStyleCallback(vm, onMiniBarAnimationEndVal, miniBar.onMiniBarAnimationEnd);
+    }
+    auto onTabBarAnimationStartVal = ArkTSUtils::GetProperty(vm, miniBarObject, "onTabBarAnimationStart");
+    if (onTabBarAnimationStartVal->IsFunction(vm)) {
+        BindMiniBarStyleWidthCallback(vm, onTabBarAnimationStartVal, miniBar.onTabBarAnimationStart);
+    }
+}
+
 ArkUINativeModuleValue TabsBridge::SetTabsBarFloatingStyle(ArkUIRuntimeCallInfo* runtimeCallInfo)
 {
     EcmaVM* vm = runtimeCallInfo->GetVM();
@@ -3304,6 +3456,11 @@ ArkUINativeModuleValue TabsBridge::SetTabsBarFloatingStyle(ArkUIRuntimeCallInfo*
             mode <= static_cast<int>(VibrancyMode::DARKEN)) {
             parameters.vibrancyMode = static_cast<VibrancyMode>(mode);
         }
+    }
+    auto miniBarVal = ArkTSUtils::GetProperty(vm, paramObject, "miniBar");
+    if (!miniBarVal->IsNull() && !miniBarVal->IsUndefined() && miniBarVal->IsObject(vm)) {
+        auto& miniBar = parameters.miniBar.emplace();
+        ParseMiniBarStyle(vm, miniBarVal, miniBar);
     }
 
     if (SystemProperties::ConfigChangePerform()) {
