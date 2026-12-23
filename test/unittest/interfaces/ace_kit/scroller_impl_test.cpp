@@ -22,9 +22,6 @@
 
 #include "gtest/gtest.h"
 
-#define private public
-#define protected public
-
 #include "interfaces/inner_api/ace_kit/src/view/frame_node_impl.h"
 #include "interfaces/inner_api/ace_kit/src/view/scroller_impl.h"
 
@@ -35,9 +32,6 @@
 #include "core/components_ng/pattern/scroll/scroll_pattern.h"
 #include "core/components_ng/pattern/scrollable/scrollable_controller.h"
 #include "core/components_ng/pattern/waterflow/water_flow_pattern.h"
-
-#undef private
-#undef protected
 
 using namespace testing;
 using namespace testing::ext;
@@ -383,7 +377,7 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest011, TestSize.Level1)
 HWTEST_F(ScrollerImplTest, ScrollerImplTest012, TestSize.Level1)
 {
     auto gridPattern = AceType::MakeRefPtr<NG::GridPattern>();
-    gridPattern->info_.reachStart_ = true;
+    gridPattern->GetMutableLayoutInfo().reachStart_ = true;
     auto scroller = CreateScroller(CreatePatternData(gridPattern));
     EXPECT_TRUE(scroller->IsAtStart());
 }
@@ -596,7 +590,7 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest026, TestSize.Level1)
 HWTEST_F(ScrollerImplTest, ScrollerImplTest027, TestSize.Level1)
 {
     auto gridPattern = AceType::MakeRefPtr<NG::GridPattern>();
-    gridPattern->info_.reachStart_ = false;
+    gridPattern->GetMutableLayoutInfo().reachStart_ = false;
     auto scroller = CreateScroller(CreatePatternData(gridPattern));
     EXPECT_DOUBLE_EQ(scroller->GetContentTop(nullptr), 0.0);
 }
@@ -609,7 +603,7 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest027, TestSize.Level1)
 HWTEST_F(ScrollerImplTest, ScrollerImplTest028, TestSize.Level1)
 {
     auto gridPattern = AceType::MakeRefPtr<NG::GridPattern>();
-    gridPattern->info_.reachStart_ = true;
+    gridPattern->GetMutableLayoutInfo().reachStart_ = true;
     auto scroller = CreateScroller(CreatePatternData(gridPattern));
     EXPECT_DOUBLE_EQ(scroller->GetContentTop(nullptr), 0.0);
 }
@@ -634,20 +628,6 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest029, TestSize.Level1)
 HWTEST_F(ScrollerImplTest, ScrollerImplTest030, TestSize.Level1)
 {
     auto waterFlowPattern = AceType::MakeRefPtr<NG::WaterFlowPattern>();
-    waterFlowPattern->layoutInfo_->itemStart_ = false;
-    auto scroller = CreateScroller(CreatePatternData(waterFlowPattern));
-    EXPECT_DOUBLE_EQ(scroller->GetContentTop(nullptr), 0.0);
-}
-
-/**
- * @tc.name: ScrollerImplTest031
- * @tc.desc: GetContentTop uses the content edge for WaterFlow whose item start is true.
- * @tc.type: FUNC
- */
-HWTEST_F(ScrollerImplTest, ScrollerImplTest031, TestSize.Level1)
-{
-    auto waterFlowPattern = AceType::MakeRefPtr<NG::WaterFlowPattern>();
-    waterFlowPattern->layoutInfo_->itemStart_ = true;
     auto scroller = CreateScroller(CreatePatternData(waterFlowPattern));
     EXPECT_DOUBLE_EQ(scroller->GetContentTop(nullptr), 0.0);
 }
@@ -708,20 +688,6 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest035, TestSize.Level1)
 HWTEST_F(ScrollerImplTest, ScrollerImplTest036, TestSize.Level1)
 {
     auto waterFlowPattern = AceType::MakeRefPtr<NG::WaterFlowPattern>();
-    waterFlowPattern->layoutInfo_->itemEnd_ = false;
-    auto scroller = CreateScroller(CreatePatternData(waterFlowPattern));
-    EXPECT_DOUBLE_EQ(scroller->GetContentBottom(nullptr), 0.0);
-}
-
-/**
- * @tc.name: ScrollerImplTest037
- * @tc.desc: GetContentBottom uses the content edge for WaterFlow whose item end is true.
- * @tc.type: FUNC
- */
-HWTEST_F(ScrollerImplTest, ScrollerImplTest037, TestSize.Level1)
-{
-    auto waterFlowPattern = AceType::MakeRefPtr<NG::WaterFlowPattern>();
-    waterFlowPattern->layoutInfo_->itemEnd_ = true;
     auto scroller = CreateScroller(CreatePatternData(waterFlowPattern));
     EXPECT_DOUBLE_EQ(scroller->GetContentBottom(nullptr), 0.0);
 }

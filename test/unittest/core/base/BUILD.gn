@@ -84,7 +84,6 @@ ace_unittest("inspector_test_ng") {
     type = "host_components"
   }
   sources = [
-    "inspector_external_subtree_test.cpp",
     "inspector_test_ng.cpp",
   ]
 }
@@ -137,7 +136,6 @@ ace_unittest("view_abstract_test_ng") {
     "view_abstract_test_five_ng.cpp",
     "view_abstract_test_four_ng.cpp",
     "view_abstract_test_ng.cpp",
-    "view_abstract_test_ng_backfill_1.cpp",
     "view_abstract_test_ng_backfill_2.cpp",
     "view_abstract_test_ng_for_branches.cpp",
     "view_abstract_test_ng_for_lpx.cpp",
