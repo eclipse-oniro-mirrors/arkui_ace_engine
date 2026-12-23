@@ -2548,7 +2548,6 @@ void ParseDialogReleaseCallback(std::shared_ptr<PromptAsyncContext>& asyncContex
             if (!scope) {
                 TAG_LOGE(AceLogTag::ACE_DIALOG,
                          "onWillDismissRelease of the PromptDialogAttr failed to open the scope of the handle.");
-                return;
             }
             onWillDismissRef->DeleteReference();
         }

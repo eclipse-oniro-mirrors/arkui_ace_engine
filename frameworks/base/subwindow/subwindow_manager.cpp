@@ -604,8 +604,10 @@ void SubwindowManager::ShowTipsNG(const RefPtr<NG::FrameNode>& targetNode, const
     CHECK_NULL_VOID(taskExecutor);
     bool isSubwindow = true;
     auto times = overlayManager->GetTipsEnterAndLeaveInfo(targetId);
+    auto weakSubwindow = AceType::WeakClaim(AceType::RawPtr(subwindow));
     taskExecutor->PostDelayedTask(
-        [subwindow, targetId, popupInfo, appearingTime, times, isSubwindow] {
+        [weakSubwindow, targetId, popupInfo, appearingTime, times, isSubwindow] {
+            auto subwindow = weakSubwindow.Upgrade();
             CHECK_NULL_VOID(subwindow);
             subwindow->ShowTipsNG(targetId, popupInfo, appearingTime, times, isSubwindow);
         },
@@ -2074,7 +2076,8 @@ const std::vector<RefPtr<Subwindow>> SubwindowManager::RemoveSubwindowMapByInsta
         // Only close subwindows reused with dialog
         auto isDialogTypeWindow = it->first.windowType == SubwindowType::TYPE_MENU ||
                                   it->first.windowType == SubwindowType::TYPE_POPUP ||
-                                  it->first.windowType == SubwindowType::TYPE_DIALOG;
+                                  it->first.windowType == SubwindowType::TYPE_DIALOG ||
+                                  it->first.windowType == SubwindowType::TYPE_TIPS;
         if (it->first.instanceId == instanceId && isDialogTypeWindow) {
             subwindows.push_back(it->second);
             it = subwindowMap_.erase(it);

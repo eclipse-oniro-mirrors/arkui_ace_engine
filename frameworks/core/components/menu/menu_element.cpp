@@ -144,7 +144,11 @@ RefPtr<RenderBox> MenuElement::GetBoxRenderChild(const RefPtr<Element>& element)
             targetRender = boxElement->GetRenderNode();
             break;
         }
-        targetElement =  targetElement->GetChildren().front();
+        const auto& children = targetElement->GetChildren();
+        if (children.empty()) {
+            break;
+        }
+        targetElement = children.front();
     }
     return AceType::DynamicCast<RenderBox>(targetRender);
 }

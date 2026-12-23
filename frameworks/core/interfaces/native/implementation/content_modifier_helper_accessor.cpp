@@ -71,8 +71,9 @@ const GENERATED_ArkUIButtonContentModifier* GetButtonContentModifier()
     if (cachedModifier == nullptr) {
         auto* module = DynamicModuleHelper::GetInstance().GetDynamicModule("Button");
         CHECK_NULL_RETURN(module, nullptr);
-        cachedModifier = reinterpret_cast<const GENERATED_ArkUIButtonContentModifier*>(
-            module->GetCustomModifier("contentModifier"));
+        auto* rawModifier = module->GetCustomModifier("contentModifier");
+        CHECK_NULL_RETURN(rawModifier, nullptr);
+        cachedModifier = reinterpret_cast<const GENERATED_ArkUIButtonContentModifier*>(rawModifier);
     }
     return cachedModifier;
 #endif
