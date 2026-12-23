@@ -945,7 +945,7 @@ frameworks/bridge/declarative_frontend/ark_mock/ @arkuieco3
 frameworks/bridge/declarative_frontend/ark_modifier/.gitignore @arkuieco3
 frameworks/bridge/declarative_frontend/ark_modifier/export.js @arkui-idlize
 frameworks/bridge/declarative_frontend/ark_modifier/files_to_watch.gni @arkui_framework_xnode
-frameworks/bridge/declarative_frontend/ark_modifier/package.json @arkui_navigation
+frameworks/bridge/declarative_frontend/ark_modifier/package.json @arkui-idlize
 frameworks/bridge/declarative_frontend/ark_modifier/src/alphabet_indexer_modifier.ts @arkui_navigation
 frameworks/bridge/declarative_frontend/ark_modifier/src/badge_modifier.ts @huawei_g_five
 frameworks/bridge/declarative_frontend/ark_modifier/src/blank_modifier.ts @arkuilayout1
@@ -1081,7 +1081,7 @@ frameworks/bridge/declarative_frontend/declarative_frontend.h @arkui_framework_x
 frameworks/bridge/declarative_frontend/engine/.gitignore @arkui_statemgmt
 frameworks/bridge/declarative_frontend/engine/arkCommon.js @arkuipopupwindow_all
 frameworks/bridge/declarative_frontend/engine/arkComponent.js @arkuieco3
-frameworks/bridge/declarative_frontend/engine/arkComponentMock.js @arkui_navigation
+frameworks/bridge/declarative_frontend/engine/arkComponentMock.js @arkuieco3
 frameworks/bridge/declarative_frontend/engine/arkDynamicComponent.js @ArkUI_Event
 frameworks/bridge/declarative_frontend/engine/arkTheme.js @arkuipopupwindow_all
 frameworks/bridge/declarative_frontend/engine/arkThemeControl.js @arkuipopupwindow_all
@@ -1093,10 +1093,10 @@ frameworks/bridge/declarative_frontend/engine/bindings_implementation.h @arkui_s
 frameworks/bridge/declarative_frontend/engine/bindings_implementation.inl @arkui_statemgmt
 frameworks/bridge/declarative_frontend/engine/declarative_engine_loader.cpp @arkui_framework_xnode
 frameworks/bridge/declarative_frontend/engine/declarative_engine_loader.h @arkui_framework_xnode
-frameworks/bridge/declarative_frontend/engine/functions/js_callback_state.h @arkui_navigation
+frameworks/bridge/declarative_frontend/engine/functions/js_callback_state.h @ArkUI_Event
 frameworks/bridge/declarative_frontend/engine/functions/js_crown_function.cpp @ArkUI_Event
 frameworks/bridge/declarative_frontend/engine/functions/js_crown_function.h @ArkUI_Event
-frameworks/bridge/declarative_frontend/engine/jsEnumStyle.d.ts @arkui_navigation
+frameworks/bridge/declarative_frontend/engine/jsEnumStyle.d.ts @arkui_framework_xnode
 frameworks/bridge/declarative_frontend/engine/jsEnumStyle.js @ArkUI_Event
 frameworks/bridge/declarative_frontend/engine/functions/js_animation_on_finish_function.cpp @ArkUI_Event
 frameworks/bridge/declarative_frontend/engine/functions/js_animation_on_finish_function.h @ArkUI_Event
@@ -1904,7 +1904,6 @@ frameworks/bridge/declarative_frontend/ng/page_router_manager.h @arkui_navigatio
 frameworks/bridge/declarative_frontend/ng/page_router_manager_factory.cpp @arkui_navigation
 frameworks/bridge/declarative_frontend/ng/page_router_manager_factory.h @arkui_navigation
 frameworks/bridge/declarative_frontend/npm_op/ @arkui-idlize
-frameworks/bridge/declarative_frontend/npm_op/npm_install.py @arkui_navigation
 frameworks/bridge/declarative_frontend/state_mgmt/ @arkui_statemgmt
 frameworks/bridge/declarative_frontend/state_mgmt/src/lib @arkui_statemgmt
 frameworks/bridge/declarative_frontend/state_mgmt/src/lib/common/ @arkuieco3
@@ -3930,8 +3929,8 @@ frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/Bui
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/CommonMethodModifier.ts @ArkUI_Event
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/component/gesture.ts @ArkUI_Event
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/FrameNode.ets @arkuieco3
-frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/Graphics.ets @arkui_framework_xnode
-frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/Graphics.ts @arkui_framework_xnode
+frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/Graphics.ets @arkuieco3
+frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/Graphics.ts @arkuieco3
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/handwritten/ArkDragDrop.ts @ArkUI_Event
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/handwritten/component/common.ts @arkui_framework_xnode
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/handwritten/component/gesture.ts @ArkUI_Event
@@ -4155,7 +4154,7 @@ frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.a
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.componentUtils.ts @ArkUI_Event
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.drawableDescriptor.ets @arkui001
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.focusController.ts @ArkUI_Event
-frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.graphics.ts @arkui_framework_xnode
+frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.graphics.ts @arkuieco3
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.inspector.ts @arkui_framework_xnode
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.observer.ts @arkui_framework_xnode
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.Parallelize.ts @arkui_framework_xnode
@@ -4172,7 +4171,7 @@ frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.m
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.overlayManager.ts @arkuipopupwindow_all
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.router.ts @arkui_navigation
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/arktsconfig-unmemoized.json @arkui-idlize
-frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/package.json @arkui_navigation
+frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/package.json @arkui-idlize
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/ani/arkts/index.ts @arkui-idlize
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/ani/arkts/ui_extension/ArkUIAniDynamicModal.ts @arkuiscroll
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/ani/arkts/ui_extension/ArkUIAniUiextensionLoadLibraryHelp.ts @ArkUI_Event
@@ -4194,7 +4193,7 @@ frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/bas
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/ArkNavPathStack.ets @arkui_navigation
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/ArkPageTransition.ets @arkui_navigation
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/ArkPageTransitionData.ets @arkui_navigation
-frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/ArkSampler.ets @arkui_navigation
+frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/ArkSampler.ets @arkui-idlize
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/ArkStateStyle.ets @ArkUI_Event
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/ArkUIObjectFinalizationRegisterProxy.ets @arkui_statemgmt
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/base.ets @arkui-idlize
