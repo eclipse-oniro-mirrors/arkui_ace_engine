@@ -573,6 +573,10 @@ void JsDrawableDescriptor::LoadComplete(napi_env env, napi_status status, void* 
         }
     }
     napi_delete_async_work(env, context->work);
+    auto modifier = GetArkUIDrawableModifier();
+    if (modifier != nullptr) {
+        modifier->decreaseRef(context->native);
+    }
     if (context != nullptr) {
         delete context;
         context = nullptr;
@@ -602,8 +606,13 @@ napi_value JsDrawableDescriptor::Load(napi_env env, napi_callback_info info)
     if (type == LAYERED_DRAWABLE_DESCRIPTOR_NAME) {
         return scope.Escape(result);
     }
+    auto modifier = GetArkUIDrawableModifier();
+    if (modifier == nullptr) {
+        return scope.Escape(result);
+    }
     auto asyncContext = std::make_unique<LoadAsyncContext>();
     asyncContext->native = native;
+    modifier->increaseRef(native);
     napi_create_promise(env, &(asyncContext->deferred), &result);
     napi_value workName;
     napi_create_string_utf8(env, "AnimatedDrawableDescriptorLoad", NAPI_AUTO_LENGTH, &workName);
@@ -614,6 +623,15 @@ napi_value JsDrawableDescriptor::Load(napi_env env, napi_callback_info info)
         if (status == napi_ok) {
             asyncContext.release();
         }
+    }
+    if (status != napi_ok) {
+        modifier->decreaseRef(native);
+        if (asyncContext->work != nullptr) {
+            napi_delete_async_work(env, asyncContext->work);
+        }
+        napi_value deffered = nullptr;
+        napi_get_undefined(env, &deffered);
+        napi_reject_deferred(env, asyncContext->deferred, deffered);
     }
     return scope.Escape(result);
 }
