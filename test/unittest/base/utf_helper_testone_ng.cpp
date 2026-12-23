@@ -23,6 +23,7 @@
 using namespace testing;
 using namespace testing::ext;
 namespace {
+    const std::string TEST_INPUT_U8_STRING = "THIS IS A STRING";
     const std::u16string TEST_INPUT_U16_STRING = u"THIS IS A STRING";
     const std::u16string TEST_INPUT_U16_EMOJI = u"😁👻🔕🈯👩‍👩‍👧‍👦👨‍👩‍👧‍👧🙄😬🤥😌😔👩‍👦👨‍👩‍👦";
     const std::u32string TEST_INPUT_U32_STRING = U"THIS IS A STRING";
@@ -797,8 +798,6 @@ HWTEST_F(UtfHelperTestOneNg, Str32ToStr16_003, TestSize.Level1)
     excpectSubEmojiStr[2] = 0xD83D; /* D83D DC01 is utf-16 encoding for emoji 😁 */
     ASSERT_EQ(UtfUtils::Str32ToStr16(UtfUtils::Str16ToStr32(subEmojiStr)), subEmojiStr);
 }
-
-
 
 HWTEST_F(UtfHelperTestOneNg, Str32ToStr16_004, TestSize.Level1)
 {

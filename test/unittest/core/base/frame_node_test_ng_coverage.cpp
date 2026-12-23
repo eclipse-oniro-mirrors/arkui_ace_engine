@@ -317,7 +317,7 @@ HWTEST_F(FrameNodeTestNg, FrameNodeProcessOffscreenNode02, TestSize.Level1)
     auto node = FrameNode::CreateFrameNode("main", 1, AceType::MakeRefPtr<Pattern>(), true);
     auto childNodeOne =
         FrameNode::CreateFrameNode("main", 2, AceType::MakeRefPtr<Pattern>(), true); // 2 is id of childNodeOne
-    auto childNodeTwo = nullptr;
+    RefPtr<FrameNode> childNodeTwo;
 
     /**
      * @tc.steps: step2. add childnode to the predictLayoutNode list
@@ -328,7 +328,7 @@ HWTEST_F(FrameNodeTestNg, FrameNodeProcessOffscreenNode02, TestSize.Level1)
     /**
      * @tc.steps: step3. call the function ProcessOffscreenNode.
      */
-    frameNode->ProcessOffscreenNode(node, false, false);
+    frameNode->ProcessOffscreenNode(node, false);
     EXPECT_NE(frameNode, nullptr);
 }
 

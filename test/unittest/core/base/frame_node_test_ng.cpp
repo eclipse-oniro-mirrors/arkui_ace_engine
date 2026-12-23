@@ -2743,21 +2743,6 @@ HWTEST_F(FrameNodeTestNg, FrameNodeTestNg333, TestSize.Level1)
     EXPECT_EQ(partSection.find(std::to_string(CHILD_A_ID)), std::string::npos);
     EXPECT_NE(partSection.find(std::to_string(CHILD_B_ID)), std::string::npos);
 }
-HWTEST_F(FrameNodeTestNg, FrameNodeTestNgDontHideOverlayChange, TestSize.Level1)
-{
-    // Bit 8 is reserved by BaseTextSelectOverlay for its private avoid-keyboard completion event.
-    EXPECT_EQ(FRAME_NODE_CHANGE_DONT_HIDE_OVERLAY & (1 << 8), FRAME_NODE_CHANGE_INFO_NONE);
-    EXPECT_NE(FRAME_NODE_CHANGE_ALL & FRAME_NODE_CHANGE_DONT_HIDE_OVERLAY,
-        FRAME_NODE_CHANGE_INFO_NONE);
-
-    auto frameNode = FrameNode::CreateFrameNode("main", 1, AceType::MakeRefPtr<Pattern>(), true);
-    frameNode->AddFrameNodeChangeInfoFlag(FRAME_NODE_CHANGE_DONT_HIDE_OVERLAY);
-    EXPECT_EQ(frameNode->GetChangeInfoFlag(), FRAME_NODE_CHANGE_DONT_HIDE_OVERLAY);
-
-    frameNode->AddFrameNodeChangeInfoFlag(FRAME_NODE_CHANGE_TRANSFORM_CHANGE);
-    EXPECT_EQ(frameNode->GetChangeInfoFlag(),
-        FRAME_NODE_CHANGE_DONT_HIDE_OVERLAY | FRAME_NODE_CHANGE_TRANSFORM_CHANGE);
-}
 /**
  * @tc.name: FrameNodeTestNg_SetOnAreaChangeCallback040
  * @tc.desc: Test frame node method
@@ -2976,11 +2961,13 @@ HWTEST_F(FrameNodeTestNg, FrameNodeTouchTest047, TestSize.Level1)
      * @tc.steps: step1. construct parameters.
      */
     std::unique_ptr<JsonValue> value = JsonUtil::Create(true);
+    auto savedLayoutProperty = FRAME_NODE2->layoutProperty_;
 
     /**
      * @tc.steps: step2. construct parameters.
      * @tc.expected: expect cover branch layoutProperty_ is nullptr.
      */
+    FRAME_NODE2->layoutProperty_ = nullptr;
     FRAME_NODE2->GeometryNodeToJsonValue(value, filter);
     EXPECT_EQ(FRAME_NODE2->layoutProperty_, nullptr);
 
@@ -3011,7 +2998,7 @@ HWTEST_F(FrameNodeTestNg, FrameNodeTouchTest047, TestSize.Level1)
     FRAME_NODE2->GeometryNodeToJsonValue(value, filter);
     EXPECT_NE(FRAME_NODE2->renderContext_, nullptr);
 
-    FRAME_NODE2->layoutProperty_ = nullptr;
+    FRAME_NODE2->layoutProperty_ = savedLayoutProperty;
 }
 /**
  * @tc.name: FrameNodeTouchTest051

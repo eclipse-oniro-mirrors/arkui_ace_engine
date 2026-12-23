@@ -515,7 +515,7 @@ HWTEST_F(CustomNodeExtTestNg, CustomNodeExtSetOnWindowSizeChangedCallback002, Te
 
 HWTEST_F(CustomNodeExtTestNg, CustomNodeExtGap_LifeCycleCallbacks001, TestSize.Level1)
 {
-    auto frameNode = CreateGapExtNode("gap_lifecycle_tag", 7101);
+    auto frameNode = CustomNodeExtModelNG::CreateFrameNode("gap_lifecycle_tag", 7101);
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<CustomNodeExtPattern>();
     ASSERT_NE(pattern, nullptr);
@@ -553,7 +553,7 @@ HWTEST_F(CustomNodeExtTestNg, CustomNodeExtGap_LifeCycleCallbacks001, TestSize.L
 
 HWTEST_F(CustomNodeExtTestNg, CustomNodeExtGap_DirtySwapAndConfig002, TestSize.Level1)
 {
-    auto frameNode = CreateGapExtNode("gap_config_tag", 7102);
+    auto frameNode = CustomNodeExtModelNG::CreateFrameNode("gap_config_tag", 7102);
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<CustomNodeExtPattern>();
     ASSERT_NE(pattern, nullptr);
@@ -597,7 +597,7 @@ HWTEST_F(CustomNodeExtTestNg, CustomNodeExtGap_DirtySwapAndConfig002, TestSize.L
 
 HWTEST_F(CustomNodeExtTestNg, CustomNodeExtGap_AttachDetachFrameNode003, TestSize.Level1)
 {
-    auto frameNode = CreateGapExtNode("gap_attach_tag", 7103);
+    auto frameNode = CustomNodeExtModelNG::CreateFrameNode("gap_attach_tag", 7103);
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<CustomNodeExtPattern>();
     ASSERT_NE(pattern, nullptr);
@@ -628,7 +628,7 @@ HWTEST_F(CustomNodeExtTestNg, CustomNodeExtGap_AttachDetachFrameNode003, TestSiz
 
 HWTEST_F(CustomNodeExtTestNg, CustomNodeExtGap_MainTreeAndAvoidInfo004, TestSize.Level1)
 {
-    auto frameNode = CreateGapExtNode("gap_main_tree_tag", 7104);
+    auto frameNode = CustomNodeExtModelNG::CreateFrameNode("gap_main_tree_tag", 7104);
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<CustomNodeExtPattern>();
     ASSERT_NE(pattern, nullptr);
@@ -665,7 +665,7 @@ HWTEST_F(CustomNodeExtTestNg, CustomNodeExtGap_MainTreeAndAvoidInfo004, TestSize
 
 HWTEST_F(CustomNodeExtTestNg, CustomNodeExtGap_AvoidListenerNullHost005, TestSize.Level1)
 {
-    auto frameNode = CreateGapExtNode("gap_null_host_tag", 7105);
+    auto frameNode = CustomNodeExtModelNG::CreateFrameNode("gap_null_host_tag", 7105);
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<CustomNodeExtPattern>();
     ASSERT_NE(pattern, nullptr);

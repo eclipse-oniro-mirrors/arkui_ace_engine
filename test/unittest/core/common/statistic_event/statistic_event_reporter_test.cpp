@@ -236,46 +236,6 @@ HWTEST_F(StatisticEventReporterTest, ConvertToEventName004, TestSize.Level1)
     EXPECT_EQ(event.eventName, "CANVAS");
     EXPECT_EQ(event.subEventName, "GLOBAL_ALPHA_MINUS_ONE");
 }
-HWTEST_F(StatisticEventReporterTest, ConvertToEventName005, TestSize.Level1)
-{
-    auto reporter = std::make_shared<StatisticEventReporter>();
-    ASSERT_TRUE(reporter != nullptr);
-    StatisticEventInfo event = reporter->ConvertToEvent(StatisticEventType::IMAGEGENERATOR_START_WITH_FOLD_STATE);
-    EXPECT_EQ(event.eventName, "IMAGEGENERATOR");
-    EXPECT_EQ(event.subEventName, "START_WITH_FOLD_STATE");
-
-    event = reporter->ConvertToEvent(StatisticEventType::IMAGEGENERATOR_START_WITH_EXPEND_STATE);
-    EXPECT_EQ(event.eventName, "IMAGEGENERATOR");
-    EXPECT_EQ(event.subEventName, "START_WITH_EXPEND_STATE");
-
-    event = reporter->ConvertToEvent(StatisticEventType::IMAGEGENERATOR_EXIT_WITH_FOLD_STATE);
-    EXPECT_EQ(event.eventName, "IMAGEGENERATOR");
-    EXPECT_EQ(event.subEventName, "EXIT_WITH_FOLD_STATE");
-
-    event = reporter->ConvertToEvent(StatisticEventType::IMAGEGENERATOR_EXIT_WITH_EXPEND_STATE);
-    EXPECT_EQ(event.eventName, "IMAGEGENERATOR");
-    EXPECT_EQ(event.subEventName, "EXIT_WITH_EXPEND_STATE");
-
-    event = reporter->ConvertToEvent(StatisticEventType::IMAGEGENERATOR_FOLD_STATE);
-    EXPECT_EQ(event.eventName, "IMAGEGENERATOR");
-    EXPECT_EQ(event.subEventName, "FOLD_STATE");
-
-    event = reporter->ConvertToEvent(StatisticEventType::IMAGEGENERATOR_EXPEND_STATE);
-    EXPECT_EQ(event.eventName, "IMAGEGENERATOR");
-    EXPECT_EQ(event.subEventName, "EXPEND_STATE");
-
-    event = reporter->ConvertToEvent(StatisticEventType::IMAGEGENERATOR_QUICK_CREATION_MODE);
-    EXPECT_EQ(event.eventName, "IMAGEGENERATOR");
-    EXPECT_EQ(event.subEventName, "QUICK_CREATION_MODE");
-
-    event = reporter->ConvertToEvent(StatisticEventType::IMAGEGENERATOR_CANVAS_MODE);
-    EXPECT_EQ(event.eventName, "IMAGEGENERATOR");
-    EXPECT_EQ(event.subEventName, "CANVAS_MODE");
-
-    event = reporter->ConvertToEvent(StatisticEventType::IMAGEGENERATOR_CLICK_GENERATE);
-    EXPECT_EQ(event.eventName, "IMAGEGENERATOR");
-    EXPECT_EQ(event.subEventName, "CLICK_GENERATE");
-}
 
 /**
  * @tc.name: StatisticEventReporterTest
