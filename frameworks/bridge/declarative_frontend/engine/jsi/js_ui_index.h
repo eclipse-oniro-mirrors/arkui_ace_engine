@@ -112,7 +112,9 @@ namespace OHOS::Ace::Framework {
     FUNCTION("builderNode_", BUILDER_NODE)       \
     FUNCTION("nodePtr_", NODEPTR)       \
     FUNCTION("nodeId", NODE_ID)       \
-    FUNCTION("nodePtr", NODE_PTR)
+    FUNCTION("nodePtr", NODE_PTR)       \
+    FUNCTION("borderColor", BORDER_COLOR)       \
+    FUNCTION("borderWidth", BORDER_WIDTH)
 
 #define PROPERTY_NAME_INDEX(propertyName, index) index,
 enum class ArkUIIndex : uint32_t {

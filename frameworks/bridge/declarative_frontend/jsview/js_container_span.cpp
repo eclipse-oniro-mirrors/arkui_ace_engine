@@ -15,6 +15,8 @@
 
 #include "frameworks/bridge/declarative_frontend/jsview/js_container_span.h"
 
+#include "bridge/declarative_frontend/engine/jsi/js_ui_index.h"
+
 #include "core/common/resource/resource_parse_utils.h"
 #include "core/components_ng/pattern/text/span_model.h"
 #include "core/components_ng/pattern/text/span_model_ng.h"
@@ -41,7 +43,7 @@ TextBackgroundStyle JSContainerSpan::ParseTextBackgroundStyle(const JSCallbackIn
 TextBackgroundStyle JSContainerSpan::ParseTextBackgroundStyle(const JSRef<JSObject>& obj, bool needResObj)
 {
     TextBackgroundStyle textBackgroundStyle;
-    JSRef<JSVal> colorValue = obj->GetProperty("color");
+    JSRef<JSVal> colorValue = obj->GetProperty(static_cast<int32_t>(ArkUIIndex::COLOR));
     Color colorVal;
     RefPtr<ResourceObject> colorResObj;
     if (ParseJsColor(colorValue, colorVal, colorResObj)) {
@@ -70,7 +72,18 @@ TextBackgroundStyle JSContainerSpan::ParseTextBackgroundStyle(const JSRef<JSObje
 void JSContainerSpan::ParseTextBackgroundStyleBorder(
     const JSRef<JSObject>& obj, TextBackgroundStyle& textBackgroundStyle, bool needResObj)
 {
-    JSRef<JSVal> borderColorValue = obj->GetProperty("borderColor");
+    if (obj->HasProperty(static_cast<int32_t>(ArkUIIndex::BORDER_COLOR))) {
+        ParseTextBackgroundStyleBorderColor(obj, textBackgroundStyle, needResObj);
+    }
+    if (obj->HasProperty(static_cast<int32_t>(ArkUIIndex::BORDER_WIDTH))) {
+        ParseTextBackgroundStyleBorderWidth(obj, textBackgroundStyle, needResObj);
+    }
+}
+
+void JSContainerSpan::ParseTextBackgroundStyleBorderColor(
+    const JSRef<JSObject>& obj, TextBackgroundStyle& textBackgroundStyle, bool needResObj)
+{
+    JSRef<JSVal> borderColorValue = obj->GetProperty(static_cast<int32_t>(ArkUIIndex::BORDER_COLOR));
     Color borderColorVal;
     RefPtr<ResourceObject> borderColorResObj;
     if (ParseJsColor(borderColorValue, borderColorVal, borderColorResObj)) {
@@ -93,8 +106,12 @@ void JSContainerSpan::ParseTextBackgroundStyleBorder(
         textBackgroundStyle.AddResource(
             "textBackgroundStyle.borderColor", borderColorResObj, std::move(updateFunc));
     }
+}
 
-    JSRef<JSVal> borderWidthValue = obj->GetProperty("borderWidth");
+void JSContainerSpan::ParseTextBackgroundStyleBorderWidth(
+    const JSRef<JSObject>& obj, TextBackgroundStyle& textBackgroundStyle, bool needResObj)
+{
+    JSRef<JSVal> borderWidthValue = obj->GetProperty(static_cast<int32_t>(ArkUIIndex::BORDER_WIDTH));
     CalcDimension borderWidth;
     RefPtr<ResourceObject> borderWidthResObj;
     if (ParseJsDimensionVp(borderWidthValue, borderWidth, borderWidthResObj)) {
@@ -120,7 +137,7 @@ void JSContainerSpan::ParseTextBackgroundStyleBorder(
 void JSContainerSpan::ParseTextBackgroundStyleRadius(
     const JSRef<JSObject>& obj, TextBackgroundStyle& textBackgroundStyle)
 {
-    JSRef<JSVal> radiusValue = obj->GetProperty("radius");
+    JSRef<JSVal> radiusValue = obj->GetProperty(static_cast<int32_t>(ArkUIIndex::RADIUS));
     if (!radiusValue->IsString() && !radiusValue->IsNumber() && !radiusValue->IsObject()) {
         return;
     }
