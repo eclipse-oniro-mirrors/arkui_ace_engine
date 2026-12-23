@@ -74,6 +74,7 @@ enum class VisibleAreaChangeTriggerReason : int32_t {
     FRAMENODE_DESTROY = 5,
     IS_NOT_ON_MAINTREE = 6,
     ANCESTOR_INVISIBLE = 7,
+    NOT_ON_RENDER_TREE = 8,
 };
 
 struct DragDropCallbackInfo : public AceType {

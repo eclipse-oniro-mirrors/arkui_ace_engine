@@ -966,6 +966,10 @@ public:
 
     virtual bool IsOnRenderTree() {return false;}
 
+    virtual bool CanNodeBeDeleted(const RefPtr<FrameNode>& node) const { return false; }
+
+    virtual bool CanNodeBeDeletedForVisibleAreaChange(const RefPtr<FrameNode>& node) const { return false; }
+
     virtual void SetNeedUseCmdlistDrawRegion(bool needUseCmdlistDrawRegion) {}
 
     virtual void UpdateCustomBackground() {}

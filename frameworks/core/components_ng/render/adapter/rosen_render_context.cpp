@@ -5524,6 +5524,21 @@ bool RosenRenderContext::CanNodeBeDeleted(const RefPtr<FrameNode>& node) const
     return true;
 }
 
+bool RosenRenderContext::CanNodeBeDeletedForVisibleAreaChange(const RefPtr<FrameNode>& node) const
+{
+    CHECK_NULL_RETURN(node, false);
+    auto rsNode = GetRsNodeByFrame(node);
+    CHECK_NULL_RETURN(rsNode, false);
+    // A NodeContainer node exist mounted to multiple parent nodes.
+    // If NodeContainers are deleted in this scenario, compatibility issues may occur.
+    if (rsNode->GetIsDrawn() || rsNode->GetType() != Rosen::RSUINodeType::CANVAS_NODE
+        || node->GetTag() == V2::PAGE_ETS_TAG || node->GetTag() == V2::STAGE_ETS_TAG
+        || node->GetTag() == V2::NODE_CONTAINER_ETS_TAG) {
+        return false;
+    }
+    return true;
+}
+
 void RosenRenderContext::AddCornerMarkNodeToChildren(
     const RefPtr<FrameNode>& node, std::vector<RefPtr<FrameNode>>& childNodes)
 {
