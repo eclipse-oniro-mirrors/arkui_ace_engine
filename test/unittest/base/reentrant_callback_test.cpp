@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+#include <type_traits>
+
 #include "gtest/gtest.h"
 
 #include "base/utils/reentrant_callback.h"
@@ -22,6 +24,27 @@ using namespace testing::ext;
 namespace OHOS::Ace {
 namespace {
 class ReentrantCallbackTest : public testing::Test {};
+
+HWTEST_F(ReentrantCallbackTest, AcceptsFunctionAlias, TestSize.Level1)
+{
+    using Callback = std::function<int(int)>;
+    using Slot = ReentrantCallback<Callback>;
+    static_assert(std::is_same_v<Slot::Function, Callback>);
+    static_assert(!std::is_copy_constructible_v<Slot> && !std::is_move_constructible_v<Slot>);
+    static_assert(!std::is_copy_assignable_v<Slot> && !std::is_move_assignable_v<Slot>);
+
+    Slot slot;
+    EXPECT_EQ(slot, nullptr);
+    Callback callback = [&slot](int value) {
+        slot = [](int nested) { return nested + 1; };
+        return slot(value);
+    };
+    slot = std::move(callback);
+    ASSERT_NE(nullptr, slot);
+    EXPECT_EQ(slot(1), 2);
+    slot = nullptr;
+    EXPECT_EQ(nullptr, slot);
+}
 
 HWTEST_F(ReentrantCallbackTest, CompareWithNullptr, TestSize.Level1)
 {
