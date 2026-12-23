@@ -4,7 +4,6 @@
 adapter/ @arkui-feature-manager
 advanced_ui_component/ @arkui-feature-manager
 component_ext/ @arkui-feature-manager
-examples/ @arkui-feature-manager
 frameworks/ @arkui-feature-manager
 interfaces/ @arkui-feature-manager
 test/ @arkui-feature-manager
@@ -323,6 +322,7 @@ component_ext/movingphoto_ani/ @arkuiadvancedcomponent
 
 [Examples]
 
+examples/ @arkui-feature-manager
 examples/Accessibility/ @arkui_framework_xnode
 examples/Accessibility_sta/ @arkui_framework_xnode
 examples/AdvancedBlendMode @arkui_navigation
@@ -504,12 +504,13 @@ examples/TextComponentTest/entry/src/main/ets/pages/ @huawei_g_five
 examples/TextComponentTest/entry/src/main/ets/pages/05-RichEditorSample/ @arkui_rich_editor
 examples/TextInputComponentTest/ @huawei_g_five
 examples/UIExtension @ArkUI_Event
+examples/VirualBlur/ @arkuipopupwindow_all
+examples/Wearable/ @arkuipopupwindow_all
+examples/XComponent_sta/ @ArkUI_Event
+examples/XComponent_sta/ArkTSXComponent/ @ArkUI_Event
 
 [Frameworks Base]
 
-examples/VirualBlur/ @arkuipopupwindow_all
-examples/Wearable/ @arkuipopupwindow_all
-examples/XComponent_sta/ArkTSXComponent/ @ArkUI_Event
 frameworks/base/background_task_helper/background_task_helper.h @arkui_framework_xnode
 frameworks/base/base64/ @arkuilayout1
 frameworks/base/BUILD.gn @arkui_architecture
