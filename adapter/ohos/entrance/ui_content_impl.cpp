@@ -8473,16 +8473,16 @@ int32_t UIContentImpl::HandleWebPageSceneGet(const WeakPtr<TaskExecutor>& weakTa
 void UIContentImpl::SaveTraverseWebForPageSceneCallback(const WeakPtr<TaskExecutor>& taskExecutor)
 {
 #ifdef WEB_SUPPORTED
-    auto&& webPageSceneFunc = [this, weakTaskExecutor = taskExecutor](
+    auto&& webPageSceneFunc = [weakTaskExecutor = taskExecutor](
         UiSessionManager::WebPageSceneOp op, int32_t processId, const std::string& ruleJson,
         bool isGetResult) -> int32_t {
         switch (op) {
             case UiSessionManager::WebPageSceneOp::RegisterRules:
-                return HandleWebPageSceneRegister(weakTaskExecutor, processId, ruleJson);
+                return UIContentImpl::HandleWebPageSceneRegister(weakTaskExecutor, processId, ruleJson);
             case UiSessionManager::WebPageSceneOp::UnregisterRules:
                 return WebPageSceneManager::GetInstance().UnregisterPageSceneRules(processId);
             case UiSessionManager::WebPageSceneOp::GetPageScene:
-                return HandleWebPageSceneGet(weakTaskExecutor, processId, ruleJson, isGetResult);
+                return UIContentImpl::HandleWebPageSceneGet(weakTaskExecutor, processId, ruleJson, isGetResult);
         }
         return PAGE_SCENE_ERR_FAILED;
     };

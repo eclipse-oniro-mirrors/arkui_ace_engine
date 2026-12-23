@@ -755,17 +755,10 @@ bool UiSaService::EnsureConnected(const sptr<IUiContentService>& service)
     return result == NO_ERROR || service->IsConnect();
 }
 
-// If the current window ID is not in the corresponding map, clear the original map and insert it again. Otherwise,
-// return.
-sptr<Ace::IUiContentService> UiSaService::getArkUIService(int32_t windowId)
+namespace {
+sptr<IRemoteObject> QueryUIContentRemoteObject(int32_t windowId)
 {
-    std::unique_lock<std::mutex> lock(uiContentRemoteObjMapMtx_);
     sptr<IRemoteObject> tmpRemoteObj = nullptr;
-    sptr<Ace::IUiContentService> service = nullptr;
-    if (uiContentRemoteObjMap_.find(windowId) != uiContentRemoteObjMap_.end()) {
-        service = uiContentRemoteObjMap_[windowId].second;
-        return service;
-    }
     auto ret = OHOS::Rosen::WindowManager::GetInstance(DEFAULT_APP_USER_ID).GetUIContentRemoteObj(
         windowId, tmpRemoteObj);
     LOGI("through uiSa, get UIContentRemoteObj. ret=%{public}u", static_cast<uint32_t>(ret));
@@ -775,25 +768,74 @@ sptr<Ace::IUiContentService> UiSaService::getArkUIService(int32_t windowId)
         LOGW("through uiSa, tempRemoteObj is null, try root UIContent. ret=%{public}u",
             static_cast<uint32_t>(rootRet));
     }
+    return tmpRemoteObj;
+}
+} // namespace
+
+// If the current window ID is not in the corresponding map, clear the original map and insert it again. Otherwise,
+// return.
+sptr<Ace::IUiContentService> UiSaService::getArkUIService(int32_t windowId)
+{
+    {
+        std::lock_guard<std::mutex> lock(uiContentRemoteObjMapMtx_);
+        auto iter = uiContentRemoteObjMap_.find(windowId);
+        if (iter != uiContentRemoteObjMap_.end()) {
+            return iter->second.second;
+        }
+    }
+    // WMS queries are synchronous binder calls and must stay outside the cache lock.
+    sptr<IRemoteObject> tmpRemoteObj = QueryUIContentRemoteObject(windowId);
     if (tmpRemoteObj == nullptr) {
         LOGW("through uiSa, UIContent remoteObj is null");
         return nullptr;
     }
-    // add death callback
-    auto uiContentProxyRecipient = new UiContentProxyRecipient([windowId, this]() {
-        std::unique_lock<std::mutex> lock(uiContentRemoteObjMapMtx_);
-        LOGW("through uiSa, agent window dead, windowId:%{public}d", windowId);
-        this->uiContentRemoteObjMap_.erase(windowId);
-    });
-    // In this sample SA, tmpRemoteObj refers to the application-side UiContentStub.
-    // Listen for remote application death through this proxy and remove the local cached service.
-    tmpRemoteObj->AddDeathRecipient(uiContentProxyRecipient);
-    service = iface_cast<Ace::IUiContentService>(tmpRemoteObj);
+    auto service = iface_cast<Ace::IUiContentService>(tmpRemoteObj);
     if (service == nullptr) {
         LOGW("through uiSa, cast to IUiContentService failed.");
         return nullptr;
     }
-    uiContentRemoteObjMap_[windowId] = std::make_pair(tmpRemoteObj, service);
+
+    wptr<IRemoteObject> weakRemote = tmpRemoteObj;
+    auto uiContentProxyRecipient = new UiContentProxyRecipient([this, windowId, weakRemote]() {
+        HandleUIContentRemoteDied(windowId, weakRemote);
+    });
+    // In this sample SA, tmpRemoteObj refers to the application-side UiContentStub.
+    // Listen for remote application death through this proxy and remove the local cached service.
+    if (!tmpRemoteObj->AddDeathRecipient(uiContentProxyRecipient)) {
+        LOGW("through uiSa, add death recipient failed, windowId:%{public}d", windowId);
+        return nullptr;
+    }
+    return InsertUIContentServiceCache(windowId, tmpRemoteObj, service, uiContentProxyRecipient);
+}
+
+void UiSaService::HandleUIContentRemoteDied(int32_t windowId, const wptr<IRemoteObject>& weakRemote)
+{
+    // Only the death of the exact cached remote may evict the entry; a delayed notification for an
+    // old remote must not drop a newer remote cached for a reused id.
+    std::lock_guard<std::mutex> lock(uiContentRemoteObjMapMtx_);
+    auto iter = uiContentRemoteObjMap_.find(windowId);
+    auto remote = weakRemote.promote();
+    if (iter == uiContentRemoteObjMap_.end() || remote == nullptr ||
+        iter->second.first.GetRefPtr() != remote.GetRefPtr()) {
+        LOGW("through uiSa, stale window death ignored, windowId:%{public}d", windowId);
+        return;
+    }
+    LOGW("through uiSa, agent window dead, windowId:%{public}d", windowId);
+    uiContentRemoteObjMap_.erase(iter);
+}
+
+sptr<Ace::IUiContentService> UiSaService::InsertUIContentServiceCache(int32_t windowId,
+    const sptr<IRemoteObject>& remoteObject, const sptr<Ace::IUiContentService>& service,
+    UiContentProxyRecipient* recipient)
+{
+    // WMS queried without the lock, so another thread may have cached this window meanwhile.
+    std::lock_guard<std::mutex> lock(uiContentRemoteObjMapMtx_);
+    auto iter = uiContentRemoteObjMap_.find(windowId);
+    if (iter != uiContentRemoteObjMap_.end()) {
+        remoteObject->RemoveDeathRecipient(recipient);
+        return iter->second.second;
+    }
+    uiContentRemoteObjMap_[windowId] = std::make_pair(remoteObject, service);
     return service;
 }
 
