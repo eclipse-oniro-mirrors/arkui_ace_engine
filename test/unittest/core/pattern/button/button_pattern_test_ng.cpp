@@ -974,6 +974,63 @@ HWTEST_F(ButtonPatternTestNg, ButtonPatternOnFontScaleConfigurationUpdate002, Te
 }
 
 /**
+ * @tc.name: ButtonPatternOnFontConfigurationUpdate001
+ * @tc.desc: Test OnFontConfigurationUpdate marks the label button's text child node dirty with
+ *           PROPERTY_UPDATE_MEASURE so the sub-component text re-measures on font config change.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ButtonPatternTestNg, ButtonPatternOnFontConfigurationUpdate001, TestSize.Level1)
+{
+    TestProperty testProperty;
+    auto frameNode = CreateLabelButtonParagraph(CREATE_VALUE, testProperty);
+    ASSERT_NE(frameNode, nullptr);
+    auto buttonPattern = frameNode->GetPattern<ButtonPattern>();
+    ASSERT_NE(buttonPattern, nullptr);
+    auto textNode = AceType::DynamicCast<FrameNode>(frameNode->GetFirstChild());
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+
+    // Reset the text node's property-change flag to a clean baseline before the call.
+    textLayoutProperty->propertyChangeFlag_ = PROPERTY_UPDATE_NORMAL;
+
+    buttonPattern->OnFontConfigurationUpdate();
+
+    // The text sub-component must be marked for re-measure.
+    EXPECT_EQ(textLayoutProperty->GetPropertyChangeFlag() & PROPERTY_UPDATE_MEASURE, PROPERTY_UPDATE_MEASURE);
+}
+
+/**
+ * @tc.name: ButtonPatternOnFontConfigurationUpdate002
+ * @tc.desc: Test OnFontConfigurationUpdate returns early for a non-label button (CreateWithLabel is
+ *           false) and does not touch the child node, since non-label buttons have no text sub-component.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ButtonPatternTestNg, ButtonPatternOnFontConfigurationUpdate002, TestSize.Level1)
+{
+    TestProperty testProperty;
+    auto frameNode = CreateLabelButtonParagraph(CREATE_VALUE, testProperty);
+    ASSERT_NE(frameNode, nullptr);
+    auto buttonPattern = frameNode->GetPattern<ButtonPattern>();
+    ASSERT_NE(buttonPattern, nullptr);
+    auto buttonLayoutProperty = frameNode->GetLayoutProperty<ButtonLayoutProperty>();
+    ASSERT_NE(buttonLayoutProperty, nullptr);
+    // Non-label button: no text sub-component to update.
+    buttonLayoutProperty->UpdateCreateWithLabel(false);
+    auto textNode = AceType::DynamicCast<FrameNode>(frameNode->GetFirstChild());
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+
+    textLayoutProperty->propertyChangeFlag_ = PROPERTY_UPDATE_NORMAL;
+
+    buttonPattern->OnFontConfigurationUpdate();
+
+    // Early return: the child node must NOT be marked dirty.
+    EXPECT_EQ(textLayoutProperty->GetPropertyChangeFlag(), PROPERTY_UPDATE_NORMAL);
+}
+
+/**
  * @tc.name: ButtonPatternAddIsFocusActiveUpdateEvent001
  * @tc.desc: Test AddIsFocusActiveUpdateEvent creates the focus-active callback once and the callback
  *           propagates the focus state to the pattern.
