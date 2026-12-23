@@ -1111,6 +1111,7 @@ HWTEST_F(DialogPatternTestNg, DialogPatternTest009, TestSize.Level0)
  */
 HWTEST_F(DialogPatternTestNg, DialogPatternTest011, TestSize.Level0)
 {
+    SetDialogTheme();
     /**
      * @tc.steps: step1. create overlayManager and DialogLayoutAlgorithm instance.
      * @tc.expected: the overlayManager created successfully.

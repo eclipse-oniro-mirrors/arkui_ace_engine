@@ -42,6 +42,8 @@
 #include "core/components_ng/pattern/image/image_pattern.h"
 #include "core/components_ng/pattern/navrouter/navdestination_pattern.h"
 #include "core/components_ng/manager/navigation/navigation_manager.h"
+#include "core/components_ng/manager/handedness/handedness_manager.h"
+#include "core/common/container_scope.h"
 #include "core/components_ng/pattern/overlay/overlay_manager.h"
 #include "base/subwindow/subwindow_manager.h"
 #include "core/components_ng/pattern/sheet/bridge/sheet_pattern_inner_modifier.h"
@@ -1533,6 +1535,33 @@ void SheetPresentationPattern::SheetTransitionForOverlay(bool isTransitionIn, bo
 #endif
 }
 
+namespace {
+// Anchor the will-dismiss confirmation dialog to the sheet itself, on both the sheet's
+// own pipeline and the main-window pipeline (the dialog may live in either). The dialog
+// belongs to the sheet, not to the dismissal touch point; re-anchoring on every attempt
+// keeps the placement deterministic and identical across trigger types (close button,
+// mask, back), so a dismissed-then-retriggered dialog can never follow a random
+// mask-click position.
+void RecordSheetDismissAnchor(const RefPtr<FrameNode>& sheetHost)
+{
+    CHECK_NULL_VOID(sheetHost);
+    auto context = sheetHost->GetContextRefPtr();
+    CHECK_NULL_VOID(context);
+    auto manager = context->GetHandednessManager();
+    if (manager) {
+        manager->SetDismissalAnchor(sheetHost);
+    }
+    ContainerScope scope(context->GetInstanceId());
+    auto mainContext = PipelineContext::GetMainPipelineContext();
+    if (mainContext && mainContext != context) {
+        auto mainManager = mainContext->GetHandednessManager();
+        if (mainManager) {
+            mainManager->SetDismissalAnchor(sheetHost);
+        }
+    }
+}
+} // namespace
+
 void SheetPresentationPattern::SheetInteractiveDismiss(BindSheetDismissReason dismissReason, float dragVelocity)
 {
     isDirectionUp_ = false;
@@ -1543,6 +1572,7 @@ void SheetPresentationPattern::SheetInteractiveDismiss(BindSheetDismissReason di
         auto host = GetHost();
         CHECK_NULL_VOID(host);
         SheetManager::GetInstance().SetDismissSheet(host->GetId());
+        RecordSheetDismissAnchor(host);
         if (dismissReason >= BindSheetDismissReason::SLIDE_DOWN) {
             isSpringBack_ = true;
             if (HasSheetSpringBack()) {

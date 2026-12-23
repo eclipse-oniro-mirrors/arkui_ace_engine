@@ -27,6 +27,8 @@ namespace OHOS::Ace::NG {
 class MultiFingersRecognizer : public NGGestureRecognizer {
     DECLARE_ACE_TYPE(MultiFingersRecognizer, NGGestureRecognizer);
 
+    friend class NGGestureRecognizer;
+
 public:
     MultiFingersRecognizer() = default;
     explicit MultiFingersRecognizer(int32_t fingers, bool isLimitFingerCount = false);

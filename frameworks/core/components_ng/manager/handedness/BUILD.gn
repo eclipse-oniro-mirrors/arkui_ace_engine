@@ -16,14 +16,23 @@ import(
 
 build_component_ng("handedness_manager_ng") {
   sources = [
+    "handedness_config.cpp",
     "handedness_manager.cpp",
   ]
 
+  external_deps = []
+
   if (current_os == "ohos" && defined(global_parts_info.msdp_motion)) {
-    external_deps = [
+    external_deps += [
       "motion:motion_client",
       "motion:motion_interface_native",
       "samgr:samgr_proxy",
     ]
+  }
+
+  # handedness_config.cpp reads debug.ace.handedness.mode through parameters.h on ohos
+  # builds (the include is platform-isolated in the source); libbegetutil provides it.
+  if (current_os == "ohos") {
+    external_deps += [ "init:libbegetutil" ]
   }
 }

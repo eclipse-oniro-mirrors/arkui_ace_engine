@@ -58,6 +58,7 @@ class ResponseCtrl;
 class ActiveRecognizerManager;
 class RelaxedInteractionManager;
 class TouchPadEventManager;
+class PipelineContext;
 class TouchDelegate : public AceType {
     DECLARE_ACE_TYPE(TouchDelegate, AceType);
 public:
@@ -118,6 +119,13 @@ public:
 
     EventManager();
     ~EventManager() override;
+
+    /**
+     * @brief Record the component whose recognizer won the gesture as the handedness anchor source,
+     * together with the click position (display coords) used as the degradation snapshot.
+     */
+    void UpdateHandednessOnGestureAccepted(
+        const RefPtr<NG::FrameNode>& frameNode, const NG::OffsetF& touchPointDisplay);
     // After the touch down event is triggered, the touch test is performed to collect the corresponding
     // touch event target list.
     void TouchTest(const TouchEvent& touchPoint, const RefPtr<RenderNode>& renderNode,
@@ -573,6 +581,11 @@ private:
     void FalsifyHoverCancelEventAndDispatch(const TouchEvent& touchPoint);
     void UpdateHandednessOnTouchDown(const TouchEvent& event);
     void UpdateHandednessOnTouchUp(const TouchEvent& event);
+    /**
+     * @brief Resolve the pipeline that owns the handedness anchor for this EventManager: the main
+     * pipeline for subwindow containers (menus / popups), otherwise this manager's own pipeline.
+     */
+    RefPtr<NG::PipelineContext> GetHandednessMainPipeline(const RefPtr<NG::PipelineContext>& pipeline);
     void UpdateDragInfo(TouchEvent& point);
     void UpdateInfoWhenFinishDispatch(const TouchEvent& point, bool sendOnTouch);
     void EraseEventRefereeWithStrategy(const TouchEvent& point);
