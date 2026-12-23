@@ -932,8 +932,8 @@ HWTEST_F(ComponentMaterialInteractionTestNg, RegisterMaterialInteractionEventTdd
 
 /**
  * @tc.name: PointLightDisablesLightEffect001
- * @tc.desc: Once a point light is set (PointLight property group exists), the material interaction light
- *   effect is disabled.
+ * @tc.desc: Once the point light intensity is positive, the material interaction light effect is disabled;
+ *   zero intensity is treated as no point light so the material light effect stays enabled.
  * @tc.type: FUNC
  */
 HWTEST_F(ComponentMaterialInteractionTestNg, PointLightDisablesLightEffect001, TestSize.Level1)
@@ -953,5 +953,8 @@ HWTEST_F(ComponentMaterialInteractionTestNg, PointLightDisablesLightEffect001, T
 
     EXPECT_TRUE(renderContext->GetPointLight());
     EXPECT_FALSE(ControlInteractionBase::IsLightEffectEnabled(node));
+
+    renderContext->UpdateLightIntensity(0.0f);
+    EXPECT_TRUE(ControlInteractionBase::IsLightEffectEnabled(node));
 }
 } // namespace OHOS::Ace::NG

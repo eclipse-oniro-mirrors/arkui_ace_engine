@@ -431,9 +431,9 @@ bool ControlInteractionBase::IsLightEffectEnabled(RefPtr<FrameNode>& targetNode)
     }
     auto renderContext = targetNode->GetRenderContext();
     CHECK_NULL_RETURN(renderContext, false);
-    // A point light has priority over the material interaction light: once the PointLight property
-    // group exists (set via .pointLight() or the external SetLight path), the light effect is disabled.
-    return !renderContext->GetPointLight();
+    // A point light has priority over the material interaction light: once the point light intensity
+    // is positive (set via .pointLight() or the external SetLight path), the light effect is disabled.
+    return !Positive(renderContext->GetLightIntensityValue(0.0f));
 }
 
 void ControlInteractionBase::InitLightEffect(RefPtr<FrameNode>& targetNode)
@@ -441,7 +441,7 @@ void ControlInteractionBase::InitLightEffect(RefPtr<FrameNode>& targetNode)
     CHECK_NULL_VOID(targetNode);
     auto renderContext = targetNode->GetRenderContext();
     CHECK_NULL_VOID(renderContext);
-    if (renderContext->GetPointLight()) {
+    if (Positive(renderContext->GetLightIntensityValue(0.0f))) {
         return;
     }
     renderContext->SetBackgroundLightIlluminated(LIGHT_ILLUMINATED);

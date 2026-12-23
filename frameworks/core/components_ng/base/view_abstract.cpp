@@ -9296,7 +9296,7 @@ bool ViewAbstract::HasPointLight(FrameNode* frameNode)
     CHECK_NULL_RETURN(frameNode, false);
     auto renderContext = frameNode->GetRenderContext();
     CHECK_NULL_RETURN(renderContext, false);
-    return renderContext->GetPointLight() != nullptr;
+    return Positive(renderContext->GetLightIntensityValue(0.0f));
 }
 
 void ViewAbstract::SetMotionPath(FrameNode* frameNode, const MotionPathOption& motionPath)

@@ -1567,7 +1567,11 @@ HWTEST_F(ViewAbstractTestNg, BackgroundPointLightViewAbstract001, TestSize.Level
     ViewAbstract::ClearBackgroundPointLight(AceType::RawPtr(node));
 
     EXPECT_FALSE(ViewAbstract::HasPointLight(AceType::RawPtr(node)));
-    rc->GetOrCreatePointLight();
+    rc->UpdateLightIntensity(1.0f);
+    EXPECT_TRUE(ViewAbstract::HasPointLight(AceType::RawPtr(node)));
+    rc->UpdateLightIntensity(0.0f);
+    EXPECT_FALSE(ViewAbstract::HasPointLight(AceType::RawPtr(node)));
+    rc->UpdateLightIntensity(1.0f);
     EXPECT_TRUE(ViewAbstract::HasPointLight(AceType::RawPtr(node)));
     EXPECT_FALSE(ViewAbstract::HasPointLight(nullptr));
     SUCCEED();
