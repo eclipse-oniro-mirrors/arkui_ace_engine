@@ -213,14 +213,13 @@ void TransparencyUtils::OnParameterChanged(const std::string& key, int32_t userI
 
 void TransparencyUtils::ExecuteTransparencyCallback()
 {
-    decltype(callbackIdsMap_) callbackIdsCopy;
     std::unordered_map<int32_t, std::list<TransparencyMapData>> nodesByContainer;
     {
         std::lock_guard<std::mutex> lock(callbackMutex_);
         for (auto it = callbackIdsMap_.begin(); it != callbackIdsMap_.end();) {
             auto& value = it->second;
-            auto frameNode = value.node.Upgrade();
-            if (frameNode) {
+            // maybe release on non-UI thread.
+            if (!value.node.Invalid()) {
                 nodesByContainer[value.containerId].emplace_back(value);
                 ++it;
             } else {

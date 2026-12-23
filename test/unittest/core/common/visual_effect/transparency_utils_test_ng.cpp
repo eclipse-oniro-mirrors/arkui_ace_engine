@@ -537,4 +537,61 @@ HWTEST_F(TransparencyUtilsTestNg, HandleNodesCallbackPostTaskBranch, TestSize.Le
     // L230 F reached: PostTask called on mock (no-op), branch covered
     AceType::RawPtr(MockPipelineContext::pipeline_)->taskExecutor_ = saved;
 }
+
+/**
+ * @tc.name: ExecuteTransparencyCallbackDeadNodeErasedNoResurrection
+ * @tc.desc: Test dead node entry is erased and its callback is never invoked (liveness check
+ *           on the callback thread must not resurrect the node with a strong reference)
+ * @tc.type: FUNC
+ */
+HWTEST_F(TransparencyUtilsTestNg, ExecuteTransparencyCallbackDeadNodeErasedNoResurrection, TestSize.Level1)
+{
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    bool called = false;
+    {
+        auto deadNode = AceType::MakeRefPtr<NG::FrameNode>(
+            "test", 20, AceType::MakeRefPtr<NG::Pattern>());
+        TransparencyUtils::callbackIdsMap_[20] = {
+            [&called](int32_t) { called = true; }, WeakPtr<NG::FrameNode>(deadNode), 0 };
+    }
+    EXPECT_TRUE(TransparencyUtils::callbackIdsMap_[20].node.Invalid());
+
+    auto taskExecutor = AceType::MakeRefPtr<MockTaskExecutor>();
+    auto container = MockContainer::Current();
+    ASSERT_NE(container, nullptr);
+    container->SetTaskExecutor(taskExecutor);
+    AceEngine::Get().AddContainer(0, container);
+
+    TransparencyUtils::ExecuteTransparencyCallback();
+    EXPECT_FALSE(called);
+    EXPECT_EQ(TransparencyUtils::callbackIdsMap_.find(20), TransparencyUtils::callbackIdsMap_.end());
+}
+
+/**
+ * @tc.name: ExecuteTransparencyCallbackKeepsAliveNodeWithoutStrongRef
+ * @tc.desc: Test alive node entry is kept and its callback is invoked without leaking a strong
+ *           reference through the liveness check on the callback thread
+ * @tc.type: FUNC
+ */
+HWTEST_F(TransparencyUtilsTestNg, ExecuteTransparencyCallbackKeepsAliveNodeWithoutStrongRef, TestSize.Level1)
+{
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    bool called = false;
+    auto aliveNode = AceType::MakeRefPtr<NG::FrameNode>(
+        "test", 21, AceType::MakeRefPtr<NG::Pattern>());
+    int32_t refBefore = aliveNode->RefCount();
+    TransparencyUtils::callbackIdsMap_[21] = {
+        [&called](int32_t) { called = true; }, WeakPtr<NG::FrameNode>(aliveNode), 0 };
+
+    auto taskExecutor = AceType::MakeRefPtr<MockTaskExecutor>();
+    auto container = MockContainer::Current();
+    ASSERT_NE(container, nullptr);
+    container->SetTaskExecutor(taskExecutor);
+    AceEngine::Get().AddContainer(0, container);
+
+    TransparencyUtils::ExecuteTransparencyCallback();
+    EXPECT_TRUE(called);
+    EXPECT_NE(TransparencyUtils::callbackIdsMap_.find(21), TransparencyUtils::callbackIdsMap_.end());
+    EXPECT_EQ(aliveNode->RefCount(), refBefore);
+}
 } // namespace OHOS::Ace
