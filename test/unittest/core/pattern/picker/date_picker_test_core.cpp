@@ -14,13 +14,14 @@
  */
 
 #include "gtest/gtest.h"
-#include "base/i18n/date_time_localization.h"
 
 #include <set>
 
 #define protected public
 #define private public
 
+#include "base/i18n/date_time_localization.h"
+#include "base/i18n/localization.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/common/mock_theme_default.h"
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
@@ -33,9 +34,6 @@
 #include "core/components_ng/pattern/root/root_pattern.h"
 #include "base/i18n/date_time_sequence.h"
 #include "core/common/ace_application_info.h"
-
-#undef private
-#undef protected
 
 using namespace testing;
 using namespace testing::ext;
@@ -774,6 +772,288 @@ HWTEST_F(DatePickerTestCore, DatePickerCore024, TestSize.Level1)
     EXPECT_NE(allChildNode["year"], nullptr);
     EXPECT_NE(allChildNode["month"], nullptr);
     EXPECT_NE(allChildNode["day"], nullptr);
+}
+
+/**
+ * @tc.name: DatePickerCore026
+ * @tc.desc: Test IsAtStartYear/IsAtStartMonth and GetCurrentLunarDateFromColumn in lunar mode at start boundary
+ * @tc.type: FUNC
+ */
+HWTEST_F(DatePickerTestCore, DatePickerCore026, TestSize.Level1)
+{
+    // Lunar columns are built only when the layout property's Lunar flag is true and language is "zh".
+    AceApplicationInfo::GetInstance().SetLocale("zh", "CN", "Hans", "");
+    Localization::GetInstance()->SetLocaleImpl("zh", "CN", "Hans", "", "");
+
+    auto frameNode = CreateDatePickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto datePickerPattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(datePickerPattern, nullptr);
+
+    DatePickerModelNG::SetShowLunar(AceType::RawPtr(frameNode), true);
+    DatePickerModelNG::SetStartDate(AceType::RawPtr(frameNode), PickerDate(2020, 1, 1));
+    DatePickerModelNG::SetEndDate(AceType::RawPtr(frameNode), PickerDate(2030, 12, 31));
+    DatePickerModelNG::SetSelectedDate(AceType::RawPtr(frameNode), PickerDate(2020, 1, 1));
+    frameNode->MarkModifyDone();
+    datePickerPattern->SetShowLunar(true);
+
+    ASSERT_TRUE(datePickerPattern->IsShowLunar());
+    EXPECT_TRUE(datePickerPattern->IsAtStartYear());
+    EXPECT_FALSE(datePickerPattern->IsAtEndYear());
+    EXPECT_TRUE(datePickerPattern->IsAtStartMonth());
+    EXPECT_FALSE(datePickerPattern->IsAtEndMonth());
+    EXPECT_EQ(datePickerPattern->GetCurrentLunarDateFromColumn().year,
+              datePickerPattern->GetStartDateLunar().year);
+}
+
+/**
+ * @tc.name: DatePickerCore027
+ * @tc.desc: Test IsAtEndYear/IsAtEndMonth and GetCurrentLunarDateFromColumn in lunar mode at end boundary
+ * @tc.type: FUNC
+ */
+HWTEST_F(DatePickerTestCore, DatePickerCore027, TestSize.Level1)
+{
+    AceApplicationInfo::GetInstance().SetLocale("zh", "CN", "Hans", "");
+    Localization::GetInstance()->SetLocaleImpl("zh", "CN", "Hans", "", "");
+
+    auto frameNode = CreateDatePickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto datePickerPattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(datePickerPattern, nullptr);
+
+    DatePickerModelNG::SetShowLunar(AceType::RawPtr(frameNode), true);
+    DatePickerModelNG::SetStartDate(AceType::RawPtr(frameNode), PickerDate(2020, 1, 1));
+    DatePickerModelNG::SetEndDate(AceType::RawPtr(frameNode), PickerDate(2030, 12, 31));
+    DatePickerModelNG::SetSelectedDate(AceType::RawPtr(frameNode), PickerDate(2030, 12, 31));
+    frameNode->MarkModifyDone();
+    datePickerPattern->SetShowLunar(true);
+
+    ASSERT_TRUE(datePickerPattern->IsShowLunar());
+    EXPECT_FALSE(datePickerPattern->IsAtStartYear());
+    EXPECT_TRUE(datePickerPattern->IsAtEndYear());
+    EXPECT_FALSE(datePickerPattern->IsAtStartMonth());
+    EXPECT_TRUE(datePickerPattern->IsAtEndMonth());
+    EXPECT_EQ(datePickerPattern->GetCurrentLunarDateFromColumn().year,
+              datePickerPattern->GetEndDateLunar().year);
+}
+
+/**
+ * @tc.name: DatePickerCore028
+ * @tc.desc: Test IsAt* boundary checks in lunar mode at non-boundary date (all false)
+ * @tc.type: FUNC
+ */
+HWTEST_F(DatePickerTestCore, DatePickerCore028, TestSize.Level1)
+{
+    AceApplicationInfo::GetInstance().SetLocale("zh", "CN", "Hans", "");
+    Localization::GetInstance()->SetLocaleImpl("zh", "CN", "Hans", "", "");
+
+    auto frameNode = CreateDatePickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto datePickerPattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(datePickerPattern, nullptr);
+
+    DatePickerModelNG::SetShowLunar(AceType::RawPtr(frameNode), true);
+    DatePickerModelNG::SetStartDate(AceType::RawPtr(frameNode), PickerDate(2020, 1, 1));
+    DatePickerModelNG::SetEndDate(AceType::RawPtr(frameNode), PickerDate(2030, 12, 31));
+    DatePickerModelNG::SetSelectedDate(AceType::RawPtr(frameNode), PickerDate(2025, 6, 15));
+    frameNode->MarkModifyDone();
+    datePickerPattern->SetShowLunar(true);
+
+    ASSERT_TRUE(datePickerPattern->IsShowLunar());
+    EXPECT_FALSE(datePickerPattern->IsAtStartYear());
+    EXPECT_FALSE(datePickerPattern->IsAtEndYear());
+    EXPECT_FALSE(datePickerPattern->IsAtStartMonth());
+    EXPECT_FALSE(datePickerPattern->IsAtEndMonth());
+}
+
+/**
+ * @tc.name: DatePickerCore029
+ * @tc.desc: Test GetCanLoopFromLayoutPropertyWithStartEnd for lunar month/day columns at start boundary (false)
+ * @tc.type: FUNC
+ */
+HWTEST_F(DatePickerTestCore, DatePickerCore029, TestSize.Level1)
+{
+    AceApplicationInfo::GetInstance().SetLocale("zh", "CN", "Hans", "");
+    Localization::GetInstance()->SetLocaleImpl("zh", "CN", "Hans", "", "");
+
+    auto frameNode = CreateDatePickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto datePickerPattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(datePickerPattern, nullptr);
+
+    DatePickerModelNG::SetShowLunar(AceType::RawPtr(frameNode), true);
+    DatePickerModelNG::SetStartDate(AceType::RawPtr(frameNode), PickerDate(2020, 1, 1));
+    DatePickerModelNG::SetEndDate(AceType::RawPtr(frameNode), PickerDate(2030, 12, 31));
+    DatePickerModelNG::SetSelectedDate(AceType::RawPtr(frameNode), PickerDate(2020, 1, 1));
+    frameNode->MarkModifyDone();
+
+    auto allChildNode = datePickerPattern->GetAllChildNode();
+    auto monthNode = allChildNode["month"];
+    ASSERT_NE(monthNode, nullptr);
+    auto monthColumnPattern = monthNode->GetPattern<DatePickerColumnPattern>();
+    ASSERT_NE(monthColumnPattern, nullptr);
+    EXPECT_FALSE(monthColumnPattern->GetCanLoopFromLayoutPropertyWithStartEnd());
+
+    auto dayNode = allChildNode["day"];
+    ASSERT_NE(dayNode, nullptr);
+    auto dayColumnPattern = dayNode->GetPattern<DatePickerColumnPattern>();
+    ASSERT_NE(dayColumnPattern, nullptr);
+    EXPECT_FALSE(dayColumnPattern->GetCanLoopFromLayoutPropertyWithStartEnd());
+}
+
+/**
+ * @tc.name: DatePickerCore030
+ * @tc.desc: Test GetCanLoopFromLayoutPropertyWithStartEnd for lunar month/day columns at non-boundary (true)
+ * @tc.type: FUNC
+ */
+HWTEST_F(DatePickerTestCore, DatePickerCore030, TestSize.Level1)
+{
+    AceApplicationInfo::GetInstance().SetLocale("zh", "CN", "Hans", "");
+    Localization::GetInstance()->SetLocaleImpl("zh", "CN", "Hans", "", "");
+
+    auto frameNode = CreateDatePickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto datePickerPattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(datePickerPattern, nullptr);
+
+    DatePickerModelNG::SetShowLunar(AceType::RawPtr(frameNode), true);
+    DatePickerModelNG::SetStartDate(AceType::RawPtr(frameNode), PickerDate(2020, 1, 1));
+    DatePickerModelNG::SetEndDate(AceType::RawPtr(frameNode), PickerDate(2030, 12, 31));
+    DatePickerModelNG::SetSelectedDate(AceType::RawPtr(frameNode), PickerDate(2025, 6, 15));
+    frameNode->MarkModifyDone();
+
+    auto allChildNode = datePickerPattern->GetAllChildNode();
+    auto monthNode = allChildNode["month"];
+    ASSERT_NE(monthNode, nullptr);
+    auto monthColumnPattern = monthNode->GetPattern<DatePickerColumnPattern>();
+    ASSERT_NE(monthColumnPattern, nullptr);
+    EXPECT_TRUE(monthColumnPattern->GetCanLoopFromLayoutPropertyWithStartEnd());
+
+    auto dayNode = allChildNode["day"];
+    ASSERT_NE(dayNode, nullptr);
+    auto dayColumnPattern = dayNode->GetPattern<DatePickerColumnPattern>();
+    ASSERT_NE(dayColumnPattern, nullptr);
+    EXPECT_TRUE(dayColumnPattern->GetCanLoopFromLayoutPropertyWithStartEnd());
+}
+
+/**
+ * @tc.name: DatePickerCore031
+ * @tc.desc: Test GetCurrentLunarDateFromColumn returns startDateLunar_ when year column not found
+ *           (covers L685 true branch: allChildNode.find("year") == end)
+ * @tc.type: FUNC
+ */
+HWTEST_F(DatePickerTestCore, DatePickerCore031, TestSize.Level1)
+{
+    auto frameNode = CreateDatePickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto datePickerPattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(datePickerPattern, nullptr);
+
+    // Remove all children so host children size != CHILD_SIZE(3),
+    // GetAllChildNode() returns empty map, find("year") == end.
+    auto host = datePickerPattern->GetHost();
+    ASSERT_NE(host, nullptr);
+    auto childCount = static_cast<int32_t>(host->GetChildren().size());
+    for (int32_t i = 0; i < childCount; ++i) {
+        host->RemoveChildAtIndex(0);
+    }
+    EXPECT_EQ(host->GetChildren().size(), 0);
+
+    // GetCurrentLunarDateFromColumn should return startDateLunar_ (year key not found)
+    auto result = datePickerPattern->GetCurrentLunarDateFromColumn();
+    auto startDateLunar = datePickerPattern->GetStartDateLunar();
+    EXPECT_EQ(result.year, startDateLunar.year);
+    EXPECT_EQ(result.month, startDateLunar.month);
+    EXPECT_EQ(result.day, startDateLunar.day);
+}
+
+/**
+ * @tc.name: DatePickerCore032
+ * @tc.desc: Test GetCurrentLunarDateFromColumn returns startDateLunar_ when year column has no
+ *           DatePickerColumnPattern (covers L691 null branch: GetPattern returns null)
+ * @tc.type: FUNC
+ */
+HWTEST_F(DatePickerTestCore, DatePickerCore032, TestSize.Level1)
+{
+    auto frameNode = CreateDatePickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto datePickerPattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(datePickerPattern, nullptr);
+
+    // Get the year column node (blend->GetLastChild())
+    auto allChildNode = datePickerPattern->GetAllChildNode();
+    auto yearNode = allChildNode["year"];
+    ASSERT_NE(yearNode, nullptr);
+
+    // Replace year column with a plain FrameNode that has no DatePickerColumnPattern,
+    // so GetPattern<DatePickerColumnPattern>() returns null.
+    auto plainNode = FrameNode::CreateFrameNode("plain", -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(plainNode, nullptr);
+    auto parent = yearNode->GetParent();
+    ASSERT_NE(parent, nullptr);
+    parent->ReplaceChild(yearNode, plainNode);
+
+    // GetCurrentLunarDateFromColumn should return startDateLunar_ (yearColumnPattern is null)
+    auto result = datePickerPattern->GetCurrentLunarDateFromColumn();
+    auto startDateLunar = datePickerPattern->GetStartDateLunar();
+    EXPECT_EQ(result.year, startDateLunar.year);
+    EXPECT_EQ(result.month, startDateLunar.month);
+    EXPECT_EQ(result.day, startDateLunar.day);
+}
+
+/**
+ * @tc.name: DatePickerCore033
+ * @tc.desc: Test GetCurrentLunarYearFromColumn returns the correct lunar year at start/end boundary
+ * @tc.type: FUNC
+ */
+HWTEST_F(DatePickerTestCore, DatePickerCore033, TestSize.Level1)
+{
+    AceApplicationInfo::GetInstance().SetLocale("zh", "CN", "Hans", "");
+
+    auto frameNode = CreateDatePickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto datePickerPattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(datePickerPattern, nullptr);
+
+    DatePickerModelNG::SetShowLunar(AceType::RawPtr(frameNode), true);
+    DatePickerModelNG::SetStartDate(AceType::RawPtr(frameNode), PickerDate(2020, 1, 1));
+    DatePickerModelNG::SetEndDate(AceType::RawPtr(frameNode), PickerDate(2030, 12, 31));
+    DatePickerModelNG::SetSelectedDate(AceType::RawPtr(frameNode), PickerDate(2020, 1, 1));
+    frameNode->MarkModifyDone();
+
+    ASSERT_TRUE(datePickerPattern->IsShowLunar());
+    EXPECT_EQ(datePickerPattern->GetCurrentLunarYearFromColumn(),
+              datePickerPattern->GetStartDateLunar().year);
+
+    DatePickerModelNG::SetSelectedDate(AceType::RawPtr(frameNode), PickerDate(2030, 12, 31));
+    frameNode->MarkModifyDone();
+    EXPECT_EQ(datePickerPattern->GetCurrentLunarYearFromColumn(),
+              datePickerPattern->GetEndDateLunar().year);
+}
+
+/**
+ * @tc.name: DatePickerCore034
+ * @tc.desc: Test GetCurrentLunarYearFromColumn returns startDateLunar_.year when year column not found
+ * @tc.type: FUNC
+ */
+HWTEST_F(DatePickerTestCore, DatePickerCore034, TestSize.Level1)
+{
+    auto frameNode = CreateDatePickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto datePickerPattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(datePickerPattern, nullptr);
+
+    // Remove all children so GetAllChildNode() returns an empty map; year column not found.
+    auto host = datePickerPattern->GetHost();
+    ASSERT_NE(host, nullptr);
+    auto childCount = static_cast<int32_t>(host->GetChildren().size());
+    for (int32_t i = 0; i < childCount; ++i) {
+        host->RemoveChildAtIndex(0);
+    }
+    EXPECT_EQ(host->GetChildren().size(), 0);
+
+    EXPECT_EQ(datePickerPattern->GetCurrentLunarYearFromColumn(),
+              datePickerPattern->GetStartDateLunar().year);
 }
 
 } // namespace OHOS::Ace::NG
