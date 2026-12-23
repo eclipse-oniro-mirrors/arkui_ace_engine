@@ -5411,6 +5411,7 @@ frameworks/bridge/declarative_frontend/ng/page_router_manager_static.cpp @arkui_
 frameworks/compatible/components/badge/ @huawei_g_five
 frameworks/compatible/components/canvas/ @arkuilayout1
 frameworks/compatible/components/chart/ @huawei_g_five
+frameworks/compatible/components/clip/ @arkui_framework_xnode
 frameworks/compatible/components/clock/ @huawei_g_five
 frameworks/compatible/components/component_loader.cpp @ArkUI_Event
 frameworks/compatible/components/component_loader.h @ArkUI_Event
@@ -5445,6 +5446,7 @@ frameworks/compatible/components/popup/ @arkuipopupwindow_all
 frameworks/compatible/components/qrcode/ @huawei_g_five
 frameworks/compatible/components/rating/ @arkuipopupwindow_all
 frameworks/compatible/components/refresh/ @arkuiscroll
+frameworks/compatible/components/rich_text/ @arkweb-committer-group
 frameworks/compatible/components/search/ @huawei_g_five
 frameworks/compatible/components/stepper/ @arkui_navigation
 frameworks/compatible/components/svg/ @arkui001
@@ -5454,6 +5456,7 @@ frameworks/compatible/components/switch/ @arkuipopupwindow_all
 frameworks/compatible/components/text_field/ @huawei_g_five
 frameworks/compatible/components/toolbar/ @arkui_navigation
 frameworks/compatible/components/toolbaritem/ @arkui_navigation
+frameworks/compatible/components/tween/ @arkui_framework_xnode
 frameworks/compatible/components/video/ @arkuilayout1
 frameworks/core/common/ai/ai_write_adapter.h @arkui_rich_editor
 frameworks/core/common/ai/data_url_analyzer_default.h @arkui_rich_editor
