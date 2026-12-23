@@ -26,7 +26,6 @@
 #include "frameworks/core/accessibility/accessibility_constants.h"
 #include "frameworks/core/accessibility/accessibility_manager.h"
 #include "frameworks/core/accessibility/accessibility_manager_ng.h"
-#include "core/components_ng/property/accessibility_property.h"
 #include "frameworks/core/components_ng/event/touch_event.h"
 #include "frameworks/core/components_ng/pattern/pattern.h"
 #include "frameworks/core/components_ng/pattern/text/text_pattern.h"

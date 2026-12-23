@@ -25,6 +25,7 @@
 #include "test/unittest/core/pattern/scroll/mock_task_executor.h"
 
 #include "base/log/dump_log.h"
+#include "core/components_ng/animation/geometry_transition.h"
 #include "core/components_ng/manager/full_screen/full_screen_manager.h"
 #include "core/components_ng/manager/post_event/post_event_manager.h"
 #include "core/components_ng/manager/select_overlay/select_overlay_manager.h"
@@ -37,7 +38,6 @@
 #endif
 #include "core/components_ng/pattern/stage/stage_pattern.h"
 #include "core/components_ng/pattern/stage/stage_manager.h"
-#include "core/accessibility/accessibility_manager_ng.h"
 
 using namespace testing;
 using namespace testing::ext;

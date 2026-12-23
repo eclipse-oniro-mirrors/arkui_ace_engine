@@ -13,10 +13,10 @@
  * limitations under the License.
  */
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
-#include <cstring>
 #include <memory>
 #include <string>
 #include <vector>
@@ -60,7 +60,7 @@ void GapPayloadFromUserData(void* userData, char** inspectorTree)
         *inspectorTree = nullptr;
         return;
     }
-    std::memcpy(buffer, payload->c_str(), length);
+    std::char_traits<char>::copy(buffer, payload->c_str(), length);
     *inspectorTree = buffer;
 }
 
@@ -87,7 +87,7 @@ void GapPayloadFromUserDataAlt(void* userData, char** inspectorTree)
         *inspectorTree = nullptr;
         return;
     }
-    std::strncpy(buffer, payload->c_str(), length);
+    std::char_traits<char>::copy(buffer, payload->c_str(), length);
     *inspectorTree = buffer;
 }
 
@@ -100,7 +100,7 @@ void GapPayloadOversize(void* /*userData*/, char** inspectorTree)
         return;
     }
     // No NUL within the first MAX+1 bytes: strnlen() caps at MAX+1 -> oversize.
-    std::memset(buffer, 'a', length - 1);
+    std::fill_n(buffer, length - 1, 'a');
     buffer[length - 1] = '\0';
     *inspectorTree = buffer;
 }
@@ -290,10 +290,10 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap005, TestSize.Level1)
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800005);
     std::string payload = R"([
-        {"$type":"Text","$ID":1},
-        {"elementId":2,"componentType":"Btn"},
-        {"$type":"NativeWithId","elementId":9},
-        {"foo":"bar"}
+        {"$type": "Text", "$ID": 1},
+        {"elementId": 2, "componentType": "Btn"},
+        {"$type": "NativeWithId", "elementId": 9},
+        {"foo": "bar"}
     ])";
     auto array = SpliceOnce(host, payload, filter);
     ASSERT_EQ(array->GetArraySize(), 4);
@@ -361,11 +361,13 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap007, TestSize.Level1)
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800007);
     std::string payload = R"([
-        {"elementId":10,"componentType":"A","screenRect":{"x":10.0,"y":20.0,"width":30.0,"height":40.0}},
-        {"elementId":11,"componentType":"B"},
-        {"elementId":12,"componentType":"C","screenRect":5},
-        {"elementId":13,"componentType":"D","screenRect":{"x":5.0}},
-        {"elementId":14,"componentType":"E","screenRect":{"x":-10.0,"y":-20.0,"width":-30.0,"height":-40.0}}
+        {"elementId": 10, "componentType": "A",
+            "screenRect": {"x": 10.0, "y": 20.0, "width": 30.0, "height": 40.0}},
+        {"elementId": 11, "componentType": "B"},
+        {"elementId": 12, "componentType": "C", "screenRect": 5},
+        {"elementId": 13, "componentType": "D", "screenRect": {"x": 5.0}},
+        {"elementId": 14, "componentType": "E",
+            "screenRect": {"x": -10.0, "y": -20.0, "width": -30.0, "height": -40.0}}
     ])";
     auto array = SpliceOnce(host, payload, filter);
     ASSERT_EQ(array->GetArraySize(), 5);
@@ -407,8 +409,8 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap008, TestSize.Level1)
 
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800008);
-    std::string payload = R"([{"elementId":15,"componentType":"A",
-        "screenRect":{"x":150.0,"y":263.0,"width":10.0,"height":10.0}}])";
+    std::string payload = R"([{"elementId": 15, "componentType": "A",
+        "screenRect": {"x": 150.0, "y": 263.0, "width": 10.0, "height": 10.0}}])";
     auto array = SpliceOnce(host, payload, filter);
     ASSERT_EQ(array->GetArraySize(), 1);
     auto node = ItemAt(array, 0);
@@ -428,8 +430,8 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap009, TestSize.Level1)
     auto context = MockPipelineContext::GetCurrent();
     ASSERT_NE(context, nullptr);
     context->SetDisplayWindowRectInfo(Rect(100, 200, 1000, 1000));
-    std::string payload = R"([{"elementId":16,"componentType":"A",
-        "screenRect":{"x":150.0,"y":263.0,"width":10.0,"height":10.0}}])";
+    std::string payload = R"([{"elementId": 16, "componentType": "A",
+        "screenRect": {"x": 150.0, "y": 263.0, "width": 10.0, "height": 10.0}}])";
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800009);
 
@@ -466,9 +468,9 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap010, TestSize.Level1)
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800010);
     std::string payload = R"([
-        {"elementId":20,"componentType":"A","attributes":{"a":1,"text":"hi"}},
-        {"elementId":21,"componentType":"B","attributes":5},
-        {"elementId":22,"componentType":"C"}
+        {"elementId": 20, "componentType": "A", "attributes": {"a": 1, "text": "hi"}},
+        {"elementId": 21, "componentType": "B", "attributes": 5},
+        {"elementId": 22, "componentType": "C"}
     ])";
     auto array = SpliceOnce(host, payload, filter);
     ASSERT_EQ(array->GetArraySize(), 3);
@@ -501,12 +503,12 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap011, TestSize.Level1)
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800011);
     std::string payload = R"([
-        {"elementId":30,"componentType":"Parent","children":[
-            {"elementId":31,"componentType":"ExtChild"},
-            {"$type":"NativeLeaf","$ID":32}
+        {"elementId": 30, "componentType": "Parent", "children": [
+            {"elementId": 31, "componentType": "ExtChild"},
+            {"$type": "NativeLeaf", "$ID": 32}
         ]},
-        {"elementId":33,"componentType":"EmptyChildren","children":[]},
-        {"elementId":34,"componentType":"BadChildren","children":{"k":1}}
+        {"elementId": 33, "componentType": "EmptyChildren", "children": []},
+        {"elementId": 34, "componentType": "BadChildren", "children": {"k": 1}}
     ])";
     auto array = SpliceOnce(host, payload, filter);
     ASSERT_EQ(array->GetArraySize(), 3);
@@ -594,8 +596,8 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap013, TestSize.Level1)
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800013);
     std::string payload = R"([
-        {"elementId":1,"componentType":"Dup"},
-        {"elementId":1,"componentType":"Dup"}
+        {"elementId": 1, "componentType": "Dup"},
+        {"elementId": 1, "componentType": "Dup"}
     ])";
     auto array = SpliceOnce(host, payload, filter);
     ASSERT_EQ(array->GetArraySize(), 2);

@@ -44,6 +44,7 @@ ace_unittest("frame_node_test_ng") {
   }
   sources = [
     "frame_node_test_ng.cpp",
+    "inspector_external_subtree_test.cpp",
     "inspector_tree_context_test_ng.cpp",
     "inspector_tree_native_fields_test_ng.cpp",
     "inspector_tree_response_region_test_ng.cpp",
