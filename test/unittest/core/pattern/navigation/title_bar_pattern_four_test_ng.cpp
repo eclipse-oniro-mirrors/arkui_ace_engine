@@ -69,6 +69,7 @@ constexpr Color THEME_COMP_BG_COLOR = Color(0xFFDDEEFF);
 constexpr double THEME_ALPHA_DISABLED = 0.4;
 constexpr uint32_t THEME_BACK_SYMBOL_ID = 0x1234;
 constexpr int32_t API_VERSION_TWELVE = 12;
+constexpr uint32_t LUMA_BRIGHT = 250; // > LUMINANCE_THRESHOLD_HIGH(220) -> light background
 constexpr double TEST_SCROLL_SCALE_MID = 0.5;
 constexpr int32_t TEST_THEME_ID_BASE = 20000;
 constexpr int32_t TEST_THEME_SCOPE_ID_BASE = 30000;
@@ -99,6 +100,28 @@ public:
 
 private:
     UiMaterialLevel backupLevel_;
+};
+
+// Forces a specific transparency level for a material level, so IsColorInvertEnabled()
+// can reach the transparency comparison deterministically.
+class ScopeUiMaterialTransparency {
+public:
+    ScopeUiMaterialTransparency(UiMaterialLevel level, UiMaterialTransparency transparency)
+    {
+        backupLevelMap_ = TransparencyUtils::GetLevelMap();
+        backupTransparencyLevelGet_ = TransparencyUtils::transparencyLevelGet_;
+        TransparencyUtils::GetLevelMap()[level] = transparency;
+        TransparencyUtils::transparencyLevelGet_ = true;
+    }
+    ~ScopeUiMaterialTransparency()
+    {
+        TransparencyUtils::GetLevelMap() = backupLevelMap_;
+        TransparencyUtils::transparencyLevelGet_ = backupTransparencyLevelGet_;
+    }
+
+private:
+    TransparencyLevelMap backupLevelMap_;
+    bool backupTransparencyLevelGet_ = false;
 };
 
 class ScopeUIMaterialState {
@@ -327,6 +350,18 @@ RefPtr<UiMaterial> MakeUserMaterial()
     options.userColorMode = ThemeColorMode::SYSTEM;
     material->SetImmersiveOptions(options);
     material->SetEmpty(false);
+    return material;
+}
+
+// Immersive material with colorInvert on (system color mode), for back-symbol color tests.
+RefPtr<UiMaterial> MakeColorInvertMaterial()
+{
+    auto material = MakeUserMaterial();
+    auto options = material->GetImmersiveOptions();
+    if (options) {
+        options->colorInvert = true;
+        material->SetImmersiveOptions(*options);
+    }
     return material;
 }
 
@@ -713,6 +748,253 @@ HWTEST_F(TitleBarPatternTestFourNg, TitleBarUpdateSymbolBackButtonBattery001, Te
         ASSERT_TRUE(appliedSource.has_value());
         ASSERT_TRUE(appliedSource->GetFillColor().has_value());
         EXPECT_EQ(appliedSource->GetFillColor().value(), THEME_ICON_COLOR);
+    }
+}
+
+/**
+ * @tc.name: TitleBarColorInvertSymbolColor001
+ * @tc.desc: With colorInvert enabled, UpdateSymbolBackButton (OnModifyDone chain) must not
+ *           overwrite the invert-owned back symbol color with the theme color
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestFourNg, TitleBarColorInvertSymbolColor001, TestSize.Level1)
+{
+    ScopeUiMaterialLevel materialGuard(UiMaterialLevel::EXQUISITE);
+    ScopeUiMaterialTransparency transparencyGuard(UiMaterialLevel::EXQUISITE, UiMaterialTransparency::THIN);
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetFontScale(1.0f);
+
+    auto [titleBarNode, pattern] = CreateTitleBarHost();
+    ASSERT_NE(pattern, nullptr);
+    auto navDest = AttachNavDestParent(titleBarNode);
+    ASSERT_NE(navDest, nullptr);
+    auto iconNode = CreateSymbolIconNode();
+    auto backButton = AttachBackButton(titleBarNode, iconNode);
+    MarkNavDestTitleBar(titleBarNode);
+
+    pattern->options_.material = MakeColorInvertMaterial();
+    pattern->options_.bgOptions.blurStyleOption = BlurStyleOption {};
+    ASSERT_TRUE(pattern->IsColorInvertEnabled());
+
+    pipeline->colorMode_ = ColorMode::LIGHT;
+    const auto& area = TitleBarPattern::TitleBarAreaType::BACK_BUTTON_AND_TEXT;
+    pattern->OnLuminanceUpdate(area, LUMA_BRIGHT);
+    pattern->HandleColorInvert(area);
+    TitleBarPattern::IconColorParam expectParam;
+    ASSERT_TRUE(pattern->GetColorParamWithColorInvertSupported(expectParam, area));
+
+    auto symbolProperty = iconNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(symbolProperty, nullptr);
+    auto stableColors = symbolProperty->GetSymbolColorList();
+    ASSERT_TRUE(stableColors.has_value());
+    ASSERT_EQ(stableColors->size(), 1u);
+    EXPECT_EQ(stableColors->at(0), expectParam.iconColor);
+    EXPECT_NE(stableColors->at(0), THEME_BACK_BUTTON_ICON_COLOR);
+
+    // First OnModifyDone: the back button is newly attached (lastBackButtonNodeId_
+    // changes) and the effect flags are set, so the invert color is re-applied after
+    // MountBackButton. A second pass must keep the invert-owned color without relying on
+    // that first-attach refresh.
+    pattern->OnModifyDone();
+    pattern->OnModifyDone();
+    auto afterColors = symbolProperty->GetSymbolColorList();
+    ASSERT_TRUE(afterColors.has_value());
+    ASSERT_EQ(afterColors->size(), 1u);
+    EXPECT_EQ(afterColors->at(0), stableColors->at(0))
+        << "invert-owned symbol color was overwritten by UpdateSymbolBackButton";
+    EXPECT_NE(afterColors->at(0), THEME_BACK_BUTTON_ICON_COLOR)
+        << "symbol color fell back to theme color";
+}
+
+/**
+ * @tc.name: TitleBarColorInvertSymbolColor002
+ * @tc.desc: With colorInvert enabled and a fixed background (no luminance change), the
+ *           back symbol color must NOT change across repeated system dark/light switches
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestFourNg, TitleBarColorInvertSymbolColor002, TestSize.Level1)
+{
+    ScopeUiMaterialLevel materialGuard(UiMaterialLevel::EXQUISITE);
+    ScopeUiMaterialTransparency transparencyGuard(UiMaterialLevel::EXQUISITE, UiMaterialTransparency::THIN);
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetFontScale(1.0f);
+
+    auto [titleBarNode, pattern] = CreateTitleBarHost();
+    ASSERT_NE(pattern, nullptr);
+    auto navDest = AttachNavDestParent(titleBarNode);
+    ASSERT_NE(navDest, nullptr);
+    auto iconNode = CreateSymbolIconNode();
+    auto backButton = AttachBackButton(titleBarNode, iconNode);
+    MarkNavDestTitleBar(titleBarNode);
+
+    pattern->options_.material = MakeColorInvertMaterial();
+    pattern->options_.bgOptions.blurStyleOption = BlurStyleOption {};
+    ASSERT_TRUE(pattern->IsColorInvertEnabled());
+
+    pipeline->colorMode_ = ColorMode::LIGHT;
+    const auto& area = TitleBarPattern::TitleBarAreaType::BACK_BUTTON_AND_TEXT;
+    pattern->OnLuminanceUpdate(area, LUMA_BRIGHT);
+    pattern->HandleColorInvert(area);
+    TitleBarPattern::IconColorParam expectParam;
+    ASSERT_TRUE(pattern->GetColorParamWithColorInvertSupported(expectParam, area));
+
+    auto symbolProperty = iconNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(symbolProperty, nullptr);
+    auto stableColors = symbolProperty->GetSymbolColorList();
+    ASSERT_TRUE(stableColors.has_value());
+    ASSERT_EQ(stableColors->size(), 1u);
+    EXPECT_EQ(stableColors->at(0), expectParam.iconColor);
+    EXPECT_NE(stableColors->at(0), THEME_BACK_BUTTON_ICON_COLOR);
+
+    // Repeated system dark/light switches with the background unchanged: the color
+    // picker result still says light, so the symbol color must stay unchanged through
+    // both the color-mode-change pass and the subsequent OnModifyDone passes.
+    for (int32_t round = 0; round < 3; ++round) {
+        pipeline->colorMode_ = ColorMode::DARK;
+        pattern->OnColorConfigurationUpdate();
+        pattern->OnModifyDone();
+        auto darkColors = symbolProperty->GetSymbolColorList();
+        ASSERT_TRUE(darkColors.has_value());
+        ASSERT_EQ(darkColors->size(), 1u);
+        EXPECT_EQ(darkColors->at(0), stableColors->at(0))
+            << "symbol color changed on dark switch with fixed background at round " << round;
+        EXPECT_NE(darkColors->at(0), THEME_BACK_BUTTON_ICON_COLOR)
+            << "symbol color fell back to theme color on dark switch at round " << round;
+
+        pipeline->colorMode_ = ColorMode::LIGHT;
+        pattern->OnColorConfigurationUpdate();
+        pattern->OnModifyDone();
+        auto lightColors = symbolProperty->GetSymbolColorList();
+        ASSERT_TRUE(lightColors.has_value());
+        ASSERT_EQ(lightColors->size(), 1u);
+        EXPECT_EQ(lightColors->at(0), stableColors->at(0))
+            << "symbol color changed on light switch with fixed background at round " << round;
+        EXPECT_NE(lightColors->at(0), THEME_BACK_BUTTON_ICON_COLOR)
+            << "symbol color fell back to theme color on light switch at round " << round;
+    }
+}
+
+/**
+ * @tc.name: TitleBarColorInvertImageColor001
+ * @tc.desc: With colorInvert enabled, HandleDefaultIconForNavDestination (OnModifyDone
+ *           chain) must not overwrite the invert-owned back image fill color
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestFourNg, TitleBarColorInvertImageColor001, TestSize.Level1)
+{
+    ScopeNeedSymbol needSymbolGuard(false);
+    ScopeUiMaterialLevel materialGuard(UiMaterialLevel::EXQUISITE);
+    ScopeUiMaterialTransparency transparencyGuard(UiMaterialLevel::EXQUISITE, UiMaterialTransparency::THIN);
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetFontScale(1.0f);
+
+    auto [titleBarNode, pattern] = CreateTitleBarHost();
+    ASSERT_NE(pattern, nullptr);
+    auto navDest = AttachNavDestParent(titleBarNode);
+    ASSERT_NE(navDest, nullptr);
+    auto iconNode = CreateImageIconNode(V2::BACK_BUTTON_IMAGE_ETS_TAG, true, true);
+    auto backButton = AttachBackButton(titleBarNode, iconNode);
+    MarkNavDestTitleBar(titleBarNode);
+
+    pattern->options_.material = MakeColorInvertMaterial();
+    pattern->options_.bgOptions.blurStyleOption = BlurStyleOption {};
+    ASSERT_TRUE(pattern->IsColorInvertEnabled());
+
+    pipeline->colorMode_ = ColorMode::LIGHT;
+    const auto& area = TitleBarPattern::TitleBarAreaType::BACK_BUTTON_AND_TEXT;
+    pattern->OnLuminanceUpdate(area, LUMA_BRIGHT);
+    pattern->HandleColorInvert(area);
+    TitleBarPattern::IconColorParam expectParam;
+    ASSERT_TRUE(pattern->GetColorParamWithColorInvertSupported(expectParam, area));
+
+    auto paintProperty = iconNode->GetPaintProperty<ImageRenderProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    auto stableFill = paintProperty->GetSvgFillColor();
+    ASSERT_TRUE(stableFill.has_value());
+    EXPECT_EQ(stableFill.value(), expectParam.iconColor);
+    EXPECT_NE(stableFill.value(), THEME_BACK_BUTTON_ICON_COLOR);
+
+    // First OnModifyDone: the back button is newly attached (lastBackButtonNodeId_
+    // changes) and the effect flags are set, so the invert color is re-applied after
+    // MountBackButton. A second pass must keep the invert-owned fill without relying
+    // on that first-attach refresh.
+    pattern->OnModifyDone();
+    pattern->OnModifyDone();
+    auto afterFill = paintProperty->GetSvgFillColor();
+    ASSERT_TRUE(afterFill.has_value());
+    EXPECT_EQ(afterFill.value(), stableFill.value())
+        << "invert-owned image fill color was overwritten by HandleDefaultIconForNavDestination";
+    EXPECT_NE(afterFill.value(), THEME_BACK_BUTTON_ICON_COLOR)
+        << "image fill color fell back to theme color";
+}
+
+/**
+ * @tc.name: TitleBarColorInvertImageColor002
+ * @tc.desc: With colorInvert enabled and a fixed background (no luminance change), the
+ *           back image fill color must NOT change across repeated system dark/light switches
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestFourNg, TitleBarColorInvertImageColor002, TestSize.Level1)
+{
+    ScopeNeedSymbol needSymbolGuard(false);
+    ScopeUiMaterialLevel materialGuard(UiMaterialLevel::EXQUISITE);
+    ScopeUiMaterialTransparency transparencyGuard(UiMaterialLevel::EXQUISITE, UiMaterialTransparency::THIN);
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetFontScale(1.0f);
+
+    auto [titleBarNode, pattern] = CreateTitleBarHost();
+    ASSERT_NE(pattern, nullptr);
+    auto navDest = AttachNavDestParent(titleBarNode);
+    ASSERT_NE(navDest, nullptr);
+    auto iconNode = CreateImageIconNode(V2::BACK_BUTTON_IMAGE_ETS_TAG, true, true);
+    auto backButton = AttachBackButton(titleBarNode, iconNode);
+    MarkNavDestTitleBar(titleBarNode);
+
+    pattern->options_.material = MakeColorInvertMaterial();
+    pattern->options_.bgOptions.blurStyleOption = BlurStyleOption {};
+    ASSERT_TRUE(pattern->IsColorInvertEnabled());
+
+    pipeline->colorMode_ = ColorMode::LIGHT;
+    const auto& area = TitleBarPattern::TitleBarAreaType::BACK_BUTTON_AND_TEXT;
+    pattern->OnLuminanceUpdate(area, LUMA_BRIGHT);
+    pattern->HandleColorInvert(area);
+    TitleBarPattern::IconColorParam expectParam;
+    ASSERT_TRUE(pattern->GetColorParamWithColorInvertSupported(expectParam, area));
+
+    auto paintProperty = iconNode->GetPaintProperty<ImageRenderProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    auto stableFill = paintProperty->GetSvgFillColor();
+    ASSERT_TRUE(stableFill.has_value());
+    EXPECT_EQ(stableFill.value(), expectParam.iconColor);
+    EXPECT_NE(stableFill.value(), THEME_BACK_BUTTON_ICON_COLOR);
+
+    // Repeated system dark/light switches with the background unchanged: the color
+    // picker result still says light, so the image fill color must stay unchanged
+    // through both the color-mode-change pass and the subsequent OnModifyDone passes.
+    for (int32_t round = 0; round < 3; ++round) {
+        pipeline->colorMode_ = ColorMode::DARK;
+        pattern->OnColorConfigurationUpdate();
+        pattern->OnModifyDone();
+        auto darkFill = paintProperty->GetSvgFillColor();
+        ASSERT_TRUE(darkFill.has_value());
+        EXPECT_EQ(darkFill.value(), stableFill.value())
+            << "image fill color changed on dark switch with fixed background at round " << round;
+        EXPECT_NE(darkFill.value(), THEME_BACK_BUTTON_ICON_COLOR)
+            << "image fill color fell back to theme color on dark switch at round " << round;
+
+        pipeline->colorMode_ = ColorMode::LIGHT;
+        pattern->OnColorConfigurationUpdate();
+        pattern->OnModifyDone();
+        auto lightFill = paintProperty->GetSvgFillColor();
+        ASSERT_TRUE(lightFill.has_value());
+        EXPECT_EQ(lightFill.value(), stableFill.value())
+            << "image fill color changed on light switch with fixed background at round " << round;
+        EXPECT_NE(lightFill.value(), THEME_BACK_BUTTON_ICON_COLOR)
+            << "image fill color fell back to theme color on light switch at round " << round;
     }
 }
 
