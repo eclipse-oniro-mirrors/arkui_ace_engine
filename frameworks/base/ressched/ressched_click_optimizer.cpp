@@ -106,7 +106,7 @@ void ResSchedClickOptimizer::ReportNodePath(const WeakPtr<NG::FrameNode> weakNod
         return;
     }
     if (!innerPath.empty()) {
-        payload["path"] = (payload["path"] + "/" + innerPath).substr(0, MAX_UPDATE_TEXT_LENGTH);
+        payload["path"] = payload["path"] + "/" + innerPath.substr(0, MAX_UPDATE_TEXT_LENGTH);
     }
     ResSchedReport::GetInstance().ResSchedDataReport("click", payload);
 }
