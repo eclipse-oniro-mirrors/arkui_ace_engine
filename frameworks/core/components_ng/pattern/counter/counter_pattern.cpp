@@ -14,6 +14,7 @@
  */
 
 #include "core/components_ng/pattern/counter/counter_pattern.h"
+#include "core/components_ng/base/inspector_id_helper.h"
 #include "interfaces/inner_api/ui_session/ui_session_manager.h"
 
 namespace OHOS::Ace::NG {
@@ -93,6 +94,70 @@ int32_t CounterPattern::OnInjectionEvent(const std::string& command)
         return RET_FAILED;
     }
     return RET_SUCCESS;
+}
+
+void CounterPattern::OnModifyDone()
+{
+    LinearLayoutPattern::OnModifyDone();
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    const auto& hostId = host->GetInspectorIdValue("");
+    if (!hostId.empty()) {
+        // Explicit .id()/.key(): always refresh children; leave auto-number set.
+        inspectorAutoNumberApplied_ = false;
+        UpdateInspectorId();
+        return;
+    }
+    // Anonymous already numbered: keep __CounterFieldNN__Role__ on property updates.
+    // Calling UpdateInspectorId() with empty host would wipe them back to __CounterField__Role__.
+    if (inspectorAutoNumberApplied_) {
+        return;
+    }
+    // First create / not yet numbered: provisional child Field ids, then BuildFinish UpdateAll.
+    UpdateInspectorId();
+    InspectorIdHelper::ScheduleUpdateAllInspectorIdsOnBuildFinish(host, "Counter",
+        [](const RefPtr<FrameNode>& rootNode) { UpdateAllCounterInspectorIds(rootNode); });
+}
+
+void CounterPattern::UpdateInspectorId()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    InspectorIdHelper::ApplyStandardPatternHostInspectorUpdate(host, "__CounterField__", "__CounterField",
+        [this](const std::string& key) { UpdateChildNodesInspectorId(key, false); });
+}
+
+void CounterPattern::UpdateChildNodesInspectorId(const std::string& key, bool fromAutoNumber)
+{
+    const std::string prefix = "__CounterField__";
+    auto stamp = [&](const RefPtr<FrameNode>& node, const char* role) {
+        if (!node) {
+            return;
+        }
+        std::string id = fromAutoNumber
+                             ? InspectorIdHelper::ComposeInspectorNodeId(
+                                   InspectorIdHelper::BuildComponentBasePrefixFromKey(
+                                       prefix, "__CounterField", key),
+                                   role, key)
+                             : InspectorIdHelper::ComposeInspectorNodeIdWithUserKey(prefix, role, key);
+        node->UpdateInspectorId(id);
+    };
+    stamp(GetSubNode(), "Sub__");
+    stamp(GetContentNode(), "Content__");
+    stamp(GetAddNode(), "Add__");
+}
+
+void CounterPattern::UpdateAllCounterInspectorIds(const RefPtr<FrameNode>& rootNode)
+{
+    // Tag string matches counter_model_ng.cpp COUNTER_ETS_TAG ("Counter").
+    InspectorIdHelper::UpdateAllComponentInspectorIds<CounterPattern>(rootNode, "Counter",
+        "__CounterField__", "__CounterField",
+        [](RefPtr<CounterPattern> pattern, const std::string& key) {
+            if (pattern) {
+                pattern->UpdateChildNodesInspectorId(key, true);
+                pattern->MarkInspectorAutoNumberApplied();
+            }
+        });
 }
 
 } // namespace OHOS::Ace::NG

@@ -73,6 +73,57 @@ public:
         return addId_.value();
     }
 
+    RefPtr<FrameNode> GetSubNode() const
+    {
+        auto host = GetHost();
+        CHECK_NULL_RETURN(host, nullptr);
+        if (!subId_.has_value()) {
+            return nullptr;
+        }
+        auto childIndex = host->GetChildIndexById(subId_.value());
+        if (childIndex >= 0 && childIndex < host->TotalChildCount()) {
+            auto child = AceType::DynamicCast<FrameNode>(host->GetChildAtIndex(childIndex));
+            if (child) {
+                return child;
+            }
+        }
+        return ElementRegister::GetInstance()->GetSpecificItemById<FrameNode>(subId_.value());
+    }
+
+    RefPtr<FrameNode> GetContentNode() const
+    {
+        auto host = GetHost();
+        CHECK_NULL_RETURN(host, nullptr);
+        if (!contentId_.has_value()) {
+            return nullptr;
+        }
+        auto childIndex = host->GetChildIndexById(contentId_.value());
+        if (childIndex >= 0 && childIndex < host->TotalChildCount()) {
+            auto child = AceType::DynamicCast<FrameNode>(host->GetChildAtIndex(childIndex));
+            if (child) {
+                return child;
+            }
+        }
+        return ElementRegister::GetInstance()->GetSpecificItemById<FrameNode>(contentId_.value());
+    }
+
+    RefPtr<FrameNode> GetAddNode() const
+    {
+        auto host = GetHost();
+        CHECK_NULL_RETURN(host, nullptr);
+        if (!addId_.has_value()) {
+            return nullptr;
+        }
+        auto childIndex = host->GetChildIndexById(addId_.value());
+        if (childIndex >= 0 && childIndex < host->TotalChildCount()) {
+            auto child = AceType::DynamicCast<FrameNode>(host->GetChildAtIndex(childIndex));
+            if (child) {
+                return child;
+            }
+        }
+        return ElementRegister::GetInstance()->GetSpecificItemById<FrameNode>(addId_.value());
+    }
+
     RefPtr<LayoutAlgorithm> CreateLayoutAlgorithm() override
     {
         return MakeRefPtr<CounterLayoutAlgorithm>();
@@ -85,6 +136,8 @@ public:
         }
         return { FocusType::SCOPE, true, FocusStyleType::OUTER_BORDER };
     }
+
+    void OnModifyDone() override;
 
     void ToJsonValue(std::unique_ptr<JsonValue>& json, const InspectorFilter& filter) const override
     {
@@ -208,6 +261,17 @@ public:
     CommandResult OnInjectionEventWithResult(const std::string& command) override;
 
 private:
+    void UpdateInspectorId();
+    void UpdateChildNodesInspectorId(const std::string& key, bool fromAutoNumber);
+    static void UpdateAllCounterInspectorIds(const RefPtr<FrameNode>& rootNode);
+    void MarkInspectorAutoNumberApplied()
+    {
+        inspectorAutoNumberApplied_ = true;
+    }
+
+    // Set after BuildFinish UpdateAll; skips reschedule on property-only OnModifyDone.
+    bool inspectorAutoNumberApplied_ = false;
+
     void UpdateTextColor(const RefPtr<FrameNode>& frameNode, const Color& value)
     {
         CHECK_NULL_VOID(frameNode);
