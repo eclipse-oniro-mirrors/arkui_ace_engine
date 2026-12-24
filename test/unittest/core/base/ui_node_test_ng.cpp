@@ -1508,7 +1508,6 @@ HWTEST_F(UINodeTestNg, GetPerformanceCheckData003, TestSize.Level1)
     childTwo->nodeInfo_ = std::make_unique<PerformanceCheckNode>();
     parent->AddChild(child);
     parent->AddChild(childTwo);
-
     /**
      * @tc.steps: step2.  construct parameter performanceCheckNodeMap and call GetPerformanceCheckData
      * @tc.expected: isBuildByJS_ is false
@@ -1520,7 +1519,6 @@ HWTEST_F(UINodeTestNg, GetPerformanceCheckData003, TestSize.Level1)
 
     parent->UINode::GetPerformanceCheckData(nodeMap);
     EXPECT_FALSE(parent->isBuildByJS_);
-
     /**
      * @tc.steps: step3. change child tag_ and call GetPerformanceCheckData
      * @tc.expected: isBuildByJS_ is false

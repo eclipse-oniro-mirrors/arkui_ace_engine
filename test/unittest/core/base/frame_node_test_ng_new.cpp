@@ -2895,7 +2895,7 @@ HWTEST_F(FrameNodeTestNg, FrameNodeSwapDirty003, TestSize.Level1)
     frameNode->SwapDirtyLayoutWrapperOnMainThread(layoutWrapper);
     EXPECT_TRUE(frameNode->GetEventHub<EventHub>()->GetOrCreateFocusHub()->IsCurrentFocus());
 }
-HWTEST_F(FrameNodeTestNg, FrameNodeGeometryNodeToJsonValue, TestSize.Level1)
+HWTEST_F(FrameNodeTestNg, GeometryNodeToJsonValueLayoutConstraint, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. create value.
