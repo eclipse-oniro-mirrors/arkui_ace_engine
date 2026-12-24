@@ -1050,6 +1050,12 @@ void RatingPattern::OnModifyDone()
     if (IsNeedFocusStyle()) {
         LoadFocusBackground(layoutProperty, ratingTheme, iconTheme);
     }
+    pipeline->AddBuildFinishCallBack([weak = WeakClaim(this)]() {
+        auto pattern = weak.Upgrade();
+        if (pattern) {
+            pattern->InitEvent();
+        }
+    });
     {
         const auto& hostIdForInspector = host->GetInspectorIdValue("");
         if (!hostIdForInspector.empty()) {
@@ -1057,21 +1063,8 @@ void RatingPattern::OnModifyDone()
             UpdateInspectorId();
         } else if (!inspectorAutoNumberApplied_) {
             UpdateInspectorId();
-            pipeline->AddBuildFinishCallBack([weak = WeakClaim(this)]() {
-                auto pattern = weak.Upgrade();
-                if (pattern) {
-                    pattern->InitEvent();
-                }
-            });
             InspectorIdHelper::ScheduleUpdateAllInspectorIdsOnBuildFinish(host, "Rating",
                 [](const RefPtr<FrameNode>& rootNode) { UpdateAllRatingInspectorIds(rootNode); });
-        } else {
-            pipeline->AddBuildFinishCallBack([weak = WeakClaim(this)]() {
-                auto pattern = weak.Upgrade();
-                if (pattern) {
-                    pattern->InitEvent();
-                }
-            });
         }
     }
 }
