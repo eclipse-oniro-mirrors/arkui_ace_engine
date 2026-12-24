@@ -1057,7 +1057,7 @@ void RatingPattern::OnModifyDone()
         }
     });
     {
-        const auto& hostIdForInspector = host->GetInspectorIdValue("");
+        const auto hostIdForInspector = host->GetInspectorIdValue("");
         if (!hostIdForInspector.empty()) {
             inspectorAutoNumberApplied_ = false;
             UpdateInspectorId();
