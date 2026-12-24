@@ -40,6 +40,8 @@ bool FireChange(const EventInfo& event) const
 
 空 `std::function` 和 `nullptr` 都表示注销。空槽不能直接调用；按原业务约定判空并返回，不给所有非 void 回调指定统一默认值。
 
+如果已有 `using ChangeCallback = std::function<bool(const EventInfo&)>;`，可直接将成员声明为 `ReentrantCallback<ChangeCallback> onChange_;`，setter 继续接收 `ChangeCallback`，无需重复书写函数签名。两种声明使用相同的派发实现，但不是同一个 C++ 类型。
+
 迁移时可以保留原有的 `callback == nullptr`、`nullptr != callback` 等判空表达式和 `EXPECT_NE(callback, nullptr)` 等断言。`==` 与 `!=` 都支持将 `nullptr` 放在任意一侧；它们只判断是否注册了回调，不比较两个回调是否相同。
 
 ## 关联变更
