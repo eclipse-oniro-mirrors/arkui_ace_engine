@@ -504,6 +504,11 @@ public:
 
     void ReportEvent();
 
+    virtual bool IsCustomMenuItem()
+    {
+        return false;
+    }
+
 protected:
     void ToJsonValue(std::unique_ptr<JsonValue>& json, const InspectorFilter& filter) const override;
     void RegisterOnKeyEvent();
