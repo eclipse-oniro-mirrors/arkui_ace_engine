@@ -396,9 +396,6 @@ void HandleDefaultIconForNavDestination(
     CHECK_NULL_VOID(navDestinationNode);
     auto theme = NavigationGetTheme();
     CHECK_NULL_VOID(theme);
-    // When color invert is enabled the back image fill color is owned by the
-    // color-invert token colors (driven by the color picker result); keep it untouched
-    // here instead of overwriting it with the theme color on every OnModifyDone pass.
     auto titleBarPattern = hostNode->GetPattern<TitleBarPattern>();
     CHECK_NULL_VOID(titleBarPattern);
     if (titleBarPattern->IsColorInvertEnabled()) {
@@ -461,9 +458,6 @@ void UpdateSymbolBackButton(const RefPtr<TitleBarNode>& hostNode, const RefPtr<F
 {
     CHECK_NULL_VOID(hostNode);
     auto theme = NavigationGetTheme(hostNode->GetThemeScopeId());
-    // When color invert is enabled, the back symbol color is owned by the color-invert
-    // token colors (driven by the color picker result); skip the theme color updates so
-    // repeated OnModifyDone passes do not override the invert-owned color.
     auto titleBarPattern = hostNode->GetPattern<TitleBarPattern>();
     bool colorInvertEnabled = titleBarPattern && titleBarPattern->IsColorInvertEnabled();
     auto backIconSymbol = titleBarLayoutProperty->GetBackIconSymbol();

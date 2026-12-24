@@ -386,9 +386,6 @@ public:
     // True when material is active for this titleBar (explicit material set, or material
     // enabled with a GRADUAL_BLUR scroll effect). Pure query, no lazy creation.
     bool IsMaterialEnabled() const;
-    // True when the color-invert feature owns the title bar colors (material with
-    // colorInvert on, following the system color mode at a supported transparency).
-    // Pure query; used by title bar helpers to avoid overwriting invert-owned colors.
     bool IsColorInvertEnabled();
     void EnsureTitleBarEffectComponent();
     // Mount/unmount the titleBar menu. When material is enabled the menu is parented under
