@@ -142,13 +142,12 @@ HWTEST_F(NavDestinationNodeBaseTddTestNg, NavDestAdjustLayoutConstraint001, Test
     EXPECT_FLOAT_EQ(result.maxSize.Width(), TEST_WIDTH);
     EXPECT_FLOAT_EQ(result.maxSize.Height(), TEST_HEIGHT);
 
-    // Rotation with viewport: a fresh root constraint is built (default: infinite max
-    // size, where "infinite" is the layout convention value from Infinity<float>()).
+    // Rotation with viewport: a fresh root constraint is built (default: infinite max size).
     navDestination->rotateAngle_ = ROTATION_90;
     navDestination->SetPageViewportConfig(AceType::MakeRefPtr<PageViewportConfig>());
     result = navDestination->AdjustLayoutConstarintIfNeeded(origin);
-    EXPECT_FLOAT_EQ(result.maxSize.Width(), Infinity<float>());
-    EXPECT_FLOAT_EQ(result.maxSize.Height(), Infinity<float>());
+    EXPECT_FLOAT_EQ(result.maxSize.Width(), std::numeric_limits<float>::infinity());
+    EXPECT_FLOAT_EQ(result.maxSize.Height(), std::numeric_limits<float>::infinity());
 }
 
 /**
