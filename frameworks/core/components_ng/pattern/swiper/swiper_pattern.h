@@ -874,6 +874,8 @@ public:
     void NotifyScrollStateEvent(ScrollState scrollState);
 
     void OnColorModeChange(uint32_t colorMode) override;
+    void OnColorConfigurationUpdate() override;
+    void UpdateColorModeDependentNodes();
     bool OnThemeScopeUpdate(int32_t themeScopeId) override;
     void ResetOnForceMeasure();
 
