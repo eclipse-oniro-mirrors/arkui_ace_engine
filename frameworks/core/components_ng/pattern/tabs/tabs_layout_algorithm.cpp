@@ -2112,11 +2112,10 @@ SizeF TabsLayoutAlgorithm::MeasureTabBar(LayoutWrapper* layoutWrapper, LayoutCon
     CHECK_NULL_RETURN(tabBarRenderContext, tabBarSize);
 
     if (!isFloatingBar_ && !isFloatingTopBar_) {
-        tabBarWrapper->Measure(childLayoutConstraint);
-        auto geometryNode = tabBarWrapper->GetGeometryNode();
-        CHECK_NULL_RETURN(geometryNode, tabBarSize);
-        tabBarSize = geometryNode->GetMarginFrameSize();
         // Clear the corresponding attributes when the floating state is disabled.
+        // Must be done BEFORE the measure below; otherwise the tab bar is measured with the
+        // stale floating padding (and the wrong result would be kept, since clearing it
+        // afterwards does not trigger another layout pass).
         if (lastFloatingBar_ || lastFloatingTopBar_) {
             auto barLayoutProperty = tabBarNode->GetLayoutProperty();
             if (barLayoutProperty) {
@@ -2128,7 +2127,10 @@ SizeF TabsLayoutAlgorithm::MeasureTabBar(LayoutWrapper* layoutWrapper, LayoutCon
             tabBarRenderContext->ResetBorderRadius();
             tabBarRenderContext->UpdateClipEdge(false);
         }
-        return tabBarSize;
+        tabBarWrapper->Measure(childLayoutConstraint);
+        auto geometryNode = tabBarWrapper->GetGeometryNode();
+        CHECK_NULL_RETURN(geometryNode, tabBarSize);
+        return geometryNode->GetMarginFrameSize();
     }
     if (layoutWrapper->ConstraintChanged() && !isFloatingTopBar_) {
         auto hostNode = layoutWrapper->GetHostNode();

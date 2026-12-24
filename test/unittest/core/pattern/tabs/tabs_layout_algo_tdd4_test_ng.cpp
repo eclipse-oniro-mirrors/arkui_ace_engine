@@ -58,6 +58,24 @@ public:
         return nullptr;
     }
 };
+
+// Records the padding the tab bar carries at the exact moment its Measure runs.
+// Used to prove the floating-attribute clear block executes BEFORE the measure
+// (not after it), which is the behavioral change under test.
+class CapturingBarWrapper : public LayoutWrapperNode {
+    DECLARE_ACE_TYPE(CapturingBarWrapper, LayoutWrapperNode);
+public:
+    using LayoutWrapperNode::LayoutWrapperNode;
+
+    void Measure(const std::optional<LayoutConstraintF>& parentConstraint) override
+    {
+        auto prop = GetLayoutProperty();
+        paddingDuringMeasure_ = prop ? prop->CreatePaddingAndBorder() : PaddingPropertyF();
+        LayoutWrapperNode::Measure(parentConstraint);
+    }
+
+    PaddingPropertyF paddingDuringMeasure_;
+};
 } // namespace
 
 class TabsLayoutAlgoTdd4TestNg : public TabsTestNg {
@@ -108,7 +126,7 @@ public:
 
         tree.swiperWrapper = MakeNodeWrapper(swiperNode_);
         tree.dividerWrapper = MakeNodeWrapper(dividerNode_);
-        tree.tabBarWrapper = MakeNodeWrapper(tabBarNode_);
+        tree.tabBarWrapper = MakeCapturingWrapper(tabBarNode_);
         tree.root->AppendChild(tree.swiperWrapper);
         tree.root->AppendChild(tree.dividerWrapper);
         tree.root->AppendChild(tree.tabBarWrapper);
@@ -120,6 +138,17 @@ public:
     RefPtr<LayoutWrapperNode> MakeNodeWrapper(const RefPtr<FrameNode>& node)
     {
         auto wrapper = AceType::MakeRefPtr<LayoutWrapperNode>(
+            node, AceType::MakeRefPtr<GeometryNode>(), node->GetLayoutProperty());
+        auto pattern = node->GetPattern();
+        RefPtr<LayoutAlgorithm> algorithm = pattern ? pattern->CreateLayoutAlgorithm()
+                                                    : RefPtr<LayoutAlgorithm>(AceType::MakeRefPtr<BoxLayoutAlgorithm>());
+        wrapper->SetLayoutAlgorithm(AceType::MakeRefPtr<LayoutAlgorithmWrapper>(algorithm));
+        return wrapper;
+    }
+
+    RefPtr<CapturingBarWrapper> MakeCapturingWrapper(const RefPtr<FrameNode>& node)
+    {
+        auto wrapper = AceType::MakeRefPtr<CapturingBarWrapper>(
             node, AceType::MakeRefPtr<GeometryNode>(), node->GetLayoutProperty());
         auto pattern = node->GetPattern();
         RefPtr<LayoutAlgorithm> algorithm = pattern ? pattern->CreateLayoutAlgorithm()
@@ -1844,5 +1873,41 @@ HWTEST_F(TabsLayoutAlgoTdd4TestNg, SideBarEmptySwiperZeroSize059, TestSize.Level
     EXPECT_FLOAT_EQ(tree.swiperWrapper->GetGeometryNode()->GetFrameSize().Width(), 0.0f);
 
     tree.algo->Layout(tree.root.get());
+}
+
+/**
+ * @tc.name: LastFloatingBarClearPaddingBeforeMeasure060
+ * @tc.desc: Leaving floating mode must clear the stale floating padding BEFORE the tab bar is
+ *           measured; otherwise the return-from-floating frame keeps the floating padding.
+ *           This locks the clear-before-measure ordering in TabsLayoutAlgorithm::MeasureTabBar.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsLayoutAlgoTdd4TestNg, LastFloatingBarClearPaddingBeforeMeasure060, TestSize.Level1)
+{
+    CreateDefaultTabs();
+    // Previous pass was a floating bottom bar.
+    pattern_->lastFloatingBar_ = true;
+    // Simulate the floating padding the previous floating pass left on the tab bar
+    // (bottom floating => top/right 12vp, bottom/left 4vp).
+    PaddingProperty floatingPadding;
+    floatingPadding.SetEdges(CalcLength(Dimension(12.0f, DimensionUnit::VP)),
+        CalcLength(Dimension(12.0f, DimensionUnit::VP)), CalcLength(Dimension(4.0f, DimensionUnit::VP)),
+        CalcLength(Dimension(4.0f, DimensionUnit::VP)));
+    tabBarNode_->GetLayoutProperty()->UpdatePadding(floatingPadding);
+
+    AlgoTree tree;
+    BuildTree(tree, TABS_WIDTH, TABS_HEIGHT);
+
+    tree.algo->Measure(tree.root.get());
+
+    auto barWrapper = AceType::DynamicCast<CapturingBarWrapper>(tree.tabBarWrapper);
+    ASSERT_NE(barWrapper, nullptr);
+    // At the instant the tab bar is measured the floating padding must already be cleared.
+    // Before the fix the clear ran after Measure, so the bar was measured with stale padding
+    // (bottom floating => top/right 12vp, bottom/left 4vp) instead of the reset 0 values.
+    EXPECT_FLOAT_EQ(barWrapper->paddingDuringMeasure_.top.value_or(-1.0f), 0.0f);
+    EXPECT_FLOAT_EQ(barWrapper->paddingDuringMeasure_.right.value_or(-1.0f), 0.0f);
+    EXPECT_FLOAT_EQ(barWrapper->paddingDuringMeasure_.bottom.value_or(-1.0f), 0.0f);
+    EXPECT_FLOAT_EQ(barWrapper->paddingDuringMeasure_.left.value_or(-1.0f), 0.0f);
 }
 } // namespace OHOS::Ace::NG
