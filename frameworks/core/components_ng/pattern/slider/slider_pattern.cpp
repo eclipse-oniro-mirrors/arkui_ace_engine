@@ -436,7 +436,7 @@ void SliderPattern::OnModifyDone()
     InitSliderAccessibilityEnabledRegister();
     InitOrRefreshSlipFactor();
     {
-        const auto& hostIdForInspector = host->GetInspectorIdValue("");
+        const auto hostIdForInspector = host->GetInspectorIdValue("");
         auto context = host->GetContext();
         CHECK_NULL_VOID(context);
         context->AddBuildFinishCallBack([weak = WeakClaim(this)]() {
