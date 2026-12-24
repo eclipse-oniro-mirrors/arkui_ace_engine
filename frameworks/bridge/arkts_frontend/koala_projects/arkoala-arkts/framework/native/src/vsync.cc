@@ -49,8 +49,13 @@ void vsyncCallback(Ark_PipelineContext context) {
 }
 
 void impl_SetVsyncCallback(Ark_NativePointer pipelineContext) {
+    const GENERATED_ArkUIExtendedNodeAPI* api = GetArkUIExtendedNodeAPI();
+    if (api == nullptr) {
+        LOGE("%s", "SetVsyncCallback skipped: ArkUIExtendedNodeAPI is not available");
+        return;
+    }
     Ark_PipelineContext pipelineContextCast = (Ark_PipelineContext) pipelineContext;
-    GetArkUIExtendedNodeAPI()->setVsyncCallback(pipelineContextCast, vsyncCallback);
+    api->setVsyncCallback(pipelineContextCast, vsyncCallback);
 }
 KOALA_INTEROP_V1(SetVsyncCallback, Ark_NativePointer)
 
@@ -76,7 +81,12 @@ KOALA_INTEROP_V1(UnblockVsyncWait, Ark_NativePointer)
 
 Ark_NativePointer impl_GetPipelineContext(Ark_NativePointer nodePtr)
 {
+    const GENERATED_ArkUIExtendedNodeAPI* api = GetArkUIExtendedNodeAPI();
+    if (api == nullptr) {
+        LOGE("%s", "GetPipelineContext skipped: ArkUIExtendedNodeAPI is not available");
+        return 0;
+    }
     Ark_NodeHandle nodePtrCast = (Ark_NodeHandle) nodePtr;
-    return GetArkUIExtendedNodeAPI()->getPipelineContext(nodePtrCast);
+    return api->getPipelineContext(nodePtrCast);
 }
 KOALA_INTEROP_1(GetPipelineContext, Ark_NativePointer, Ark_NativePointer)
