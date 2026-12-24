@@ -175,14 +175,17 @@ export function compatibleStaticComponent<T extends BaseCustomComponent<T_Option
         const frozen = manager.frozen;
         manager.frozen = true;
         ArkUIAniModule._Common_Sync_InstanceId(uiContext.getInstanceId());
-        let r = OBSERVE.renderingComponent;
+        const previousRenderingComponent = OBSERVE.renderingComponent;
         OBSERVE.renderingComponent = ObserveSingleton.RenderingComponentV1;
         const needCreate = setNeedCreate(true);
-        memoEntry<void>(context, 0, instantiateImpl);
-        setNeedCreate(needCreate);
-        OBSERVE.renderingComponent = r;
-        ArkUIAniModule._Common_Restore_InstanceId();
-        manager.frozen = frozen;
+        try {
+            memoEntry<void>(context, 0, instantiateImpl);
+        } finally {
+            setNeedCreate(needCreate);
+            OBSERVE.renderingComponent = previousRenderingComponent;
+            ArkUIAniModule._Common_Restore_InstanceId();
+            manager.frozen = frozen;
+        }
     });
 
     const inc = node.value;
@@ -601,12 +604,15 @@ export function transferCompatibleBuilder<T extends Function>(
             const frozen = manager.frozen;
             manager.frozen = true;
             ArkUIAniModule._Common_Sync_InstanceId(uiContext.getInstanceId());
-            let r = OBSERVE.renderingComponent;
+            const previousRenderingComponent = OBSERVE.renderingComponent;
             OBSERVE.renderingComponent = ObserveSingleton.RenderingComponentV1;
-            memoEntry<void>(context, 0, func);
-            OBSERVE.renderingComponent = r;
-            ArkUIAniModule._Common_Restore_InstanceId();
-            manager.frozen = frozen;
+            try {
+                memoEntry<void>(context, 0, func);
+            } finally {
+                OBSERVE.renderingComponent = previousRenderingComponent;
+                ArkUIAniModule._Common_Restore_InstanceId();
+                manager.frozen = frozen;
+            }
         });
 
         const ptr = node.value.peer.ptr;
@@ -645,12 +651,15 @@ export function transferCompatibleUpdatableBuilder<T>(
             const frozen = manager.frozen;
             manager.frozen = true;
             ArkUIAniModule._Common_Sync_InstanceId(uiContext.getInstanceId());
-            let r = OBSERVE.renderingComponent;
+            const previousRenderingComponent = OBSERVE.renderingComponent;
             OBSERVE.renderingComponent = ObserveSingleton.RenderingComponentV1;
-            memoEntry1<T, void>(context, 0, builder, args);
-            OBSERVE.renderingComponent = r;
-            ArkUIAniModule._Common_Restore_InstanceId();
-            manager.frozen = frozen;
+            try {
+                memoEntry1<T, void>(context, 0, builder, args);
+            } finally {
+                OBSERVE.renderingComponent = previousRenderingComponent;
+                ArkUIAniModule._Common_Restore_InstanceId();
+                manager.frozen = frozen;
+            }
         });
         const ptr = node.value.peer.ptr;
         uiContext.getDetachedRootEntryManager().detachedRoots_.set(ptr, new DetachedRootEntryImpl<PeerNode>(node));
