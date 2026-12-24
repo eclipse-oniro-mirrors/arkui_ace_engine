@@ -124,12 +124,12 @@ public:
     }
 
 private:
-    ReentrantCallback<void(const std::string&)> loadEvent_;
+    ReentrantCallback<LoadEvent> loadEvent_;
     DestroyEvent destroyEvent_;
-    ReentrantCallback<void(const std::string&, uint32_t, bool)> surfaceInitEvent_;
+    ReentrantCallback<ExternalEvent> surfaceInitEvent_;
     DetachEvent detachEvent_;
-    ReentrantCallback<void(const std::string&, const std::string&)> controllerCreatedEvent_;
-    ReentrantCallback<void(const std::string&, const RectF&)> controllerChangedEvent_;
+    ReentrantCallback<SurfaceCreatedEvent> controllerCreatedEvent_;
+    ReentrantCallback<SurfaceChangedEvent> controllerChangedEvent_;
     SurfaceDestroyedEvent controllerDestroyedEvent_;
 };
 } // namespace OHOS::Ace::NG

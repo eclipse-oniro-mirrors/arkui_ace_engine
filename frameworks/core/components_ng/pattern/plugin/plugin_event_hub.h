@@ -57,8 +57,8 @@ public:
     }
 
 private:
-    ReentrantCallback<void(const std::string&)> onError_;
-    ReentrantCallback<void(const std::string&)> OnComplete_;
+    ReentrantCallback<PluginCallback> onError_;
+    ReentrantCallback<PluginCallback> OnComplete_;
 
     ACE_DISALLOW_COPY_AND_MOVE(PluginEventHub);
 };
