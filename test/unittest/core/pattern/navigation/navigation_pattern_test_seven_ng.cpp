@@ -724,6 +724,7 @@ HWTEST_F(NavigationPatternTestSevenNg, AdjustNodeForNonDestForceSplit001, TestSi
     navContentProperty->UpdateVisibility(VisibleType::VISIBLE);
     pattern->forceSplitUseNavBar_ = true;
     pattern->forceSplitSuccess_ = true;
+    pattern->hasEnteredForceSplitLayout_ = true;
     pattern->AdjustNodeForNonDestForceSplit(false);
     EXPECT_EQ(navBarProperty->GetVisibilityValue(VisibleType::INVISIBLE), VisibleType::VISIBLE);
     EXPECT_EQ(phProperty->GetVisibilityValue(VisibleType::INVISIBLE), VisibleType::VISIBLE);
@@ -769,6 +770,7 @@ HWTEST_F(NavigationPatternTestSevenNg, AdjustNodeForNonDestForceSplit002, TestSi
     ASSERT_NE(dest, nullptr);
     std::pair<std::string, RefPtr<UINode>> testPair{"one", dest};
     pattern->forceSplitUseNavBar_ = false;
+    pattern->hasEnteredForceSplitLayout_ = true;
     navProperty->UpdateHideNavBar(true);
 
     navBarProperty->UpdateVisibility(VisibleType::VISIBLE);

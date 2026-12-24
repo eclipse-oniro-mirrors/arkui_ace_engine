@@ -2414,4 +2414,32 @@ HWTEST_F(FormPatternTest, FormPatternTest_HandleDetachSnapshot_001, TestSize.Lev
     pattern->HandleDetachSnapshot(mockPixelMap);
     EXPECT_FALSE(pattern->isFrsNodeDetached_);
 }
+
+/**
+ * @tc.name: FormPatternTest_ProcDeleteImageNode_001
+ * @tc.desc: An opted-in host drops the snapshot image on a plain surface arrival
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormPatternTest, FormPatternTest_ProcDeleteImageNode_001, TestSize.Level1)
+{
+    RefPtr<FormNode> formNode = CreateFromNode();
+    auto pattern = formNode->GetPattern<FormPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    // A snapshot image node is mounted; AddFormChildNode only touches the map.
+    RefPtr<FrameNode> childNode = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    ASSERT_NE(childNode, nullptr);
+    pattern->AddFormChildNode(FormChildNodeType::FORM_STATIC_IMAGE_NODE, childNode);
+    EXPECT_EQ(pattern->formChildrenNodeMap_.size(), 1);
+
+    // Opted in: a plain arrival (no recover / size-update flags) drops the image in
+    // the same frame. No not-opted-in contrast here: the shared mock task executor
+    // runs posted UI tasks synchronously (OnPostTask executes with delayRun_ = false),
+    // so the delayed path removes the node as well and cannot be told apart here.
+    pattern->enableSnapshotOnDetach_ = true;
+    AAFwk::Want want;
+    pattern->ProcDeleteImageNode(want);
+    EXPECT_EQ(pattern->formChildrenNodeMap_.size(), 0);
+}
 } // namespace OHOS::Ace::NG

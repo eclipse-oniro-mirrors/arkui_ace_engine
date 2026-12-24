@@ -20,6 +20,7 @@
 #define private public
 #define protected public
 
+#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 #include "test/mock/interfaces/inner_api/ui_session/mock_ui_session_manager.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
@@ -52,6 +53,18 @@ class SheetPresentationTestNineNg : public testing::Test {
 public:
     static void SetUpTestCase();
     static void TearDownTestCase();
+    void SetUp() override
+    {
+        savedMaterialLevel_ = g_uiMaterialLevel;
+    }
+    void TearDown() override
+    {
+        // Always restore the global material level, even when an ASSERT aborts the test body.
+        g_uiMaterialLevel = savedMaterialLevel_;
+    }
+
+private:
+    UiMaterialLevel savedMaterialLevel_ = UiMaterialLevel::DEFAULT;
 };
 
 void SheetPresentationTestNineNg::SetUpTestCase()
@@ -895,6 +908,86 @@ HWTEST_F(SheetPresentationTestNineNg, FireOnTypeDidChangeCenterLarge001, TestSiz
      */
     pattern->FireOnTypeDidChange();
     EXPECT_EQ(pattern->preType_, static_cast<int32_t>(SheetType::SHEET_CENTER_LARGE));
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: UpdateTitleBarVibrancyDynamicReset001
+ * @tc.desc: Switching titleBarVibrancyMode to undefined clears the previously applied vibrancy to DISABLED.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, UpdateTitleBarVibrancyDynamicReset001, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+
+    auto builder = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    auto callback = [](const std::string&) {};
+    SheetStyle style;
+    style.isTitleBuilder = false;
+    style.sheetTitle = MESSAGE;
+    style.titleBarVibrancyMode = VibrancyMode::BRIGHTEN;
+    auto sheetNode = SheetView::CreateSheetPage(0, "", builder, builder, std::move(callback), style);
+    ASSERT_NE(sheetNode, nullptr);
+    auto sheetPattern = sheetNode->GetPattern<SheetPresentationPattern>();
+    ASSERT_NE(sheetPattern, nullptr);
+    auto titleNode = sheetPattern->GetTitleBuilderNode();
+    ASSERT_NE(titleNode, nullptr);
+    auto renderContext = titleNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    /**
+     * @tc.steps: step1. Apply a valid vibrancy mode.
+     * @tc.expected: title node render context stores BRIGHTEN.
+     */
+    sheetPattern->UpdateTitleBarVibrancy(style);
+    EXPECT_TRUE(renderContext->HasVibrancyMode());
+    EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::DISABLED), VibrancyMode::BRIGHTEN);
+    EXPECT_TRUE(sheetPattern->hasSetTitleBarVibrancyMode_);
+
+    /**
+     * @tc.steps: step2. Switch titleBarVibrancyMode to undefined.
+     * @tc.expected: previous vibrancy is cleared to DISABLED.
+     */
+    style.titleBarVibrancyMode.reset();
+    sheetPattern->UpdateTitleBarVibrancy(style);
+    EXPECT_TRUE(renderContext->HasVibrancyMode());
+    EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::BRIGHTEN), VibrancyMode::DISABLED);
+    EXPECT_FALSE(sheetPattern->hasSetTitleBarVibrancyMode_);
+
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: UpdateTitleBarVibrancyNeverSet001
+ * @tc.desc: When titleBarVibrancyMode is never set, vibrancy is not applied to avoid extra render cost.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, UpdateTitleBarVibrancyNeverSet001, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+
+    auto builder = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    auto callback = [](const std::string&) {};
+    SheetStyle style;
+    style.isTitleBuilder = false;
+    style.sheetTitle = MESSAGE;
+    auto sheetNode = SheetView::CreateSheetPage(0, "", builder, builder, std::move(callback), style);
+    ASSERT_NE(sheetNode, nullptr);
+    auto sheetPattern = sheetNode->GetPattern<SheetPresentationPattern>();
+    ASSERT_NE(sheetPattern, nullptr);
+    auto titleNode = sheetPattern->GetTitleBuilderNode();
+    ASSERT_NE(titleNode, nullptr);
+    auto renderContext = titleNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    sheetPattern->UpdateTitleBarVibrancy(style);
+    EXPECT_FALSE(renderContext->HasVibrancyMode());
+    EXPECT_FALSE(sheetPattern->hasSetTitleBarVibrancyMode_);
+
     SheetPresentationTestNineNg::TearDownTestCase();
 }
 } // namespace OHOS::Ace::NG

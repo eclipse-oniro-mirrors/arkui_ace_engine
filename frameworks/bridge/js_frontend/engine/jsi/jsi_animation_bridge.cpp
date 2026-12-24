@@ -16,6 +16,7 @@
 #include "frameworks/bridge/js_frontend/engine/jsi/jsi_animation_bridge.h"
 
 #include "base/log/event_report.h"
+#include "core/components/tween/tween_compatible_modifier_helper.h"
 
 namespace OHOS::Ace::Framework {
 namespace {
@@ -309,9 +310,13 @@ shared_ptr<JsValue> JsiAnimationBridgeUtils::JsAnimationStartTimeGet(shared_ptr<
     }
     auto tweenComponent = domNode->GetTweenComponent();
     if (tweenComponent) {
-        auto option = tweenComponent->GetCustomTweenOption();
-        auto startTime = option.GetDelay();
-        thisObj->SetProperty(runtime, "__startTime", runtime->NewInt32(startTime));
+        auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+        auto accessor = tweenModifier ? tweenModifier->getTweenComponentAccessor(tweenComponent) : nullptr;
+        if (accessor) {
+            auto option = accessor->GetCustomTweenOption();
+            auto startTime = option.GetDelay();
+            thisObj->SetProperty(runtime, "__startTime", runtime->NewInt32(startTime));
+        }
     }
     shared_ptr<JsValue> jsDelay = thisObj->GetProperty(runtime, "__startTime");
     int32_t delay = jsDelay->IsInt32(runtime) ? jsDelay->ToInt32(runtime) : 0;
@@ -375,9 +380,13 @@ shared_ptr<JsValue> JsiAnimationBridgeUtils::JsAnimationPendingGet(shared_ptr<Js
     }
     auto tweenComponent = domNode->GetTweenComponent();
     if (tweenComponent) {
-        auto controller = tweenComponent->GetAnimator();
-        if (controller) {
-            thisObj->SetProperty(runtime, "__pending", runtime->NewBoolean(controller->IsPending()));
+        auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+        auto accessor = tweenModifier ? tweenModifier->getTweenComponentAccessor(tweenComponent) : nullptr;
+        if (accessor) {
+            auto controller = accessor->GetAnimator();
+            if (controller) {
+                thisObj->SetProperty(runtime, "__pending", runtime->NewBoolean(controller->IsPending()));
+            }
         }
     }
     shared_ptr<JsValue> jsPending = thisObj->GetProperty(runtime, "__pending");
@@ -491,12 +500,17 @@ void JsiAnimationBridge::JsCreateAnimation(const RefPtr<JsAcePage>& page, const 
     }
     RefPtr<Animator> animator = CREATE_ANIMATOR();
     auto tweenComponent = domNode->GetTweenComponent();
-    if (!tweenComponent) {
-        tweenComponent = AceType::MakeRefPtr<TweenComponent>(
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    if (!tweenComponent && tweenModifier) {
+        tweenComponent = tweenModifier->createTweenComponent(
             BaseAnimationBridgeUtils::COMPONENT_PREFIX + std::to_string(nodeId_), domNode->GetTag());
         domNode->SetTweenComponent(tweenComponent);
     }
-    tweenComponent->SetAnimator(animator);
+    if (tweenComponent && tweenModifier) {
+        if (auto accessor = tweenModifier->getTweenComponentAccessor(tweenComponent)) {
+            accessor->SetAnimator(animator);
+        }
+    }
     BaseAnimationBridgeUtils::SetTweenComponentParams(nullptr, animationFrames, tweenComponent, tweenOption);
     AddListenerForEventCallback(AceType::WeakClaim(this), animator, runtime_, page);
     domNode->GenerateComponentNode();
@@ -715,12 +729,20 @@ void JsiAnimationBridgeTaskOperation::AnimationBridgeTaskFunc(const RefPtr<JsAce
     }
     auto tweenComponent = domNode->GetTweenComponent();
     if (tweenComponent) {
-        tweenComponent->SetCustomAnimationOperation(operation_);
+        auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+        auto accessor = tweenModifier ? tweenModifier->getTweenComponentAccessor(tweenComponent) : nullptr;
+        if (accessor) {
+            accessor->SetCustomAnimationOperation(operation_);
+        }
     }
 
     RefPtr<Animator> animator;
     if (tweenComponent) {
-        animator = tweenComponent->GetAnimator();
+        auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+        auto accessor = tweenModifier ? tweenModifier->getTweenComponentAccessor(tweenComponent) : nullptr;
+        if (accessor) {
+            animator = accessor->GetAnimator();
+        }
     }
     if (animator) {
         animationBridge->SetPlayStateCallbacks(animator);
@@ -747,9 +769,13 @@ void JsiAnimationBridgeTaskStartTime::AnimationBridgeTaskFunc(const RefPtr<JsAce
     }
     auto tweenComponent = domNode->GetTweenComponent();
     if (tweenComponent) {
-        auto option = tweenComponent->GetCustomTweenOption();
-        option.SetDelay(StringToInt(startTime_));
-        tweenComponent->SetCustomTweenOption(option);
+        auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+        auto accessor = tweenModifier ? tweenModifier->getTweenComponentAccessor(tweenComponent) : nullptr;
+        if (accessor) {
+            auto option = accessor->GetCustomTweenOption();
+            option.SetDelay(StringToInt(startTime_));
+            accessor->SetCustomTweenOption(option);
+        }
     }
 }
 

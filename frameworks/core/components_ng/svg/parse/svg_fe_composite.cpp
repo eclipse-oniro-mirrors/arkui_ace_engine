@@ -89,7 +89,7 @@ RSBlendMode SvgFeComposite::BlendModeForOperator(SvgFeOperatorType op) const
 
 void SvgFeComposite::OnAsImageFilter(std::shared_ptr<RSImageFilter>& imageFilter,
     const SvgColorInterpolationType& srcColor, SvgColorInterpolationType& currentColor,
-    std::unordered_map<std::string, std::shared_ptr<RSImageFilter>>& resultHash, bool cropRect) const
+    SvgFeResultHash& resultHash, bool cropRect) const
 {
     auto mode = feCompositeAttr_.operatorType;
     auto foreImageFilter = MakeImageFilter(feAttr_.in, imageFilter, resultHash);
@@ -119,7 +119,8 @@ void SvgFeComposite::OnAsImageFilter(std::shared_ptr<RSImageFilter>& imageFilter
             foreImageFilter);
     }
     ConverImageFilterColor(imageFilter, srcColor, currentColor);
-    RegisterResult(feAttr_.result, imageFilter, resultHash);
+    uint64_t newSize = 1 + resultHash.SizeOf(feAttr_.in) + resultHash.SizeOf(feCompositeAttr_.in2);
+    RegisterResult(feAttr_.result, newSize, imageFilter, resultHash);
 }
 
 bool SvgFeComposite::ParseAndSetSpecializedAttr(const std::string& name, const std::string& value)

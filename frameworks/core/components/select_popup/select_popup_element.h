@@ -17,8 +17,7 @@
 #define FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_SELECT_POPUP_SELECT_POPUP_ELEMENT_H
 
 #include "core/pipeline/base/sole_child_element.h"
-
-#include "core/components/tween/tween_element.h"
+#include "core/components/common/properties/tween_option.h"
 
 namespace OHOS::Ace {
 
@@ -29,7 +28,7 @@ public:
     void PerformBuild() override;
 
 private:
-    RefPtr<TweenElement> GetTween(const RefPtr<Element>& element) const;
+    RefPtr<Element> GetTween(const RefPtr<Element>& element) const;
     void OnRefreshAnimation(const TweenOption& option, bool isIn);
     bool isInAnimation_ = false;
 };

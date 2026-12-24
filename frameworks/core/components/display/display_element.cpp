@@ -15,7 +15,10 @@
 
 #include "core/components/display/display_element.h"
 
-#include "core/components/tween/tween_component.h"
+#include "core/components/common/properties/decoration.h"
+#include "core/components/display/display_component.h"
+#include "core/components/display/render_display.h"
+#include "core/components/tween/tween_compatible_modifier_helper.h"
 
 namespace OHOS::Ace {
 
@@ -32,13 +35,15 @@ void DisplayElement::Update()
     }
 
     auto renderDisplay = AceType::DynamicCast<RenderDisplay>(GetRenderNode());
-    auto tween = AceType::DynamicCast<TweenComponent>(displayComponent->GetChild());
-    if (renderDisplay && tween) {
+    auto tweenChild = displayComponent->GetChild();
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto tweenAccessor = tweenModifier ? tweenModifier->getTweenComponentAccessor(tweenChild) : nullptr;
+    if (renderDisplay && tweenAccessor) {
         if (displayComponent->GetVisible() != renderDisplay->GetVisibleType() &&
             renderDisplay->GetVisibleType() == VisibleType::GONE) {
-            tween->SetIsFirstFrameShow(false);
+            tweenAccessor->SetIsFirstFrameShow(false);
         } else {
-            tween->SetIsFirstFrameShow(true);
+            tweenAccessor->SetIsFirstFrameShow(true);
         }
     }
     SoleChildElement::Update();

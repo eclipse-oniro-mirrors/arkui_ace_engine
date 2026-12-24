@@ -293,6 +293,7 @@ private:
     void LoadDisableFormStyle(const RequestFormInfo& info, bool isRefresh = false);
     void RemoveDisableFormStyle(const RequestFormInfo& info);
     void RemoveFormChildNode(FormChildNodeType formChildNodeType);
+    void ScheduleSurfaceReassert(uint32_t seq);
     void SwitchRenderGroup(bool isRenderGroup);
     int32_t GetFormDimensionHeight(int32_t dimension);
     RefPtr<FrameNode> CreateColumnNode(FormChildNodeType formChildNodeType);
@@ -376,6 +377,8 @@ private:
     bool isSnapshot_ = false;
     RefPtr<PixelMap> pixelMap_ = nullptr;
     int64_t snapshotTimestamp_ = 0;
+    // Surface event sequence; the delayed reassert uses it to detect superseded events.
+    std::atomic<uint32_t> surfaceEventSeq_ = 0;
     int32_t scopeId_;
     std::string localeTag_ = AceApplicationInfo::GetInstance().GetLocaleTag();
     std::vector<std::string> formLinkInfos_;

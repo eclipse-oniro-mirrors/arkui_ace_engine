@@ -148,7 +148,7 @@ public:
         std::shared_ptr<OHOS::NWeb::NWebTouchHandleState> endHandle);
     void HideMagnifier();
     void UpdateTouchHandleForOverlay(bool fromOverlay = false);
-    void OnMagnifierHandleMove(const RectF& handleRect, bool isFirst);
+    void OnMagnifierHandleMove(const RectF& handleRect);
     RectF ChangeHandleHeight(const GestureEvent& event, bool isFirst);
     void OnSelectHandleStart(const GestureEvent& event, bool isFirst);
     void SelectCancel();

@@ -1897,6 +1897,11 @@ void PipelineBase::SetTextFieldManager(const RefPtr<ManagerInterface>& manager)
     textFieldManager_ = manager;
 }
 
+void PipelineBase::SetDataProviderManager(const RefPtr<DataProviderManagerInterface>& dataProviderManager)
+{
+    dataProviderManager_ = dataProviderManager;
+}
+
 bool PipelineBase::HasFloatTitle() const
 {
     return true;

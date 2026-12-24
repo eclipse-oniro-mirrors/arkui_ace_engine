@@ -455,7 +455,7 @@ HWTEST_F(ContainerModelTestNg, Test006, TestSize.Level1)
     CreateContainerModal();
     pattern_->windowMode_ = WindowMode::WINDOW_MODE_FLOATING;
     bool bResult = pattern_->CanShowFloatingTitle();
-    EXPECT_FALSE(bResult);
+    EXPECT_TRUE(bResult);
 }
 
 /**

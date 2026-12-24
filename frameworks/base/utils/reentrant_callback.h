@@ -79,6 +79,12 @@ private:
     std::shared_ptr<const Function> current_;
 };
 
+template<class Result, class... Args>
+class ReentrantCallback<std::function<Result(Args...)>> : public ReentrantCallback<Result(Args...)> {
+public:
+    using ReentrantCallback<Result(Args...)>::operator=;
+};
+
 } // namespace OHOS::Ace
 
 #endif // FOUNDATION_ACE_FRAMEWORKS_BASE_UTILS_REENTRANT_CALLBACK_H

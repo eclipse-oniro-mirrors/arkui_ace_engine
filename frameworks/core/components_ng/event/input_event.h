@@ -170,6 +170,11 @@ public:
         return userCallback_ != nullptr;
     }
 
+    bool HasInputEvent() const
+    {
+        return userCallback_ != nullptr || userJSFrameNodeCallback_ != nullptr || !inputEvents_.empty();
+    }
+
     void ClearJSFrameNodeCallback()
     {
         if (userJSFrameNodeCallback_) {

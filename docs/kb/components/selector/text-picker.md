@@ -8,7 +8,7 @@
 
 TextPicker 是 ArkUI 的文本选择器组件，用于单列、多列和级联文本项选择。本文档只作为 TextPicker 相关源码、SDK 声明、C API、测试和 Spec 的快速路由；具体行为、默认值、边界处理和兼容性以 SDK 声明、源码实现、测试用例和 Spec 为准。
 
-TextPicker 已完成组件化改造，动态模块名为 `TextPicker` / `TextPickerDialog`，组件模块通过 `arkui.components.arktextpicker` 加载，构建产物对应 `libarkui_textpicker.z.so`。
+TextPicker 已完成组件化改造，动态模块名为 `TextPicker` / `TextPickerDialog`，组件模块通过 `arkui.components.arktextpicker` 加载，构建产物对应 `libarkui_picker.z.so`（与 TimePicker/DatePicker 合并）。
 
 ## 快速路由
 

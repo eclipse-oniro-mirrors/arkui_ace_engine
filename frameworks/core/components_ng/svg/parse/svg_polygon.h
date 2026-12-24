@@ -38,6 +38,17 @@ public:
 private:
     SvgPolygonAttribute polyAttr_;
     bool isClose_ = true;
+    // Parsed once per attribute value at attribute-set time, so AsPath() does not
+    // re-parse the points string on every draw. Kept side-effect free for const
+    // queries: no lazy state is written from the draw path.
+    std::vector<RSPoint> pointsCache_;
+
+    // Cost-weighted budget: report the real per-draw workload (point count) so
+    // a <use> fan-out of this polygon is budgeted by weight, not resolve count.
+    uint32_t GetSelfDrawCost() const override
+    {
+        return pointsCache_.empty() ? 1 : static_cast<uint32_t>(pointsCache_.size());
+    }
 };
 
 } // namespace OHOS::Ace::NG

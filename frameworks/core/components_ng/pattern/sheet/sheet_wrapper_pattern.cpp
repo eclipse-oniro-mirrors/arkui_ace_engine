@@ -118,6 +118,10 @@ void SheetWrapperPattern::InitMainWindowRect(int32_t subwindowId)
     mainWindowRect_ = RectF(windowGlobalRect.Left(), windowGlobalRect.Top(),
         windowGlobalRect.Width(), windowGlobalRect.Height());
     if (isShowInUEC_) {
+        // Save the UEA window rect on the display before overwriting mainWindowRect_ with
+        // the UEC host window rect. Anchor coords from the UEA pipeline are in UEA window
+        // space and must be translated by this rect's origin to land in subwindow space.
+        ueaDisplayRect_ = mainWindowRect_;
         auto subwindow = SubwindowManager::GetInstance()->GetSubwindowByType(subWindowId_,
             SubwindowType::TYPE_SHEET);
         CHECK_NULL_VOID(subwindow);

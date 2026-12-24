@@ -731,8 +731,6 @@ void PagePattern::NotifyPerfMonitorPageMsg(const std::string& pageUrl, const std
 #ifndef CROSS_PLATFORM
     if (PerfMonitor::GetPerfMonitor() != nullptr) {
         PerfMonitor::GetPerfMonitor()->SetPageUrl(pageUrl);
-        // The page contains only page url but not the page name
-        PerfMonitor::GetPerfMonitor()->SetPageName("");
         PerfMonitor::GetPerfMonitor()->ReportPageShowMsg(pageUrl, bundleName, "");
     }
 #endif

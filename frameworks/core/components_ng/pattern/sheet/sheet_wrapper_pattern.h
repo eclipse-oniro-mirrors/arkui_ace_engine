@@ -102,6 +102,15 @@ public:
         return mainWindowRect_;
     }
 
+    /**
+     * @brief UEA window rect on the display, captured before the UEC host-window-rect overwrite.
+     * Used to translate anchor coords from UEA window space to subwindow (display) space.
+     */
+    RectF GetUeaDisplayRect() const
+    {
+        return ueaDisplayRect_;
+    }
+
     bool ShowInUEC() const
     {
         return isShowInUEC_;
@@ -137,6 +146,7 @@ private:
     RefPtr<FrameNode> sheetMaskNode_;
     RefPtr<FrameNode> sheetECNode_;
     RectF mainWindowRect_;
+    RectF ueaDisplayRect_;
     bool isShowInUEC_ = false;
     int32_t subWindowId_ = -1;
     ACE_DISALLOW_COPY_AND_MOVE(SheetWrapperPattern);

@@ -19,6 +19,7 @@
 
 #include "core/components_ng/base/observer_handler.h"
 #include "core/components_ng/gestures/recognizers/click_recognizer.h"
+#include "core/components_ng/gestures/recognizers/multi_fingers_recognizer.h"
 #include "core/components_ng/gestures/recognizers/swipe_recognizer.h"
 #include "core/common/event_manager.h"
 #include "core/components_ng/manager/event/json_report.h"
@@ -543,6 +544,12 @@ void NGGestureRecognizer::AboutToAccept()
     HandleWillAccept();
     OnAccepted();
     HandleDidAccept();
+    auto recognizer = AceType::DynamicCast<MultiFingersRecognizer>(this);
+    if (recognizer && !recognizer->touchPoints_.empty()) {
+        const auto& touchPoint = recognizer->touchPoints_.begin()->second;
+        eventManager->UpdateHandednessOnGestureAccepted(
+            frameNode.Upgrade(), OffsetF(touchPoint.screenX, touchPoint.screenY));
+    }
 }
 
 void NGGestureRecognizer::HandleWillAccept()

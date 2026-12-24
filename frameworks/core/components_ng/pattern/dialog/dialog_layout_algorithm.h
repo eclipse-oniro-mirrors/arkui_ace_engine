@@ -136,6 +136,10 @@ private:
     std::pair<bool, OffsetF> ComputeHandednessOffset(
         const SizeF& childSize, const SizeF& selfSize, const RefPtr<DialogLayoutProperty>& dialogProp,
         const RefPtr<DialogPattern>& dialogPattern);
+    std::optional<OffsetF> ResolveHandednessAnchor(const RefPtr<DialogPattern>& dialogPattern,
+        const RefPtr<HandednessManager>& manager);
+    void AdjustAnchorForSubWindow(float& anchorX, float& anchorY,
+        const RefPtr<DialogLayoutProperty>& dialogProp, const RefPtr<PipelineContext>& mainPipeline);
     void AvoidTitlebarInSubwindow(OffsetF& topLeftPoint, const RefPtr<DialogLayoutProperty>& dialogProp);
     bool NeedAdaptToAgingWidth(const RefPtr<FrameNode>& frameNode);
     // Pre-measure for fixed-style dialog to determine scroll/list layout constraints
@@ -170,6 +174,8 @@ private:
     DimensionOffset dialogOffset_;
     DialogAlignment alignment_ = DialogAlignment::DEFAULT;
     HandednessFollowMode handednessMode_ = HandednessFollowMode::NONE;
+    // One-shot log guard: report the received mode / activation state once per dialog.
+    bool handednessStateLogged_ = false;
     TouchingBoundaryType touchingBoundaryFlag_ = TouchingBoundaryType::NotTouchBoundary;
 
     RefPtr<DialogTheme> dialogTheme_ = nullptr;

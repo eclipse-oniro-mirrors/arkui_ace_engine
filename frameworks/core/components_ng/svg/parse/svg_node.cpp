@@ -309,6 +309,10 @@ void SvgNode::SetAttr(const std::string& name, const std::string& value)
                 std::vector<double> lineDashVector;
                 std::string handledStr = StringUtils::ReplaceChar(val, ',', ' ');
                 StringUtils::StringSplitter(handledStr, ' ', lineDashVector);
+                if (lineDashVector.size() > MAX_LINE_DASH_SIZE) {
+                    LOGD("line dash array is too long, drop it, size:%{public}zu", lineDashVector.size());
+                    return;
+                }
                 attrs.strokeState.SetLineDash(lineDashVector);
             } },
         { DOM_SVG_SRC_STROKE_DASHOFFSET,
@@ -348,6 +352,10 @@ void SvgNode::SetAttr(const std::string& name, const std::string& value)
                 }
                 std::vector<double> lineDashVector;
                 StringUtils::StringSplitter(val, ' ', lineDashVector);
+                if (lineDashVector.size() > MAX_LINE_DASH_SIZE) {
+                    LOGD("camel line dash array is too long, drop it, size:%{public}zu", lineDashVector.size());
+                    return;
+                }
                 attrs.strokeState.SetLineDash(lineDashVector);
             } },
         { SVG_STROKE_DASHOFFSET,
@@ -483,8 +491,17 @@ void SvgNode::InitStyleDfs(const WeakPtr<SvgNode>& root, const SvgBaseAttribute&
     while (!initStyleTaskSt.empty()) {
         auto& [currentSvgNodeInfo, currentAttr] = initStyleTaskSt.top();
         if (currentSvgNodeInfo.childIndex == 0) {
-            currentSvgNodeInfo.svgNode->ProcessSvgStyle(
-                currentSvgNodeInfo.svgNode, currentAttr ? *currentAttr : SvgBaseAttribute());
+            // Never merge these branches into one ternary: mixing an lvalue and a
+            // prvalue operand forces prvalue evaluation, silently copying the full
+            // parent SvgBaseAttribute (including transformVec, one heap vector per
+            // TransformInfo) for every node in the walk. Pass pointers/references
+            // through; ProcessSvgStyle takes const& and only reads the parent.
+            if (currentAttr != nullptr) {
+                currentSvgNodeInfo.svgNode->ProcessSvgStyle(currentSvgNodeInfo.svgNode, *currentAttr);
+            } else {
+                currentSvgNodeInfo.svgNode->ProcessSvgStyle(
+                    currentSvgNodeInfo.svgNode, SvgBaseAttribute());
+            }
         }
         if (currentSvgNodeInfo.svgNode->ProcessChildStyle(currentSvgNodeInfo, initStyleTaskSt)) {
             currentSvgNodeInfo.svgNode->ProcessChildAnimations(currentSvgNodeInfo.svgNode);
@@ -496,6 +513,32 @@ void SvgNode::InitStyleDfs(const WeakPtr<SvgNode>& root, const SvgBaseAttribute&
 void SvgNode::InitStyle(const SvgBaseAttribute& attr)
 {
     InitStyleDfs(WeakClaim(this), attr);
+}
+
+void SvgNode::CalcSubtreeDrawCost()
+{
+    // Iterative traversal (explicit work vector, same convention as InitStyleDfs
+    // and TranslateSvgNode): up to MAX_PARSE_DEPTH deep adversarial trees must
+    // not add a native recursion frame on the UI stack at first DrawImage.
+    // Preorder collect, then accumulate bottom-up (reversed preorder means every
+    // child is finalized before its parent reads it).
+    std::vector<SvgNode*> order { this };
+    for (size_t i = 0; i < order.size(); ++i) {
+        for (const auto& child : order[i]->children_) {
+            if (child) {
+                order.push_back(child.GetRawPtr());
+            }
+        }
+    }
+    for (auto it = order.rbegin(); it != order.rend(); ++it) {
+        uint32_t cost = (*it)->GetSelfDrawCost();
+        for (const auto& child : (*it)->children_) {
+            if (child) {
+                cost += child->subtreeDrawCost_;
+            }
+        }
+        (*it)->subtreeDrawCost_ = cost;
+    }
 }
 
 void SvgNode::Draw(RSCanvas& canvas, const Size& viewPort, const std::optional<Color>& color)
@@ -979,6 +1022,19 @@ void SvgNode::AnimateOnAttribute(const RefPtr<SvgAnimation>& animate, const T& o
 // update attribute for svgNode and its children
 void SvgNode::UpdateAttrHelper(const std::string& name, const std::string& val)
 {
+    // Tick-side budget: one animation broadcast costs one SetAttr per
+    // style-inheriting descendant, so crafted files reach 5e8 attribute
+    // updates per tick (poc_svg_ao). Count at the recursive entry (the N x K
+    // product itself), not at the animation callback (only N); truncate once
+    // the per-frame budget is spent.
+    auto context = svgContext_.Upgrade();
+    if (context && !context->TrySpendAnimateSetAttrCount()) {
+        if (context->MarkAnimateSetAttrOverflow()) {
+            TAG_LOGW(AceLogTag::ACE_IMAGE,
+                "animate SetAttr count exceeded, truncate attribute updates, attr=%{public}s", name.c_str());
+        }
+        return;
+    }
     SetAttr(name, val);
     if (!passStyle_) {
         return;

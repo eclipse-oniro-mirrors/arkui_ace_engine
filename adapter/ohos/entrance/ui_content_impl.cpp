@@ -177,6 +177,7 @@
 #include "core/common/text_field_manager_ng.h"
 #include "core/components_ng/pattern/ui_extension/dynamic_component/dynamic_component_manager.h"
 #include "core/components_ng/pattern/ui_extension/dynamic_component/dynamic_pattern.h"
+#include "core/components_ng/manager/handedness/handedness_manager.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_component/ui_extension_pattern.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_config.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_container_handler.h"
@@ -3037,6 +3038,20 @@ UIContentErrorCode UIContentImpl::CommonInitialize(
     // SetView has created the pipeline (AttachView) synchronously; apply the strategy cached
     // from a pre-initialization window call here, before RunPage builds the page content.
     ApplyPendingDpiFollowStrategy();
+    if (hostWindowInfo_.hostWantParams &&
+        hostWindowInfo_.hostWantParams->GetBoolParam("handednessAnchorValid", false)) {
+        auto ngPipeline = AceType::DynamicCast<NG::PipelineContext>(container->GetPipelineContext());
+        auto handednessManager = ngPipeline ? ngPipeline->GetHandednessManager() : nullptr;
+        if (handednessManager) {
+            auto anchorX = static_cast<float>(
+                hostWindowInfo_.hostWantParams->GetDoubleParam("handednessAnchorX", 0.0));
+            auto anchorY = static_cast<float>(
+                hostWindowInfo_.hostWantParams->GetDoubleParam("handednessAnchorY", 0.0));
+            handednessManager->SetLaunchAnchorFromHost(NG::OffsetF(anchorX, anchorY));
+            TAG_LOGI(AceLogTag::ACE_LAYOUT,
+                "Handedness: host_anchor_seed, anchor=(%{public}f, %{public}f)", anchorX, anchorY);
+        }
+    }
     // set focus window id for ui extension after pipeline context created.
     if (focusWindowId != 0) {
         container->SetFocusWindowId(focusWindowId);
@@ -8473,16 +8488,16 @@ int32_t UIContentImpl::HandleWebPageSceneGet(const WeakPtr<TaskExecutor>& weakTa
 void UIContentImpl::SaveTraverseWebForPageSceneCallback(const WeakPtr<TaskExecutor>& taskExecutor)
 {
 #ifdef WEB_SUPPORTED
-    auto&& webPageSceneFunc = [this, weakTaskExecutor = taskExecutor](
+    auto&& webPageSceneFunc = [weakTaskExecutor = taskExecutor](
         UiSessionManager::WebPageSceneOp op, int32_t processId, const std::string& ruleJson,
         bool isGetResult) -> int32_t {
         switch (op) {
             case UiSessionManager::WebPageSceneOp::RegisterRules:
-                return HandleWebPageSceneRegister(weakTaskExecutor, processId, ruleJson);
+                return UIContentImpl::HandleWebPageSceneRegister(weakTaskExecutor, processId, ruleJson);
             case UiSessionManager::WebPageSceneOp::UnregisterRules:
                 return WebPageSceneManager::GetInstance().UnregisterPageSceneRules(processId);
             case UiSessionManager::WebPageSceneOp::GetPageScene:
-                return HandleWebPageSceneGet(weakTaskExecutor, processId, ruleJson, isGetResult);
+                return UIContentImpl::HandleWebPageSceneGet(weakTaskExecutor, processId, ruleJson, isGetResult);
         }
         return PAGE_SCENE_ERR_FAILED;
     };

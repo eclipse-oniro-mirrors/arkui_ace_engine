@@ -78,6 +78,16 @@ ace_unittest("render_property_test_ng") {
   sources = [ "render_property_test_ng.cpp" ]
 }
 
+ace_unittest("snapshot_param_test_ng") {
+  module_name = "Component-Snapshot"
+  type = "new"
+  if (is_host_product) {
+    type = "host_components"
+  }
+
+  sources = [ "snapshot_param_test_ng.cpp" ]
+}
+
 group("core_render_unittest") {
   testonly = true
   deps = [
@@ -85,5 +95,6 @@ group("core_render_unittest") {
     ":painter_test",
     ":render_context_test_ng",
     ":render_property_test_ng",
+    ":snapshot_param_test_ng",
   ]
 }

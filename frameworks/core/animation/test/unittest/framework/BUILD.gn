@@ -74,7 +74,7 @@ ohos_unittest("AnimationTest") {
     # components
     "$ace_root/frameworks/core/components/root/root_component.cpp",
     "$ace_root/frameworks/core/components/transform/transform_component.cpp",
-    "$ace_root/frameworks/core/components/tween/tween_component.cpp",
+    "$ace_root/frameworks/compatible/components/tween/tween_component.cpp",
     "$ace_root/frameworks/core/pipeline/base/component.cpp",
     "$ace_root/frameworks/core/pipeline/base/component_group_element.cpp",
     "$ace_root/frameworks/core/pipeline/base/composed_element.cpp",
@@ -96,7 +96,7 @@ ohos_unittest("AnimationTest") {
     "$ace_root/frameworks/core/components/stage/stage_element.cpp",
     "$ace_root/frameworks/core/components/transform/transform_element.cpp",
     "$ace_root/frameworks/core/components/transition/transition_element.cpp",
-    "$ace_root/frameworks/core/components/tween/tween_element.cpp",
+    "$ace_root/frameworks/compatible/components/tween/tween_element.cpp",
     "$ace_root/frameworks/core/pipeline/base/element.cpp",
     "$ace_root/frameworks/core/pipeline/base/render_element.cpp",
     "$ace_root/frameworks/core/pipeline/base/sole_child_element.cpp",
@@ -151,7 +151,7 @@ ohos_unittest("AnimationTest") {
 
     # rendering
     "$ace_root/frameworks/core/components/bubble/render_bubble.cpp",
-    "$ace_root/frameworks/core/components/clip/render_clip.cpp",
+    "$ace_root/frameworks/compatible/components/clip/render_clip.cpp",
     "$ace_root/frameworks/core/components/dialog_modal/render_dialog_modal.cpp",
     "$ace_root/frameworks/core/components/drag_bar/render_drag_bar.cpp",
     "$ace_root/frameworks/core/components/positioned/render_positioned.cpp",

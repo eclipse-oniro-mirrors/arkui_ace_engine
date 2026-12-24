@@ -209,7 +209,6 @@ template("ace_core_source_set") {
       "components/declaration/common/declaration_creator_manager.cpp",
       "components/declaration/common/event.cpp",
       "components/declaration/div/div_declaration.cpp",
-      "components/declaration/richtext/rich_text_declaration.cpp",
       "components/declaration/side_bar/side_bar_declaration.cpp",
       "components/declaration/span/span_declaration.cpp",
       "components/declaration/text/text_declaration.cpp",
@@ -600,11 +599,6 @@ template("ace_core_source_set") {
           "graphic_2d:rosen_text",
         ]
       }
-    }
-
-    if (!use_mingw_win && !use_mac && !is_wearable_product &&
-        !is_ohos_standard_system && !use_linux) {
-      deps += [ "$ace_root/frameworks/core/components/rich_text:ace_core_components_rich_text_$platform" ]
     }
 
     if (defined(config.web_components_support) &&

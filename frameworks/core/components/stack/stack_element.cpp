@@ -21,6 +21,7 @@
 #include "core/components/dialog/dialog_component.h"
 #include "core/components/dialog/dialog_element.h"
 #include "core/components/dialog_tween/dialog_tween_element.h"
+#include "core/components/tween/tween_compatible_modifier_helper.h"
 #include "core/components/dialog_tween/render_dialog_tween.h"
 #include "core/components/drop_filter/drop_filter_element.h"
 #include "core/components/popup/popup_theme.h"
@@ -347,8 +348,11 @@ void StackElement::PerformPopTextOverlay()
 void StackElement::PerformPopPopup(const ComposeId& id)
 {
     for (auto iter = children_.rbegin(); iter != children_.rend(); ++iter) {
-        auto child = DynamicCast<TweenElement>(*iter);
-        if (child && child->GetId() == id) {
+        auto child = *iter;
+        auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+        auto tweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(child) : nullptr;
+        auto composedChild = AceType::DynamicCast<ComposedElement>(child);
+        if (tweenAccessor && composedChild && composedChild->GetId() == id) {
             auto themeManager = GetThemeManager();
             if (!themeManager || !themeManager->GetTheme<PopupTheme>()) {
                 LOGE("themeManager or get theme is null!");
@@ -367,11 +371,11 @@ void StackElement::PerformPopPopup(const ComposeId& id)
             hideOption.SetDuration(theme->GetHideTime());
             hideOption.SetOpacityAnimation(hideAlphaAnimation);
 
-            auto animator = child->GetController();
+            auto animator = tweenAccessor->GetController();
             animator->ClearAllListeners();
-            child->SetOption(hideOption);
-            child->ApplyOptions();
-            child->ApplyKeyframes();
+            tweenAccessor->SetOption(hideOption);
+            tweenAccessor->ApplyOptions();
+            tweenAccessor->ApplyKeyframes();
             animator->AddStopListener(
                 [weakStack = AceType::WeakClaim(this), weakChild = AceType::WeakClaim(AceType::RawPtr(child))] {
                     auto lastStack = weakStack.Upgrade();

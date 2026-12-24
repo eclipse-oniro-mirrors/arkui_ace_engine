@@ -203,6 +203,9 @@ protected:
     std::optional<RSRecordingPath> path_;
     RSBrush fillBrush_;
     RSPen strokePen_;
+    // Warn once per node when an oversized line dash array is rejected, so a
+    // use fan-out cannot turn the guard itself into a per-frame log flood.
+    bool lineDashSizeWarned_ = false;
     FillState fillState_;
 
 private:

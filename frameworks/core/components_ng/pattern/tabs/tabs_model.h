@@ -136,6 +136,45 @@ struct BarGridColumnOptions final {
     }
 };
 
+struct MiniBarParameters {
+    std::optional<Dimension> smallWidth;
+    std::optional<Dimension> mediumWidth;
+    std::optional<Dimension> largeWidth;
+    std::optional<NG::TabsMiniBarStyle> miniBarStyle;
+    std::optional<NG::TabsMiniBarLayoutMode> barLayoutMode;
+    RefPtr<NG::UINode> contentNode;
+
+    RefPtr<ResourceObject> smallWidthObject;
+    RefPtr<ResourceObject> mediumWidthObject;
+    RefPtr<ResourceObject> largeWidthObject;
+    std::function<void(NG::TabsMiniBarStyle, NG::TabsMiniBarStyle, float, float, NG::TabsMiniBarChangeMode)>
+        onBarStyleChange;
+    std::function<void(NG::TabsMiniBarStyle, float)> onMiniBarAnimationStart;
+    std::function<void(NG::TabsMiniBarStyle)> onMiniBarAnimationEnd;
+    std::function<void(NG::TabsMiniBarStyle, float)> onTabBarAnimationStart;
+
+    bool operator==(const MiniBarParameters& other) const
+    {
+        bool hasCallbacks = onBarStyleChange || onMiniBarAnimationStart || onMiniBarAnimationEnd ||
+            onTabBarAnimationStart;
+        bool otherHasCallbacks = other.onBarStyleChange || other.onMiniBarAnimationStart ||
+            other.onMiniBarAnimationEnd || other.onTabBarAnimationStart;
+        if (hasCallbacks || otherHasCallbacks) {
+            // std::function instances cannot be compared; never deduplicate a
+            // config that carries callbacks so replacements always apply.
+            return false;
+        }
+        return (smallWidth == other.smallWidth) && (mediumWidth == other.mediumWidth) &&
+               (largeWidth == other.largeWidth) && (miniBarStyle == other.miniBarStyle) &&
+               (barLayoutMode == other.barLayoutMode) && (contentNode == other.contentNode);
+    }
+
+    bool operator!=(const MiniBarParameters& other) const
+    {
+        return !(*this == other);
+    }
+};
+
 struct BarFloatingStyleParameters {
     std::optional<Dimension> smallBarWidth;
     std::optional<Dimension> mediumBarWidth;
@@ -151,6 +190,7 @@ struct BarFloatingStyleParameters {
     std::optional<Dimension> maxWidth;
     bool isLocalizedOffsetX = false;
     std::optional<bool> adaptiveTabItemLayout;
+    std::optional<MiniBarParameters> miniBar;
 
     RefPtr<ResourceObject> smallBarWidthObject;
     RefPtr<ResourceObject> mediumBarWidthObject;
@@ -174,7 +214,8 @@ struct BarFloatingStyleParameters {
                (offsetY == parameters.offsetY) && (maxWidth == parameters.maxWidth) &&
                 (isLocalizedOffsetX == parameters.isLocalizedOffsetX) &&
                 (adaptiveTabItemLayout == parameters.adaptiveTabItemLayout) &&
-                (vibrancyMode == parameters.vibrancyMode);
+                (vibrancyMode == parameters.vibrancyMode) &&
+                (miniBar == parameters.miniBar);
     }
 };
 

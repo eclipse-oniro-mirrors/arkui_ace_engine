@@ -3227,6 +3227,7 @@ Color MenuItemPattern::GetFontColor()
     CHECK_NULL_RETURN(text_, Color::TRANSPARENT);
     auto props = text_->GetLayoutProperty<TextLayoutProperty>();
     CHECK_NULL_RETURN(props, Color::TRANSPARENT);
+    CHECK_NULL_RETURN(selectTheme_, Color::TRANSPARENT);
     auto defaultColor = selectTheme_->GetMenuFontColor();
     return props->GetTextColorValue(defaultColor);
 }

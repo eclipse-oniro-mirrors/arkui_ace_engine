@@ -19,6 +19,7 @@
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/pattern/tabs/tab_bar_pattern.h"
 #include "core/components_ng/pattern/tabs/tab_content_pattern.h"
+#include "core/components_ng/pattern/tabs/mini_bar_handler.h"
 #include "core/components_ng/pattern/tabs/tabs_declaration.h"
 #include "core/components_ng/pattern/tabs/tabs_pattern.h"
 #include "core/components_ng/pattern/tabs/tabs_side_bar_pattern.h"
@@ -72,6 +73,8 @@ const Dimension COUNT_3_MINIMUM = Dimension(248, Ace::DimensionUnit::VP);
 const Dimension COUNT_3_MAXIMUM = Dimension(272, Ace::DimensionUnit::VP);
 const Dimension COUNT_4_MAXIMUM = Dimension(328, Ace::DimensionUnit::VP);
 const Dimension COUNT_5_MAXIMUM = Dimension(360, Ace::DimensionUnit::VP);
+// Floating-bar width-model constants.
+const Dimension MINI_BAR_BAR_HEIGHT = Dimension(56, Ace::DimensionUnit::VP);
 
 const Dimension FLOATING_BAR_PADDING_4 = Dimension(4, Ace::DimensionUnit::VP);
 const Dimension FLOATING_BAR_PADDING_12 = Dimension(12, Ace::DimensionUnit::VP);
@@ -798,9 +801,40 @@ void TabsLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
     // showSidebarControlButton flipping false->true re-creates the button in
     // the collapsed state and only this pass would give it geometry.
     MeasureCollapseButton(layoutWrapper, layoutProperty);
+    bool hasActiveMiniBar = false;
+    bool isTwoLineMiniBarMode = false;
+    float miniBarReserveWidth = 0.0f;
+    auto miniBarHandler = tabsPattern->GetMiniBarHandler();
+    if (itemIndex_.miniBarIndex >= 0 && miniBarHandler && miniBarHandler->GetParameters().contentNode) {
+        hasActiveMiniBar = true;
+        const auto& miniBarParams = miniBarHandler->GetParameters();
+        isTwoLineMiniBarMode = miniBarParams.barLayoutMode.value_or(TabsMiniBarLayoutMode::HORIZONTAL) !=
+                               TabsMiniBarLayoutMode::HORIZONTAL;
+        miniBarReserveWidth = miniBarHandler->GetTabBarHeightPx();
+    }
+    miniBarStrategy_ = MiniBarHandler::CalcLayoutStrategy(
+        idealSize.Width(), hasActiveMiniBar, isTwoLineMiniBarMode);
+    if (hasActiveMiniBar) {
+        // Deferred on purpose: the after-layout task only applies the ≥840
+        // force-expand / style restore in NORMAL mode (no animation), gated to
+        // actual width changes.
+        tabsPattern->ScheduleMiniBarWidthEnforce(idealSize.Width());
+        miniBarHandler->ScheduleBarStyleReport();
+    }
+    // The MiniBar reserve shrinks the TabBar budget only: the MiniBar itself
+    // measures with the full parent constraint and its own ideal width, and
+    // the reserved budget never turns negative.
+    auto tabBarLayoutConstraint = childLayoutConstraint;
+    if (hasActiveMiniBar && miniBarStrategy_ == MiniBarLayoutStrategy::MINI_BAR_1 &&
+        GreatNotEqual(miniBarReserveWidth, 0.0f)) {
+        float sideMargin = floatingBarMargin_.value_or(FLOATING_BAR_MARGIN_16.ConvertToPx());
+        float reservedMaxWidth = childLayoutConstraint.maxSize.Width() - miniBarReserveWidth -
+            MiniBarHandler::GetSpacePx(idealSize.Width()) - sideMargin * 2.0f;
+        tabBarLayoutConstraint.maxSize.SetWidth(std::max(reservedMaxWidth, 0.0f));
+    }
 
     // Measure tab bar.
-    SizeF tabBarSize = MeasureTabBar(layoutWrapper, childLayoutConstraint);
+    SizeF tabBarSize = MeasureTabBar(layoutWrapper, tabBarLayoutConstraint);
 
     // Measure effect node.
     // Only measure effectNode when it actually exists — otherwise
@@ -814,6 +848,8 @@ void TabsLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
 
     // Measure backgroundMask node.
     MeasureBackgroundMask(layoutWrapper, idealSize, tabBarSize);
+
+    MeasureMiniBar(layoutWrapper, childLayoutConstraint, idealSize);
 
     // Measure divider.
     auto dividerWrapper = layoutWrapper->GetOrCreateChildByIndex(itemIndex_.dividerIndex);
@@ -1062,7 +1098,10 @@ void TabsLayoutAlgorithm::Layout(LayoutWrapper* layoutWrapper)
     }
 
     tabBarWrapper->GetGeometryNode()->SetMarginFrameOffset(offsetList[itemIndex_.tabBarIndex]);
+    PositionMiniBar(layoutWrapper, tabBarWrapper);
     tabBarWrapper->Layout();
+
+    LayoutMiniBar(layoutWrapper, tabBarWrapper);
 
     LayoutBackgroundMask(layoutWrapper);
 
@@ -1576,6 +1615,35 @@ std::vector<OffsetF> TabsLayoutAlgorithm::LayoutOffsetListInSideBarMode(LayoutWr
     return offsetList;
 }
 
+// CalcMiniBarLayoutStrategy / ShouldSqueezeTabBarToRoundButton moved to MiniBarHandler.
+
+void TabsLayoutAlgorithm::LayoutMiniBar(LayoutWrapper* layoutWrapper, const RefPtr<LayoutWrapper>& tabBarWrapper)
+{
+    auto tabsNode = AceType::DynamicCast<TabsNode>(layoutWrapper->GetHostNode());
+    CHECK_NULL_VOID(tabsNode);
+    auto tabsPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabsPattern);
+    auto handler = tabsPattern->GetMiniBarHandler();
+    if (!handler || !isFloatingBar_ || itemIndex_.miniBarIndex < 0 ||
+        miniBarStrategy_ == MiniBarLayoutStrategy::NONE) {
+        return;
+    }
+    handler->Layout(layoutWrapper, miniBarStrategy_);
+}
+
+void TabsLayoutAlgorithm::PositionMiniBar(LayoutWrapper* layoutWrapper, const RefPtr<LayoutWrapper>& tabBarWrapper)
+{
+    auto tabsNode = AceType::DynamicCast<TabsNode>(layoutWrapper->GetHostNode());
+    CHECK_NULL_VOID(tabsNode);
+    auto tabsPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabsPattern);
+    auto handler = tabsPattern->GetMiniBarHandler();
+    CHECK_NULL_VOID(handler);
+    float floatingBarMargin = floatingBarMargin_.value_or(FLOATING_BAR_MARGIN_16.ConvertToPx());
+    handler->SetLastTabBarFullWidthPx(tabBarFullWidth_);
+    handler->Position(layoutWrapper, tabBarWrapper, miniBarStrategy_, floatingBarMargin, tabBarFullWidth_);
+}
+
 std::vector<OffsetF> TabsLayoutAlgorithm::LayoutOffsetList(
     LayoutWrapper* layoutWrapper, const RefPtr<LayoutWrapper>& tabBarWrapper,
     const RefPtr<LayoutWrapper>& effectNodeWrapper, const SizeF& frameSize) const
@@ -2013,6 +2081,24 @@ void TabsLayoutAlgorithm::MeasureBackgroundMask(
     }
 }
 
+void TabsLayoutAlgorithm::MeasureMiniBar(
+    LayoutWrapper* layoutWrapper, LayoutConstraintF childLayoutConstraint, const SizeF& idealSize)
+{
+    if (!isFloatingBar_ || itemIndex_.miniBarIndex < 0 ||
+        miniBarStrategy_ == MiniBarLayoutStrategy::NONE) {
+        return;
+    }
+    auto tabsNode = AceType::DynamicCast<TabsNode>(layoutWrapper->GetHostNode());
+    CHECK_NULL_VOID(tabsNode);
+    auto tabsPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabsPattern);
+    auto miniBarHandler = tabsPattern->GetMiniBarHandler();
+    CHECK_NULL_VOID(miniBarHandler);
+    miniBarHandler->Measure(layoutWrapper, childLayoutConstraint, idealSize);
+}
+
+// MeasureFoldedMiniBar / MeasureExpandedMiniBar moved to MiniBarHandler::MeasureFolded/MeasureExpanded.
+
 SizeF TabsLayoutAlgorithm::MeasureTabBar(LayoutWrapper* layoutWrapper, LayoutConstraintF childLayoutConstraint)
 {
     SizeF tabBarSize;
@@ -2061,6 +2147,9 @@ SizeF TabsLayoutAlgorithm::MeasureTabBar(LayoutWrapper* layoutWrapper, LayoutCon
         childLayoutConstraint.selfIdealSize.SetHeight(barHeight);
     } else if (layoutProperty->HasBarHeight()) {
         // User-set barHeight takes highest priority, let it flow through naturally
+    } else if (isFloatingBar_ && miniBarStrategy_ != MiniBarLayoutStrategy::NONE) {
+        barHeight = MINI_BAR_BAR_HEIGHT.ConvertToPx();
+        childLayoutConstraint.selfIdealSize.SetHeight(barHeight);
     } else if (isFloatingBar_) {
         // Adaptive bottom floating bar height: per-tier height when adaptiveTabItemLayout is enabled and horizontal-mode holds; otherwise default FLOATING_BAR_HEIGHT.
         auto adaptiveHeight = CalcAdaptiveFloatingBarHeight(layoutWrapper);
@@ -2092,6 +2181,19 @@ SizeF TabsLayoutAlgorithm::MeasureTabBar(LayoutWrapper* layoutWrapper, LayoutCon
 
     if (layoutProperty->HasBarWidth() && layoutProperty->GetBarWidthValue().IsNonNegative()) {
         tabBarWrapper->Measure(childLayoutConstraint);
+        auto barGeometry = tabBarWrapper->GetGeometryNode();
+        float measuredWidth = barGeometry ? barGeometry->GetMarginFrameSize().Width() : 0.0f;
+        tabBarFullWidth_ = measuredWidth;
+        auto hostNode = layoutWrapper->GetHostNode();
+        auto tabsPattern = hostNode ? hostNode->GetPattern<TabsPattern>() : nullptr;
+        auto miniBarHandler = tabsPattern ? tabsPattern->GetMiniBarHandler() : nullptr;
+        if (miniBarHandler &&
+            miniBarHandler->ShouldSqueezeToRoundButton(measuredWidth, barItemSize_, miniBarStrategy_)) {
+            float tabFoldProgress = miniBarHandler->GetTabFoldProgress();
+            float squeezedWidth = measuredWidth + (barHeight - measuredWidth) * tabFoldProgress;
+            childLayoutConstraint.selfIdealSize.SetWidth(squeezedWidth);
+            tabBarWrapper->Measure(childLayoutConstraint);
+        }
     } else if (isFloatingTopBar_) {
         float tabWidth = layoutWrapper->GetGeometryNode()->GetMarginFrameSize().Width();
         auto barTopFloatingStyle = layoutProperty->GetBarTopFloatingStyle();
@@ -2163,6 +2265,18 @@ SizeF TabsLayoutAlgorithm::MeasureTabBar(LayoutWrapper* layoutWrapper, LayoutCon
                     finalWidth = std::min(finalWidth, maxWidthPx);
                 }
             }
+            if (miniBarStrategy_ != MiniBarLayoutStrategy::NONE) {
+                finalWidth = std::min(finalWidth, childLayoutConstraint.maxSize.Width());
+            }
+            tabBarFullWidth_ = finalWidth;
+            auto hostNode = layoutWrapper->GetHostNode();
+            auto tabsPattern = hostNode ? hostNode->GetPattern<TabsPattern>() : nullptr;
+            auto miniBarHandler = tabsPattern ? tabsPattern->GetMiniBarHandler() : nullptr;
+            if (miniBarHandler &&
+                miniBarHandler->ShouldSqueezeToRoundButton(finalWidth, barItemSize_, miniBarStrategy_)) {
+                float tabFoldProgress = miniBarHandler->GetTabFoldProgress();
+                finalWidth = finalWidth + (barHeight - finalWidth) * tabFoldProgress;
+            }
             childLayoutConstraint.selfIdealSize.SetWidth(finalWidth);
         }
         tabBarWrapper->Measure(childLayoutConstraint);
@@ -2221,49 +2335,56 @@ std::optional<float> TabsLayoutAlgorithm::CalcFloatingBarWidth(LayoutWrapper* la
     float tabsWidth = geometryNode->GetMarginFrameSize().Width();
     float tabsHeight = geometryNode->GetMarginFrameSize().Height();
 
-    auto ret = ParseBarWidthAndMargin(layoutWrapper, tabsWidth, tabsHeight);
-    if (ret.has_value()) {
-        return ret;
+    auto devBarWidth = ParseBarWidthAndMargin(layoutWrapper, tabsWidth, tabsHeight);
+
+    if (miniBarStrategy_ == MiniBarLayoutStrategy::NONE) {
+        // Plain floating bar without a MiniBar: legacy default widths, the
+        // MiniBar width model must not change this behavior.
+        if (devBarWidth.has_value()) {
+            return devBarWidth;
+        }
+        return CalcLegacyFloatingBarWidth(tabsWidth, tabsHeight, barHeight);
     }
 
+    auto hostNode = layoutWrapper->GetHostNode();
+    auto tabsPattern = hostNode ? hostNode->GetPattern<TabsPattern>() : nullptr;
+    auto handler = tabsPattern ? tabsPattern->GetMiniBarHandler() : nullptr;
+    CHECK_NULL_RETURN(handler, CalcLegacyFloatingBarWidth(tabsWidth, tabsHeight, barHeight));
+    return handler->CalcFloatingBarWidth(tabsWidth, tabsHeight, barHeight, barItemSize_,
+        floatingBarMargin_.value_or(0.0f), devBarWidth);
+}
+
+std::optional<float> TabsLayoutAlgorithm::CalcLegacyFloatingBarWidth(
+    float tabsWidth, float tabsHeight, float barHeight)
+{
+    // Count-based defaults for a plain floating bar without a MiniBar.
     float breakpoint600 = BREAKPOINT_600.ConvertToPx();
     float breakpoint840 = BREAKPOINT_840.ConvertToPx();
-    // Default rule calulation.
     if (barItemSize_ <= COUNT_2) {
-        if (LessNotEqual(tabsWidth, breakpoint600)) {
-            return COUNT_2_MINIMUM.ConvertToPx();
-        } else {
-            return COUNT_2_MAXIMUM.ConvertToPx();
-        }
+        return LessNotEqual(tabsWidth, breakpoint600) ? COUNT_2_MINIMUM.ConvertToPx()
+            : COUNT_2_MAXIMUM.ConvertToPx();
     }
 
     if (barItemSize_ == COUNT_3) {
-        if (LessNotEqual(tabsWidth, breakpoint600)) {
-            return COUNT_3_MINIMUM.ConvertToPx();
-        } else {
-            return COUNT_3_MAXIMUM.ConvertToPx();
-        }
+        return LessNotEqual(tabsWidth, breakpoint600) ? COUNT_3_MINIMUM.ConvertToPx()
+            : COUNT_3_MAXIMUM.ConvertToPx();
     }
 
     barHeight = std::min(barHeight, tabsHeight);
     float sideMargin = floatingBarMargin_.value_or(0.0f);
-    if (barItemSize_ >= COUNT_4) {
-        float width = 0.0f;
-        if (LessNotEqual(tabsWidth, breakpoint600)) {
-            width = tabsWidth - COUNT_2 * sideMargin;
-        } else if (LessNotEqual(tabsWidth, breakpoint840)) {
-            width = tabsWidth - COUNT_2 * (sideMargin + FLOATING_BAR_SPACING_12.ConvertToPx() + barHeight);
-        } else {
-            width = (tabsWidth / COUNT_2 - COUNT_2 * sideMargin) * COUNT_2;
-        }
-        if (barItemSize_ == COUNT_4) {
-            return std::clamp(width, 0.0f, static_cast<float>(COUNT_4_MAXIMUM.ConvertToPx()));
-        } else {
-            return std::clamp(width, 0.0f, static_cast<float>(COUNT_5_MAXIMUM.ConvertToPx()));
-        }
+    if (barItemSize_ < COUNT_4) {
+        return std::nullopt;
     }
-
-    return std::nullopt;
+    float width = 0.0f;
+    if (LessNotEqual(tabsWidth, breakpoint600)) {
+        width = tabsWidth - COUNT_2 * sideMargin;
+    } else if (LessNotEqual(tabsWidth, breakpoint840)) {
+        width = tabsWidth - COUNT_2 * (sideMargin + FLOATING_BAR_SPACING_12.ConvertToPx() + barHeight);
+    } else {
+        width = (tabsWidth / COUNT_2 - COUNT_2 * sideMargin) * COUNT_2;
+    }
+    float maximum = barItemSize_ == COUNT_4 ? COUNT_4_MAXIMUM.ConvertToPx() : COUNT_5_MAXIMUM.ConvertToPx();
+    return std::clamp(width, 0.0f, static_cast<float>(maximum));
 }
 
 std::optional<float> TabsLayoutAlgorithm::ParseBarWidthAndMargin(

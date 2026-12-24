@@ -1844,7 +1844,8 @@ void UIExtensionPattern::FireSyncCallbacks()
 {
     UIEXT_LOGD("The size of sync callbacks = %{public}zu.", onSyncOnCallbackList_.size());
     ContainerScope scope(instanceId_);
-    for (const auto& callback : onSyncOnCallbackList_) {
+    auto callbacks = onSyncOnCallbackList_;
+    for (const auto& callback : callbacks) {
         if (callback) {
             callback(MakeRefPtr<UIExtensionProxy>(sessionWrapper_, Claim(this)));
         }
@@ -1861,7 +1862,8 @@ void UIExtensionPattern::FireAsyncCallbacks()
 {
     UIEXT_LOGD("The size of async callbacks = %{public}zu.", onSyncOnCallbackList_.size());
     ContainerScope scope(instanceId_);
-    for (const auto& callback : onAsyncOnCallbackList_) {
+    auto callbacks = onAsyncOnCallbackList_;
+    for (const auto& callback : callbacks) {
         if (callback) {
             callback(MakeRefPtr<UIExtensionProxy>(sessionWrapper_, Claim(this)));
         }

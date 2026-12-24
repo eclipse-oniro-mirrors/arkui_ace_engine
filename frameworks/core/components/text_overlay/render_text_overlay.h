@@ -19,7 +19,6 @@
 #include <functional>
 
 #include "core/components/box/render_box.h"
-#include "core/components/clip/render_clip.h"
 #include "core/components/select_popup/render_select_popup.h"
 #include "core/components/slider/render_slider.h"
 #include "compatible/components/text_field/render_text_field.h"
@@ -142,7 +141,7 @@ protected:
     TextDirection realTextDirection_ = TextDirection::LTR;
 
     RefPtr<RenderBox> renderBox_;
-    RefPtr<RenderClip> renderClip_;
+    RefPtr<RenderNode> renderClip_;
     RefPtr<RenderSelectPopup> renderMenu_;
     RefPtr<ClickRecognizer> clickDetector_;
     RefPtr<DragRecognizer> dragDetector_;

@@ -337,7 +337,7 @@ const std::string IMAGE_LABEL =
 constexpr float IMAGE_COMPONENT_WIDTH = 100.0f;
 constexpr float IMAGE_COMPONENT_HEIGHT = 100.0f;
 
-std::unordered_map<std::string, std::shared_ptr<RSImageFilter>> resultHash;
+SvgFeResultHash resultHash;
 } // namespace
 class ParseTestNg : public testing::Test {
 public:
@@ -1617,8 +1617,8 @@ HWTEST_F(ParseTestNg, ParseFeCompositeTest005, TestSize.Level1)
      * @tc.steps: step3. call RegisterResult
      * @tc.expected: Register Successfully
      */
-    svgFe->RegisterResult("test", imageFilter, resultHash);
-    EXPECT_TRUE(resultHash.find("test") != resultHash.end());
+    svgFe->RegisterResult("test", 1, imageFilter, resultHash);
+    EXPECT_TRUE(resultHash.filters.find("test") != resultHash.filters.end());
 }
 
 /**

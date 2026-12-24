@@ -154,12 +154,6 @@ const std::shared_ptr<WebAttribute> DeclarationConstants::DEFAULT_WEB_ATTR = std
 const std::shared_ptr<WebEvent> DeclarationConstants::DEFAULT_WEB_EVENT = std::make_shared<WebEvent>();
 const std::shared_ptr<WebMethod> DeclarationConstants::DEFAULT_WEB_METHOD = std::make_shared<WebMethod>();
 
-// default value of richtext
-const std::shared_ptr<RichTextAttribute> DeclarationConstants::DEFAULT_RICH_TEXT_ATTR =
-    std::make_shared<RichTextAttribute>();
-const std::shared_ptr<RichTextEvent> DeclarationConstants::DEFAULT_RICH_TEXT_EVENT =
-    std::make_shared<RichTextEvent>();
-
 // default value of xcomponent
 const std::shared_ptr<XComponentAttribute> DeclarationConstants::DEFAULT_XCOMPONENT_ATTR =
     std::make_shared<XComponentAttribute>();

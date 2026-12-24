@@ -100,6 +100,10 @@ void WebPatternTestNgSupplement::TearDownTestCase() {}
 void WebPatternTestNgSupplement::SetUp()
 {
     MockPipelineContext::SetUp();
+    // The stub WebDelegate records DocumentStart batch submissions in file-level statics, so
+    // reset them per test to keep assertions independent of gtest execution order.
+    ResetMockDocumentStartScriptItems();
+    ResetMockDocumentStartScriptItemsByOrder();
 }
 
 void WebPatternTestNgSupplement::TearDown()
@@ -3285,9 +3289,8 @@ HWTEST_F(WebPatternTestNgSupplement, MergeAndInject_BothEmpty_EarlyReturn_011, T
     EXPECT_TRUE(webPattern->systemDocumentStartScripts_.empty());
     EXPECT_TRUE(webPattern->publicOnDocumentStartScriptItems_.empty());
     EXPECT_TRUE(webPattern->publicOnDocumentStartScriptItemsByOrder_.empty());
-    // An empty batch must be submitted (no early return).
-    ASSERT_TRUE(HasMockDocumentStartScriptItems());
-    EXPECT_EQ(GetMockDocumentStartScriptItemsSize(), 0u);
+    // AC: early return means no batch is submitted to the delegate.
+    EXPECT_FALSE(HasMockDocumentStartScriptItems());
 #endif
 }
 

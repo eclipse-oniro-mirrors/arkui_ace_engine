@@ -25,6 +25,7 @@
 #include "securec.h"
 #include "utils/ani_utils.h"
 
+#include "base/error/error_code.h"
 #include "base/log/log_wrapper.h"
 #include "base/utils/string_utils.h"
 #include "core/interfaces/ani/ani_api.h"
@@ -861,6 +862,10 @@ int32_t GetDimensionProperty(ani_env* env, ani_object object, const char* name)
 void DrawableSetHdrComposition(
     ani_env* env, [[maybe_unused]] ani_class aniClass, ani_object drawableAni, ani_object configAni)
 {
+#ifdef IS_EMULATOR
+    AniUtils::AniThrow(env, ERROR_MSG_EMULATOR_NOT_SUPPORTED, ERROR_CODE_EMULATOR_NOT_SUPPORTED);
+    return;
+#endif
     ani_boolean isUndefined = true;
     if (env->Reference_IsUndefined(configAni, &isUndefined) != ANI_OK || static_cast<bool>(isUndefined)) {
         return;

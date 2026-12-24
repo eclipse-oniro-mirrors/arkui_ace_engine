@@ -667,7 +667,7 @@ HWTEST_F(SvgTransformTestNg, SvgFeOffsetTest001, TestSize.Level1)
 {
     auto feOffset = AceType::DynamicCast<SvgFeOffset>(SvgFeOffset::Create());
     EXPECT_NE(feOffset, nullptr);
-    std::unordered_map<std::string, std::shared_ptr<RSImageFilter>> resultHash;
+    SvgFeResultHash resultHash;
     std::shared_ptr<RSImageFilter> imageFilter = nullptr;
     SvgColorInterpolationType srcColor = SvgColorInterpolationType::SRGB;
     SvgColorInterpolationType currentColor = SvgColorInterpolationType::LINEAR_RGB;
@@ -692,7 +692,7 @@ HWTEST_F(SvgTransformTestNg, SvgFeOffsetTest002, TestSize.Level1)
     std::shared_ptr<RSImageFilter> imageFilter = nullptr;
     SvgColorInterpolationType type = SvgColorInterpolationType::SRGB;
     SvgColorInterpolationType colorInterpolationType = SvgColorInterpolationType::SRGB;
-    std::unordered_map<std::string, std::shared_ptr<RSImageFilter>> resultHash;
+    SvgFeResultHash resultHash;
     Rect rect(10, 10, 50, 50);
     Size size(80, 80);
     SvgLengthScaleRule rule(rect, size, SvgLengthScaleUnit::USER_SPACE_ON_USE);
@@ -719,7 +719,7 @@ HWTEST_F(SvgTransformTestNg, SvgFeBlendTest001, TestSize.Level1)
 {
     auto svgFeBlend = AceType::DynamicCast<SvgFeBlend>(SvgFeBlend::Create());
     EXPECT_NE(svgFeBlend, nullptr);
-    std::unordered_map<std::string, std::shared_ptr<RSImageFilter>> resultHash;
+    SvgFeResultHash resultHash;
     std::shared_ptr<RSImageFilter> imageFilter = nullptr;
     SvgColorInterpolationType srcColor = SvgColorInterpolationType::SRGB;
     SvgColorInterpolationType currentColor = SvgColorInterpolationType::LINEAR_RGB;
@@ -1051,7 +1051,7 @@ HWTEST_F(SvgTransformTestNg, SvgFeCompositeTest002, TestSize.Level1)
     std::shared_ptr<RSImageFilter> imageFilter = nullptr;
     SvgColorInterpolationType type = SvgColorInterpolationType::SRGB;
     SvgColorInterpolationType colorInterpolationType = SvgColorInterpolationType::SRGB;
-    std::unordered_map<std::string, std::shared_ptr<RSImageFilter>> resultHash;
+    SvgFeResultHash resultHash;
     pattern->feCompositeAttr_.operatorType = SvgFeOperatorType::FE_ARITHMETIC;
     pattern->OnAsImageFilter(imageFilter, type, colorInterpolationType, resultHash, false);
     pattern->feCompositeAttr_.operatorType = SvgFeOperatorType::FE_ARITHMETIC;
@@ -1324,7 +1324,7 @@ HWTEST_F(SvgTransformTestNg, SvgFeBlendTest002, TestSize.Level1)
 {
     auto feBlend = AceType::DynamicCast<SvgFeBlend>(SvgFeBlend::Create());
     EXPECT_NE(feBlend, nullptr);
-    std::unordered_map<std::string, std::shared_ptr<RSImageFilter>> resultHash;
+    SvgFeResultHash resultHash;
     std::shared_ptr<RSImageFilter> imageFilter = nullptr;
     SvgColorInterpolationType srcColor = SvgColorInterpolationType::SRGB;
     SvgColorInterpolationType currentColor = SvgColorInterpolationType::LINEAR_RGB;

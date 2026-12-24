@@ -25,7 +25,6 @@
 #include "core/components/declaration/common/method.h"
 #include "core/components/declaration/common/style.h"
 #include "core/components/declaration/div/div_declaration.h"
-#include "core/components/declaration/richtext/rich_text_declaration.h"
 #include "core/components/declaration/side_bar/side_bar_declaration.h"
 #include "core/components/declaration/span/span_declaration.h"
 #include "core/components/declaration/text/text_specialized_style.h"
@@ -122,10 +121,6 @@ public:
     static const std::shared_ptr<WebAttribute> DEFAULT_WEB_ATTR;
     static const std::shared_ptr<WebEvent> DEFAULT_WEB_EVENT;
     static const std::shared_ptr<WebMethod> DEFAULT_WEB_METHOD;
-
-    // default value of richtext
-    static const std::shared_ptr<RichTextAttribute> DEFAULT_RICH_TEXT_ATTR;
-    static const std::shared_ptr<RichTextEvent> DEFAULT_RICH_TEXT_EVENT;
 
     // default value of xcomponent
     static const std::shared_ptr<XComponentAttribute> DEFAULT_XCOMPONENT_ATTR;

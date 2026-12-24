@@ -17,6 +17,7 @@
 #include "core/accessibility/accessibility_manager.h"
 
 #include "core/components/select_popup/render_select_popup.h"
+#include "core/components/tween/tween_compatible_modifier_helper.h"
 
 namespace OHOS::Ace {
 
@@ -37,8 +38,10 @@ void SelectPopupElement::PerformBuild()
     });
     SoleChildElement::PerformBuild();
     auto tween = GetTween(AceType::Claim(this));
-    if (tween && tween->GetController() && component) {
-        component->SetAnimationController(tween->GetController());
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto tweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(tween) : nullptr;
+    if (tweenAccessor && tweenAccessor->GetController() && component) {
+        component->SetAnimationController(tweenAccessor->GetController());
     }
     auto render = AceType::DynamicCast<RenderSelectPopup>(renderNode_);
     if (render) {
@@ -59,14 +62,15 @@ void SelectPopupElement::PerformBuild()
 #endif
 }
 
-RefPtr<TweenElement> SelectPopupElement::GetTween(const RefPtr<Element>& element) const
+RefPtr<Element> SelectPopupElement::GetTween(const RefPtr<Element>& element) const
 {
     if (!element) {
         return nullptr;
     }
 
-    if (AceType::InstanceOf<TweenElement>(element)) {
-        return AceType::DynamicCast<TweenElement>(element);
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    if (tweenModifier && tweenModifier->getTweenElementAccessor(element)) {
+        return element;
     }
 
     for (const auto& child : element->GetChildren()) {
@@ -82,19 +86,21 @@ RefPtr<TweenElement> SelectPopupElement::GetTween(const RefPtr<Element>& element
 void SelectPopupElement::OnRefreshAnimation(const TweenOption& option, bool isIn)
 {
     auto tween = GetTween(AceType::Claim(this));
-    if (!tween) {
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto tweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(tween) : nullptr;
+    if (!tweenAccessor) {
         LOGE("the tween element is null.");
         return;
     }
 
-    auto controller = tween->GetController();
+    auto controller = tweenAccessor->GetController();
     if (controller) {
         controller->ClearInterpolators();
         controller->ClearAllListeners();
     }
-    tween->SetOption(option);
-    tween->ApplyOptions();
-    tween->ApplyKeyframes();
+    tweenAccessor->SetOption(option);
+    tweenAccessor->ApplyOptions();
+    tweenAccessor->ApplyKeyframes();
     isInAnimation_ = isIn;
 }
 

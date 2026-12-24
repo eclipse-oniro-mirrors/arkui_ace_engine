@@ -124,6 +124,8 @@ private:
     bool isKeyBoardShow_ = false;
     bool isHoverMode_ = false;
     bool isWaterfallWindowMode_ = false;
+    // One-shot log guard: report the received handedness mode once per sheet.
+    bool handednessStateLogged_ = false;
     HoverModeAreaType hoverModeArea_ = HoverModeAreaType::BOTTOM_SCREEN;
     using DirectionCheckFunc = bool (SheetPresentationLayoutAlgorithm::*)(const SizeF&, const OffsetF&);
     std::unordered_map<Placement, DirectionCheckFunc> directionCheckFunc_;

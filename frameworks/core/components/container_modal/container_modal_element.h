@@ -17,6 +17,7 @@
 #define FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_CONTAINER_MODAL_CONTAINER_MODAL_ELEMENT_H
 
 #include "core/components/container_modal/container_modal_component.h"
+#include "core/components/display/render_display.h"
 #include "core/components/flex/flex_component.h"
 #include "core/components/overlay/overlay_element.h"
 #include "core/components/stage/stage_element.h"

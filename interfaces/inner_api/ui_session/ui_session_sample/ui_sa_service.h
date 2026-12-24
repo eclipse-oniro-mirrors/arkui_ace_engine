@@ -25,6 +25,7 @@
 
 namespace OHOS::Ace {
 class IUiContentService;
+class UiContentProxyRecipient;
 class UiSaService final : public SystemAbility, public UiSaStub {
 public:
     static UiSaService& GetInstance();
@@ -84,6 +85,10 @@ private:
 
     UiSaService();
     bool EnsureConnected(const sptr<IUiContentService>& service);
+    void HandleUIContentRemoteDied(int32_t windowId, const wptr<IRemoteObject>& weakRemote);
+    sptr<Ace::IUiContentService> InsertUIContentServiceCache(int32_t windowId,
+        const sptr<IRemoteObject>& remoteObject, const sptr<Ace::IUiContentService>& service,
+        UiContentProxyRecipient* recipient);
     std::string BuildWebInfoRequestFromParams(const std::vector<std::string>& params);
     void SaveWebInfoResultToFile(const std::string& request, const std::string& result, WebRequestErrorCode code);
     static std::string GetWebInfoDumpFileName(const std::string& request);

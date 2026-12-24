@@ -2320,6 +2320,234 @@ HWTEST_F(NavigationPatternTestFourNg, AdjustNodeForNonDestForceSplit005, TestSiz
 }
 
 /**
+ * @tc.name: AdjustNodeForNonDestForceSplit006
+ * @tc.desc: Branch: hasEnteredForceSplitLayout_ is false, navbar visibility is not rewritten
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationPatternTestFourNg, AdjustNodeForNonDestForceSplit006, TestSize.Level1)
+{
+    NavigationPatternTestFourNg::SetUpTestSuite();
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(
+        V2::NAVIGATION_VIEW_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationNode, nullptr);
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<MockNavigationStack>();
+    auto navBarNode = NavBarNode::GetOrCreateNavBarNode(V2::NAVBAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    navigationNode->navBarNode_ = navBarNode;
+    auto navigationContentNode = FrameNode::CreateFrameNode(V2::NAVIGATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    navigationNode->contentNode_ = navigationContentNode;
+    auto primaryContentNode = FrameNode::CreateFrameNode(
+        V2::PRIMARY_CONTENT_NODE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<NavigationContentPattern>());
+    ASSERT_NE(primaryContentNode, nullptr);
+    navigationNode->primaryContentNode_ = primaryContentNode;
+    auto forceSplitPlaceHolderNode = FrameNode::CreateFrameNode(V2::NAVIGATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    navigationNode->forceSplitPlaceHolderNode_ = forceSplitPlaceHolderNode;
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto navBarProperty = navBarNode->GetLayoutProperty();
+    ASSERT_NE(navBarProperty, nullptr);
+    navBarProperty->UpdateVisibility(VisibleType::INVISIBLE);
+    // supported but never entered a force-split layout: nothing to restore
+    navigationPattern->hasEnteredForceSplitLayout_ = false;
+    navigationPattern->AdjustNodeForNonDestForceSplit(false);
+    EXPECT_EQ(navBarProperty->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::INVISIBLE);
+
+    NavigationPatternTestFourNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: AdjustNodeForNonDestForceSplit007
+ * @tc.desc: Branch: hasEnteredForceSplitLayout_ is true, navbar visibility is restored
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationPatternTestFourNg, AdjustNodeForNonDestForceSplit007, TestSize.Level1)
+{
+    NavigationPatternTestFourNg::SetUpTestSuite();
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(
+        V2::NAVIGATION_VIEW_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationNode, nullptr);
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<MockNavigationStack>();
+    auto navBarNode = NavBarNode::GetOrCreateNavBarNode(V2::NAVBAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    navigationNode->navBarNode_ = navBarNode;
+    auto navigationContentNode = FrameNode::CreateFrameNode(V2::NAVIGATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    navigationNode->contentNode_ = navigationContentNode;
+    auto primaryContentNode = FrameNode::CreateFrameNode(
+        V2::PRIMARY_CONTENT_NODE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<NavigationContentPattern>());
+    ASSERT_NE(primaryContentNode, nullptr);
+    navigationNode->primaryContentNode_ = primaryContentNode;
+    auto forceSplitPlaceHolderNode = FrameNode::CreateFrameNode(V2::NAVIGATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    navigationNode->forceSplitPlaceHolderNode_ = forceSplitPlaceHolderNode;
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto navBarProperty = navBarNode->GetLayoutProperty();
+    ASSERT_NE(navBarProperty, nullptr);
+    navBarProperty->UpdateVisibility(VisibleType::INVISIBLE);
+    // entered a force-split layout before: navbar visibility is restored on leaving
+    navigationPattern->hasEnteredForceSplitLayout_ = true;
+    navigationPattern->AdjustNodeForNonDestForceSplit(false);
+    EXPECT_EQ(navBarProperty->GetVisibilityValue(VisibleType::INVISIBLE), VisibleType::VISIBLE);
+
+    NavigationPatternTestFourNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: AdjustNodeForNonDestForceSplit008
+ * @tc.desc: Branch: hasEnteredForceSplitLayout_ is false, repeated stack syncs keep navbar
+ * visibility untouched (restore must not fire on a navigation that never split)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationPatternTestFourNg, AdjustNodeForNonDestForceSplit008, TestSize.Level1)
+{
+    NavigationPatternTestFourNg::SetUpTestSuite();
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(
+        V2::NAVIGATION_VIEW_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationNode, nullptr);
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<MockNavigationStack>();
+    auto navBarNode = NavBarNode::GetOrCreateNavBarNode(V2::NAVBAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    navigationNode->navBarNode_ = navBarNode;
+    auto navigationContentNode = FrameNode::CreateFrameNode(V2::NAVIGATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    navigationNode->contentNode_ = navigationContentNode;
+    auto primaryContentNode = FrameNode::CreateFrameNode(
+        V2::PRIMARY_CONTENT_NODE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<NavigationContentPattern>());
+    ASSERT_NE(primaryContentNode, nullptr);
+    navigationNode->primaryContentNode_ = primaryContentNode;
+    auto forceSplitPlaceHolderNode = FrameNode::CreateFrameNode(V2::NAVIGATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    navigationNode->forceSplitPlaceHolderNode_ = forceSplitPlaceHolderNode;
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto navBarProperty = navBarNode->GetLayoutProperty();
+    ASSERT_NE(navBarProperty, nullptr);
+    // regular stack logic hid the navbar (a destination is on top); never entered force split
+    navBarProperty->UpdateVisibility(VisibleType::INVISIBLE);
+    navigationPattern->hasEnteredForceSplitLayout_ = false;
+    // every route change of a supported-but-never-split navigation reaches this restore path;
+    // none of the syncs may rewrite navbar visibility and rearm visible-area listeners
+    for (int32_t sync = 0; sync < 3; ++sync) {
+        navigationPattern->AdjustNodeForNonDestForceSplit(false);
+        EXPECT_EQ(navBarProperty->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::INVISIBLE);
+    }
+
+    NavigationPatternTestFourNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: AdjustNodeForNonDestForceSplit009
+ * @tc.desc: Branch: hasEnteredForceSplitLayout_ is false and hideNavBar is true, navbar
+ * visibility is not flipped to INVISIBLE by the restore path
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationPatternTestFourNg, AdjustNodeForNonDestForceSplit009, TestSize.Level1)
+{
+    NavigationPatternTestFourNg::SetUpTestSuite();
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(
+        V2::NAVIGATION_VIEW_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationNode, nullptr);
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<MockNavigationStack>();
+    auto navBarNode = NavBarNode::GetOrCreateNavBarNode(V2::NAVBAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    navigationNode->navBarNode_ = navBarNode;
+    auto navigationContentNode = FrameNode::CreateFrameNode(V2::NAVIGATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    navigationNode->contentNode_ = navigationContentNode;
+    auto primaryContentNode = FrameNode::CreateFrameNode(
+        V2::PRIMARY_CONTENT_NODE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<NavigationContentPattern>());
+    ASSERT_NE(primaryContentNode, nullptr);
+    navigationNode->primaryContentNode_ = primaryContentNode;
+    auto forceSplitPlaceHolderNode = FrameNode::CreateFrameNode(V2::NAVIGATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    navigationNode->forceSplitPlaceHolderNode_ = forceSplitPlaceHolderNode;
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto navProperty = navigationNode->GetLayoutProperty<NavigationLayoutProperty>();
+    ASSERT_NE(navProperty, nullptr);
+    navProperty->UpdateHideNavBar(true);
+    auto navBarProperty = navBarNode->GetLayoutProperty();
+    ASSERT_NE(navBarProperty, nullptr);
+    // regular stack logic keeps the navbar visible; never entered force split
+    navBarProperty->UpdateVisibility(VisibleType::VISIBLE);
+    navigationPattern->hasEnteredForceSplitLayout_ = false;
+    navigationPattern->AdjustNodeForNonDestForceSplit(false);
+    EXPECT_EQ(navBarProperty->GetVisibilityValue(VisibleType::INVISIBLE), VisibleType::VISIBLE);
+
+    NavigationPatternTestFourNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: AdjustNodeForNonDestForceSplit010
+ * @tc.desc: Branch: the guard skips the restore but the container management outside the
+ * guard still runs (primary content / nav content / placeholder visibility)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationPatternTestFourNg, AdjustNodeForNonDestForceSplit010, TestSize.Level1)
+{
+    NavigationPatternTestFourNg::SetUpTestSuite();
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(
+        V2::NAVIGATION_VIEW_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationNode, nullptr);
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<MockNavigationStack>();
+    auto navBarNode = NavBarNode::GetOrCreateNavBarNode(V2::NAVBAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    navigationNode->navBarNode_ = navBarNode;
+    auto navigationContentNode = FrameNode::CreateFrameNode(V2::NAVIGATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    navigationNode->contentNode_ = navigationContentNode;
+    auto primaryContentNode = FrameNode::CreateFrameNode(
+        V2::PRIMARY_CONTENT_NODE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<NavigationContentPattern>());
+    ASSERT_NE(primaryContentNode, nullptr);
+    navigationNode->primaryContentNode_ = primaryContentNode;
+    auto forceSplitPlaceHolderNode = FrameNode::CreateFrameNode(V2::NAVIGATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    navigationNode->forceSplitPlaceHolderNode_ = forceSplitPlaceHolderNode;
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto navBarProperty = navBarNode->GetLayoutProperty();
+    auto primaryProperty = primaryContentNode->GetLayoutProperty();
+    auto navContentProperty = navigationContentNode->GetLayoutProperty();
+    auto phProperty = forceSplitPlaceHolderNode->GetLayoutProperty();
+    ASSERT_NE(navBarProperty, nullptr);
+    ASSERT_NE(primaryProperty, nullptr);
+    ASSERT_NE(navContentProperty, nullptr);
+    ASSERT_NE(phProperty, nullptr);
+    navBarProperty->UpdateVisibility(VisibleType::INVISIBLE);
+    primaryProperty->UpdateVisibility(VisibleType::VISIBLE);
+    navContentProperty->UpdateVisibility(VisibleType::INVISIBLE);
+    phProperty->UpdateVisibility(VisibleType::VISIBLE);
+    navigationPattern->hasEnteredForceSplitLayout_ = false;
+    navigationPattern->AdjustNodeForNonDestForceSplit(false);
+    // inside the guard: navbar visibility untouched
+    EXPECT_EQ(navBarProperty->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::INVISIBLE);
+    // outside the guard: force-split owned container bookkeeping still runs
+    EXPECT_EQ(primaryProperty->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::INVISIBLE);
+    EXPECT_EQ(navContentProperty->GetVisibilityValue(VisibleType::INVISIBLE), VisibleType::VISIBLE);
+    EXPECT_EQ(phProperty->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::INVISIBLE);
+
+    NavigationPatternTestFourNg::TearDownTestSuite();
+}
+
+/**
  * @tc.name: AdjustNodeForDestForceSplit001
  * @tc.desc: Branch: if (destNodes.empty())  is false
  * @tc.type: FUNC

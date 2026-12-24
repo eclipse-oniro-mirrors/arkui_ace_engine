@@ -16,11 +16,12 @@
 #include "core/animation/shared_transition_effect.h"
 
 #include "base/log/log_wrapper.h"
+#include "core/components/common/properties/motion_path_evaluator.h"
 #include "core/components/common/properties/page_transition_option.h"
 #include "core/components/overlay/overlay_element.h"
 #include "core/components/positioned/positioned_component.h"
 #include "core/components/shared_transition/shared_transition_element.h"
-#include "core/components/tween/tween_component.h"
+#include "core/components/tween/tween_compatible_modifier_helper.h"
 
 namespace OHOS::Ace {
 
@@ -92,7 +93,11 @@ bool SharedTransitionEffect::TakeOff(TransitionEvent event, RefPtr<OverlayElemen
         LOGE("TakeOff failed. passenger not found. event: %{public}d, share id: %{public}s.", event, shareId_.c_str());
         return false;
     }
-    auto tweenSeat = AceType::MakeRefPtr<TweenComponent>("TweenSeat");
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    if (!tweenModifier) {
+        return false;
+    }
+    auto tweenSeat = tweenModifier->createTweenComponent(tweenModifier->allocTweenComponentId(), "TweenSeat");
     // Find Seat.
     auto seat = AceType::MakeRefPtr<PositionedComponent>(tweenSeat);
     Component::MergeRSNode(seat);
@@ -124,12 +129,13 @@ bool SharedTransitionEffect::TakeOff(TransitionEvent event, RefPtr<OverlayElemen
 bool SharedTransitionEffect::TakeOffTween(const RefPtr<Element>& tweenElement,
     const RefPtr<Component>& passengerComponent, const RefPtr<Element>& passengerElement, TweenOption& option)
 {
-    auto tweenSeatElement = AceType::DynamicCast<TweenElement>(tweenElement);
-    if (!tweenSeatElement) {
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto tweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(tweenElement) : nullptr;
+    if (!tweenAccessor) {
         LOGE("TakeOff failed. tween not found. share id: %{public}s.", shareId_.c_str());
         return false;
     }
-    auto contentParent = tweenSeatElement->GetContentParent();
+    auto contentParent = tweenAccessor->GetContentParent();
     if (!contentParent) {
         LOGE("TakeOff failed. content parent not found. share id: %{public}s.", shareId_.c_str());
         return false;
@@ -142,11 +148,11 @@ bool SharedTransitionEffect::TakeOffTween(const RefPtr<Element>& tweenElement,
         // Follow parent's hidden status.
         passengerRender->SetHidden(parentRender->GetHidden());
     }
-    tweenSeatElement->SetController(controller_);
-    tweenSeatElement->SetOption(option);
-    tweenSeatElement->ApplyKeyframes();
-    tweenSeatElement->ApplyOptions();
-    tweenSeatElement_ = tweenSeatElement;
+    tweenAccessor->SetController(controller_);
+    tweenAccessor->SetOption(option);
+    tweenAccessor->ApplyKeyframes();
+    tweenAccessor->ApplyOptions();
+    tweenSeatElement_ = tweenElement;
     return true;
 }
 
@@ -215,16 +221,21 @@ void SharedTransitionExchange::AddLazyLoadCallback(TransitionEvent event)
             LOGE("Create Lazy load animation failed. tween Seat Element is null.");
             return;
         }
-        TweenOption option = tweenSeatElement->GetOption();
+        auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+        auto tweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(tweenSeatElement) : nullptr;
+        if (!tweenAccessor) {
+            return;
+        }
+        TweenOption option = tweenAccessor->GetOption();
         option.ClearListeners();
         if (!effect->CreateAnimation(option, event, true)) {
             LOGE("Create animation failed. event: %{public}d, share id: %{public}s", event, shareId.c_str());
             return;
         }
 
-        tweenSeatElement->SetOption(option);
+        tweenAccessor->SetOption(option);
         effect->controller_->ClearInterpolators();
-        tweenSeatElement->ApplyKeyframes();
+        tweenAccessor->ApplyKeyframes();
     });
 }
 

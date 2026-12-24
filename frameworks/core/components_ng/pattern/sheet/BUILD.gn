@@ -51,12 +51,15 @@ build_component_ng("sheet_pattern_ng") {
     "bridge/sheet_wrapper_inner_modifier.cpp",
   ]
 
+  if (!is_arkui_x) {
+    platform_deps = [
+      "$ace_root/frameworks/core/components_ng/manager/handedness:ace_core_components_handedness_manager_ng",
+    ]
+  }
+
   if (!build_ohos_sdk && !is_arkui_x) {
     deps = [
       "${ace_root}/interfaces/inner_api/ui_session:ui_session",
-    ]
-    platform_deps = [
-      "$ace_root/frameworks/core/components_ng/manager/handedness:ace_core_components_handedness_manager_ng",
     ]
   }
 

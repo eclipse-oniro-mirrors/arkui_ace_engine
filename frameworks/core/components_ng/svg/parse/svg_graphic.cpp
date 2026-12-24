@@ -17,6 +17,7 @@
 
 #include "core/common/container.h"
 #include "core/components_ng/render/drawing_prop_convertor.h"
+#include "core/components_ng/svg/parse/svg_attributes_parser.h"
 #include "core/components_ng/svg/parse/svg_linear_gradient.h"
 #include "core/components_ng/svg/parse/svg_pattern.h"
 #include "core/components_ng/svg/parse/svg_radial_gradient.h"
@@ -24,8 +25,6 @@
 namespace OHOS::Ace::NG {
 namespace {
     constexpr double HALF = 0.5;
-    // Upper bound for stroke-dasharray entries; prevents oversized allocations from malformed SVG input.
-    constexpr size_t MAX_LINE_DASH_SIZE = 1024;
 
     RSCMSMatrixType ToRSCMSMatrixType(ColorSpace colorSpace)
     {
@@ -690,7 +689,7 @@ void SvgGraphic::SetPenStyle(RSPen& rsPen)
     rsPen.SetWidth(static_cast<RSScalar>(attributes_.strokeState.GetLineWidth().Value()));
     rsPen.SetMiterLimit(static_cast<RSScalar>(attributes_.strokeState.GetMiterLimit()));
     rsPen.SetAntiAlias(true);
-    auto lineDashState = attributes_.strokeState.GetLineDash().lineDash;
+    const auto& lineDashState = attributes_.strokeState.GetLineDash().lineDash;
     if (lineDashState.empty() || lineDashState.size() > MAX_LINE_DASH_SIZE) {
         return;
     }
@@ -752,9 +751,14 @@ void SvgGraphic::UpdateLineDash()
 {
     const auto& strokeState = attributes_.strokeState;
     if (!strokeState.GetLineDash().lineDash.empty()) {
-        auto lineDashState = strokeState.GetLineDash().lineDash;
+        const auto& lineDashState = strokeState.GetLineDash().lineDash;
         if (lineDashState.size() > MAX_LINE_DASH_SIZE) {
-            LOGW("line dash size is too long, size:%{public}zu", lineDashState.size());
+            // Warn once per node: keep the diagnostic, but a use fan-out must not
+            // turn the guard itself into a per-frame log flood.
+            if (!lineDashSizeWarned_) {
+                lineDashSizeWarned_ = true;
+                LOGW("line dash size is too long, size:%{public}zu", lineDashState.size());
+            }
             return;
         }
         if (!Container::GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_FOURTEEN)) {

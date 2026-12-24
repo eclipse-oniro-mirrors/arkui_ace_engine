@@ -19,7 +19,9 @@
 #include "base/log/ace_performance_check.h"
 #include "base/log/ace_performance_monitor.h"
 #include "base/log/dump_log.h"
+#include "base/log/dump_perf.h"
 #include "base/thread/task_executor.h"
+#include "base/utils/time_util.h"
 #include "core/components_ng/base/async_load_config.h"
 #include "core/components_ng/layout/layout_wrapper_node.h"
 #include "core/pipeline_ng/environment_manager.h"
@@ -459,12 +461,21 @@ void CustomNode::DumpDecoratorInfo(std::unique_ptr<JsonValue>& decoratorInfo)
 
 void CustomNode::DumpInfo()
 {
+    auto& dumpPerf = GetDumpSimplifyPerf();
+    ++dumpPerf.customNodeCount;
+    auto jsStartTime = GetSysTimestamp();
     std::string ret = FireOnDumpInspectorFunc();
+    auto jsCost = GetSysTimestamp() - jsStartTime;
+    dumpPerf.jsCostNs += jsCost;
     TAG_LOGD(AceLogTag::ACE_STATE_MGMT, "ArkUI DumpInfo %{private}s", ret.c_str());
+    int32_t stateCount = 0;
     if (ret != "") {
+        auto parseStartTime = GetSysTimestamp();
         auto json = JsonUtil::ParseJsonString(ret);
+        dumpPerf.parseCostNs += GetSysTimestamp() - parseStartTime;
         if (json == nullptr || !json->IsValid()) {
             TAG_LOGE(AceLogTag::ACE_STATE_MGMT, "ParseJsonString failed");
+            dumpPerf.RecordSlowNode(GetId(), jsCost, stateCount);
             return;
         }
         auto componentInfo = json->GetValue("viewInfo");
@@ -473,9 +484,12 @@ void CustomNode::DumpInfo()
         }
         auto decoratorInfo = json->GetValue("observedPropertiesInfo");
         if (decoratorInfo != nullptr) {
+            stateCount = decoratorInfo->GetArraySize();
+            dumpPerf.stateCount += static_cast<uint64_t>(stateCount);
             DumpDecoratorInfo(decoratorInfo);
         }
     }
+    dumpPerf.RecordSlowNode(GetId(), jsCost, stateCount);
     DumpLog::GetInstance().AddDesc(std::string("CreatorId: ").append(GetCreatorId()));
     // Reusable memory optimization (auto cache clear) enablement — reflects the
     // effective strategy resolved from node -> app-level (LazyForEachUtils) -> system.

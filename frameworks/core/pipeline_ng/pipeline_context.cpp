@@ -75,6 +75,7 @@
 #include "base/log/ace_trace.h"
 #include "base/log/ace_tracker.h"
 #include "base/log/dump_log.h"
+#include "base/log/dump_perf.h"
 #include "base/log/event_report.h"
 #include "base/memory/ace_type.h"
 #include "base/mousestyle/mouse_style.h"
@@ -4763,12 +4764,41 @@ bool PipelineContext::OnDumpInfo(const std::vector<std::string>& params) const
             return false;
         }
         LOGI("start collect simplify dump info");
+        auto& dumpPerf = GetDumpSimplifyPerf();
+        dumpPerf.Reset();
+        auto dumpStartTime = GetSysTimestamp();
         if (params.size() >= 3 && params[1] == "-compname") {
             rootNode_->DumpTreeByComponentName(params[2]);
         } else {
             rootNode_->DumpTree(0);
         }
+        auto treeEndTime = GetSysTimestamp();
         DumpLog::GetInstance().OutPutByCompress();
+        auto dumpEndTime = GetSysTimestamp();
+        auto treeCost = treeEndTime - dumpStartTime;
+        auto totalCost = dumpEndTime - dumpStartTime;
+        auto compressCost = dumpEndTime - treeEndTime;
+        auto otherTreeCost = treeCost - dumpPerf.jsCostNs - dumpPerf.parseCostNs;
+        std::string topNodes;
+        for (const auto& node : dumpPerf.slowNodes) {
+            if (node.nodeId < 0) {
+                continue;
+            }
+            if (!topNodes.empty()) {
+                topNodes += ",";
+            }
+            topNodes += std::to_string(node.nodeId) + ":" +
+                std::to_string(node.jsCostNs / ONE_MS_IN_NS) + "ms:" + std::to_string(node.stateCount);
+        }
+        LOGI("ArkUIDumpSimplifyPerf totalMs=%{public}.3f treeMs=%{public}.3f compressMs=%{public}.3f "
+            "jsMs=%{public}.3f parseMs=%{public}.3f otherTreeMs=%{public}.3f "
+            "nodes=%{public}" PRIu64 " maxDepth=%{public}d customNodes=%{public}" PRIu64
+            " states=%{public}" PRIu64 " rawBytes=%{public}zu zipBytes=%{public}zu top=%{public}s",
+            static_cast<double>(totalCost) / ONE_MS_IN_NS, static_cast<double>(treeCost) / ONE_MS_IN_NS,
+            static_cast<double>(compressCost) / ONE_MS_IN_NS, static_cast<double>(dumpPerf.jsCostNs) / ONE_MS_IN_NS,
+            static_cast<double>(dumpPerf.parseCostNs) / ONE_MS_IN_NS,
+            static_cast<double>(otherTreeCost) / ONE_MS_IN_NS, dumpPerf.nodeCount, dumpPerf.maxDepth,
+            dumpPerf.customNodeCount, dumpPerf.stateCount, dumpPerf.rawBytes, dumpPerf.zipBytes, topNodes.c_str());
         LOGI("end collect simplify dump info");
     } else if (params[0] == "-allInfo") {
         auto root = JsonUtil::CreateSharedPtrJson(true);

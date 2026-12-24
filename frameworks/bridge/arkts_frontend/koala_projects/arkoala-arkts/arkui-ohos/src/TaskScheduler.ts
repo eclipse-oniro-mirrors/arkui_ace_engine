@@ -63,10 +63,13 @@ export class TaskScheduler {
 
     runTask(managerWorker: EAWorker, worker: EAWorker, task: () => void) {
         worker!.run<void>(() => {
-            task()
-            managerWorker.run<void>(() => {
-                this.addIdleWorker(worker!)
-            })
+            try {
+                task()
+            } finally {
+                managerWorker.run<void>(() => {
+                    this.addIdleWorker(worker!)
+                })
+            }
         })
     }
 

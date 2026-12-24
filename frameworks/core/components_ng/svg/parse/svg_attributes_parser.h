@@ -26,6 +26,11 @@
 #include "core/components_ng/svg/base/svg_length_scale_rule.h"
 
 namespace OHOS::Ace::NG {
+// Upper bound for stroke-dasharray entries; prevents oversized allocations from
+// malformed SVG input. Shared by the parse-time rejection (svg_node) and the
+// render-side guard (svg_graphic).
+constexpr size_t MAX_LINE_DASH_SIZE = 1024;
+
 struct TransformInfo;
 
 enum class SvgAlign {

@@ -14,7 +14,9 @@
 import("//foundation/arkui/ace_engine/test/unittest/ace_unittest.gni")
 
 jsi_class_base_sources = [
+  "$ace_root/frameworks/bridge/declarative_frontend/engine/bindings_implementation.cpp",
   "$ace_root/frameworks/bridge/declarative_frontend/engine/jsi/jsi_class_base.cpp",
+  "$ace_root/test/mock/frameworks/bridge/js_frontend/engine/jsi/mock_ark_js_runtime.cpp",
   "jsi_class_base_test.cpp",
   "jsi_native_event_test.cpp",
 ]
@@ -31,6 +33,9 @@ if (is_host_product) {
       "node:node_header_notice",
     ]
     sources = jsi_class_base_sources
+    if (ace_engine_feature_enable_coverage) {
+      cflags = [ "--coverage" ]
+    }
   }
 } else {
   ace_unittest("jsi_class_base_test") {
