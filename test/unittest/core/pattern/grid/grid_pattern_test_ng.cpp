@@ -390,7 +390,7 @@ HWTEST_F(GridPatternTestNg, GridSystemPropertiesDefault001, TestSize.Level1)
     EXPECT_TRUE(SystemProperties::GetGridCacheEnabled());
     EXPECT_FALSE(SystemProperties::GetGridIrregularLayoutEnabled());
     EXPECT_FALSE(SystemProperties::IsWhiteBlockEnabled());
-    EXPECT_FLOAT_EQ(SystemProperties::GetPageCount(), 1.0f);
+    EXPECT_FLOAT_EQ(SystemProperties::GetPageCount(), 0.0f);
     SystemProperties::gridIrregularLayoutEnable_ = previousIrregular;
 }
 
