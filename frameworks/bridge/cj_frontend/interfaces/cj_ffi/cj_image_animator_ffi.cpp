@@ -84,7 +84,7 @@ void FfiOHOSAceFrameworkImageAnimatorSetImages(VectorFfiImageHandle vecContent)
 void FfiOHOSAceFrameworkImageAnimatorSetState(int32_t state)
 {
     if (!Utils::CheckParamsValid(state, ANIMATOR_STATUS.size())) {
-        LOGE("invalid value for animator state");
+        LOGW("invalid value for animator state");
         return;
     }
     GetImageAnimatorModel()->SetState(static_cast<int32_t>(ANIMATOR_STATUS[state]));
@@ -113,7 +113,7 @@ void FfiOHOSAceFrameworkImageAnimatorSetPreDecode(int32_t preDecode)
 void FfiOHOSAceFrameworkImageAnimatorSetFillMode(int32_t mode)
 {
     if (!Utils::CheckParamsValid(mode, FILL_MODES.size())) {
-        LOGE("invalid value for animator fillMode");
+        LOGW("invalid value for animator fillMode");
         return;
     }
     GetImageAnimatorModel()->SetFillMode(static_cast<int32_t>(FILL_MODES[mode]));
@@ -151,16 +151,13 @@ void FfiOHOSAceFrameworkImageAnimatorOnFinish(void (*callback)())
 
 VectorFfiImageHandle FfiCJCreateVectorFfiImage(int64_t size)
 {
-    LOGE("Create FfiImage Vector");
     return new std::vector<FfiImage>(size);
 }
 
 void FfiCJVectorFfiImageSetElement(VectorFfiImageHandle vec, int64_t index, FfiImage image)
 {
-    LOGI("FfiImage Vector Set Element");
     auto actualVec = reinterpret_cast<std::vector<FfiImage>*>(vec);
     (*actualVec)[index] = image;
-    LOGI("FfiImage Vector Set Element Success");
 }
 
 void FfiCJVectorFfiImageDelete(VectorFfiImageHandle vec)

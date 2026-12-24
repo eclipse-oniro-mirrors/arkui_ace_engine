@@ -103,7 +103,7 @@ extern "C" {
 void FfiOHOSAceFrameworkSideBarCreate(int32_t type)
 {
     if (!Utils::CheckParamsValid(type, SIDE_BAR_TYPE.size())) {
-        LOGE("invalid value for sidebar type");
+        LOGW("invalid value for sidebar type");
         return;
     }
     GetSideBarContainerModel()->Create();
@@ -186,7 +186,7 @@ void FfiOHOSAceFrameworkSideBarAutoHide(bool autoHide)
 void FfiOHOSAceFrameworkSideBarSideBarPosition(int32_t position)
 {
     if (!Utils::CheckParamsValid(position, SIDE_BAR_POSITION.size())) {
-        LOGE("invalid value for sidebar position");
+        LOGW("invalid value for sidebar position");
         return;
     }
     SideBarPosition sideBarPosition = static_cast<SideBarPosition>(position);

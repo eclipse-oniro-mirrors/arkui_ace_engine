@@ -76,7 +76,7 @@ void FfiOHOSAceFrameworkColumnSplitClipByShape(int64_t shapeId)
     if (context != nullptr) {
         ViewAbstractModel::GetInstance()->SetClipShape(context->GetBasicShape());
     } else {
-        LOGE("set clip error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
+        LOGW("set clip error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
     }
 }
 }

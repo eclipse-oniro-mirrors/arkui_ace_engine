@@ -22,7 +22,7 @@
 namespace OHOS::Ace::Framework {
 void CJFrontend::InternalInitialize()
 {
-    LOGE("CJFrontend InternalInitialize begin.");
+    LOGD("CJFrontend InternalInitialize begin.");
     classicRouter_ = MakeRefPtr<CJPageRouter>(WeakClaim(this));
     pageRouterManager_ = classicRouter_;
     pageRouterManager_->SetManifestParser(manifestParser_);
@@ -178,7 +178,7 @@ void CJEventHandler::HandleAsyncEvent(const OHOS::Ace::EventMarker& eventMarker)
     auto frontend = frontend_.Upgrade();
     CHECK_NULL_VOID(frontend);
 
-    LOGI("HandleAsyncEvent pageId: %{private}d, eventId: %{private}s, eventType: %{private}s",
+    LOGD("HandleAsyncEvent pageId: %{private}d, eventId: %{private}s, eventType: %{private}s",
         eventMarker.GetData().pageId, eventMarker.GetData().eventId.c_str(), eventMarker.GetData().eventType.c_str());
 
     std::string param = eventMarker.GetData().GetEventParam();

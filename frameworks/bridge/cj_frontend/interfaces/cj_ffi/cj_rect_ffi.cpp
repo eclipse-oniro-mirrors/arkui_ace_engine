@@ -97,7 +97,7 @@ void FfiOHOSAceFrameworkRectSetRadiusArray(VectorDoubleHandle voidValue, VectorI
     std::vector<int32_t>* vecUnit = (std::vector<int32_t>*)voidUnit;
 
     if (vecValue == nullptr) {
-        LOGE("rect radius array is empty");
+        LOGW("rect radius array is empty");
         return;
     }
     unsigned int length = vecValue->size() > 4 ? 4 : vecValue->size();
@@ -121,7 +121,7 @@ void FfiOHOSAceFrameworkRectSetRadiusTupleArray(VectorDoubleHandle voidWidthValu
     std::vector<int32_t>* vecHeightUnit = (std::vector<int32_t>*)voidHeightUnit;
 
     if (vecWidthValue == nullptr) {
-        LOGE("rect radius array is empty");
+        LOGW("rect radius array is empty");
         return;
     }
     unsigned int length = vecWidthValue->size() > 4 ? 4 : vecWidthValue->size();
@@ -151,7 +151,7 @@ void FfiOHOSAceFrameworkRectSetInsRadiusWidth(int64_t shapeId, double radiusWidt
         Dimension dValue(radiusWidth, static_cast<DimensionUnit>(radiusWidthUnit));
         context->SetRadiusWidth(dValue);
     } else {
-        LOGI("set shape radiusWidth error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
+        LOGW("set shape radiusWidth error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
     }
 }
 
@@ -162,7 +162,7 @@ void FfiOHOSAceFrameworkRectSetInsRadiusHeight(int64_t shapeId, double radiusHei
         Dimension dValue(radiusHeight, static_cast<DimensionUnit>(radiusHeightUnit));
         context->SetRadiusHeight(dValue);
     } else {
-        LOGI("set shape radiusHeight error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
+        LOGW("set shape radiusHeight error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
     }
 }
 
@@ -173,7 +173,7 @@ void FfiOHOSAceFrameworkRectSetInsRadius(int64_t shapeId, double radius, int32_t
         Dimension dValue(radius, static_cast<DimensionUnit>(radiusUnit));
         context->SetRadius(dValue);
     } else {
-        LOGI("set shape radius error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
+        LOGW("set shape radius error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
     }
 }
 }

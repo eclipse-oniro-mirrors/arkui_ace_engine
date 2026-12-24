@@ -61,12 +61,12 @@ namespace OHOS::Ace::Framework {
 
 NativeLayoutManager::NativeLayoutManager() : FFIData()
 {
-    LOGI("Native LayoutManager constructed: %{public}" PRId64, GetID());
+    LOGD("Native LayoutManager constructed: %{public}" PRId64, GetID());
 }
 
 NGNativeTextController::NGNativeTextController() : FFIData()
 {
-    LOGI("Native TextController constructed: %{public}" PRId64, GetID());
+    LOGD("Native TextController constructed: %{public}" PRId64, GetID());
 }
 
 void NGNativeTextController::CloseSelectionMenu()
@@ -80,7 +80,7 @@ void NGNativeTextController::GetLayoutManager(int64_t layoutId)
 {
     auto layout = FFIData::GetData<NativeLayoutManager>(layoutId);
     if (layout == nullptr) {
-        LOGE("FFIText invalid layoutId");
+        LOGW("FFIText invalid layoutId");
         return;
     }
     if (controller_) {
@@ -100,7 +100,7 @@ void FfiOHOSAceFrameworkTextCreateWithController(const char* content, int64_t co
 {
     auto controller = FFIData::GetData<NGNativeTextController>(controllerId);
     if (controller == nullptr) {
-        LOGE("FfiText invalid controllerId");
+        LOGW("FfiText invalid controllerId");
         return;
     }
     TextModel::GetInstance()->Create(content != nullptr ? content : "");
@@ -158,7 +158,7 @@ void FfiOHOSAceFrameworkTextResetFontColor()
 void FfiOHOSAceFrameworkTextSetTextOverflow(int32_t overflow)
 {
     if (!Utils::CheckParamsValid(overflow, TEXT_OVERFLOWS.size())) {
-        LOGE("invalid value for over flow");
+        LOGW("invalid value for over flow");
         return;
     }
     TextModel::GetInstance()->SetTextOverflow(TEXT_OVERFLOWS[overflow]);
@@ -167,7 +167,7 @@ void FfiOHOSAceFrameworkTextSetTextOverflow(int32_t overflow)
 void FfiOHOSAceFrameworkTextSetTextOverflowNew(int32_t overflow)
 {
     if (!Utils::CheckParamsValid(overflow, TEXT_OVERFLOWS_NEW.size())) {
-        LOGE("invalid value for over flow");
+        LOGW("invalid value for over flow");
         return;
     }
     TextModel::GetInstance()->SetTextOverflow(TEXT_OVERFLOWS_NEW[overflow]);
@@ -181,7 +181,7 @@ void FfiOHOSAceFrameworkTextSetMaxLines(int32_t maxLines)
 void FfiOHOSAceFrameworkTextSetFontStyle(int32_t fontStyle)
 {
     if (!Utils::CheckParamsValid(fontStyle, FONT_STYLES.size())) {
-        LOGE("invalid value for font style");
+        LOGW("invalid value for font style");
         return;
     }
     TextModel::GetInstance()->SetItalicFontStyle(FONT_STYLES[fontStyle]);
@@ -190,7 +190,7 @@ void FfiOHOSAceFrameworkTextSetFontStyle(int32_t fontStyle)
 void FfiOHOSAceFrameworkTextSetTextAlign(int32_t textAlign)
 {
     if (!Utils::CheckParamsValid(textAlign, TEXT_ALIGNS.size())) {
-        LOGE("invalid value for text align");
+        LOGW("invalid value for text align");
         return;
     }
     TextModel::GetInstance()->SetTextAlign(TEXT_ALIGNS[textAlign]);
@@ -212,7 +212,7 @@ void FfiOHOSAceFrameworkTextSetFontFamily(const char* fontFamily)
 void FfiOHOSAceFrameworkTextSetDecoration(int32_t typeValue, uint32_t colorValue)
 {
     if (!Utils::CheckParamsValid(typeValue, TEXT_DECORATIONS.size())) {
-        LOGE("invalid value for text decoration");
+        LOGW("invalid value for text decoration");
         return;
     }
     TextModel::GetInstance()->SetTextDecoration(TEXT_DECORATIONS[typeValue]);
@@ -222,11 +222,11 @@ void FfiOHOSAceFrameworkTextSetDecoration(int32_t typeValue, uint32_t colorValue
 void FfiOHOSAceFrameworkTextSetDecorationNew(int32_t typeValue, uint32_t colorValue, int32_t styleValue)
 {
     if (!Utils::CheckParamsValid(typeValue, TEXT_DECORATIONS.size())) {
-        LOGE("invalid value for text decoration type");
+        LOGW("invalid value for text decoration type");
         return;
     }
     if (!Utils::CheckParamsValid(styleValue, TEXT_DECORATIONS_STYLE.size())) {
-        LOGE("invalid value for text decoration style");
+        LOGW("invalid value for text decoration style");
         return;
     }
     TextModel::GetInstance()->SetTextDecoration(TEXT_DECORATIONS[typeValue]);
@@ -269,7 +269,7 @@ void FfiOHOSAceFrameworkTextResetMaxFontSize()
 void FfiOHOSAceFrameworkTextSetTextCase(int32_t textCase)
 {
     if (!Utils::CheckParamsValid(textCase, TEXT_CASES.size())) {
-        LOGE("invalid value for text case");
+        LOGW("invalid value for text case");
         return;
     }
     TextModel::GetInstance()->SetTextCase(TEXT_CASES[textCase]);
@@ -305,7 +305,7 @@ void FfiOHOSAceFrameworkTextSetFont(
     Font font;
     font.fontSize = Dimension(fontSize, static_cast<DimensionUnit>(unit));
     if (!Utils::CheckParamsValid(fontStyle, FONT_STYLES.size())) {
-        LOGE("invalid value for font style");
+        LOGW("invalid value for font style");
         return;
     }
     font.fontStyle = FONT_STYLES[fontStyle];
@@ -388,11 +388,11 @@ void FfiOHOSAceFrameworkTextSetDataDetectorConfig(VectorStringPtr vecContent, vo
     auto onDetectResultUpdate = [lambda = CJLambda::Create(callback)](
                                     const std::string& value) -> void { lambda(value.c_str()); };
     if (!Utils::CheckParamsValid(decorationType, TEXT_DECORATIONS.size())) {
-        LOGE("invalid value for text decoration type");
+        LOGW("invalid value for text decoration type");
         return;
     }
     if (!Utils::CheckParamsValid(decorationStyle, TEXT_DECORATIONS_STYLE.size())) {
-        LOGE("invalid value for text decoration style");
+        LOGW("invalid value for text decoration style");
         return;
     }
     TextDetectConfig textDetectConfig;
@@ -419,7 +419,7 @@ void FfiOHOSAceFrameworkTextSetFontFeature(const char* fontFeature)
 void FfiOHOSAceFrameworkTextSetLineBreakStrategy(int32_t lineBreakStrategy)
 {
     if (!Utils::CheckParamsValid(lineBreakStrategy, LINE_BREAK_STRATEGY.size())) {
-        LOGE("invalid value for line break strategy");
+        LOGW("invalid value for line break strategy");
         return;
     }
     TextModel::GetInstance()->SetLineBreakStrategy(LINE_BREAK_STRATEGY[lineBreakStrategy]);
@@ -434,7 +434,7 @@ void FfiOHOSAceFrameworkTextSetLineSpacing(double lineSpacing, int32_t unit)
 void FfiOHOSAceFrameworkTextSetCopyOption(int32_t copyOption)
 {
     if (!Utils::CheckParamsValid(copyOption, COPY_OPTIONS.size())) {
-        LOGE("invalid value for copy option");
+        LOGW("invalid value for copy option");
         return;
     }
     TextModel::GetInstance()->SetCopyOption(COPY_OPTIONS[copyOption]);
@@ -468,7 +468,7 @@ void FfiOHOSAceFrameworkTextMinFontScale(float minFontScale)
 void FfiOHOSAceFrameworkTextSetTextSelectable(int32_t textSelectable)
 {
     if (!Utils::CheckParamsValid(textSelectable, TEXT_SELECTABLE_MODE.size())) {
-        LOGE("invalid value for text selectable");
+        LOGW("invalid value for text selectable");
         return;
     }
     TextModel::GetInstance()->SetTextSelectableMode(TEXT_SELECTABLE_MODE[textSelectable]);
@@ -477,7 +477,7 @@ void FfiOHOSAceFrameworkTextSetTextSelectable(int32_t textSelectable)
 void FfiOHOSAceFrameworkTextSetHeightAdaptivePolicy(int32_t heightAdaptivePolicy)
 {
     if (!Utils::CheckParamsValid(heightAdaptivePolicy, HEIGHT_ADAPTIVE_POLICY.size())) {
-        LOGE("invalid value for height adaptive policy");
+        LOGW("invalid value for height adaptive policy");
         return;
     }
     TextModel::GetInstance()->SetHeightAdaptivePolicy(HEIGHT_ADAPTIVE_POLICY[heightAdaptivePolicy]);
@@ -529,7 +529,7 @@ void FfiOHOSAceFrameworkTextEnableDataDetector(bool value)
 void FfiOHOSAceFrameworkTextSetWordBreak(int32_t wordBreak)
 {
     if (!Utils::CheckParamsValid(wordBreak, WORD_BREAK.size())) {
-        LOGE("invalid value for word break");
+        LOGW("invalid value for word break");
         return;
     }
     TextModel::GetInstance()->SetWordBreak(WORD_BREAK[wordBreak]);
@@ -549,7 +549,7 @@ void FfiOHOSAceFrameworkTextSetTextIndent(double textIndent, int32_t unit)
 void FfiOHOSAceFrameworkTextSetEllipsisMode(int32_t ellipsisMode)
 {
     if (!Utils::CheckParamsValid(ellipsisMode, ELLIPSIS_MODE.size())) {
-        LOGE("invalid value for ellipsis mode");
+        LOGW("invalid value for ellipsis mode");
         return;
     }
     TextModel::GetInstance()->SetEllipsisMode(ELLIPSIS_MODE[ellipsisMode]);
@@ -575,12 +575,12 @@ void FfiOHOSAceFrameworkTextBindSelectionMenu(int32_t spanType, void (*content)(
     void (*onAppear)(int32_t start, int32_t end), void (*onDisappear)())
 {
     if (!Utils::CheckParamsValid(spanType, TEXT_SPAN_TYPE.size())) {
-        LOGE("invalid value for text span type");
+        LOGW("invalid value for text span type");
         return;
     }
     NG::TextSpanType textSpanType = TEXT_SPAN_TYPE[spanType];
     if (!Utils::CheckParamsValid(responseType, TEXT_RESPONSE_TYPE.size())) {
-        LOGE("invalid value for text response type");
+        LOGW("invalid value for text response type");
         return;
     }
     NG::TextResponseType textResponseType = TEXT_RESPONSE_TYPE[responseType];
@@ -618,7 +618,7 @@ void FfiOHOSAceFrameworkTextControllerCloseSelectionMenu(int64_t selfID)
     if (self != nullptr) {
         self->CloseSelectionMenu();
     } else {
-        LOGE("FfiText: invalid textControllerId");
+        LOGW("FfiText: invalid textControllerId");
     }
 }
 
@@ -628,7 +628,7 @@ void FfiOHOSAceFrameworkTextControllerGetLayoutManager(int64_t selfID, int64_t l
     if (controller != nullptr) {
         controller->GetLayoutManager(layoutID);
     } else {
-        LOGE("FfiText: invalid textControllerId");
+        LOGW("FfiText: invalid textControllerId");
     }
 }
 
@@ -647,7 +647,7 @@ int32_t FfiOHOSAceFrameworkLayoutManagerGetLineCount(int64_t selfID)
     if (self != nullptr) {
         return self->GetLineCount();
     } else {
-        LOGE("FfiText: invalid textControllerId");
+        LOGW("FfiText: invalid textControllerId");
         return -1;
     }
 }

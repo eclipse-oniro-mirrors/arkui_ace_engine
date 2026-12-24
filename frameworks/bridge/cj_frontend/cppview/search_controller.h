@@ -31,7 +31,7 @@ class ACE_EXPORT SearchController : public OHOS::FFI::FFIData {
 public:
     SearchController() : FFIData()
     {
-        LOGI("SearchController constructed: %{public}." PRId64, GetID());
+        LOGD("SearchController constructed: %{public}." PRId64, GetID());
     };
     ~SearchController() override = default;
     void CaretPosition(int32_t caretPosition);

@@ -51,17 +51,14 @@ const std::vector<TextDirection> TEXT_DIRECTIONS = { TextDirection::LTR, TextDir
 extern "C" {
 VectorNativeSelectOptionHandle FFICJCreateVectorNativeSelectOption(int64_t size)
 {
-    LOGI("Create NativeSelectOption Vector");
     return new std::vector<NativeSelectOption>(size);
 }
 
 void FFICJVectorNativeSelectOptionSetElement(
     VectorNativeSelectOptionHandle vec, int64_t index, NativeSelectOption selectOption)
 {
-    LOGI("NativeSelectOption Vector Set Element");
     auto actualVec = reinterpret_cast<std::vector<NativeSelectOption>*>(vec);
     (*actualVec)[index] = selectOption;
-    LOGI("NativeSelectOption Vector Set Element Success");
 }
 
 void FFICJVectorNativeSelectOptionDelete(VectorNativeSelectOptionHandle vec)

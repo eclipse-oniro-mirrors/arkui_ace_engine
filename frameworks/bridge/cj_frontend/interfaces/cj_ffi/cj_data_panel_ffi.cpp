@@ -81,17 +81,14 @@ NG::DataPanelModelNG* GetDataPanelModel()
 extern "C" {
 VectorNativeLinearGradientHandle FFICJCreateVectorNativeLinearGradient(int64_t size)
 {
-    LOGI("Create NativeLinearGradient Vector");
     return new std::vector<NativeLinearGradient>(size);
 }
 
 void FFICJVectorNativeLinearGradientSetElement(
     VectorNativeLinearGradientHandle vec, int64_t index, NativeLinearGradient linearGradient)
 {
-    LOGI("NativeLinearGradient Vector Set Element");
     auto actualVec = reinterpret_cast<std::vector<NativeLinearGradient>*>(vec);
     (*actualVec)[index] = linearGradient;
-    LOGI("NativeLinearGradient Vector Set Element Success");
 }
 
 void FFICJVectorNativeLinearGradientDelete(VectorNativeLinearGradientHandle vec)
@@ -103,7 +100,7 @@ void FFICJVectorNativeLinearGradientDelete(VectorNativeLinearGradientHandle vec)
 void FfiOHOSAceFrameworkDataPanelCreate(VectorDoubleHandle values, double max, int32_t panelType)
 {
     if (!Utils::CheckParamsValid(panelType, DataPanel_TYPE.size())) {
-        LOGE("invalid value for data_panel type");
+        LOGW("invalid value for data_panel type");
         return;
     }
     std::vector<double>* pValues = (std::vector<double>*)values;

@@ -53,7 +53,7 @@ void FfiOHOSAceFrameworkPanelCreate(bool isShow)
 void FfiOHOSAceFrameworkPanelType(int32_t type)
 {
     if (!Utils::CheckParamsValid(type, PANEL_TYPES.size())) {
-        LOGE("invalid value for panel type");
+        LOGW("invalid value for panel type");
         return;
     }
     GetPanelModel()->SetPanelType(PANEL_TYPES[type]);
@@ -62,7 +62,7 @@ void FfiOHOSAceFrameworkPanelType(int32_t type)
 void FfiOHOSAceFrameworkPanelMode(int32_t mode)
 {
     if (!Utils::CheckParamsValid(mode, PANEL_MODES.size())) {
-        LOGE("invalid value for panel mode");
+        LOGW("invalid value for panel mode");
         return;
     }
     GetPanelModel()->SetPanelMode(PANEL_MODES[mode]);
@@ -139,7 +139,7 @@ void FfiOHOSAceFrameworkPanelBorder(CJBorder params)
     Dimension widthDime(params.width, static_cast<DimensionUnit>(params.widthUnit));
     Dimension radiusDime(params.radius, static_cast<DimensionUnit>(params.radiusUnit));
     if (!Utils::CheckParamsValid(params.style, BORDER_STYLES.size())) {
-        LOGE("invalid value for border style");
+        LOGW("invalid value for border style");
         return;
     }
     GetPanelModel()->SetBorderWidth(widthDime);
@@ -162,7 +162,7 @@ void FfiOHOSAceFrameworkPanelBorderRadius(double radius, int32_t unit)
 void FfiOHOSAceFrameworkPanelBorderStyle(int32_t style)
 {
     if (!Utils::CheckParamsValid(style, BORDER_STYLES.size())) {
-        LOGE("invalid value for border style");
+        LOGW("invalid value for border style");
         return;
     }
     GetPanelModel()->SetBorderStyle(BORDER_STYLES[style]);

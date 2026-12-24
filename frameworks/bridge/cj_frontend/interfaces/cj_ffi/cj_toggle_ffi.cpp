@@ -49,7 +49,7 @@ extern "C" {
 void FfiOHOSAceFrameworkToggleCreate(int type, bool isOn)
 {
     if (!Utils::CheckParamsValid(type, TOGGOLE_TYPES.size())) {
-        LOGE("invalid value for toggle type");
+        LOGW("invalid value for toggle type");
         return;
     }
     toggleType_ = type;

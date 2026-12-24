@@ -135,7 +135,7 @@ void FfiOHOSAceFrameworkRichEditorCreateWithController(int64_t controllerId)
         nativeController->SetInstanceId(Container::CurrentId());
         nativeController->SetController(controller);
     } else {
-        LOGE("RichEditorController is invalid ");
+        LOGW("RichEditorController is invalid ");
     }
 }
 
@@ -149,7 +149,7 @@ void FfiOHOSAceFrameworkRichEditorCreateWithStyledStringController(int64_t contr
         nativeController->SetInstanceId(Container::CurrentId());
         nativeController->SetController(controller);
     } else {
-        LOGE("RichEditorController is invalid ");
+        LOGW("RichEditorController is invalid ");
     }
 }
 
@@ -163,12 +163,12 @@ void FfiOHOSAceFrameworkRichEditorBindSelectionMenu(
     int32_t spantype, void(*content)(), int32_t responseType, void(*onAppear)(), void(*onDisappear)())
 {
     if (!Utils::CheckParamsValid(responseType, RESPONSE_TYPES.size())) {
-        LOGE("BindSelectionMenu error, invalid value for responseType");
+        LOGW("BindSelectionMenu error, invalid value for responseType");
         return;
     }
 
     if (!Utils::CheckParamsValid(spantype, EDITOR_TYPES.size())) {
-        LOGE("BindSelectionMenu error, invalid value for spantype");
+        LOGW("BindSelectionMenu error, invalid value for spantype");
         return;
     }
 
@@ -186,7 +186,7 @@ void FfiOHOSAceFrameworkRichEditorBindSelectionMenu(
 void FfiOHOSAceFrameworkRichEditorCopyOptions(int32_t copyOptions)
 {
     if (!Utils::CheckParamsValid(copyOptions, COPYOPTIONS_TYPES.size())) {
-        LOGE("CopyOptions error, invalid value for copyOptions");
+        LOGW("CopyOptions error, invalid value for copyOptions");
         return;
     }
     GetRichEditorModel()->SetCopyOption(COPYOPTIONS_TYPES[copyOptions]);

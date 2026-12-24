@@ -45,7 +45,6 @@ constexpr double DEFAULT_ROTATION_ANGLE = 1.0;
 
 void Gesture::Create(GesturePriority priority, GestureMask gestureMask)
 {
-    LOGD("gesture create");
     auto gestureComponent = ViewStackProcessor::GetInstance()->GetGestureComponent();
     gestureComponent->SetPriority(priority);
     gestureComponent->SetGestureMask(gestureMask);
@@ -53,11 +52,10 @@ void Gesture::Create(GesturePriority priority, GestureMask gestureMask)
 
 void Gesture::Finish()
 {
-    LOGD("gesture finish");
     auto gestureComponent = ViewStackProcessor::GetInstance()->GetGestureComponent();
     auto gesture = gestureComponent->FinishGesture();
     if (!gesture) {
-        LOGE("Gesture: gesture is not exist when component finish");
+        LOGW("Gesture: gesture is not exist when component finish");
         return;
     }
 
@@ -70,7 +68,6 @@ void Gesture::Finish()
 
 void Gesture::Pop()
 {
-    LOGD("gesture pop");
     auto gestureComponent = ViewStackProcessor::GetInstance()->GetGestureComponent();
     gestureComponent->PopGesture();
 }
@@ -103,7 +100,7 @@ void Gesture::HandlerOnGestureEvent(
     auto gestureComponent = ViewStackProcessor::GetInstance()->GetGestureComponent();
     auto gesture = gestureComponent->TopGesture();
     if (!gesture) {
-        LOGE("Gesture: top gesture is illegal");
+        LOGW("Gesture: top gesture is illegal");
         return;
     }
     auto inspector = ViewStackProcessor::GetInstance()->GetInspectorComposedComponent();
@@ -251,12 +248,12 @@ NativePanGestureOption::NativePanGestureOption(int32_t fingers, const PanDirecti
     SetDirection(panDirection);
     SetDistance(distance);
     SetFingers(fingers);
-    LOGI("NativePanGestureOption constructed: %{public}" PRId64, GetID());
+    LOGD("NativePanGestureOption constructed: %{public}" PRId64, GetID());
 }
 
 NativePanGestureOption::~NativePanGestureOption()
 {
-    LOGI("NativePanGestureOption Destroyed: %{public}" PRId64, GetID());
+    LOGD("NativePanGestureOption Destroyed: %{public}" PRId64, GetID());
 }
 
 void NativePanGestureOption::SetDirection(const PanDirection& panDirection)

@@ -63,7 +63,6 @@ void UpdateCjPageLifeCycleFuncs(
 
 bool LoadNativeViewNG(NativeView* view)
 {
-    LOGI("LoadNativeView start");
     auto currentObj = Container::Current();
     if (!currentObj) {
         LOGE("loadCJView fail, Container is null");
@@ -86,7 +85,7 @@ bool LoadNativeViewNG(NativeView* view)
     }
     Container::SetCurrentUsePartialUpdate(!view->IsFullUpdate());
     if (!pageNode->GetChildren().empty()) {
-        LOGI("the page has view already, start cleanup");
+        LOGD("the page has view already, start cleanup");
         auto oldChild = AceType::DynamicCast<NG::CustomNode>(pageNode->GetChildren().front());
         if (oldChild) {
             oldChild->Reset();
@@ -105,7 +104,6 @@ bool LoadNativeViewNG(NativeView* view)
     view->SetRenderDoneCallback([pagePattern] { pagePattern->MarkRenderDone(); });
     UpdateCjPageLifeCycleFuncs(pagePattern, weak, pageNode);
     pageRouterManager->AddView(view->GetID());
-    LOGI("OHOSAceFrameworkNGLoadCJView end.");
     return true;
 }
 
@@ -225,7 +223,7 @@ void CJPageRouterNG::EnableAlertBeforeBackPage(const std::string& message, std::
             { .text = strs.confirm, .textColor = "" } },
         .onSuccess =
             [weak = AceType::WeakClaim(this), callback](int32_t successType, int32_t successIndex) {
-                LOGI("showDialog successType: %{public}d, successIndex: %{public}d", successType, successIndex);
+                LOGD("showDialog successType: %{public}d, successIndex: %{public}d", successType, successIndex);
                 if (!successType) {
                     callback(successIndex);
                     if (successIndex) {
@@ -271,7 +269,7 @@ void CJPageRouterNG::StartClean()
 {
     ProcessGuard guard(this);
     if (pageRouterStack_.size() <= 1) {
-        LOGW("current page stack can not clean, %{public}d", static_cast<int32_t>(pageRouterStack_.size()));
+        LOGD("current page stack can not clean, %{public}d", static_cast<int32_t>(pageRouterStack_.size()));
         return;
     }
     UpdateSrcPage();
@@ -313,7 +311,7 @@ int32_t CJPageRouterNG::GetStackSize() const
 std::string CJPageRouterNG::GetParams() const
 {
     if (pageRouterStack_.empty()) {
-        LOGE("fail to get page param due to stack is null");
+        LOGW("fail to get page param due to stack is null");
         return "";
     }
     auto pageNode = pageRouterStack_.back().Upgrade();
@@ -328,7 +326,7 @@ std::string CJPageRouterNG::GetParams() const
 std::string CJPageRouterNG::GetCurrentPageUrl()
 {
     if (pageRouterStack_.empty()) {
-        LOGW("current page stack is empty");
+        LOGD("current page stack is empty");
         return "";
     }
     auto pageNode = pageRouterStack_.back().Upgrade();
@@ -362,7 +360,7 @@ void CJPageRouterNG::StartPush(const RouterPageInfo& target, const std::string& 
 {
     ProcessGuard guard(this);
     if (target.url.empty()) {
-        LOGE("router.Push uri is empty");
+        LOGW("router.Push uri is empty");
         return;
     }
     UpdateSrcPage();
@@ -382,7 +380,7 @@ void CJPageRouterNG::StartReplace(const RouterPageInfo& target, const std::strin
 {
     ProcessGuard guard(this);
     if (target.url.empty()) {
-        LOGE("router.Push uri is empty");
+        LOGW("router.Push uri is empty");
         return;
     }
     UpdateSrcPage();
@@ -409,7 +407,7 @@ void CJPageRouterNG::StartBack(const RouterPageInfo& target, const std::string& 
         std::string pagePath;
         size_t pageRouteSize = pageRouterStack_.size();
         if (pageRouteSize < PAGE_SIZE_TWO) {
-            LOGI("router stack is only one, back to desktop");
+            LOGD("router stack is only one, back to desktop");
             ExitToDesktop();
             return;
         }
@@ -425,14 +423,14 @@ void CJPageRouterNG::StartBack(const RouterPageInfo& target, const std::string& 
         PopPageToIndex(pageInfo.first, params, true, true);
         return;
     }
-    LOGI("fail to find specified page to pop");
+    LOGW("fail to find specified page to pop");
 }
 
 void CJPageRouterNG::BackCheckAlert(const RouterPageInfo& target, const std::string& params)
 {
     ProcessGuard guard(this);
     if (pageRouterStack_.empty()) {
-        LOGI("page route stack is empty");
+        LOGD("page route stack is empty");
         return;
     }
     auto currentPage = pageRouterStack_.back().Upgrade();
@@ -440,7 +438,7 @@ void CJPageRouterNG::BackCheckAlert(const RouterPageInfo& target, const std::str
     auto pagePattern = currentPage->GetPattern<PagePattern>();
     CHECK_NULL_VOID(pagePattern);
     if (Container::LessThanAPITargetVersion(PlatformVersion::VERSION_EIGHTEEN) && pagePattern->GetPageInTransition()) {
-        LOGI("page is in transition");
+        LOGD("page is in transition");
         return;
     }
 
@@ -464,12 +462,12 @@ void CJPageRouterNG::BackCheckAlert(const RouterPageInfo& target, const std::str
 void CJPageRouterNG::LoadPage(int32_t pageId, const RouterPageInfo& target, const std::string& params, bool isRestore,
     bool needHideLast, bool needTransition)
 {
-    LOGI("PageRouterManager LoadPage[%{public}d]: %{public}s.", pageId, target.url.c_str());
+    LOGD("PageRouterManager LoadPage[%{public}d]: %{public}s.", pageId, target.url.c_str());
 
     auto pipeline = GetCurrentPipeline(false);
     CHECK_NULL_VOID(pipeline);
     if (!pipeline->GetStageManager()) {
-        LOGE("StageManager is null, waiting...");
+        LOGD("StageManager is null, waiting...");
         auto frontend = frontend_.Upgrade();
         CHECK_NULL_VOID(frontend);
         auto taskExecutor = frontend->GetTaskExecutor();
@@ -505,7 +503,7 @@ void CJPageRouterNG::LoadPage(int32_t pageId, const RouterPageInfo& target, cons
         pageRouterStack_.pop_back();
         return;
     }
-    LOGI("CJPageRouter LoadPage[%{public}d]: %{public}s. success", pageId, target.url.c_str());
+    LOGD("CJPageRouter LoadPage[%{public}d]: %{public}s. success", pageId, target.url.c_str());
 }
 
 void CJPageRouterNG::MovePageToFront(int32_t index, const RefPtr<FrameNode>& pageNode, const std::string& params,
@@ -566,7 +564,7 @@ void CJPageRouterNG::PopPage(const std::string& params, bool needShowNext, bool 
         return;
     }
     if (needShowNext && (pageRouterStack_.size() == 1)) {
-        LOGE("page router stack size is only one, can not show next.");
+        LOGW("page router stack size is only one, can not show next.");
         return;
     }
     auto topNode = pageRouterStack_.back();
@@ -830,7 +828,7 @@ void CJPageRouterNG::StartBackIndex(int32_t& index, const std::string& params)
         return;
     }
     if (pageRouterSize < PAGE_SIZE_TWO) {
-        LOGI("router stack is only one, back to desktop");
+        LOGD("router stack is only one, back to desktop");
         ExitToDesktop();
         return;
     }
@@ -842,7 +840,7 @@ void CJPageRouterNG::StartPushPageWithCallback(const RouterPageInfo& target, con
 {
     ProcessGuard guard(this);
     if (target.url.empty()) {
-        LOGE("router.Push uri is empty");
+        LOGW("router.Push uri is empty");
         return;
     }
     UpdateSrcPage();
@@ -867,7 +865,7 @@ void CJPageRouterNG::StartReplacePageWithCallback(const RouterPageInfo& target, 
 {
     ProcessGuard guard(this);
     if (target.url.empty()) {
-        LOGE("router.Push uri is empty");
+        LOGW("router.Push uri is empty");
         return;
     }
     UpdateSrcPage();
@@ -889,11 +887,11 @@ void CJPageRouterNG::BackCheckAlertIndex(int32_t index, const std::string& param
 {
     ProcessGuard guard(this);
     if (pageRouterStack_.empty()) {
-        LOGI("page route stack is empty");
+        LOGD("page route stack is empty");
         return;
     }
     if (static_cast<int32_t>(pageRouterStack_.size()) < index) {
-        LOGI("index is invalid");
+        LOGW("index is invalid");
         return;
     }
     auto currentPage = pageRouterStack_.back().Upgrade();

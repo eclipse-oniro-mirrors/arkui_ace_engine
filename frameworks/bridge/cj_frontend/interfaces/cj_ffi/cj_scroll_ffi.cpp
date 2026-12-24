@@ -60,7 +60,7 @@ namespace OHOS::Ace::Framework {
 
 NativeNGScroller::NativeNGScroller() : FFIData()
 {
-    LOGI("Scroller constructed: %{public}" PRId64, GetID());
+    LOGD("Scroller constructed: %{public}" PRId64, GetID());
 }
 
 void NativeNGScroller::ScrollTo(
@@ -89,7 +89,7 @@ void NativeNGScroller::ScrollToWithAnimationOptions(const Dimension& xOffset, co
 void NativeNGScroller::ScrollBy(const Dimension& xOffset, const Dimension& yOffset)
 {
     if (!controller_) {
-        LOGE("Scroll controller is null: invalid scrollerID");
+        LOGW("Scroll controller is null: invalid scrollerID");
         return;
     }
 
@@ -247,7 +247,7 @@ void FfiOHOSAceFrameworkScrollCreate(int64_t scrollerID)
 
     auto scroller = FFIData::GetData<NativeNGScroller>(scrollerID);
     if (scroller == nullptr) {
-        LOGE("invalid scrollerID");
+        LOGW("invalid scrollerID");
         return;
     }
     ScrollModel::GetInstance()->Create();
@@ -272,7 +272,7 @@ void FfiOHOSAceFrameworkScrollCreate(int64_t scrollerID)
 void FfiOHOSAceFrameworkScrollScrollable(int32_t scrollDirection)
 {
     if (!Utils::CheckParamsValid(scrollDirection, AXIS.size())) {
-        LOGE("invalid value for scrollDirection");
+        LOGW("invalid value for scrollDirection");
         return;
     }
 
@@ -282,7 +282,7 @@ void FfiOHOSAceFrameworkScrollScrollable(int32_t scrollDirection)
 void FfiOHOSAceFrameworkScrollScrollBar(int32_t barState)
 {
     if (!Utils::CheckParamsValid(barState, DISPLAY_MODE.size())) {
-        LOGE("invalid value for DisplayMode");
+        LOGW("invalid value for DisplayMode");
         return;
     }
     ScrollModel::GetInstance()->SetDisplayMode(barState);
@@ -468,7 +468,7 @@ void FfiOHOSAceFrameworkScrollerScrollTo(int64_t selfID, double xOffset, int32_t
     if (self_ != nullptr) {
         self_->ScrollTo(xValue, yValue, 0.0, Curves::EASE);
     } else {
-        LOGE("invalid scrollerID");
+        LOGW("invalid scrollerID");
     }
 }
 
@@ -481,7 +481,7 @@ void FfiOHOSAceFrameworkScrollerScrollToByCurve(
     if (self_ != nullptr) {
         self_->ScrollTo(xValue, yValue, duration, CreateCurve(curve, false));
     } else {
-        LOGE("invalid scrollerID");
+        LOGW("invalid scrollerID");
     }
 }
 
@@ -497,7 +497,7 @@ void FfiOHOSAceFrameworkScrollerScrollToAnimation(
     if (self_ != nullptr) {
         self_->ScrollToWithAnimationOptions(xValue, yValue, duration, curve, smooth, canOverScroll);
     } else {
-        LOGE("invalid scrollerID");
+        LOGW("invalid scrollerID");
     }
 }
 
@@ -516,7 +516,7 @@ void FfiOHOSAceFrameworkScrollerScrollToAnimationOptions(int64_t selfID, double 
         self_->ScrollToWithAnimationOptions(
             xValue, yValue, duration, CreateCurve(curve, false), !hasDuration, canOverScroll);
     } else {
-        LOGE("invalid scrollerID");
+        LOGW("invalid scrollerID");
     }
 }
 
@@ -528,7 +528,7 @@ void FfiOHOSAceFrameworkScrollerScrollBy(int64_t selfID, double xOffset, int32_t
     if (self_ != nullptr) {
         self_->ScrollBy(xValue, yValue);
     } else {
-        LOGE("Scroll controller is null: invalid scrollerID");
+        LOGW("Scroll controller is null: invalid scrollerID");
     }
 }
 
@@ -538,21 +538,21 @@ void FfiOHOSAceFrameworkScrollerScrollToIndex(int64_t selfID, int32_t index, boo
     if (self_ != nullptr) {
         self_->ScrollToIndex(index, smooth, align);
     } else {
-        LOGE("invalid scrollerID");
+        LOGW("invalid scrollerID");
     }
 }
 
 void FfiOHOSAceFrameworkScrollerScrollEdge(int64_t selfID, int32_t edge)
 {
     if (!Utils::CheckParamsValid(edge, SCROLL_EDGE_TYPES.size())) {
-        LOGE("invalid value for DisplayMode");
+        LOGW("invalid value for DisplayMode");
         return;
     }
     auto self_ = FFIData::GetData<NativeNGScroller>(selfID);
     if (self_ != nullptr) {
         self_->ScrollEdge(SCROLL_EDGE_TYPES[edge]);
     } else {
-        LOGE("invalid scrollerID");
+        LOGW("invalid scrollerID");
     }
 }
 
@@ -562,7 +562,7 @@ void FfiOHOSAceFrameworkScrollerScrollPage(int64_t selfID, bool next)
     if (self_ != nullptr) {
         self_->ScrollPage(next);
     } else {
-        LOGE("invalid scrollerID");
+        LOGW("invalid scrollerID");
     }
 }
 
@@ -573,21 +573,21 @@ void FfiOHOSAceFrameworkScrollerScrollToIndexWithUnit(
     if (self_ != nullptr) {
         self_->ScrollToIndexWithUnit(index, smooth, align, offset, unit);
     } else {
-        LOGE("invalid scrollerID");
+        LOGW("invalid scrollerID");
     }
 }
 
 void FfiOHOSAceFrameworkScrollerScrollEdgeWithVelocity(int64_t selfID, int32_t edge, float velocity)
 {
     if (!Utils::CheckParamsValid(edge, SCROLL_EDGE_TYPES.size())) {
-        LOGE("invalid value for DisplayMode");
+        LOGW("invalid value for DisplayMode");
         return;
     }
     auto self_ = FFIData::GetData<NativeNGScroller>(selfID);
     if (self_ != nullptr) {
         self_->ScrollEdgeWithVelocity(SCROLL_EDGE_TYPES[edge], velocity);
     } else {
-        LOGE("invalid scrollerID");
+        LOGW("invalid scrollerID");
     }
 }
 
@@ -597,7 +597,7 @@ void FfiOHOSAceFrameworkScrollerScrollFling(int64_t selfID, double velocity)
     if (self_ != nullptr) {
         self_->ScrollFling(velocity);
     } else {
-        LOGE("invalid scrollerID");
+        LOGW("invalid scrollerID");
     }
 }
 
@@ -607,7 +607,7 @@ void FfiOHOSAceFrameworkScrollerScrollPageWithAnimation(int64_t selfID, bool nex
     if (self_ != nullptr) {
         self_->ScrollPageWithAniamtion(next, animation);
     } else {
-        LOGE("invalid scrollerID");
+        LOGW("invalid scrollerID");
     }
 }
 
@@ -620,7 +620,7 @@ CJOffset FfiOHOSAceFrameworkScrollerCurrentOffset(int64_t selfID)
         cjOffset.xOffset = offset.GetX();
         cjOffset.yOffset = offset.GetY();
     } else {
-        LOGE("invalid scrollerID");
+        LOGW("invalid scrollerID");
     }
     return cjOffset;
 }
@@ -632,7 +632,7 @@ bool FfiOHOSAceFrameworkScrollerIsAtEnd(int64_t selfID)
     if (self_ != nullptr) {
         isAtEnd = self_->IsAtEnd();
     } else {
-        LOGE("invalid scrollerID");
+        LOGW("invalid scrollerID");
     }
     return isAtEnd;
 }
@@ -648,7 +648,7 @@ CJRectResult FfiOHOSAceFrameworkScrollerGetItemRect(int64_t selfID, int32_t inde
         cjRectResult.width = rectResult.Width();
         cjRectResult.height = rectResult.Height();
     } else {
-        LOGE("invalid scrollerID");
+        LOGW("invalid scrollerID");
     }
     return cjRectResult;
 }
@@ -663,7 +663,7 @@ int32_t FfiOHOSAceFrameworkScrollerGetItemIndex(
     if (self_ != nullptr) {
         res = self_->GetItemIndex(xValue, yValue);
     } else {
-        LOGE("invalid scrollerID");
+        LOGW("invalid scrollerID");
     }
     return res;
 }

@@ -32,7 +32,6 @@ void InteractableView::SetFocusNode(bool isFocusNode)
 static GestureEventFunc GestureEventWrapper(std::function<void(const ClickInfo& clickInfo)> callback)
 {
     return [callback](GestureEvent& info) {
-        LOGI("About to call InteractableView::GetTapGesture callback method on cj");
         // js frontend has no fingerid either
         ClickInfo ffiClickInfo(-1);
         ffiClickInfo.SetGlobalLocation(info.GetGlobalLocation());
@@ -51,7 +50,6 @@ void InteractableView::OnClick(std::function<void(const ClickInfo& clickInfo)> c
 
 void InteractableView::OnTouch(std::function<void(TouchEventInfo& touchInfo)> callback)
 {
-    LOGI("InteractableView::OnTouch start!");
     ViewAbstractModel::GetInstance()->SetOnTouch(std::move(callback));
 }
 

@@ -28,7 +28,7 @@ bool LoadNativeView(const sptr<NativeView>& view)
 RefPtr<Frontend> LoadAndCreateCJFrontend(bool useNewPipeline)
 {
     if (!useNewPipeline) {
-        LOGE("only support new pipeline.");
+        LOGW("only support new pipeline.");
         return nullptr;
     }
     return AceType::MakeRefPtr<CJFrontendNG>();
@@ -37,7 +37,7 @@ RefPtr<Frontend> LoadAndCreateCJFrontend(bool useNewPipeline)
 extern "C" ACE_FORCE_EXPORT void* OHOS_ACE_CreateCJFrontend(bool useNewPipeline, bool isStageModel)
 {
     if (!useNewPipeline) {
-        LOGE("only support new pipeline.");
+        LOGW("only support new pipeline.");
         return nullptr;
     }
     CJFrontendAbstract* frontend_ = nullptr;

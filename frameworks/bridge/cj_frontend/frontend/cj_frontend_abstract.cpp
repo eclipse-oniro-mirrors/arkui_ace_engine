@@ -86,7 +86,7 @@ bool CJFrontendAbstract::Initialize(FrontendType type, const RefPtr<OHOS::Ace::T
     static std::once_flag profilerCallbackRegistered;
     std::call_once(profilerCallbackRegistered, []() {
         LayoutInspector::AppendJsStateProfilerStatusCallback([](bool enable) {
-            LOGI("CjLayoutInspector: JsStateProfilerStatusCallback enable=%{public}d", static_cast<int>(enable));
+            LOGD("CjLayoutInspector: JsStateProfilerStatusCallback enable=%{public}d", static_cast<int>(enable));
             Framework::CjNotifyProfilerStatusToCangjie(enable);
         });
     });
@@ -127,7 +127,7 @@ void CJFrontendAbstract::NavigatePage(uint8_t type, const PageTarget& target, co
             Back(target.url, params);
             break;
         default:
-            LOGE("Navigator type is invalid!");
+            LOGW("Navigator type is invalid!");
             Back(target.url, params);
     }
 }
@@ -174,7 +174,7 @@ void CJFrontendAbstract::SetAssetManager(const RefPtr<AssetManager>& assetManage
 
 UIContentErrorCode CJFrontendAbstract::RunPage(const std::string& url, const std::string& params)
 {
-    LOGI("CJFrontendAbstract::RunPage start: %{public}s", url.c_str());
+    LOGD("CJFrontendAbstract::RunPage start: %{public}s", url.c_str());
     if (!isStageModel_) {
         if (!CheckLoadAppLibrary()) {
             TAG_LOGW(AceLogTag::ACE_FORM, "fail to run page due to path url is empty");
@@ -207,7 +207,7 @@ void CJFrontendAbstract::CallRouterBack()
 
 void CJFrontendAbstract::InternalRunPage(const std::string& url, const std::string& params)
 {
-    LOGI("InternalRunPage %{public}s", url.c_str());
+    LOGD("InternalRunPage %{public}s", url.c_str());
     taskExecutor_->PostTask(
         [pageRouterManager = pageRouterManager_, url, params] { pageRouterManager->RunPage(url, params); },
         TaskExecutor::TaskType::UI, "CJFrontendInternalRunPage");
@@ -220,7 +220,6 @@ double CJFrontendAbstract::MeasureText(const MeasureContext& context)
 
 Size CJFrontendAbstract::MeasureTextSize(const MeasureContext& context)
 {
-    LOGI("CJFrontendAbstract::MeasureTextSize start");
     return MeasureUtil::MeasureTextSize(context);
 }
 
@@ -263,7 +262,6 @@ void CJFrontendAbstract::ShowDialogInner(DialogProperties& dialogProperties,
     std::function<void(int32_t, int32_t)>&& callback, const std::set<std::string>& callbacks)
 {
     auto pipelineContext = pipelineContextHolder_.Get();
-    LOGI("Dialog IsCurrentUseNewPipeline.");
     dialogProperties.onCancel = [callback, taskExecutor = taskExecutor_] {
         taskExecutor->PostTask([callback]() { callback(CALLBACK_ERRORCODE_CANCEL, CALLBACK_DATACODE_ZERO); },
             TaskExecutor::TaskType::JS, "CJFroentendShowDialogInner");
@@ -272,7 +270,6 @@ void CJFrontendAbstract::ShowDialogInner(DialogProperties& dialogProperties,
     auto task = [dialogProperties](const RefPtr<NG::OverlayManager>& overlayManager) {
         CHECK_NULL_VOID(overlayManager);
         RefPtr<NG::FrameNode> dialog;
-        LOGI("Begin to show dialog ");
         if (dialogProperties.isShowInSubWindow) {
             dialog = SubwindowManager::GetInstance()->ShowDialogNG(dialogProperties, nullptr);
             CHECK_NULL_VOID(dialog);
@@ -371,10 +368,8 @@ void CJFrontendAbstract::OpenCustomDialog(const PromptDialogAttr& dialogAttr, st
         LOGW("not support old pipeline");
         return;
     }
-    LOGI("Dialog IsCurrentUseNewPipeline.");
     auto task = [dialogAttr, dialogProperties, callback](const RefPtr<NG::OverlayManager>& overlayManager) mutable {
         CHECK_NULL_VOID(overlayManager);
-        LOGI("Begin to open custom dialog ");
         if (dialogProperties.isShowInSubWindow) {
             SubwindowManager::GetInstance()->OpenCustomDialogNG(dialogProperties, std::move(callback));
             if (dialogProperties.isModal) {
@@ -392,7 +387,6 @@ void CJFrontendAbstract::CloseCustomDialog(int32_t id)
 {
     auto task = [id](const RefPtr<NG::OverlayManager>& overlayManager) {
         CHECK_NULL_VOID(overlayManager);
-        LOGI("begin to close custom dialog.");
         overlayManager->CloseCustomDialog(id);
         SubwindowManager::GetInstance()->CloseCustomDialogNG(id);
     };

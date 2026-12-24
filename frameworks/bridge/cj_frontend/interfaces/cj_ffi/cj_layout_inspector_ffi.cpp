@@ -314,7 +314,7 @@ std::string BuildStateInfoJsonFromRecords(int32_t viewId, const std::string& com
     const std::vector<CjStateChangeRecord>& records)
 {
     if (records.empty()) {
-        TAG_LOGE(AceLogTag::ACE_LAYOUT_INSPECTOR,
+        TAG_LOGD(AceLogTag::ACE_LAYOUT_INSPECTOR,
             "CjLayoutInspector: BuildStateInfoJsonFromRecords records empty");
         return "";
     }
@@ -348,7 +348,7 @@ std::string BuildStateInfoJsonFromRecords(int32_t viewId, const std::string& com
     }
     root->PutRef("observedPropertiesInfo", std::move(arr));
     std::string out = root->ToString();
-    TAG_LOGI(AceLogTag::ACE_LAYOUT_INSPECTOR,
+    TAG_LOGD(AceLogTag::ACE_LAYOUT_INSPECTOR,
         "CjLayoutInspector: BuildStateInfoJsonFromRecords ok viewId=%{public}d"
         " jsonLen=%{public}zu recordCount=%{public}zu",
         viewId, out.size(), records.size());
@@ -390,11 +390,9 @@ void CjAppendProfilerStateRecordFromFfi(const FfiProfilerStateChangeRecord* p)
         return;
     }
     if (!LayoutInspector::GetStateProfilerStatus()) {
-        TAG_LOGW(AceLogTag::ACE_LAYOUT_INSPECTOR,
-            "CjLayoutInspector: CjAppendProfilerStateRecordFromFfi skip profiler off viewId=%{public}d", p->viewId);
         return;
     }
-    TAG_LOGI(AceLogTag::ACE_LAYOUT_INSPECTOR,
+    TAG_LOGD(AceLogTag::ACE_LAYOUT_INSPECTOR,
         "CjLayoutInspector: CjAppendProfilerStateRecordFromFfi immediate-send viewId=%{public}d prop=%{public}s",
         p->viewId, p->propertyNameUtf8 ? p->propertyNameUtf8 : "");
     CjStateChangeRecord rec;
@@ -421,7 +419,7 @@ void CjAppendProfilerStateRecordFromFfi(const FfiProfilerStateChangeRecord* p)
     records.push_back(std::move(rec));
     std::string jsonStr = BuildStateInfoJsonFromRecords(p->viewId, componentName, records);
     if (jsonStr.empty()) {
-        TAG_LOGE(AceLogTag::ACE_LAYOUT_INSPECTOR,
+        TAG_LOGW(AceLogTag::ACE_LAYOUT_INSPECTOR,
             "CjLayoutInspector: CjAppendProfilerStateRecordFromFfi skip send due to empty state json");
         return;
     }
@@ -472,7 +470,6 @@ void CjSendStateInfoToProfiler(const std::string& stateInfoJson)
     return;
 #else
     if (!LayoutInspector::GetStateProfilerStatus()) {
-        TAG_LOGW(AceLogTag::ACE_LAYOUT_INSPECTOR, "CjLayoutInspector: CjSendStateInfoToProfiler skip profiler off");
         return;
     }
     auto container = Container::Current();
@@ -486,12 +483,12 @@ void CjSendStateInfoToProfiler(const std::string& stateInfoJson)
         return;
     }
     if (stateInfoJson.empty()) {
-        TAG_LOGE(AceLogTag::ACE_LAYOUT_INSPECTOR, "CjLayoutInspector: CjSendStateInfoToProfiler skip json empty");
+        TAG_LOGW(AceLogTag::ACE_LAYOUT_INSPECTOR, "CjLayoutInspector: CjSendStateInfoToProfiler skip json empty");
         return;
     }
     auto info = JsonUtil::ParseJsonString(stateInfoJson);
     if (!info || !info->IsValid()) {
-        TAG_LOGE(AceLogTag::ACE_LAYOUT_INSPECTOR, "CjLayoutInspector: CjSendStateInfoToProfiler skip parse invalid");
+        TAG_LOGW(AceLogTag::ACE_LAYOUT_INSPECTOR, "CjLayoutInspector: CjSendStateInfoToProfiler skip parse invalid");
         return;
     }
     info->Put("timeStamp", GetCurrentTimestampMicroSecond());

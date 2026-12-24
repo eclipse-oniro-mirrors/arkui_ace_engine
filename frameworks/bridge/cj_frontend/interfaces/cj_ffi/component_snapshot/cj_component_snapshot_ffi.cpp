@@ -196,7 +196,7 @@ extern "C" {
         LOGE("ComponentSnapshot GetSync unknown error!");
         return {ERROR_CODE_INTERNAL_ERROR, 0};
 #endif
-        LOGE("ComponentSnapshot GetSync error! ComponentSnapshot is not supported.");
+        LOGW("ComponentSnapshot GetSync error! ComponentSnapshot is not supported.");
         return {ERROR_CODE_INTERNAL_ERROR, 0};
     }
 } //extern "C"

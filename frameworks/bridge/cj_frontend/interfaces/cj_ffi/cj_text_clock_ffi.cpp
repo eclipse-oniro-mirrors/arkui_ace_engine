@@ -54,7 +54,7 @@ const std::string TEXTCLOCK_DATE_TIME_OPTIONS_NUMERIC_VAL = "numeric";
 
 NativeTextClockController::NativeTextClockController() : FFIData()
 {
-    LOGI("Native TextAreaController constructed: %{public}" PRId64, GetID());
+    LOGD("Native TextAreaController constructed: %{public}" PRId64, GetID());
 }
 
 void NativeTextClockController::Start()
@@ -152,7 +152,7 @@ void FfiOHOSAceFrameworkTextClockCreateDefault(int64_t controllerId)
     if (controller != nullptr) {
         controller->SetController(textClock);
     } else {
-        LOGE("textClockControllerId is invalid ");
+        LOGW("textClockControllerId is invalid ");
     }
 }
 
@@ -170,7 +170,7 @@ void FfiOHOSAceFrameworkTextClockCreateV2(float timeZoneOffset, int64_t controll
     if (controller != nullptr) {
         controller->SetController(textClock);
     } else {
-        LOGE("textClockControllerId is invalid ");
+        LOGW("textClockControllerId is invalid ");
     }
 }
 
@@ -188,7 +188,7 @@ void FfiOHOSAceFrameworkTextClockCreate(int32_t timeZoneOffset, int64_t controll
     if (controller != nullptr) {
         controller->SetController(textClock);
     } else {
-        LOGE("textClockControllerId is invalid ");
+        LOGW("textClockControllerId is invalid ");
     }
 }
 
@@ -199,7 +199,7 @@ void FfiOHOSAceFrameworkTextClockCreateSimple(int64_t controllerId)
     if (controller != nullptr) {
         controller->SetController(textClock);
     } else {
-        LOGE("textClockControllerId is invalid ");
+        LOGW("textClockControllerId is invalid ");
     }
 }
 
@@ -260,7 +260,7 @@ void FfiOHOSAceFrameworkTextClockFontWeight(const char* fontWeight)
 void FfiOHOSAceFrameworkTextClockFontStyle(int32_t fontStyle)
 {
     if (!Utils::CheckParamsValid(fontStyle, FONT_STYLES.size())) {
-        LOGE("invalid value for font style");
+        LOGW("invalid value for font style");
         return;
     }
     GetTextClockModel()->SetItalicFontStyle(FONT_STYLES[fontStyle]);
@@ -337,7 +337,7 @@ void FfiOHOSAceFrameworkTextClockControllerStart(int64_t selfID)
     if (self != nullptr) {
         self->Start();
     } else {
-        LOGE("FfiTextArea: invalid textClockController");
+        LOGW("FfiTextArea: invalid textClockController");
     }
 }
 
@@ -347,7 +347,7 @@ void FfiOHOSAceFrameworkTextClockControllerStop(int64_t selfID)
     if (self != nullptr) {
         self->Stop();
     } else {
-        LOGE("FfiTextArea: invalid textClockController");
+        LOGW("FfiTextArea: invalid textClockController");
     }
 }
 }

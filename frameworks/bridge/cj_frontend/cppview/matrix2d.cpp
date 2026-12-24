@@ -33,7 +33,7 @@ NativeMatrix2d::NativeMatrix2d(const int32_t unit) : FFIData()
 
 NativeMatrix2d::~NativeMatrix2d()
 {
-    LOGI("Native Matrix2d Destroyed: %{public}" PRId64, GetID());
+    LOGD("Native Matrix2d Destroyed: %{public}" PRId64, GetID());
 }
 
 void NativeMatrix2d::Identity()

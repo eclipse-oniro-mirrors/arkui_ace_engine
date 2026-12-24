@@ -40,7 +40,7 @@ RefPtr<NG::ProgressMaskProperty> CloneProgressMask(const RefPtr<NG::ProgressMask
 
 NativeProgressMask::NativeProgressMask(float value, float total, uint32_t color) : FFIData()
 {
-    LOGI("Native NativeProgressMask constructed");
+    LOGD("Native NativeProgressMask constructed");
 }
 
 void NativeProgressMask::AddHostFrameNode(const WeakPtr<NG::FrameNode>& host)
@@ -131,7 +131,7 @@ void FfiOHOSAceFrameworkProgressMaskUpdateProgress(int64_t selfId, float value)
 {
     auto context = FFIData::GetData<NativeProgressMask>(selfId);
     if (context == nullptr) {
-        LOGE("progressmask update progress error, Cannot get NativeProgressMask by id: %{public}" PRId64, selfId);
+        LOGW("progressmask update progress error, Cannot get NativeProgressMask by id: %{public}" PRId64, selfId);
         return;
     }
     context->UpdateProgress(value);
@@ -140,7 +140,7 @@ void FfiOHOSAceFrameworkProgressMaskUpdateColor(int64_t selfId, uint32_t color)
 {
     auto context = FFIData::GetData<NativeProgressMask>(selfId);
     if (context == nullptr) {
-        LOGE("progressmask update color error, Cannot get NativeProgressMask by id: %{public}" PRId64, selfId);
+        LOGW("progressmask update color error, Cannot get NativeProgressMask by id: %{public}" PRId64, selfId);
         return;
     }
     context->UpdateColor(color);
@@ -149,7 +149,7 @@ void FfiOHOSAceFrameworkProgressMaskEnableBreathingAnimation(int64_t selfId, boo
 {
     auto context = FFIData::GetData<NativeProgressMask>(selfId);
     if (context == nullptr) {
-        LOGE("progressmask enable breathing error, Cannot get NativeProgressMask by id: %{public}" PRId64, selfId);
+        LOGW("progressmask enable breathing error, Cannot get NativeProgressMask by id: %{public}" PRId64, selfId);
         return;
     }
     context->EnableBreathingAnimation(value);

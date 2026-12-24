@@ -153,14 +153,14 @@ RefPtr<V2::BreakPoints> ParserBreakpoints(
     const auto& valueVec = *reinterpret_cast<std::vector<double>*>(valuesHandle);
     const auto& unitVec = *reinterpret_cast<std::vector<int32_t>*>(unitsHandle);
     if (valueVec.size() > MAX_NUMBER_BREAKPOINT - 1) {
-        LOGI("The maximum number of breakpoints is %{public}zu", MAX_NUMBER_BREAKPOINT);
+        LOGW("The maximum number of breakpoints is %{public}zu", MAX_NUMBER_BREAKPOINT);
         return breakpoint;
     }
     double width = -1.0;
 
     for (size_t i = 0; i < valueVec.size(); i++) {
         if (GreatNotEqual(width, valueVec[i])) {
-            LOGI("Array data must be sorted in ascending order");
+            LOGW("Array data must be sorted in ascending order");
             return breakpoint;
         }
         Dimension valueDimension(valueVec[i], static_cast<DimensionUnit>(unitVec[i]));

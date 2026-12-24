@@ -136,7 +136,7 @@ void FfiOHOSAceFrameworkNavdestinationSetTitleWithTitleHeight(void (*builder)(),
     NavDestinationModel::GetInstance()->SetCustomTitle(customNode);
 
     if (!OHOS::Ace::Framework::Utils::CheckParamsValid(titleHeightMode, TITLE_HEIGHT.size())) {
-        LOGE("invalid value for title height mode");
+        LOGW("invalid value for title height mode");
         return;
     }
     NavDestinationModel::GetInstance()->SetTitleHeight(TITLE_HEIGHT[titleHeightMode]);
@@ -269,7 +269,7 @@ void FfiOHOSAceFrameworkNavdestinationSetBackButtonIconWithPixelMap(int64_t pixe
 #if defined(PIXEL_MAP_SUPPORTED)
     auto instance = OHOS::FFI::FFIData::GetData<OHOS::Media::PixelMapImpl>(pixelMapId);
     if (!instance) {
-        LOGE("[PixelMap] instance not exist %{public}" PRId64, pixelMapId);
+        LOGW("[PixelMap] instance not exist %{public}" PRId64, pixelMapId);
         return;
     }
     std::shared_ptr<OHOS::Media::PixelMap> pixelMap = instance->GetRealPixelMap();
