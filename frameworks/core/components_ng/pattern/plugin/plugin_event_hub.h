@@ -19,6 +19,7 @@
 #include <functional>
 
 #include "base/memory/ace_type.h"
+#include "base/utils/reentrant_callback.h"
 #include "core/components_ng/event/event_hub.h"
 
 namespace OHOS::Ace::NG {
@@ -56,8 +57,8 @@ public:
     }
 
 private:
-    PluginCallback onError_;
-    PluginCallback OnComplete_;
+    ReentrantCallback<PluginCallback> onError_;
+    ReentrantCallback<PluginCallback> OnComplete_;
 
     ACE_DISALLOW_COPY_AND_MOVE(PluginEventHub);
 };

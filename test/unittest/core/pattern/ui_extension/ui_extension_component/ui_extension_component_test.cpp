@@ -223,6 +223,29 @@ RefPtr<FrameNode> UIExtensionComponentTestNg::CreateUecNode()
     return uiExtNode;
 }
 
+HWTEST_F(UIExtensionComponentTestNg, UnregisterReceiveDuringDispatch, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<UIExtensionPattern>();
+    AAFwk::WantParams params;
+    std::weak_ptr<int> oldTarget;
+    int calls = 0;
+    auto unregister = [&pattern, &oldTarget, &params] {
+        pattern->SetOnReceiveCallback(nullptr);
+        EXPECT_FALSE(oldTarget.expired());
+        pattern->FireOnReceiveCallback(params);
+    };
+    pattern->SetOnReceiveCallback(
+        [&oldTarget, &calls, &unregister, token = std::make_shared<int>(0)](const AAFwk::WantParams&) {
+            oldTarget = token;
+            ++calls;
+            unregister();
+        });
+    pattern->FireOnReceiveCallback(params);
+    EXPECT_TRUE(oldTarget.expired());
+    pattern->FireOnReceiveCallback(params);
+    EXPECT_EQ(calls, 1);
+}
+
 void UIExtensionComponentTestNg::ClearCallbacks(RefPtr<UIExtensionPattern> pattern)
 {
     pattern->onRemoteReadyCallback_=  nullptr;

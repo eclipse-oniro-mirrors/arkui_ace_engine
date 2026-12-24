@@ -19,6 +19,7 @@
 #include <functional>
 
 #include "base/memory/ace_type.h"
+#include "base/utils/reentrant_callback.h"
 #include "core/components_ng/event/event_hub.h"
 #include "core/components_ng/pattern/ui_extension/security_ui_extension_component/security_ui_extension_proxy.h"
 
@@ -37,7 +38,6 @@ public:
     void FireOnReceiveCallback(const AAFwk::WantParams& params)
     {
         if (onReceiveCallback_) {
-            auto onReceiveCallback = onReceiveCallback_;
             onReceiveCallback_(params);
         }
     }
@@ -51,7 +51,6 @@ public:
     void FireOnTerminatedCallback(int32_t code, const RefPtr<WantWrap>& wantWrap)
     {
         if (onTerminatedCallback_) {
-            auto onTerminatedCallback = onTerminatedCallback_;
             onTerminatedCallback_(code, wantWrap);
         }
     }
@@ -72,8 +71,8 @@ public:
 
 private:
     std::function<void(const RefPtr<SecurityUIExtensionProxy>&)> onRemoteReadyCallback_;
-    std::function<void(int32_t, const RefPtr<WantWrap>&)> onTerminatedCallback_;
-    std::function<void(const AAFwk::WantParams&)> onReceiveCallback_;
+    ReentrantCallback<void(int32_t, const RefPtr<WantWrap>&)> onTerminatedCallback_;
+    ReentrantCallback<void(const AAFwk::WantParams&)> onReceiveCallback_;
 };
 } // namespace OHOS::Ace::NG
 #endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERN_UI_EXTENSION_UI_EXTENSION_HUB_H
