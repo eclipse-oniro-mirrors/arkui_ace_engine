@@ -187,6 +187,72 @@ public:
         hrefResolving_.clear();
     }
 
+    // Cost-weighted budget for <use> fan-out expansion per frame: ~1 per node,
+    // plus path point count for graphics. The resolve count alone lets many
+    // cheap references to one heavy subtree bypass the per-frame cap.
+    // Conservative by design: any call reaching this charge pays full cost;
+    // lower-level caches inside the subtree (e.g. a graphic's cached path_)
+    // never reduce it. Use-node-level cache hits that replay without
+    // re-expansion simply never charge here (see SvgUse::TrySpendExpandBudget).
+    bool TrySpendUseExpandCost(uint64_t cost)
+    {
+        useExpandCost_ += cost;
+        return useExpandCost_ <= MAX_USE_EXPAND_COST_PER_FRAME;
+    }
+
+    void ResetUseExpandCost()
+    {
+        useExpandCost_ = 0;
+    }
+
+    // Tick-side budget for animation-driven attribute broadcasts. Animation
+    // callbacks serialize the animated value back to a string and call
+    // UpdateAttrHelper, which recurses into every style-inheriting child, so
+    // one tick costs N x K SetAttr calls (N animated attributes x K inherited
+    // descendants; poc_svg_ao: 10000 x 50000 = 5e8). Draw-side budgets never
+    // see this path. Reset at the frame boundary (SvgDom::DrawImage), never
+    // in AnimateFlush: AnimateFlush runs once per animated attribute per
+    // tick, so resetting there would hand every animation its own full budget.
+    bool TrySpendAnimateSetAttrCount()
+    {
+        return ++animateSetAttrCount_ <= MAX_ANIMATE_SETATTR_COUNT;
+    }
+
+    // Returns true only the first time an overflow is observed in this frame,
+    // so the caller logs once instead of once per truncated update.
+    bool MarkAnimateSetAttrOverflow()
+    {
+        if (animateSetAttrWarned_) {
+            return false;
+        }
+        animateSetAttrWarned_ = true;
+        return true;
+    }
+
+    void ResetAnimateSetAttrCount()
+    {
+        animateSetAttrCount_ = 0;
+        animateSetAttrWarned_ = false;
+    }
+
+    // Returns true only the first time an fe composition overflow is observed
+    // in this frame. The filter-result ledger is rebuilt on every filter
+    // pass, so the warn-once flag cannot live there: an animated malicious
+    // filter would otherwise log on every redraw (~60 fps per fe node).
+    bool MarkFeExpandOverflow()
+    {
+        if (feExpandOverflowWarned_) {
+            return false;
+        }
+        feExpandOverflowWarned_ = true;
+        return true;
+    }
+
+    void ResetFeExpandOverflow()
+    {
+        feExpandOverflowWarned_ = false;
+    }
+
     bool IncrementDrawDepth()
     {
         return ++drawDepth_ <= MAX_DRAW_DEPTH;
@@ -252,6 +318,20 @@ private:
     static constexpr int32_t MAX_USE_DRAW_DEPTH = 350;
     static constexpr int32_t MAX_ASPATH_DEPTH = 350;
     static constexpr int32_t MAX_NODE_COUNT = 200000;
+    // 2e6 cost units/frame. Derivation: legit fan-out icons measure 1e4-1e5
+    // units (node count + path points; MAX_NODE_COUNT caps a full DOM at 2e5),
+    // leaving >=20x headroom for map/chart class content, while crafted M x K
+    // amplifiers (>=1e8, see poc_svg_aa/poc_svg_ac) still sit ~50x above the
+    // cap and truncate before the frame can block. Overshoot degrades to
+    // truncated rendering plus one LOGW, never to a freeze/crash. Validate
+    // against live corpus if this ever fires.
+    static constexpr uint64_t MAX_USE_EXPAND_COST_PER_FRAME = 2000000;
+    // 1e5 SetAttr broadcasts per frame. Attack (poc_svg_ao) drives ~5e8 per
+    // tick; legit animated icons drive ~1e4 (a few dozen animated attributes
+    // over a few hundred nodes), leaving an order of magnitude of headroom.
+    // Overshoot degrades to a frozen animation frame plus one LOGW, never a
+    // multi-second main-thread stall.
+    static constexpr int32_t MAX_ANIMATE_SETATTR_COUNT = 100000;
     std::unordered_map<std::string, WeakPtr<SvgNode>> idMapper_;
     // weak references to animators in svgDom
     std::unordered_map<int32_t, WeakPtr<Animator>> animators_;
@@ -272,6 +352,10 @@ private:
     int32_t drawDepth_ = 0;
     int32_t asPathDepth_ = 0;
     int32_t nodeCount_ = 0;
+    uint64_t useExpandCost_ = 0;
+    int32_t animateSetAttrCount_ = 0;
+    bool animateSetAttrWarned_ = false;
+    bool feExpandOverflowWarned_ = false;
     uint32_t renderCacheVersion_ = 0;
     ACE_DISALLOW_COPY_AND_MOVE(SvgContext);
 };

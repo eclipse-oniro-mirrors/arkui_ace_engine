@@ -28,7 +28,7 @@ SvgFeFlood::SvgFeFlood() : SvgFe() {}
 
 void SvgFeFlood::OnAsImageFilter(std::shared_ptr<RSImageFilter>& imageFilter,
     const SvgColorInterpolationType& srcColor, SvgColorInterpolationType& currentColor,
-    std::unordered_map<std::string, std::shared_ptr<RSImageFilter>>& resultHash, bool /*cropRect*/) const
+    SvgFeResultHash& resultHash, bool /*cropRect*/) const
 {
     imageFilter = MakeImageFilter(feAttr_.in, imageFilter, resultHash);
 
@@ -44,7 +44,8 @@ void SvgFeFlood::OnAsImageFilter(std::shared_ptr<RSImageFilter>& imageFilter,
         { effectFilterArea.Left(), effectFilterArea.Top(), effectFilterArea.Right(), effectFilterArea.Bottom() });
 
     ConverImageFilterColor(imageFilter, srcColor, currentColor);
-    RegisterResult(feAttr_.result, imageFilter, resultHash);
+    uint64_t newSize = 1; // flat shader, replaces its input entirely
+    RegisterResult(feAttr_.result, newSize, imageFilter, resultHash);
 }
 
 bool SvgFeFlood::ParseAndSetSpecializedAttr(const std::string& name, const std::string& value)

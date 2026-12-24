@@ -72,6 +72,23 @@ private:
     mutable std::optional<RSRecordingPath> sizePathCache_;
     std::optional<RulePathCacheKey> rulePathCacheKey_;
     std::optional<RSRecordingPath> rulePathCache_;
+
+    // Shared truncation gate for every <use> re-expansion entry (OnDraw x2,
+    // AsPath x2): charges uint64(1) + subtree draw cost per real re-expansion.
+    // Cache layers, disambiguated: use-node-level cache hits that replay
+    // without re-expansion return before this and stay free; lower-level caches
+    // inside the referenced subtree (e.g. a graphic's path_) never reduce the
+    // charge (see TrySpendUseExpandCost).
+    // Visible behavior on rejection differs by entry, matching the legacy
+    // empty-path degradation: OnDraw truncation skips drawing; AsPath
+    // truncation returns an empty path, which downstream OnClipPath treats as
+    // "no clip" (fail-open: the content renders unclipped, not dropped).
+    bool TrySpendExpandBudget(
+        const RefPtr<SvgContext>& svgContext, const RefPtr<SvgNode>& refSvgNode, const char* entry) const;
+
+    // Warn once per use node when the expand budget truncates its subtree, so a
+    // fan-out cannot turn the guard itself into a per-frame log flood.
+    mutable bool expandBudgetWarned_ = false; // also written from const AsPath(Size)
 };
 
 } // namespace OHOS::Ace::NG

@@ -98,11 +98,35 @@ void InitFilterColor(const SvgFeCommonAttribute& fe, SvgColorInterpolationType& 
 
 void SvgFe::OnInitStyle() {}
 
-void SvgFe::RegisterResult(const std::string& id, std::shared_ptr<RSImageFilter>& imageFilter,
-    std::unordered_map<std::string, std::shared_ptr<RSImageFilter>>& resultHash) const
+void SvgFe::RegisterResult(const std::string& id, uint64_t expandedSize,
+    std::shared_ptr<RSImageFilter>& imageFilter, SvgFeResultHash& resultHash) const
 {
+    // Cap the memoized flattened (serialized-tree) size of a composition: the
+    // expansion that actually renders happens on the RS side, so the ledger
+    // must budget the expanded size, not the fe node count (poc_svg_am).
+    // Rejection drops this result and resets the ambient chain, so later fes
+    // referencing it degrade to the existing null-input path instead of a
+    // multi-GB serialization.
+    if (expandedSize > SvgFeResultHash::MAX_EXPAND_SIZE) {
+        // Warn once per frame, not once per evaluation: the ledger is rebuilt
+        // on every filter pass, so an animated malicious filter would
+        // otherwise log on every redraw. Dedup flag lives on SvgContext,
+        // same per-frame discipline as the animate SetAttr guard; a missing
+        // context (not reachable for a parsed fe) falls back to always warn.
+        auto context = svgContext_.Upgrade();
+        if (!context || context->MarkFeExpandOverflow()) {
+            TAG_LOGW(AceLogTag::ACE_IMAGE,
+                "fe composition expand size exceeded, drop result, result=%{public}s size=%{public}s",
+                id.c_str(), std::to_string(expandedSize).c_str());
+        }
+        imageFilter = nullptr;
+        resultHash.ambientSize = 1;
+        return;
+    }
+    resultHash.ambientSize = expandedSize;
     if (!id.empty()) {
-        resultHash[id] = imageFilter;
+        resultHash.filters[id] = imageFilter;
+        resultHash.sizes[id] = expandedSize;
     }
 }
 
@@ -112,7 +136,7 @@ SvgFe::SvgFe() : SvgNode()
 }
 
 void SvgFe::GetImageFilter(std::shared_ptr<RSImageFilter>& imageFilter, SvgColorInterpolationType& currentColor,
-    std::unordered_map<std::string, std::shared_ptr<RSImageFilter>>& resultHash,
+    SvgFeResultHash& resultHash,
     const Rect& effectFilterArea)
 {
     SvgColorInterpolationType srcColor = currentColor;
@@ -132,8 +156,7 @@ void SvgFe::GetImageFilter(std::shared_ptr<RSImageFilter>& imageFilter, SvgColor
     currentColor = srcColor;
 }
 
-void SvgFe::GetImageFilter(std::shared_ptr<RSImageFilter>& imageFilter, std::unordered_map<std::string,
-                           std::shared_ptr<RSImageFilter>>& resultHash)
+void SvgFe::GetImageFilter(std::shared_ptr<RSImageFilter>& imageFilter, SvgFeResultHash& resultHash)
 {
     OnInitStyle();
     auto currentColorInterpolation = GetColorType(feAttr_);
@@ -173,7 +196,7 @@ void SvgFe::ConverImageFilterColor(std::shared_ptr<RSImageFilter>& imageFilter,
 }
 
 std::shared_ptr<RSImageFilter> SvgFe::MakeImageFilter(const SvgFeIn& in, std::shared_ptr<RSImageFilter>& imageFilter,
-    std::unordered_map<std::string, std::shared_ptr<RSImageFilter>>& resultHash)
+    SvgFeResultHash& resultHash)
 {
     switch (in.in) {
         case SvgFeInType::SOURCE_GRAPHIC:
@@ -195,8 +218,8 @@ std::shared_ptr<RSImageFilter> SvgFe::MakeImageFilter(const SvgFeIn& in, std::sh
             break;
         case SvgFeInType::PRIMITIVE:
             if (!in.id.empty()) {
-                auto it = resultHash.find(in.id);
-                if (it != resultHash.end()) {
+                auto it = resultHash.filters.find(in.id);
+                if (it != resultHash.filters.end()) {
                     return it->second;
                 }
             }

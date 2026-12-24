@@ -46,7 +46,7 @@ RSBlendMode SvgFeBlend::GetBlendMode(SvgFeBlendMode mode) const
 
 void SvgFeBlend::OnAsImageFilter(std::shared_ptr<RSImageFilter>& imageFilter,
     const SvgColorInterpolationType& srcColor, SvgColorInterpolationType& currentColor,
-    std::unordered_map<std::string, std::shared_ptr<RSImageFilter>>& resultHash, bool cropRect) const
+    SvgFeResultHash& resultHash, bool cropRect) const
 {
     auto blendMode = feBlendAttr_.blendMode;
 
@@ -64,7 +64,8 @@ void SvgFeBlend::OnAsImageFilter(std::shared_ptr<RSImageFilter>& imageFilter,
             backImageFilter, foreImageFilter);
     }
     ConverImageFilterColor(imageFilter, srcColor, currentColor);
-    RegisterResult(feAttr_.result, imageFilter, resultHash);
+    uint64_t newSize = 1 + resultHash.SizeOf(feAttr_.in) + resultHash.SizeOf(feBlendAttr_.in2);
+    RegisterResult(feAttr_.result, newSize, imageFilter, resultHash);
 }
 
 bool SvgFeBlend::ParseAndSetSpecializedAttr(const std::string& name, const std::string& value)

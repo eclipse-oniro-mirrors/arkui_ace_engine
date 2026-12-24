@@ -194,6 +194,14 @@ public:
     Rect GetSvgContainerRect() const;
     void ApplyTransform(RSRecordingPath& path, const SvgLengthScaleRule& contentRule);
     uint32_t GetUsrConfigVersion();
+    // Approximate per-draw workload of this node's subtree: ~1 per node plus
+    // path point count for graphics. Computed bottom-up once after DOM build;
+    // used to budget <use> fan-out expansion per frame.
+    uint32_t GetSubtreeDrawCost() const
+    {
+        return subtreeDrawCost_;
+    }
+    void CalcSubtreeDrawCost();
     bool drawTraversed_ = true; // enable OnDraw, TAGS mask/defs/pattern/filter = false
 protected:
     // override as need by derived class
@@ -201,6 +209,12 @@ protected:
     virtual void OnAppendChild(const RefPtr<SvgNode>& child) {}
     // called by function InitStyle
     virtual void OnInitStyle() {}
+    // Per-node share of the subtree draw cost: graphics with heavy paths
+    // (e.g. polygon points) override this to report their real workload.
+    virtual uint32_t GetSelfDrawCost() const
+    {
+        return 1;
+    }
     // function override by graphic tag
     virtual void OnDraw(RSCanvas& canvas, const Size& viewPort, const std::optional<Color>& color) {}
     virtual void OnDraw(RSCanvas& canvas, const SvgLengthScaleRule& lengthRule) {}
@@ -265,6 +279,7 @@ protected:
     std::optional<Matrix4> transformVecMatrixCache_;
     std::optional<SvgLengthScaleRule> transformVecCacheKey_;
     uint32_t transformVecCacheVersion_ = 0;
+    uint32_t subtreeDrawCost_ = 1;
     std::map<std::string, std::vector<float>> animateTransform_;
 
     SvgBaseAttribute attributes_;
