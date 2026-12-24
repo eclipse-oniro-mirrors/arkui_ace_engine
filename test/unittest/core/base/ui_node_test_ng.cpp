@@ -2660,35 +2660,33 @@ HWTEST_F(UINodeTestNg, AddFunc_API04, TestSize.Level1)
 }
 HWTEST_F(UINodeTestNg, AddFunc_API05, TestSize.Level1)
 {
-    /**
-     * @tc.steps: step1. prepare the environment variables for the function.
-     */
-    auto testNode = TestNode::CreateTestNode(TEST_ID_ONE);
-    ONE->isInDestroying_ = true;
-    ONE->hostPageId_ = 3;
+    auto parent = TestNode::CreateTestNode(TEST_ID_ONE);
+    auto sibling = TestNode::CreateTestNode(TEST_ID_TWO);
+    auto child = TestNode::CreateTestNode(TEST_ID_THREE);
+    parent->AddChild(sibling);
+    parent->SetInDestroying();
+    parent->hostPageId_ = 3;
 
-    /**
-     * @tc.steps: step2. test MountToParentAfter.
-     */
-    ONE->MountToParentAfter(ONE, testNode);
-    EXPECT_EQ(testNode->hostPageId_, 0);
-    EXPECT_EQ(testNode->isInDestroying_, false);
+    child->MountToParentAfter(parent, sibling);
+    ASSERT_EQ(parent->children_.size(), 2);
+    EXPECT_EQ(parent->children_.back(), child);
+    EXPECT_EQ(child->GetPageId(), 3);
+    EXPECT_TRUE(child->IsInDestroying());
 }
 HWTEST_F(UINodeTestNg, AddFunc_API06, TestSize.Level1)
 {
-    /**
-     * @tc.steps: step1. prepare the environment variables for the function.
-     */
-    auto testNode = TestNode::CreateTestNode(TEST_ID_ONE);
-    ONE->isInDestroying_ = true;
-    ONE->hostPageId_ = 5;
+    auto parent = TestNode::CreateTestNode(TEST_ID_ONE);
+    auto sibling = TestNode::CreateTestNode(TEST_ID_TWO);
+    auto child = TestNode::CreateTestNode(TEST_ID_THREE);
+    parent->AddChild(sibling);
+    parent->SetInDestroying();
+    parent->hostPageId_ = 5;
 
-    /**
-     * @tc.steps: step2. test MountToParentBefore.
-     */
-    ONE->MountToParentBefore(ONE, testNode);
-    EXPECT_EQ(testNode->hostPageId_, 0);
-    EXPECT_EQ(testNode->isInDestroying_, false);
+    child->MountToParentBefore(parent, sibling);
+    ASSERT_EQ(parent->children_.size(), 2);
+    EXPECT_EQ(parent->children_.front(), child);
+    EXPECT_EQ(child->GetPageId(), 5);
+    EXPECT_TRUE(child->IsInDestroying());
 }
 HWTEST_F(UINodeTestNg, AddFunc_API07, TestSize.Level1)
 {
