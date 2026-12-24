@@ -82,6 +82,46 @@ ArkUI_Int32 GetTabBarItemSizeCustom(ArkUINodeHandle node)
     return static_cast<ArkUI_Int32>(pattern->GetTabBarItemSize());
 }
 
+ArkUI_Bool GetTabBarItemsVisibilityCustom(
+    ArkUINodeHandle node, ArkUITabItemVisibilityInfo* outArray, ArkUI_Int32* count)
+{
+    if (count == nullptr) {
+        return false;
+    }
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    if (frameNode == nullptr) {
+        *count = 0;
+        return false;
+    }
+    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);
+    if (tabsNode == nullptr) {
+        *count = 0;
+        return false;
+    }
+    auto tabBarNode = AceType::DynamicCast<FrameNode>(tabsNode->GetTabBar());
+    if (tabBarNode == nullptr) {
+        *count = 0;
+        return false;
+    }
+    auto pattern = tabBarNode->GetPattern<TabBarPattern>();
+    if (pattern == nullptr) {
+        *count = 0;
+        return false;
+    }
+    auto infos = pattern->GetTabBarItemsVisibility();
+    ArkUI_Int32 total = static_cast<ArkUI_Int32>(infos.size());
+    ArkUI_Int32 cap = *count;
+    *count = total;
+    if (outArray == nullptr) {
+        return true;
+    }
+    for (ArkUI_Int32 i = 0; i < total && i < cap; ++i) {
+        outArray[i].index = infos[i].index;
+        outArray[i].visible = infos[i].visible ? 1 : 0;
+    }
+    return true;
+}
+
 void SetTabsBarBackgroundBlurStyle(ArkUINodeHandle node, void* styleOption)
 {
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
@@ -471,6 +511,7 @@ const ArkUITabsCustomModifier* GetTabsCustomModifier()
         .tabBarClick = TabBarClickCustom,
         .setTabBarActiveItemVibrancy = SetTabsTabBarActiveItemVibrancyCustom,
         .setDividerVibrancy = SetTabsDividerVibrancyCustom,
+        .getTabBarItemsVisibility = GetTabBarItemsVisibilityCustom,
     };
     CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
     return &modifier;

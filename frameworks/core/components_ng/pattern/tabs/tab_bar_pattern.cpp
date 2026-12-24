@@ -4794,29 +4794,56 @@ int32_t TabBarPattern::GetSelectChildIndex(const Offset& offset)
     // be swapped accordingly so that touches beyond the first/last child still
     // clamp to the correct edge item.
     bool rtl = isRTL_ && axis_ == Axis::HORIZONTAL;
+    // Hidden tab items (VisibleType::GONE via tabBarVisibility) are not laid
+    // out and must never be selected. Track the first/last visible item so edge
+    // touches clamp to a visible tab instead of a hidden one. The returned index
+    // is still the physical child order (== swiper logical index), so
+    // SwipeTo(index) lands on the correct TabContent.
+    int32_t firstVisibleIndex = -1;
+    int32_t lastVisibleIndex = -1;
+    float firstVisibleStart = 0.0f;
+    float firstVisibleEnd = 0.0f;
+    float lastVisibleStart = 0.0f;
+    float lastVisibleEnd = 0.0f;
     for (auto child : host->GetChildren()) {
+        if (index >= childSize) {
+            break;
+        }
         auto childNode = DynamicCast<FrameNode>(child);
         CHECK_NULL_RETURN(childNode, -1);
+        auto layoutProperty = childNode->GetLayoutProperty();
+        bool hidden = layoutProperty && layoutProperty->GetVisibility() == VisibleType::GONE;
         auto geometryNode = childNode->GetGeometryNode();
         CHECK_NULL_RETURN(geometryNode, -1);
         auto childOffset = geometryNode->GetFrameOffset();
         auto childWidth = geometryNode->GetFrameSize().Width();
+        if (hidden) {
+            index++;
+            continue;
+        }
+        if (firstVisibleIndex < 0) {
+            firstVisibleIndex = index;
+            firstVisibleStart = childOffset.GetX();
+            firstVisibleEnd = childOffset.GetX() + childWidth;
+        }
+        lastVisibleIndex = index;
+        lastVisibleStart = childOffset.GetX();
+        lastVisibleEnd = childOffset.GetX() + childWidth;
         if (GreatOrEqual(offset.GetX(), childOffset.GetX()) &&
             LessNotEqual(offset.GetX(), childOffset.GetX() + childWidth)) {
             return index;
-        } else if (index == 0 &&
-                   (rtl ? GreatOrEqual(offset.GetX(), childOffset.GetX() + childWidth)
-                        : LessNotEqual(offset.GetX(), childOffset.GetX()))) {
-            return index;
-        } else if (index == childSize - 1 &&
-                   (rtl ? LessNotEqual(offset.GetX(), childOffset.GetX())
-                        : GreatOrEqual(offset.GetX(), childOffset.GetX() + childWidth))) {
-            return index;
         }
         index++;
-        if (index >= childSize) {
-            break;
-        }
+    }
+    if (firstVisibleIndex < 0) {
+        return -1;
+    }
+    // Clamp touhes beyond the leading/trailing edge to the nearest visible tab.
+    if (rtl ? GreatOrEqual(offset.GetX(), firstVisibleEnd) : LessNotEqual(offset.GetX(), firstVisibleStart)) {
+        return firstVisibleIndex;
+    }
+    if (rtl ? LessNotEqual(offset.GetX(), lastVisibleStart) : GreatOrEqual(offset.GetX(), lastVisibleEnd)) {
+        return lastVisibleIndex;
     }
     return -1;
 }
@@ -4935,6 +4962,37 @@ void TabBarPattern::ApplyDefaultVisibility()
     }
     host->MarkNeedSyncRenderTree();
     host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    // Visibility change affects the visible-item count/layout seen by external
+    // consumers (e.g. HdsTabs via the custom modifier). Fire the existing
+    // items-change callback so they can recompute derived geometry (touch effect
+    // points, etc.) against the new set of visible tabs.
+    NotifyTabBarItemsChange();
+}
+
+std::vector<Ace::TabItemVisibilityInfo> TabBarPattern::GetTabBarItemsVisibility()
+{
+    std::vector<Ace::TabItemVisibilityInfo> result;
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, result);
+    // tabBar children: columnNodes (one per TabContent) + maskNodes + imageIndicator.
+    // Only the leading GetChildrenSize() children are tab items.
+    const int32_t tabContentNum = GetChildrenSize();
+    auto tabBarChildren = host->GetChildren();
+    int32_t tabIndex = 0;
+    for (auto it = tabBarChildren.begin(); it != tabBarChildren.end() && tabIndex < tabContentNum; ++it, ++tabIndex) {
+        Ace::TabItemVisibilityInfo info;
+        info.index = tabIndex;
+        info.visible = true;
+        auto columnNode = AceType::DynamicCast<FrameNode>(*it);
+        if (columnNode) {
+            auto columnProperty = columnNode->GetLayoutProperty();
+            if (columnProperty && columnProperty->GetVisibility() == VisibleType::GONE) {
+                info.visible = false;
+            }
+        }
+        result.emplace_back(info);
+    }
+    return result;
 }
 
 void TabBarPattern::AdjustEllipseBadgePosition()

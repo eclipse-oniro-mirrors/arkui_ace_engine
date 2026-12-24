@@ -64,7 +64,7 @@ void TabContentPattern::OnModifyDone()
     bool shouldHide = defaultVisibility.ShouldHide(activeDisplayMode);
 
     if (activeDisplayMode == TabBarDisplayMode::BOTTOMTABBAR || activeDisplayMode == TabBarDisplayMode::TOP_TABBAR) {
-        HandleBottomTopTabBar(tabContentNode, visibilityChanged, shouldHide);
+        HandleBottomTopTabBar(tabContentNode, tabsNode, visibilityChanged, shouldHide);
         return;
     }
 
@@ -90,8 +90,8 @@ void TabContentPattern::UpdateNodeVisibility(const RefPtr<FrameNode>& node, bool
     node->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
 }
 
-void TabContentPattern::HandleBottomTopTabBar(
-    const RefPtr<TabContentNode>& tabContentNode, bool visibilityChanged, bool shouldHide)
+void TabContentPattern::HandleBottomTopTabBar(const RefPtr<TabContentNode>& tabContentNode,
+    const RefPtr<TabsNode>& tabsNode, bool visibilityChanged, bool shouldHide)
 {
     // Bottom/top tab bar — only visibility matters, sections are irrelevant.
     if (!visibilityChanged) {
@@ -108,6 +108,14 @@ void TabContentPattern::HandleBottomTopTabBar(
     columnProperty->UpdateVisibility(shouldHide ? VisibleType::GONE : VisibleType::VISIBLE);
     columnNode->MarkNeedSyncRenderTree();
     columnNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    // Notify the tab bar that the set of visible items has changed so
+    // external consumers (e.g. HdsTabs) can recompute derived geometry.
+    CHECK_NULL_VOID(tabsNode);
+    auto tabBarNode = AceType::DynamicCast<FrameNode>(tabsNode->GetTabBar());
+    CHECK_NULL_VOID(tabBarNode);
+    auto tabBarPattern = tabBarNode->GetPattern<TabBarPattern>();
+    CHECK_NULL_VOID(tabBarPattern);
+    tabBarPattern->NotifyTabBarItemsChange();
 }
 
 bool TabContentPattern::HandleSideBarCustomization(const RefPtr<TabsPattern>& tabsPattern,

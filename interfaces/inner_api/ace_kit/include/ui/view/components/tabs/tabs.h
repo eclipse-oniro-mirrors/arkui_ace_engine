@@ -17,6 +17,7 @@
 #define FOUNDATION_ACE_INTERFACES_INNER_API_ACE_KIT_INCLUDE_UI_VIEW_COMPONENTS_TABS_TABS_H
 
 #include <functional>
+#include <vector>
 
 #include "ui/animation/animation_option.h"
 #include "ui/base/macros.h"
@@ -87,6 +88,11 @@ public:
     double GetTabBarBottom();
     double GetSideBarWidth();
     std::size_t GetTabBarItemSize();
+    // Returns visibility info for every tab item (logical index + visible flag).
+    // Hidden tabs (defaultVisibility -> GONE) are included with visible=false so
+    // callers can map between visible-slot ordinals and the original logical
+    // index they must use when calling back into Tabs (SwipeTo/TabBarClick).
+    std::vector<TabItemVisibilityInfo> GetTabBarItemsVisibility();
     RefPtr<FrameNode> GetTabBar();
     RefPtr<FrameNode> GetEffectNode();
     void SetOnChange(OnChangeEvent onChangeEvent);

@@ -668,7 +668,8 @@ private:
     void UpdateNodeVisibility(const RefPtr<FrameNode>& node, bool shouldHide);
 
     // Bottom/top tab bar path — only visibility matters, sections are irrelevant.
-    void HandleBottomTopTabBar(const RefPtr<TabContentNode>& tabContentNode, bool visibilityChanged, bool shouldHide);
+    void HandleBottomTopTabBar(const RefPtr<TabContentNode>& tabContentNode,
+        const RefPtr<TabsNode>& tabsNode, bool visibilityChanged, bool shouldHide);
 
     // Sidebar path — applies TabViewCustomization overrides and refreshes the
     // sidebar on section change or section-emptied visibility change.

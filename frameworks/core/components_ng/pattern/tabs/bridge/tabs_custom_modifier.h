@@ -18,6 +18,16 @@
 
 #include "core/interfaces/arkoala/arkoala_api.h"
 
+// POD struct for cross-boundary tab visibility reporting (kept C-compatible so
+// it can travel through the ArkUITabsCustomModifier function-pointer table).
+// index  : logical TabContent index (== swiper child order), the same index
+//          callers must use when invoking Tabs APIs (SwipeTo/TabBarClick).
+// visible: false when the tab is hidden by defaultVisibility (GONE).
+typedef struct ArkUITabItemVisibilityInfo {
+    ArkUI_Int32 index;
+    ArkUI_Bool visible;
+} ArkUITabItemVisibilityInfo;
+
 struct ArkUITabsCustomModifier {
     ArkUINodeHandle (*createFrameNode)(ArkUI_Int32 nodeId);
     ArkUINodeHandle (*createTabBarFrameNode)(ArkUI_Int32 nodeId);
@@ -58,6 +68,14 @@ struct ArkUITabsCustomModifier {
     void (*tabBarClick)(ArkUINodeHandle node, ArkUI_Int32 index);
     void (*setTabBarActiveItemVibrancy)(ArkUINodeHandle node, ArkUI_Int32 vibrancyMode);
     void (*setDividerVibrancy)(ArkUINodeHandle node, ArkUI_Int32 vibrancyMode);
+    // Returns visibility info for every tab item via an out array.
+    // On entry, *count holds the capacity of the provided outArray (number of
+    // ArkUITabItemVisibilityInfo elements). On return, *count is set to the
+    // total number of tab items; at most the original *count entries are
+    // written into outArray. If outArray is null, only *count is set to the
+    // total item count (useful for sizing). Returns true on success.
+    ArkUI_Bool (*getTabBarItemsVisibility)(
+        ArkUINodeHandle node, ArkUITabItemVisibilityInfo* outArray, ArkUI_Int32* count);
 };
 
 #endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERN_TABS_BRIDGE_TABS_CUSTOM_MODIFIER_H

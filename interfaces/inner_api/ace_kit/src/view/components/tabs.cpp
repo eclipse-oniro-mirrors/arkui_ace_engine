@@ -226,6 +226,45 @@ std::size_t Tabs::GetTabBarItemSize()
     return tabPattern->GetTabBarItemSize();
 }
 
+std::vector<TabItemVisibilityInfo> Tabs::GetTabBarItemsVisibility()
+{
+    std::vector<TabItemVisibilityInfo> result;
+    auto tabsNode = GetTabsNode(node_);
+    CHECK_NULL_RETURN(tabsNode, result);
+    auto modifier = NG::NodeModifier::GetTabsCustomModifier();
+    CHECK_NULL_RETURN(modifier, result);
+    // Two-pass: first query the total tab item count with a null buffer, then
+    // allocate and fill. The modifier impl clamps writes to the provided
+    // capacity and reports the total in *count.
+    // The node passed to the modifier is the Tabs node (not the tabBar node),
+    // consistent with SetTabBarWidth and other modifier entries.
+    ArkUI_Int32 count = 0;
+    if (!modifier->getTabBarItemsVisibility(
+        reinterpret_cast<ArkUINodeHandle>(Referenced::RawPtr(tabsNode)), nullptr, &count)) {
+        return result;
+    }
+    if (count <= 0) {
+        return result;
+    }
+    // Use the modifier's own POD type for the buffer, then copy into the result.
+    // Avoids reinterpret_cast between unrelated struct types.
+    std::vector<ArkUITabItemVisibilityInfo> buffer(static_cast<size_t>(count));
+    ArkUI_Int32 cap = count;
+    modifier->getTabBarItemsVisibility(reinterpret_cast<ArkUINodeHandle>(Referenced::RawPtr(tabsNode)),
+        buffer.data(), &cap);
+    if (cap <= 0) {
+        return result;
+    }
+    result.reserve(static_cast<size_t>(cap));
+    for (ArkUI_Int32 i = 0; i < cap; ++i) {
+        TabItemVisibilityInfo info;
+        info.index = buffer[static_cast<size_t>(i)].index;
+        info.visible = buffer[static_cast<size_t>(i)].visible != 0;
+        result.emplace_back(std::move(info));
+    }
+    return result;
+}
+
 void Tabs::SetTabBarWidth(const Dimension& tabBarWidth)
 {
     SetTabBarWidth(tabBarWidth, true);

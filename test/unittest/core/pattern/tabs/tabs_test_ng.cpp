@@ -2654,6 +2654,133 @@ HWTEST_F(TabsTestNg, GetSelectChildIndex005, TestSize.Level1)
 }
 
 /**
+ * @tc.name: GetSelectChildIndexGone001
+ * @tc.desc: test GetSelectChildIndex skips the hidden (GONE) first tab item and
+ *           clamps a leading-edge touch to the first VISIBLE tab item
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsTestNg, GetSelectChildIndexGone001, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(tabBarPattern_, nullptr);
+    ASSERT_NE(tabBarNode_, nullptr);
+
+    // Hide the first tab item so the leading-edge touch must fall onto index 1,
+    // the first visible tab, never onto the hidden index 0.
+    auto firstItem = GetChildFrameNode(tabBarNode_, 0);
+    ASSERT_NE(firstItem, nullptr);
+    firstItem->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
+    firstItem->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    FlushUITasks();
+
+    auto result = tabBarPattern_->GetSelectChildIndex(Offset(0.0f, 0.0f));
+    EXPECT_EQ(result, 1);
+}
+
+/**
+ * @tc.name: GetSelectChildIndexGone002
+ * @tc.desc: test GetSelectChildIndex clamps a trailing-edge touch to the last
+ *           VISIBLE tab item when the last tab item is hidden (GONE)
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsTestNg, GetSelectChildIndexGone002, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(tabBarPattern_, nullptr);
+    ASSERT_NE(tabBarNode_, nullptr);
+
+    // Hide the last tab item; a touch far beyond the trailing edge must clamp to
+    // index TABCONTENT_NUMBER - 2, the last visible tab, not the hidden one.
+    auto lastItem = GetChildFrameNode(tabBarNode_, TABCONTENT_NUMBER - 1);
+    ASSERT_NE(lastItem, nullptr);
+    lastItem->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
+    lastItem->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    FlushUITasks();
+
+    auto result = tabBarPattern_->GetSelectChildIndex(Offset(10000.0f, 0.0f));
+    EXPECT_EQ(result, TABCONTENT_NUMBER - 2);
+}
+
+/**
+ * @tc.name: GetSelectChildIndexGone003
+ * @tc.desc: test GetSelectChildIndex never selects a hidden (GONE) middle tab
+ *           item even when the touch falls inside its original region
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsTestNg, GetSelectChildIndexGone003, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(tabBarPattern_, nullptr);
+    ASSERT_NE(tabBarNode_, nullptr);
+
+    constexpr int32_t hiddenIndex = 1;
+    auto hiddenItem = GetChildFrameNode(tabBarNode_, hiddenIndex);
+    ASSERT_NE(hiddenItem, nullptr);
+    hiddenItem->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
+    hiddenItem->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    FlushUITasks();
+
+    // Touch at the center of the (original) second slot; whatever the layout
+    // does with the freed space, the hidden tab item must never be returned.
+    auto result = tabBarPattern_->GetSelectChildIndex(Offset(TABS_WIDTH / 4.0f * 1.5f, 0.0f));
+    EXPECT_NE(result, hiddenIndex);
+}
+
+/**
+ * @tc.name: GetTabBarItemsVisibility001
+ * @tc.desc: test GetTabBarItemsVisibility reports every tab item as visible
+ *           with sequential physical child indices when nothing is hidden
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsTestNg, GetTabBarItemsVisibility001, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(tabBarPattern_, nullptr);
+    FlushUITasks();
+
+    auto infos = tabBarPattern_->GetTabBarItemsVisibility();
+    ASSERT_EQ(static_cast<int32_t>(infos.size()), TABCONTENT_NUMBER);
+    for (int32_t index = 0; index < TABCONTENT_NUMBER; ++index) {
+        EXPECT_EQ(infos[index].index, index);
+        EXPECT_TRUE(infos[index].visible);
+    }
+}
+
+/**
+ * @tc.name: GetTabBarItemsVisibility002
+ * @tc.desc: test GetTabBarItemsVisibility flags a GONE tab item as invisible
+ *           while keeping its physical index for logical-index mapping
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsTestNg, GetTabBarItemsVisibility002, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(tabBarPattern_, nullptr);
+
+    constexpr int32_t hiddenIndex = 1;
+    auto hiddenItem = GetChildFrameNode(tabBarNode_, hiddenIndex);
+    ASSERT_NE(hiddenItem, nullptr);
+    hiddenItem->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
+
+    auto infos = tabBarPattern_->GetTabBarItemsVisibility();
+    ASSERT_EQ(static_cast<int32_t>(infos.size()), TABCONTENT_NUMBER);
+    for (int32_t index = 0; index < TABCONTENT_NUMBER; ++index) {
+        EXPECT_EQ(infos[index].index, index);
+        EXPECT_EQ(infos[index].visible, index != hiddenIndex);
+    }
+}
+
+/**
  * @tc.name: ApplySystemMaterial001
  * @tc.desc: test ApplySystemMaterial with no BarFloatingStyle set
  * @tc.type: FUNC
