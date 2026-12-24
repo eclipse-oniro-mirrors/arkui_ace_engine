@@ -1217,6 +1217,7 @@ private:
 
     //-------for force split------- begin------
     bool forceSplitSuccess_ = false;
+    bool hasEnteredForceSplitLayout_ = false;
     bool canForceSplitLayout_ = false;
     bool isTopFullScreenPage_ = false;
     bool isTopFullScreenChanged_ = false;
