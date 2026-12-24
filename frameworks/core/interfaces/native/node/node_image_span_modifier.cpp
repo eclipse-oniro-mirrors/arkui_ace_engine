@@ -14,6 +14,8 @@
  */
 #include "core/interfaces/native/node/node_image_span_modifier.h"
 
+#include <functional>
+
 #include "core/common/dynamic_module_helper.h"
 #include "core/components/image/image_event.h"
 
@@ -69,7 +71,7 @@ void SetImageSpanOnCompleteEvent(ArkUINodeHandle node, void* extraParam)
 {
     auto modifier = GetImageSpanModifier();
     CHECK_NULL_VOID(modifier);
-    auto onEvent = [node, extraParam](const LoadImageSuccessEvent& info) {
+    std::function<void(const LoadImageSuccessEvent&)> onEvent = [extraParam](const LoadImageSuccessEvent& info) {
         ArkUINodeEvent event;
         event.kind = COMPONENT_ASYNC_EVENT;
         event.extraParam = reinterpret_cast<intptr_t>(extraParam);
@@ -92,7 +94,7 @@ void SetImageSpanOnErrorEvent(ArkUINodeHandle node, void* extraParam)
 {
     auto modifier = GetImageSpanModifier();
     CHECK_NULL_VOID(modifier);
-    auto onEvent = [node, extraParam](const LoadImageFailEvent& info) {
+    std::function<void(const LoadImageFailEvent&)> onEvent = [extraParam](const LoadImageFailEvent& info) {
         ArkUINodeEvent event;
         event.kind = COMPONENT_ASYNC_EVENT;
         event.extraParam = reinterpret_cast<intptr_t>(extraParam);

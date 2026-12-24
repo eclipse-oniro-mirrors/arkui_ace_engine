@@ -301,8 +301,8 @@ ArkUINativeModuleValue ImageSpanBridge::SetOnComplete(ArkUIRuntimeCallInfo *runt
     }
     panda::Local<panda::FunctionRef> func = callbackArg->ToObject(vm);
     auto targetNode = AceType::WeakClaim(frameNode);
-    std::function<void(LoadImageSuccessEvent&)> callback = [node = targetNode, isJsView,
-        func = panda::CopyableGlobal(vm, func)](LoadImageSuccessEvent& event) {
+    std::function<void(const LoadImageSuccessEvent&)> callback = [node = targetNode, isJsView,
+        func = panda::CopyableGlobal(vm, func)](const LoadImageSuccessEvent& event) {
         auto vm = func.GetEcmaVM();
         CHECK_EQUAL_VOID(ArkTSUtils::CheckJavaScriptScope(vm), false);
         panda::LocalScope pandaScope(vm);
@@ -366,8 +366,8 @@ ArkUINativeModuleValue ImageSpanBridge::SetOnError(ArkUIRuntimeCallInfo *runtime
     }
     panda::Local<panda::FunctionRef> func = callbackArg->ToObject(vm);
     auto targetNode = AceType::WeakClaim(frameNode);
-    std::function<void(LoadImageFailEvent&)> callback = [node = targetNode, isJsView,
-        func = panda::CopyableGlobal(vm, func)](LoadImageFailEvent& event) {
+    std::function<void(const LoadImageFailEvent&)> callback = [node = targetNode, isJsView,
+        func = panda::CopyableGlobal(vm, func)](const LoadImageFailEvent& event) {
         auto vm = func.GetEcmaVM();
         CHECK_EQUAL_VOID(ArkTSUtils::CheckJavaScriptScope(vm), false);
         panda::LocalScope pandaScope(vm);
