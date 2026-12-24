@@ -816,6 +816,7 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg065, TestSize.Level1)
 }
 HWTEST_F(PipelineContextTestNg, PipelineContextTestNg066, TestSize.Level1)
 {
+    bool originalDebugEnabled = SystemProperties::debugEnabled_;
     auto timeStampAce = TimeStamp(std::chrono::nanoseconds(1000));
     auto timeStampTwo = TimeStamp(std::chrono::nanoseconds(2000));
     auto timeStampThree = TimeStamp(std::chrono::nanoseconds(3000));
@@ -836,8 +837,9 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg066, TestSize.Level1)
     SystemProperties::debugEnabled_ = true;
     resampledCoord = ResampleAlgo::GetResampleCoord(std::vector<PointerEvent>(history.begin(), history.end()),
         std::vector<PointerEvent>(current.begin(), current.end()), 2500, CoordinateType::SCREEN);
-    ASSERT_FLOAT_EQ(0.0f, resampledCoord.x);
-    ASSERT_FLOAT_EQ(0.0f, resampledCoord.y);
+    EXPECT_FLOAT_EQ(0.0f, resampledCoord.x);
+    EXPECT_FLOAT_EQ(0.0f, resampledCoord.y);
+    SystemProperties::debugEnabled_ = originalDebugEnabled;
 }
 HWTEST_F(PipelineContextTestNg, PipelineContextTestNg067, TestSize.Level1)
 {
