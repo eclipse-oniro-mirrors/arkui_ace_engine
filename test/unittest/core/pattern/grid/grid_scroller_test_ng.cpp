@@ -29,7 +29,27 @@
 #include "test/mock/frameworks/core/common/mock_resource_adapter_v2.h"
 
 namespace OHOS::Ace::NG {
-class GridScrollerTestNg : public GridTestNg, public testing::WithParamInterface<bool> {};
+class GridScrollerTestNg : public GridTestNg, public testing::WithParamInterface<bool> {
+public:
+    void SetUp() override
+    {
+        GridTestNg::SetUp();
+        // GetInfo001 relies on the default cached count being disabled
+        // (pageCount_ == 0); the mock default was aligned to the real value
+        // 1.0f, so restore the legacy behavior for this suite.
+        previousPageCount_ = SystemProperties::pageCount_;
+        SystemProperties::pageCount_ = 0.0f;
+    }
+
+    void TearDown() override
+    {
+        SystemProperties::pageCount_ = previousPageCount_;
+        GridTestNg::TearDown();
+    }
+
+protected:
+    float previousPageCount_ = 0.0f;
+};
 
 namespace {
 class FastScrollRecordingGridPattern final : public GridPattern {

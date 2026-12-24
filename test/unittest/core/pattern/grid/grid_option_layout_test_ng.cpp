@@ -37,6 +37,21 @@ constexpr int32_t VARIABLE_HEIGHT_PERIOD = 5;
 
 class GridOptionLayoutTestNg : public GridTestNg {
 public:
+    void SetUp() override
+    {
+        GridTestNg::SetUp();
+        // OverScroll005 relies on the default cached count being disabled
+        // (pageCount_ == 0); the mock default was aligned to the real value
+        // 1.0f, so restore the legacy behavior for this suite.
+        previousPageCount_ = SystemProperties::pageCount_;
+        SystemProperties::pageCount_ = 0.0f;
+    }
+
+    void TearDown() override
+    {
+        SystemProperties::pageCount_ = previousPageCount_;
+        GridTestNg::TearDown();
+    }
 
 protected:
     void BuildReverseColdGrid(const std::shared_ptr<std::vector<int32_t>>& created,
@@ -58,6 +73,9 @@ protected:
         });
         CreateDone();
     }
+
+protected:
+    float previousPageCount_ = 0.0f;
 };
 
 /**
