@@ -2547,6 +2547,76 @@ HWTEST_F(GridItemDragManagerTestNg, GridDragScrollCoexistSwapTargetFollowsScroll
 }
 
 /**
+ * @tc.name: GridDragScrollCoexistAppendDataRefresh001
+ * @tc.desc: Appending data at the bottom during a drag refreshes the ForEach range so
+ *           new items can be selected as swap targets.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridItemDragManagerTestNg, GridDragScrollCoexistAppendDataRefresh001, TestSize.Level1)
+{
+    auto manager = CreateDragManagerWithForEachAndChildren();
+    ASSERT_NE(manager, nullptr);
+    auto gridNode = pattern_->GetHost();
+    ASSERT_NE(gridNode, nullptr);
+    manager->gridNode_ = AceType::WeakClaim(AceType::RawPtr(gridNode));
+    GestureEvent info;
+    manager->HandleOnItemLongPress(info);
+    manager->HandleOnItemDragStart(info);
+    ASSERT_EQ(manager->dragState_, GridItemDragState::DRAGGING);
+    pattern_->activeTouchFingerIds_ = { DRAG_FINGER_ID, SCROLL_FINGER_ID };
+    pattern_->FireDragScrollCallback(SCROLL_FROM_UPDATE);
+    pattern_->activeTouchFingerIds_ = { DRAG_FINGER_ID };
+
+    /**
+     * @tc.steps: step1. Append one item to the ForEach after the drag has started.
+     * @tc.expected: the ForEach reports the new item count.
+     */
+    auto forEach = manager->forEachNode_.Upgrade();
+    ASSERT_NE(forEach, nullptr);
+    ASSERT_EQ(forEach->FrameCount(), TEST_ITEM_COUNT);
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto appended = FrameNode::CreateFrameNode(V2::GRID_ITEM_ETS_TAG, 10001,
+        AceType::MakeRefPtr<GridItemPattern>(shallowBuilder));
+    forEach->AddChild(appended);
+    ASSERT_EQ(forEach->FrameCount(), TEST_ITEM_COUNT + 1);
+
+    /**
+     * @tc.steps: step2. The content scrolled so the dragged item sits behind the laid out
+     *              range and the appended item occupies the cell under the drag position.
+     * @tc.expected: the visual fallback can select the appended item as the swap target.
+     */
+    auto geometry = manager->GetHost()->GetGeometryNode();
+    ASSERT_NE(geometry, nullptr);
+    geometry->SetFrameSize(SizeF(100.0f, 100.0f));
+    auto& layout = GetLayoutInfo();
+    layout.startIndex_ = VISUAL_FALLBACK_ANCHOR_INDEX;
+    layout.endIndex_ = TEST_ITEM_COUNT;
+    layout.startMainLineIndex_ = 2;
+    layout.endMainLineIndex_ = 4;
+    layout.currentOffset_ = 0.0f;
+    layout.lineHeightMap_ = { { 2, 100.0f }, { 3, 100.0f }, { 4, 100.0f } };
+    layout.gridMatrix_ = { { 2, { { 0, 4 }, { 1, 5 } } }, { 3, { { 0, 6 }, { 1, 7 } } },
+        { 4, { { 0, 8 }, { 1, TEST_ITEM_COUNT } } } };
+    manager->realOffset_ = OffsetF(100.0f, 200.0f);
+    ASSERT_FALSE(manager->IsItemInViewport(0, layout));
+    EXPECT_EQ(manager->FindSwapTarget(0, OffsetF()), TEST_ITEM_COUNT);
+
+    /**
+     * @tc.steps: step3. The appended item is within the visible laid out range.
+     * @tc.expected: CollectSwapCandidates keeps the appended index instead of clamping it
+     *              with the stale count captured at drag start.
+     */
+    layout.startIndex_ = 0;
+    layout.startMainLineIndex_ = 0;
+    layout.endMainLineIndex_ = 3;
+    layout.lineHeightMap_ = { { 0, 100.0f }, { 1, 100.0f }, { 2, 100.0f }, { 3, 100.0f } };
+    layout.gridMatrix_ = { { 0, { { 0, 0 }, { 1, 1 } } }, { 1, { { 0, 2 }, { 1, 3 } } },
+        { 2, { { 0, 4 }, { 1, 5 } } }, { 3, { { 0, 6 }, { 1, TEST_ITEM_COUNT } } } };
+    auto candidates = manager->CollectSwapCandidates(0, OffsetF(0.0f, 300.0f), layout);
+    EXPECT_NE(std::find(candidates.begin(), candidates.end(), TEST_ITEM_COUNT), candidates.end());
+}
+
+/**
  * @tc.name: GridDragScrollCoexistSessionArmedBySecondFinger001
  * @tc.desc: A second finger really scrolling the Grid arms the coexistence session for the
  *           rest of that drag, which is the gate of the visual swap fallback, and hands the

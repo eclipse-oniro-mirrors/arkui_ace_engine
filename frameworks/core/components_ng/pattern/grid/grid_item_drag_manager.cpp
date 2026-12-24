@@ -377,7 +377,7 @@ void GridItemDragManager::HandleOnItemDragStart(const GestureEvent& info)
 
     auto forEach = forEachNode_.Upgrade();
     CHECK_NULL_VOID(forEach);
-    totalCount_ = forEach->FrameCount();
+    RefreshForEachRange();
     currentIndex_ = GetIndex();
     if (currentIndex_ < 0) {
         dragState_ = GridItemDragState::IDLE;
@@ -385,6 +385,13 @@ void GridItemDragManager::HandleOnItemDragStart(const GestureEvent& info)
     }
     fromIndex_ = currentIndex_;
     forEach->FireOnDragStart(fromIndex_);
+}
+
+void GridItemDragManager::RefreshForEachRange()
+{
+    auto forEach = forEachNode_.Upgrade();
+    CHECK_NULL_VOID(forEach);
+    totalCount_ = forEach->FrameCount();
     forEachStartIndex_ = GetForEachIndexInGrid(forEach);
 }
 
@@ -421,7 +428,7 @@ void GridItemDragManager::ProcessSwap(int32_t from)
     CHECK_NULL_VOID(geometry);
     auto frameRect = geometry->GetMarginFrameRect();
     auto paddingOffset = GetParentPaddingOffset();
-    int32_t to = FindSwapTarget(from, realOffset_ - frameRect.GetOffset() + paddingOffset);
+    int32_t to = FindSwapTargetWithCurrentRange(from, realOffset_ - frameRect.GetOffset() + paddingOffset);
     moveThroughIndex_ = to;
     auto grid = gridNode_.Upgrade();
     if (grid) {
@@ -449,6 +456,7 @@ void GridItemDragManager::HandleOnItemDragUpdate(const GestureEvent& info)
     if (CancelDragOnGridChange()) {
         return;
     }
+    RefreshForEachRange();
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     auto geometry = host->GetGeometryNode();
@@ -1178,6 +1186,12 @@ int32_t GridItemDragManager::FindBestCandidate(int32_t currentIndex,
 
 int32_t GridItemDragManager::FindSwapTarget(int32_t currentIndex, const OffsetF& delta)
 {
+    RefreshForEachRange();
+    return FindSwapTargetWithCurrentRange(currentIndex, delta);
+}
+
+int32_t GridItemDragManager::FindSwapTargetWithCurrentRange(int32_t currentIndex, const OffsetF& delta)
+{
     currentIndex_ = currentIndex;
     auto grid = gridNode_.Upgrade();
     CHECK_NULL_RETURN(grid, currentIndex);
@@ -1758,6 +1772,7 @@ void GridItemDragManager::HandleScrollCallback()
         StopAutoScroll();
         return;
     }
+    RefreshForEachRange();
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     auto geometry = host->GetGeometryNode();
@@ -1789,6 +1804,7 @@ void GridItemDragManager::TriggerSwapOnContainerScroll()
     if (dragState_ != GridItemDragState::DRAGGING || !isMouseDrag_) {
         return;
     }
+    RefreshForEachRange();
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     auto geometry = host->GetGeometryNode();
