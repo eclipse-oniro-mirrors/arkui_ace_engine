@@ -15528,6 +15528,17 @@ ArkUI_ErrorCode OH_ArkUI_NativeModule_RegisterInspectorTreeGetter(ArkUI_NodeHand
 ArkUI_ErrorCode OH_ArkUI_NativeModule_UnregisterInspectorTreeGetter(ArkUI_NodeHandle node,
     void (*getInspectorTree)(void* userData, char** inspectorTree));
 
+/**
+ * @brief Destroys the UI context object.
+ *
+ * @param context [in] Pointer to the UI context object to be destroyed.
+ * @return Return value.
+ *     <ul><li> If the operation is successful, {@link ARKUI_ERROR_CODE_NO_ERROR} is returned. </li>
+ *     <li>If context is a null pointer, {@link ARKUI_ERROR_CODE_PARAM_INVALID} is returned. </li></ul>
+ * @since 26.1.0
+ */
+int32_t OH_ArkUI_DisposeContext(ArkUI_ContextHandle context);
+
 #ifdef __cplusplus
 }
 #endif

@@ -703,6 +703,7 @@ const ScopeEntry SCOPE_ENTRIES[] = {
     SCOPE_ENTRY(OH_ArkUI_ArcSwiper_FinishAnimation),
     SCOPE_ENTRY(OH_ArkUI_ArcSwiper_ShowNext),
     SCOPE_ENTRY(OH_ArkUI_ArcSwiper_ShowPrevious),
+    SCOPE_ENTRY(OH_ArkUI_DisposeContext),
     SCOPE_ENTRY(OH_ArkUI_GetContextByNode),
     SCOPE_ENTRY(OH_ArkUI_GetNavDestinationId),
     SCOPE_ENTRY(OH_ArkUI_GetNavDestinationIndex),

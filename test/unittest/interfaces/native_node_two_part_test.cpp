@@ -2217,4 +2217,27 @@ HWTEST_F(NativeNodeTwoPartTest, SetUiDvsyncSwitchAPITest002, TestSize.Level1)
     EXPECT_EQ(ret, ARKUI_ERROR_CODE_PARAM_INVALID);
     delete uiContext;
 }
+
+/**
+ * @tc.name: DisposeContextAPITest001
+ * @tc.desc: Test OH_ArkUI_DisposeContext function with null context.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeNodeTwoPartTest, DisposeContextAPITest001, TestSize.Level1)
+{
+    auto ret = OH_ArkUI_DisposeContext(nullptr);
+    EXPECT_EQ(ret, ARKUI_ERROR_CODE_PARAM_INVALID);
+}
+
+/**
+ * @tc.name: DisposeContextAPITest002
+ * @tc.desc: Test OH_ArkUI_DisposeContext function with valid context.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeNodeTwoPartTest, DisposeContextAPITest002, TestSize.Level1)
+{
+    ArkUI_ContextHandle uiContext = new ArkUI_Context({ .id = 0 });
+    auto ret = OH_ArkUI_DisposeContext(uiContext);
+    EXPECT_EQ(ret, ARKUI_ERROR_CODE_NO_ERROR);
+}
 } // namespace OHOS::Ace
