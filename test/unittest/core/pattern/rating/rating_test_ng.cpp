@@ -23,7 +23,9 @@
 #include "base/memory/ace_type.h"
 #include "core/components/rating/rating_theme.h"
 #include "core/components/theme/icon_theme.h"
+#include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/base/view_stack_processor.h"
+#include "core/components_ng/event/click_event.h"
 #include "core/components_ng/layout/layout_wrapper_node.h"
 #include "core/components_ng/pattern/rating/rating_layout_property.h"
 #include "core/components_ng/pattern/rating/rating_model_ng.h"
@@ -2039,5 +2041,36 @@ HWTEST_F(RatingTestNg, RatingModelTest016, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     RatingModelNG::UpdateStarStyleImage(node, static_cast<RatingUriType>(-1), RATING_SECONDARY_URL);
     EXPECT_EQ(ratingLayoutProperty->GetSecondaryImageSourceInfo(), std::nullopt);
+}
+
+/**
+ * @tc.name: RatingExplicitInspectorIdKeepsClickEvent001
+ * @tc.desc: Explicit InspectorId still registers click/pan events after OnModifyDone.
+ * @tc.type: FUNC
+ */
+HWTEST_F(RatingTestNg, RatingExplicitInspectorIdKeepsClickEvent001, TestSize.Level1)
+{
+    RatingModelNG rating;
+    rating.Create();
+    rating.SetIndicator(RATING_INDICATOR_FALSE);
+    rating.SetStars(DEFAULT_STAR_NUM);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    ViewAbstract::SetInspectorId(AceType::RawPtr(frameNode), "ratingExplicitId");
+    auto ratingPattern = frameNode->GetPattern<RatingPattern>();
+    ASSERT_NE(ratingPattern, nullptr);
+    EXPECT_EQ(ratingPattern->clickEvent_, nullptr);
+    ratingPattern->OnModifyDone();
+    MockPipelineContext::GetCurrent()->FlushBuildFinishCallbacks();
+    ASSERT_NE(ratingPattern->clickEvent_, nullptr);
+    ASSERT_NE(ratingPattern->panEvent_, nullptr);
+    EXPECT_EQ(frameNode->GetInspectorIdValue(""), "ratingExplicitId");
+
+    auto gestureHub = frameNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureHub, nullptr);
+    GestureEvent clickInfo;
+    clickInfo.SetLocalLocation(Offset(FRAME_WIDTH / 2.0f, FRAME_HEIGHT / 2.0f));
+    clickInfo.SetSourceDevice(SourceType::TOUCH);
+    ratingPattern->clickEvent_->GetGestureEventFunc()(clickInfo);
 }
 } // namespace OHOS::Ace::NG
