@@ -35,7 +35,7 @@ public:
         RefPtr<Theme> BuildWrapper(const RefPtr<ThemeConstants>& themeConstants) const
         {
             auto wrapper = AceType::MakeRefPtr<MenuThemeWrapper>();
-            RefPtr<MenuTheme> theme = wrapper;
+            auto theme = AceType::DynamicCast<MenuTheme>(wrapper);
             if (!themeConstants) {
                 return wrapper;
             }
