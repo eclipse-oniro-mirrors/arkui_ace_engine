@@ -713,11 +713,6 @@ bool ImagePattern::CheckIfNeedLayout()
 void ImagePattern::OnImageDataReady()
 {
     CHECK_NULL_VOID(loadingCtx_);
-    if (!decodeCacheActive_) {
-        TAG_LOGD(AceLogTag::ACE_IMAGE, "OnImageDataReady discarded, decode cache inactive. %{public}s",
-            imageDfxConfig_.ToStringWithoutSrc().c_str());
-        return;
-    }
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     const auto& geometryNode = host->GetGeometryNode();
@@ -793,6 +788,11 @@ void ImagePattern::UpdateOrientation()
 
 void ImagePattern::OnImageLoadFail(const std::string& errorMsg, const ImageErrorInfo& errorInfo)
 {
+    if (!decodeCacheActive_) {
+        TAG_LOGD(AceLogTag::ACE_IMAGE, "OnImageLoadFail discarded, decode cache inactive. %{public}s",
+            imageDfxConfig_.ToStringWithoutSrc().c_str());
+        return;
+    }
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     ReportCompleteLoadEvent(host);
@@ -924,6 +924,11 @@ PixelFormat ImagePattern::GetExternalDecodeFormat()
 
 void ImagePattern::StartDecoding(const SizeF& dstSize)
 {
+    if (!decodeCacheActive_) {
+        TAG_LOGD(AceLogTag::ACE_IMAGE, "StartDecoding skipped, decode cache inactive. %{public}s",
+            imageDfxConfig_.ToStringWithoutSrc().c_str());
+        return;
+    }
     // if layout size has not decided yet, resize target can not be calculated
     auto host = GetHost();
     CHECK_NULL_VOID(host);
@@ -1797,18 +1802,18 @@ void ImagePattern::SetDecodeCacheActive(bool active)
     TAG_LOGD(AceLogTag::ACE_IMAGE, "decode cache %{public}s, %{public}s",
         active ? "activated" : "deactivated", imageDfxConfig_.ToStringWithoutSrc().c_str());
     if (!active) {
-        if (loadingCtx_) {
-            loadingCtx_->ResetLoading();
-        }
-        if (altLoadingCtx_) {
-            altLoadingCtx_->ResetLoading();
-        }
-        if (altErrorCtx_) {
-            altErrorCtx_->ResetLoading();
-        }
-        DoRecycleImageData("decodeWindow", "DecodeWindowDeactivate", false);
         recycledSrc_.reset();
         ClearAltData();
+        auto host = GetHost();
+        CHECK_NULL_VOID(host);
+        auto geometryNode = host->GetGeometryNode();
+        CHECK_NULL_VOID(geometryNode);
+        if (!geometryNode->GetContentSize().IsPositive() && loadingCtx_) {
+            image_ = nullptr;
+            isRecycledImage_ = true;
+            return;
+        }
+        DoRecycleImageData("decodeWindow", "DecodeWindowDeactivate", false);
     } else {
         bool wasRecycled = isRecycledImage_;
         isRecycledImage_ = false;
