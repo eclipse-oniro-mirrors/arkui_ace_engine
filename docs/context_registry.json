@@ -13385,6 +13385,26 @@
       "test_paths": ["test/unittest/base/reentrant_callback_test.cpp"],
       "status": "active",
       "last_verified": "2026-12-20"
+    },
+    {
+      "id": "ArkUINodeCallbackLifetime",
+      "name": "ArkUI Native Node Callback Lifetime Guidelines",
+      "name_cn": "ArkUI Native 节点回调生命周期编码规范",
+      "kind": "issue",
+      "category": "lifecycle",
+      "keywords": ["LifeCycleObserver", "LifeCycleObservable", "ArkUI_Node", "SetOnTouch", "回调生命周期", "91381", "92247"],
+      "aliases": ["节点回调编码规范", "Native 节点生命周期"],
+      "kb": "docs/kb/issues/lifecycle/arkui-node-callback.md",
+      "func_ids": ["04-04-01"],
+      "source_paths": {
+        "observer": "interfaces/inner_api/ace_kit/include/ui/base/lifecycle_observable.h",
+        "node": "interfaces/native/node/node_model.h",
+        "touch": "frameworks/core/interfaces/native/node/node_common_modifier.cpp",
+        "receiver": "interfaces/native/node/node_model.cpp"
+      },
+      "test_paths": ["test/unittest/interfaces/native_node_test.cpp", "test/unittest/base/reentrant_callback_test.cpp"],
+      "status": "active",
+      "last_verified": "2026-12-22"
     }
   ]
 }
