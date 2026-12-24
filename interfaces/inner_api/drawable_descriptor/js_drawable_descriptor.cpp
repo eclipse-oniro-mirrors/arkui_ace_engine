@@ -620,8 +620,23 @@ napi_value JsDrawableDescriptor::Load(napi_env env, napi_callback_info info)
         env, nullptr, workName, LoadExecute, LoadComplete, static_cast<void*>(asyncContext.get()), &asyncContext->work);
     if (status == napi_ok) {
         status = napi_queue_async_work_with_qos(env, asyncContext->work, napi_qos_user_initiated);
-        if (status == napi_ok) {
-            asyncContext.release();
+    }
+    if (status == napi_ok) {
+        asyncContext.release();
+    } else {
+        HILOGE("Load: async work create or queue failed, status = %{public}d", static_cast<int32_t>(status));
+        if (asyncContext->work != nullptr) {
+            napi_delete_async_work(env, asyncContext->work);
+            asyncContext->work = nullptr;
+        }
+        if (asyncContext->deferred != nullptr) {
+            napi_value errorCode = nullptr;
+            napi_value errorMsg = nullptr;
+            napi_create_int32(env, ERROR_CODE_INTERNAL_ERROR, &errorCode);
+            napi_create_string_utf8(env, "resource loading failed.", NAPI_AUTO_LENGTH, &errorMsg);
+            napi_value error = nullptr;
+            napi_create_error(env, errorCode, errorMsg, &error);
+            napi_reject_deferred(env, asyncContext->deferred, error);
         }
     }
     if (status != napi_ok) {
