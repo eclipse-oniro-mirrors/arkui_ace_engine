@@ -101,6 +101,11 @@ public:
         return contentModifierNode_ != nullptr;
     }
 
+    RefPtr<FrameNode> GetContentModifierNode() const
+    {
+        return contentModifierNode_;
+    }
+
     void SetRatingScore(double value);
 
     RatingModifier::RatingAnimationType GetRatingState() const
@@ -145,6 +150,15 @@ private:
     void UpdateRatingScore(double ratingScore);
     void MarkDirtyNode(const PropertyChangeFlag& flag);
     void OnModifyDone() override;
+    void UpdateInspectorId();
+    void MarkInspectorAutoNumberApplied()
+    {
+        inspectorAutoNumberApplied_ = true;
+    }
+
+    bool inspectorAutoNumberApplied_ = false;
+    static void UpdateAllRatingInspectorIds(const RefPtr<FrameNode>& rootNode);
+    std::string ExtractKeyFromInspectorId() const;
     void InitEvent();
     void ConstrainsRatingScore(const RefPtr<RatingLayoutProperty>& layoutProperty);
     void LoadFocusBackground(const RefPtr<RatingLayoutProperty>& layoutProperty, const RefPtr<RatingTheme>& ratingTheme,
@@ -207,7 +221,6 @@ private:
 
     std::optional<RatingMakeCallback> makeFunc_;
     RefPtr<FrameNode> contentModifierNode_;
-
     RefPtr<PanEvent> panEvent_;
     RefPtr<TouchEventImpl> touchEvent_;
     RefPtr<ClickEvent> clickEvent_;
