@@ -101,7 +101,8 @@ public:
     void CreateModifier();
     void CreateObscuredImage();
     void LoadImageDataIfNeed();
-    bool DoRecycleImageData(const std::string& logSuffix, const std::string& traceTag, bool checkNetworkImage = true);
+    bool DoRecycleImageData(const std::string& logSuffix, const std::string& traceTag, bool checkNetworkImage = true,
+        bool handlePurgeable = true);
     void SetDecodeCacheActive(bool active);
     void OnNotifyMemoryLevel(int32_t level) override;
     void OnWindowHide() override;
@@ -394,6 +395,7 @@ private:
     void PostNavDestRecycleTask();
     void CancelNavDestRecycleTask();
     void ExecuteNavDestRecycle();
+    void PinPurgeablePixelMapBeforeProvide(const RefPtr<PixelMap>& pixelMap);
     static bool IsVisibleOnRenderTree(const RefPtr<FrameNode>& host);
 
     void RegisterTabContentHiddenChange();

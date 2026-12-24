@@ -16,6 +16,7 @@ import("//foundation/arkui/ace_engine/ace_config.gni")
 import(
     "//foundation/arkui/ace_engine/adapter/ohos/services/uiservice/uiservicems.gni")
 import("//foundation/arkui/ace_engine/build/ace_ext.gni")
+import("//build/config/components/memory_utils/purgeable_mem_config.gni")
 
 # build static
 template("ace_osal_ohos_source_set") {
@@ -56,6 +57,11 @@ template("ace_osal_ohos_source_set") {
       ]
 
       configs = [ "$ace_root:ace_config" ]
+    }
+
+    if (memory_utils_purgeable_ashmem_enable && defined(global_parts_info) &&
+        defined(global_parts_info.resourceschedule_memmgr_override)) {
+      defines += [ "IMAGE_PURGEABLE_PIXELMAP" ]
     }
 
     sources = [

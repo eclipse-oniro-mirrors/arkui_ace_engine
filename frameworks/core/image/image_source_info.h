@@ -80,6 +80,8 @@ public:
     void SetSrc(const std::string& src, std::optional<Color> fillColor = std::nullopt);
     void SetResourceId(InternalResource::ResourceId id, std::optional<Color> fillColor = std::nullopt);
     void SetPixMap(const RefPtr<PixelMap>& pixmap, std::optional<Color> fillColor = std::nullopt);
+    void SetPurgeablePixelMap(const RefPtr<PixelMap>& pixmap) { purgeablePixelMap_ = pixmap; }
+    const RefPtr<PixelMap>& GetPurgeablePixelMap() const { return purgeablePixelMap_; }
     void SetDimension(Dimension width, Dimension Height);
 
     [[deprecated("use ImageRenderProperty::SetFillColor or SvgCanvasImage::SetFillColor")]] void SetFillColor(
@@ -157,6 +159,7 @@ private:
     Dimension sourceHeight_ = Dimension(-1);
     InternalResource::ResourceId resourceId_ = InternalResource::ResourceId::NO_ID;
     RefPtr<PixelMap> pixmap_;
+    RefPtr<PixelMap> purgeablePixelMap_;
     std::shared_ptr<uint8_t[]> buffer_ = nullptr;
     size_t bufferSize_ = 0;
     bool isSvg_ = false;

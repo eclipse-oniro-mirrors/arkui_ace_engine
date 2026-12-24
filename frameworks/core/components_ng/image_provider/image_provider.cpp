@@ -169,12 +169,20 @@ void ImageProvider::SuccessCallback(
     auto ctxs = EndTask(key);
     // when upload success, pass back canvasImage to LoadingContext
     auto notifyLoadSuccess = [ctxs, canvasImage] {
+        auto pixelMap = canvasImage->GetPixelMap();
+        bool purgeable = pixelMap && pixelMap->IsPurgeable();
         for (auto&& it : ctxs) {
             auto ctx = it.Upgrade();
             if (!ctx) {
                 continue;
             }
+            if (purgeable) {
+                pixelMap->PinPurgeableMemory();
+            }
             ctx->SuccessCallback(canvasImage->Clone());
+        }
+        if (purgeable) {
+            pixelMap->UnpinPurgeableMemory();
         }
     };
 

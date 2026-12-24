@@ -28,6 +28,7 @@ bool g_isSuperFoldDisplayDevice = false;
 bool g_isCompatibleInputTransEnabled = false;
 bool g_isTransformEnabled = false;
 bool g_isPortraitFoldProduct = false;
+bool g_isPurgeableEnable = false;
 std::map<std::string, std::string> g_imageMemStrategyParams;
 }
 namespace {
@@ -462,6 +463,11 @@ float SystemProperties::GetScrollCoefficients()
 bool SystemProperties::GetTransformEnabled()
 {
     return MockSystemProperties::g_isCompatibleInputTransEnabled;
+}
+
+bool SystemProperties::GetPurgeableEnabled()
+{
+    return MockSystemProperties::g_isPurgeableEnable;
 }
 
 void SystemProperties::ReadSystemParametersCallOnce()

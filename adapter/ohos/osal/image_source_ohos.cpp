@@ -42,6 +42,9 @@ void InitDecodeOptions(
     }
     options.desiredPixelFormat = PixelMapOhos::ConvertToMediaPixelFormat(config.desiredDecodeFormat);
     options.allocatorType = PixelMapOhos::ConvertToMediaAllocatorType(config.allocatorType);
+    // Purgeable request is propagated explicitly: PURGEABLE mode forces the media-side
+    // purgeable path regardless of the media global switch; NONE leaves media defaults
+    options.purgeableMode = config.enablePurgeable ? Media::PurgeableMode::REBUILD : Media::PurgeableMode::NONE;
     // Pass imageQuality to imageFramework
     options.resolutionQuality = static_cast<Media::ResolutionQuality>(config.imageQuality);
     if (size.first > 0 && size.second > 0) {
