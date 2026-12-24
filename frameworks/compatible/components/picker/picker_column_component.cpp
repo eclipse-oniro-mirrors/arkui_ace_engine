@@ -20,7 +20,7 @@
 #include "compatible/components/picker/picker_option_component.h"
 #include "compatible/components/picker/render_picker_column.h"
 
-#include "core/components/clip/clip_component.h"
+#include "compatible/components/clip/clip_component.h"
 #include "core/components/flex/flex_component.h"
 
 namespace OHOS::Ace {

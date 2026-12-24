@@ -19,6 +19,7 @@
 #include <functional>
 #include <list>
 
+#include "base/utils/macros.h"
 #include "core/animation/curve.h"
 #include "core/animation/animatable.h"
 #include "core/animation/interpolator.h"
@@ -39,7 +40,7 @@ public:
     {
         return animatables_;
     }
-    void SetCurve(const RefPtr<Curve>& curve);
+    void SetCurve(const RefPtr<Curve>& curve) ACE_FORCE_EXPORT;
     void AddListener(const PropCallback& callback)
     {
         animateTo_ = callback;

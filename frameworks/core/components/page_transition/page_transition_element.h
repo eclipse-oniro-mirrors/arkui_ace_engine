@@ -22,7 +22,7 @@
 #include "core/components/stack/stack_component.h"
 #include "core/components/stack/stack_element.h"
 #include "core/components/transition/transition_element.h"
-#include "core/components/tween/tween_element.h"
+#include "core/components/common/properties/tween_option.h"
 
 namespace OHOS::Ace {
 

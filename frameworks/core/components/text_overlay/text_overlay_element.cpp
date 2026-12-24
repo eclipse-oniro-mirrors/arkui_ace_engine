@@ -17,6 +17,7 @@
 #include "core/event/key_event.h"
 
 #include "core/components/text_overlay/render_text_overlay.h"
+#include "core/components/tween/tween_compatible_modifier_helper.h"
 
 namespace OHOS::Ace {
 
@@ -116,22 +117,30 @@ void TextOverlayElement::OnStartAnimation(
     // Start animation of outer tween.
     if (outerTween_) {
         AddListener(isSingleHandle, isIn);
-        outerTween_->SetOption(outerOption);
-        outerTween_->ApplyOptions();
-        outerTween_->ApplyKeyframes();
-        auto controller = outerTween_->GetController();
-        if (controller) {
-            controller->Play();
+        auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+        auto outerTweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(outerTween_) : nullptr;
+        if (outerTweenAccessor) {
+            outerTweenAccessor->SetOption(outerOption);
+            outerTweenAccessor->ApplyOptions();
+            outerTweenAccessor->ApplyKeyframes();
+            auto controller = outerTweenAccessor->GetController();
+            if (controller) {
+                controller->Play();
+            }
         }
     }
 
     // Start animation of inner tween.
     if (innerTween_) {
-        innerTween_->SetOption(innerOption);
-        innerTween_->ApplyOptions();
-        innerTween_->ApplyKeyframes();
-        if (innerTween_->GetController()) {
-            innerTween_->GetController()->Play();
+        auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+        auto innerTweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(innerTween_) : nullptr;
+        if (innerTweenAccessor) {
+            innerTweenAccessor->SetOption(innerOption);
+            innerTweenAccessor->ApplyOptions();
+            innerTweenAccessor->ApplyKeyframes();
+            if (innerTweenAccessor->GetController()) {
+                innerTweenAccessor->GetController()->Play();
+            }
         }
     }
 
@@ -158,11 +167,12 @@ void TextOverlayElement::InitTween(const RefPtr<Element>& element)
         return;
     }
 
-    if (AceType::InstanceOf<TweenElement>(element)) {
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    if (tweenModifier && tweenModifier->getTweenElementAccessor(element)) {
         if (!outerTween_) {
-            outerTween_ = AceType::DynamicCast<TweenElement>(element);
+            outerTween_ = element;
         } else if (!innerTween_) {
-            innerTween_ = AceType::DynamicCast<TweenElement>(element);
+            innerTween_ = element;
         } else {
             return;
         }
@@ -178,7 +188,9 @@ void TextOverlayElement::AddListener(bool isSingleHandle, bool isIn)
     if (!outerTween_) {
         return;
     }
-    auto controller = outerTween_->GetController();
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto outerTweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(outerTween_) : nullptr;
+    auto controller = outerTweenAccessor ? outerTweenAccessor->GetController() : nullptr;
     if (!controller) {
         return;
     }

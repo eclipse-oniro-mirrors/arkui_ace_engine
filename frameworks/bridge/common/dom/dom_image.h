@@ -16,7 +16,6 @@
 #ifndef FOUNDATION_ACE_FRAMEWORKS_BRIDGE_COMMON_DOM_DOM_IMAGE_H
 #define FOUNDATION_ACE_FRAMEWORKS_BRIDGE_COMMON_DOM_DOM_IMAGE_H
 
-#include "core/components/clip/clip_component.h"
 #include "core/components/image/image_component.h"
 #include "core/components/image/image_theme.h"
 #include "frameworks/bridge/common/dom/dom_node.h"

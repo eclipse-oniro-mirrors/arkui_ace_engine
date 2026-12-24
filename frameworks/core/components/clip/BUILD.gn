@@ -16,10 +16,6 @@ import(
 
 build_component("clip") {
   sources = [
-    "clip_component.cpp",
-    "render_clip.cpp",
-    "render_clip_creator.cpp",
+    "clip_compatible_modifier_helper.cpp",
   ]
-
-  rosen_sources = [ "rosen_render_clip.cpp" ]
 }

@@ -19,6 +19,7 @@
 #include "compatible/components/video/texture_component.h"
 #include "core/components/common/properties/decoration.h"
 #include "core/components/declaration/common/declaration_creator_manager.h"
+#include "core/components/tween/tween_compatible_modifier_helper.h"
 #include "core/components/web/web_component.h"
 #include "core/components/xcomponent/xcomponent_component.h"
 #include "frameworks/bridge/common/dom/dom_document.h"
@@ -1462,8 +1463,19 @@ void DOMNode::CompositeComponents()
         components.emplace_back(flexItemComponent_);
     }
     if (tweenComponent_) {
-        tweenComponent_->SetLeafNode(IsLeafNode());
-        components.emplace_back(tweenComponent_);
+        auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+        auto accessor = tweenModifier ? tweenModifier->getTweenComponentAccessor(tweenComponent_) : nullptr;
+        if (accessor) {
+            accessor->SetLeafNode(IsLeafNode());
+            auto tween = AceType::DynamicCast<SingleChild>(tweenComponent_);
+            if (tween) {
+                components.emplace_back(tween);
+            } else {
+                LOGE("DOMNode: tween component is not a SingleChild, skip it.");
+            }
+        } else {
+            LOGE("DOMNode: tween accessor is null, skip tween component.");
+        }
     }
     if (displayComponent_) {
         displayComponent_->DisableLayer(IsLeafNode());
@@ -1918,14 +1930,24 @@ void DOMNode::UpdateTweenComponent()
 
     // Only check animation style here.
     if (animationStyle.IsValid() && animationStyle.tweenOption.IsValid() && animationStyleUpdated_) {
-        if (!tweenComponent_) {
-            tweenComponent_ = AceType::MakeRefPtr<TweenComponent>(COMPONENT_PREFIX + std::to_string(nodeId_), tag_);
+        auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+        if (tweenModifier == nullptr) {
+            LOGE("DOMNode: tween compatible modifier is null, animation style skipped.");
         }
-        tweenComponent_->SetTweenOption(animationStyle.tweenOption);
-        tweenComponent_->UpdateAnimationName(animationName_);
-        tweenComponent_->SetAnimationOperation(animationStyle.animationOperation);
-        if (declaration_->HasShadowStyle() && shadowStyle.IsValid()) {
-            tweenComponent_->SetShadow(shadowStyle.shadow);
+        if (!tweenComponent_) {
+            tweenComponent_ =
+                tweenModifier ? tweenModifier->createTweenComponent(
+                    COMPONENT_PREFIX + std::to_string(nodeId_), tag_)
+                : RefPtr<Component>();
+        }
+        auto accessor = tweenModifier ? tweenModifier->getTweenComponentAccessor(tweenComponent_) : nullptr;
+        if (accessor) {
+            accessor->SetTweenOption(animationStyle.tweenOption);
+            accessor->UpdateAnimationName(animationName_);
+            accessor->SetAnimationOperation(animationStyle.animationOperation);
+            if (declaration_->HasShadowStyle() && shadowStyle.IsValid()) {
+                accessor->SetShadow(shadowStyle.shadow);
+            }
         }
         UpdatePropAnimations(propAnimations_);
         animationStyleUpdated_ = false;
@@ -2273,10 +2295,12 @@ void DOMNode::UpdatePositionProps()
     }
 
     declaration_->SetHasPositionStyle(false);
-    auto tweenComponent = AceType::DynamicCast<TweenComponent>(rootComponent_->GetChild());
-    if (tweenComponent) {
-        UpdateTweenPosition(tweenComponent);
-        UpdatePositionAnimations(tweenComponent);
+    auto tweenChild = rootComponent_->GetChild();
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto tweenAccessor = tweenModifier ? tweenModifier->getTweenComponentAccessor(tweenChild) : nullptr;
+    if (tweenAccessor) {
+        UpdateTweenPosition(tweenAccessor);
+        UpdatePositionAnimations(tweenChild);
     } else {
         // Set position props to first RenderComponent of node
         auto compositeComponent = AceType::DynamicCast<RenderComponent>(rootComponent_->GetChild());
@@ -2313,38 +2337,38 @@ void DOMNode::UpdatePositionProps()
     }
 }
 
-void DOMNode::UpdateTweenPosition(const RefPtr<TweenComponent> tweenComponent)
+void DOMNode::UpdateTweenPosition(TweenComponentAccessor* accessor)
 {
-    if (!declaration_ || !tweenComponent) {
+    if (!declaration_ || !accessor) {
         return;
     }
-    tweenComponent->SetHasLeft(declaration_->HasLeft());
-    tweenComponent->SetHasTop(declaration_->HasTop());
-    tweenComponent->SetHasBottom(declaration_->HasBottom());
-    tweenComponent->SetHasRight(declaration_->HasRight());
+    accessor->SetHasLeft(declaration_->HasLeft());
+    accessor->SetHasTop(declaration_->HasTop());
+    accessor->SetHasBottom(declaration_->HasBottom());
+    accessor->SetHasRight(declaration_->HasRight());
 
     auto& positionStyle = static_cast<CommonPositionStyle&>(declaration_->GetStyle(StyleTag::COMMON_POSITION_STYLE));
     if (!positionStyle.IsValid()) {
         return;
     }
     if (declaration_->HasLeft()) {
-        tweenComponent->SetLeft(positionStyle.left);
+        accessor->SetLeft(positionStyle.left);
         // reset value
         declaration_->SetHasLeft(false);
     }
     if (declaration_->HasRight()) {
-        tweenComponent->SetRight(positionStyle.right);
+        accessor->SetRight(positionStyle.right);
         declaration_->SetHasRight(false);
     }
     if (declaration_->HasTop()) {
-        tweenComponent->SetTop(positionStyle.top);
+        accessor->SetTop(positionStyle.top);
         declaration_->SetHasTop(false);
     }
     if (declaration_->HasBottom()) {
-        tweenComponent->SetBottom(positionStyle.bottom);
+        accessor->SetBottom(positionStyle.bottom);
         declaration_->SetHasBottom(false);
     }
-    tweenComponent->SetPositionType(positionStyle.position);
+    accessor->SetPositionType(positionStyle.position);
 }
 
 void DOMNode::UpdatePositionComponent()

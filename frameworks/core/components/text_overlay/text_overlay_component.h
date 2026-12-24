@@ -25,8 +25,9 @@
 #include "compatible/components/text_field/render_text_field.h"
 #include "compatible/components/text_field/text_field_component.h"
 #include "core/components/text_overlay/text_overlay_theme.h"
-#include "core/components/tween/tween_component.h"
+#include "core/components/common/properties/tween_option.h"
 #include "core/pipeline/base/component.h"
+#include "core/pipeline/base/composed_component.h"
 #include "core/pipeline/base/sole_child_component.h"
 #include "frameworks/core/animation/animator.h"
 

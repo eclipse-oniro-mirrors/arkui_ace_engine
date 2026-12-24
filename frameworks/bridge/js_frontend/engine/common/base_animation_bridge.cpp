@@ -15,6 +15,7 @@
 
 #include "frameworks/bridge/js_frontend/engine/common/base_animation_bridge.h"
 
+#include "core/components/tween/tween_compatible_modifier_helper.h"
 #include "frameworks/bridge/common/utils/utils.h"
 
 namespace OHOS::Ace::Framework {
@@ -145,10 +146,15 @@ std::vector<Dimension> BaseAnimationBridgeUtils::HandleTransformOrigin(
 
 void BaseAnimationBridgeUtils::SetTweenComponentParams(const RefPtr<Curve>& curve,
     const std::vector<std::unordered_map<std::string, std::string>>& animationFrames,
-    RefPtr<TweenComponent>& tweenComponent, TweenOption& tweenOption)
+    const RefPtr<Component>& tweenComponent, TweenOption& tweenOption)
 {
-    tweenComponent->SetCustomTweenOption(tweenOption);
-    tweenComponent->SetCustomAnimationOperation(AnimationOperation::NONE);
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto accessor = tweenModifier ? tweenModifier->getTweenComponentAccessor(tweenComponent) : nullptr;
+    if (!accessor) {
+        return;
+    }
+    accessor->SetCustomTweenOption(tweenOption);
+    accessor->SetCustomAnimationOperation(AnimationOperation::NONE);
 }
 
 void BaseAnimationBridgeUtils::JsParseAnimationFrames(

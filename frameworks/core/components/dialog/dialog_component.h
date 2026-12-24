@@ -31,7 +31,8 @@
 #include "core/components/padding/padding_component.h"
 #include "core/components/text/text_component.h"
 #include "core/components/transition/transition_component.h"
-#include "core/components/tween/tween_component.h"
+#include "core/components/common/properties/tween_option.h"
+#include "core/event/ace_event_helper.h"
 #include "core/pipeline/base/sole_child_component.h"
 
 namespace OHOS::Ace {

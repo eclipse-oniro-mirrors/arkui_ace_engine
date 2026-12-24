@@ -16,6 +16,7 @@
 #include "compatible/components/video/video_element.h"
 #include "core/common/container.h"
 
+#include "core/components/display/render_display.h"
 #include "core/event/key_event.h"
 
 #include <cstdio>

@@ -15,6 +15,8 @@
 
 #include "rosen_render_picker_column.h"
 
+#include "compatible/components/clip/render_clip.h"
+
 namespace OHOS::Ace {
 RefPtr<RenderNode> RenderPickerColumn::Create()
 {

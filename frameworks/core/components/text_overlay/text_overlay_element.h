@@ -18,7 +18,7 @@
 
 #include "core/components/box/box_component.h"
 #include "core/components/text_overlay/text_overlay_component.h"
-#include "core/components/tween/tween_element.h"
+#include "core/pipeline/base/element.h"
 #include "core/focus/focus_node.h"
 #include "core/pipeline/base/sole_child_element.h"
 
@@ -46,8 +46,8 @@ private:
 
     bool hasFocusAnimation_ = false;
     RefPtr<TextOverlayComponent> overlayComponent_;
-    RefPtr<TweenElement> outerTween_;
-    RefPtr<TweenElement> innerTween_;
+    RefPtr<Element> outerTween_;
+    RefPtr<Element> innerTween_;
 };
 
 } // namespace OHOS::Ace
