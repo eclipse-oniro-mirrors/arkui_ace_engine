@@ -14,7 +14,6 @@
  */
 
 #include "core/components_ng/pattern/slider/slider_pattern.h"
-#include <algorithm>
 #include "core/components_ng/manager/safe_area/safe_area_manager.h"
 
 #include "interfaces/inner_api/ui_session/ui_session_manager.h"
@@ -706,7 +705,7 @@ bool SliderPattern::InitAccessibilityVirtualNode()
     UpdateStepAccessibilityVirtualNode();
     UpdateParentNodeSize();
     parentAccessibilityNode_->SetAccessibilityNodeVirtual();
-    parentAccessibilityNode_->SetAccessibilityVirtualNodeParent(AceType::DynamicCast<NG::UINode>(host));
+    parentAccessibilityNode_->SetAccessibilityVirtualNodeParent(host);
     parentAccessibilityNode_->SetFirstAccessibilityVirtualNode();
 
     FrameNode::ProcessOffscreenNode(parentAccessibilityNode_);

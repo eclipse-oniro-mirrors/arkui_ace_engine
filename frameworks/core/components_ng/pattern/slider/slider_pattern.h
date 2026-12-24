@@ -306,7 +306,6 @@ private:
     void InitializeBubble();
     void UpdatePaintRect(RefPtr<SliderTheme> theme, SliderModel::SliderMode& sliderMode, RoundRect& paintRect,
         const RectF& rect, float rectRadius);
-
     bool AtMousePanArea(const Offset& offsetInFrame);
     bool AtTouchPanArea(const Offset& offsetInFrame);
     bool AtPanArea(const Offset& offset, const SourceType& sourceType);
@@ -523,7 +522,6 @@ private:
         RefPtr<FrameNode>& node, uint32_t nodeIndex, SliderModel::SliderShowStepOptions& options);
 
     void RemoveCallbackOnDetach(FrameNode* frameNode);
-
     int32_t CheckAccessibilityStepCount();
 
     Axis direction_ = Axis::HORIZONTAL;
