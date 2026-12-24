@@ -74,12 +74,20 @@
 #include "core/components_v2/inspector/inspector_constants.h"
 #include "core/components_v2/inspector/utils.h"
 #include "interfaces/inner_api/ui_session/ui_session_manager.h"
+#include "core/components_ng/base/inspector_id_helper.h"
 #include "core/interfaces/native/node/menu_modifier.h"
 #include "core/interfaces/native/node/menu_item_modifier.h"
 
 namespace OHOS::Ace::NG {
 
 namespace {
+
+const std::string INSPECTOR_PREFIX = "__SelectField__";
+constexpr int32_t ROW_INDEX = 1;
+constexpr int32_t TEXT_INDEX = 2;
+constexpr int32_t SPINNER_INDEX = 3;
+constexpr int32_t MENU_WRAPPER_INDEX = 4;
+const std::vector<std::string> SPECICALIZED_INSPECTOR_INDEXS = { "", "Row__", "Text__", "Spinner__", "MenuWrapper__" };
 
 constexpr uint32_t SELECT_ITSELF_TEXT_LINES = 1;
 
@@ -246,6 +254,19 @@ void SelectPattern::OnModifyDone()
     for (const auto& option : options_) {
         option->MarkModifyDone();
     }
+
+    {
+        const auto& hostIdForInspector = host->GetInspectorIdValue("");
+        if (!hostIdForInspector.empty()) {
+            inspectorAutoNumberApplied_ = false;
+            UpdateInspectorId();
+        } else if (!inspectorAutoNumberApplied_) {
+            UpdateInspectorId();
+            InspectorIdHelper::ScheduleUpdateAllInspectorIdsOnBuildFinish(host, "Select",
+                [](const RefPtr<FrameNode>& rootNode) { UpdateAllSelectInspectorIds(rootNode); });
+        }
+    }
+
     auto renderContext = host->GetRenderContext();
     CHECK_NULL_VOID(renderContext);
     auto selectPaintProperty = host->GetPaintProperty<SelectPaintProperty>();
@@ -2026,7 +2047,7 @@ void SelectPattern::ToJsonOptionMaxlines(std::unique_ptr<JsonValue>& json, const
         auto menuItemModifier = NG::NodeModifier::GetMenuItemInnerModifier();
         CHECK_NULL_VOID(menuItemModifier);
         for (size_t i = 0; i < options_.size(); ++i) {
-            auto textNode = menuItemModifier->getTextNode(options_[i]);
+            auto textNode = AceType::DynamicCast<FrameNode>(menuItemModifier->getTextNode(options_[i]));
             CHECK_NULL_VOID(textNode);
             auto props = textNode->GetLayoutProperty<TextLayoutProperty>();
             CHECK_NULL_VOID(props);
@@ -3375,6 +3396,90 @@ void SelectPattern::AddInspectorTreeInfo(
             attrs->Put("selected", selected_ >= 0);
         }
     }
+}
+
+
+namespace {
+void UpdateSelectRowNode(const RefPtr<FrameNode>& rowNode, const std::string& key, const std::string& basePrefix)
+{
+    std::string rowNodeId =
+        InspectorIdHelper::ComposeInspectorNodeId(basePrefix, SPECICALIZED_INSPECTOR_INDEXS[ROW_INDEX], key);
+    rowNode->UpdateInspectorId(rowNodeId);
+}
+
+void UpdateSelectTextNode(const RefPtr<FrameNode>& textNode, const std::string& key, const std::string& basePrefix)
+{
+    if (!textNode) {
+        return;
+    }
+    std::string textNodeId =
+        InspectorIdHelper::ComposeInspectorNodeId(basePrefix, SPECICALIZED_INSPECTOR_INDEXS[TEXT_INDEX], key);
+    textNode->UpdateInspectorId(textNodeId);
+}
+
+void UpdateSelectSpinnerNode(const RefPtr<FrameNode>& spinnerNode, const std::string& key,
+    const std::string& basePrefix)
+{
+    if (!spinnerNode) {
+        return;
+    }
+    std::string spinnerNodeId =
+        InspectorIdHelper::ComposeInspectorNodeId(basePrefix, SPECICALIZED_INSPECTOR_INDEXS[SPINNER_INDEX], key);
+    spinnerNode->UpdateInspectorId(spinnerNodeId);
+}
+
+void UpdateSelectMenuWrapper(const RefPtr<FrameNode>& menuWrapper, const std::string& key)
+{
+    if (!menuWrapper) {
+        return;
+    }
+    std::string basePrefix =
+        InspectorIdHelper::BuildComponentBasePrefixFromKey(INSPECTOR_PREFIX, "__SelectField", key);
+    std::string menuWrapperId =
+        InspectorIdHelper::ComposeInspectorNodeId(basePrefix, SPECICALIZED_INSPECTOR_INDEXS[MENU_WRAPPER_INDEX], key);
+    menuWrapper->UpdateInspectorId(menuWrapperId);
+}
+} // namespace
+
+void SelectPattern::UpdateInspectorId()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    InspectorIdHelper::ApplyStandardPatternHostInspectorUpdate(host, INSPECTOR_PREFIX, "__SelectField",
+        [this](const std::string& key) { UpdateChildNodesInspectorId(key); });
+}
+
+std::string SelectPattern::ExtractKeyFromInspectorId() const
+{
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, "");
+    return InspectorIdHelper::ExtractKeyFromInspectorId(host, INSPECTOR_PREFIX, "__SelectField");
+}
+
+void SelectPattern::UpdateChildNodesInspectorId(const std::string& key)
+{
+    if (rowId_.has_value()) {
+        auto rowNode = GetRowNode();
+        CHECK_NULL_VOID(rowNode);
+        std::string basePrefix =
+            InspectorIdHelper::BuildComponentBasePrefixFromKey(INSPECTOR_PREFIX, "__SelectField", key);
+        UpdateSelectRowNode(rowNode, key, basePrefix);
+        UpdateSelectTextNode(text_, key, basePrefix);
+        UpdateSelectSpinnerNode(spinner_, key, basePrefix);
+    }
+    UpdateSelectMenuWrapper(menuWrapper_, key);
+}
+
+void SelectPattern::UpdateAllSelectInspectorIds(const RefPtr<FrameNode>& rootNode)
+{
+    InspectorIdHelper::UpdateAllComponentInspectorIds<SelectPattern>(
+        rootNode, "Select", INSPECTOR_PREFIX, "__SelectField",
+        [](RefPtr<SelectPattern> pattern, const std::string& key) {
+            if (pattern) {
+                pattern->UpdateChildNodesInspectorId(key);
+                pattern->MarkInspectorAutoNumberApplied();
+            }
+        });
 }
 
 } // namespace OHOS::Ace::NG

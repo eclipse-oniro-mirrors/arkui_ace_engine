@@ -25,6 +25,8 @@ build_component_ng("select_pattern_ng") {
     "select_paint_property.cpp",
     "select_pattern.cpp",
     "select_pattern_multi_thread.cpp",
+
+    # (-z defs) dual-compiles this TU (same as Counter/Rating).
   ]
 
   ark_sources = [
