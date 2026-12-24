@@ -31,6 +31,7 @@
 
 #include "base/memory/ace_type.h"
 #include "base/utils/utils.h"
+#include "base/utils/system_properties.h"
 #include "core/common/ace_application_info.h"
 #include "core/common/ai/image_analyzer_mgr.h"
 #include "core/common/statistic_event_reporter.h"
@@ -93,6 +94,17 @@ public:
 protected:
     static RefPtr<FrameNode> CreateXComponentNode(TestProperty& testProperty);
 };
+
+/**
+ * @tc.name: XComponentSystemPropertiesDefault001
+ * @tc.desc: Pin the default value of the switches used by xcomponent module.
+ *           Usage: pattern/xcomponent/xcomponent_pattern_v2.cpp:390 GetMultiInstanceEnabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentPatternBranchTestNg, XComponentSystemPropertiesDefault001, TestSize.Level1)
+{
+    EXPECT_TRUE(SystemProperties::GetMultiInstanceEnabled());
+}
 
 void XComponentPatternBranchTestNg::SetUpTestSuite()
 {

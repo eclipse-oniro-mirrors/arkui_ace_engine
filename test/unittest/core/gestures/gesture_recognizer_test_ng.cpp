@@ -92,6 +92,20 @@ void GestureRecognizerTestNg::TearDownTestSuite()
 }
 
 /**
+ * @tc.name: GestureSystemPropertiesDefault001
+ * @tc.desc: Pin the default value of the switches used by gesture module.
+ *           Usage: gestures/velocity_tracker.cpp:25 GetVelocityTrackerPointNumber,
+ *                  base/utils/system_properties.h GetGestureDebugBoundaryEnabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(GestureRecognizerTestNg, GestureSystemPropertiesDefault001, TestSize.Level1)
+{
+    EXPECT_EQ(SystemProperties::GetVelocityTrackerPointNumber(), 20);
+    EXPECT_FALSE(SystemProperties::GetGestureDebugBoundaryEnabled());
+    EXPECT_FALSE(SystemProperties::GetTraceInputEventEnabled());
+}
+
+/**
  * @tc.name: TriggerGestureJudgeCallbackTest001
  * @tc.desc: Test Recognizer function: TriggerGestureJudgeCallbackTest001
  * @tc.type: FUNC

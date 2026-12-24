@@ -16,6 +16,7 @@
 #include "list_test_ng.h"
 #include "test/mock/frameworks/core/common/mock_resource_adapter_v2.h"
 #include "test/mock/adapter/ohos/osal/mock_system_properties.h"
+#include "base/utils/system_properties.h"
 #include "core/components_ng/syntax/repeat_virtual_scroll_2_caches.h"
 #include "test/mock/frameworks/core/animation/mock_animation_manager.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
@@ -586,6 +587,20 @@ RefPtr<ListItemDragManager> ListCommonTestNg::GetRepeatItemDragManager(int32_t i
     auto listItem = AceType::DynamicCast<FrameNode>(syntaxItem->GetChildAtIndex(0));
     auto listItemPattern = listItem->GetPattern<ListItemPattern>();
     return listItemPattern->dragManager_;
+}
+
+/**
+* @tc.name: ListSystemPropertiesDefault001
+* @tc.desc: Pin the default value of the switches used by list module.
+*           Usage: list/list_pattern.cpp IsWhiteBlockEnabled,
+*                  scrollable/scrollable_utils.cpp GetEnableScrollableItemPool
+* @tc.type: FUNC
+*/
+HWTEST_F(ListCommonTestNg, ListSystemPropertiesDefault001, TestSize.Level1)
+{
+    EXPECT_FALSE(SystemProperties::IsWhiteBlockEnabled());
+    EXPECT_FALSE(SystemProperties::GetEnableScrollableItemPool());
+    EXPECT_EQ(SystemProperties::GetBootVendorDdrSize(), 12);
 }
 
 /**

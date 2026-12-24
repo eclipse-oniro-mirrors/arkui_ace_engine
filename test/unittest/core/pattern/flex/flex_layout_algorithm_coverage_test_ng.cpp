@@ -120,6 +120,18 @@ PaddingProperty MakePadding(float left, float top, float right, float bottom)
 } // namespace
 
 /**
+ * @tc.name: FlexSystemPropertiesDefault001
+ * @tc.desc: Pin the default value of the switches used by flex module.
+ *           Usage: pattern/flex/flex_layout_algorithm.cpp:1615 GetDebugBoundaryEnabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(FlexNewTestNG, FlexSystemPropertiesDefault001, TestSize.Level1)
+{
+    EXPECT_FALSE(SystemProperties::GetDebugBoundaryEnabled());
+    EXPECT_FALSE(SystemProperties::GetGestureDebugBoundaryEnabled());
+}
+
+/**
  * @tc.name: FlexAlgoCoverage_MatchParentFlow_API26
  * @tc.desc: Row with wrap_content size, contains fixed / main-axis / cross-axis / bidirectional
  *           match_parent children and an expand-constraint child. Drives the
