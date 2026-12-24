@@ -248,6 +248,18 @@ public:
 };
 
 /**
+ * @tc.name: SmartGestureSystemPropertiesDefault001
+ * @tc.desc: Pin the default value of the switches used by smart gesture module.
+ *           Usage: components_ng/manager/smart_gesture/smart_gesture_manager.cpp:382
+ *                  GetSmartGestureEnabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(SmartGestureManagerTestNg, SmartGestureSystemPropertiesDefault001, TestSize.Level1)
+{
+    EXPECT_TRUE(SystemProperties::GetSmartGestureEnabled());
+}
+
+/**
  * @tc.name: SmartGestureManagerHandleTrigger001
  * @tc.desc: HandleTrigger returns false when default proposal is none action and no monitor is registered.
  * @tc.type: FUNC
