@@ -1466,7 +1466,7 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractAddHoverEventForTipsTest001, TestSize.L
     EXPECT_NE(overlayManager->GetPopupInfo(targetNode->GetId()).popupNode, nullptr);
     EXPECT_EQ(Events.size(), 1);
 }
-HWTEST_F(ViewAbstractTestNg, ViewAbstractAddHoverEventForTipsTest002, TestSize.Level1)
+HWTEST_F(ViewAbstractTestNg, ViewAbstractAddHoverEventForTipsTest002ForPropertyConfig, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. Create some FrameNode and params.
@@ -1504,7 +1504,7 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractAddHoverEventForTipsTest002, TestSize.L
     EXPECT_NE(overlayManager->GetPopupInfo(targetNode->GetId()).popupNode, nullptr);
     EXPECT_EQ(Events.size(), 1);
 }
-HWTEST_F(ViewAbstractTestNg, ViewAbstractAddMouseEventForTipsTest001, TestSize.Level1)
+HWTEST_F(ViewAbstractTestNg, ViewAbstractAddMouseEventForTipsTest001ForPropertyConfig, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. Create some FrameNode and params.
@@ -1548,7 +1548,7 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractAddMouseEventForTipsTest001, TestSize.L
     auto pattern = popupInfo.popupNode->GetPattern<BubblePattern>();
     EXPECT_EQ(pattern->mouseOffset_, Offset(100.0, 100.0));
 }
-HWTEST_F(ViewAbstractTestNg, ViewAbstractHandleHoverTipsInfoTest001, TestSize.Level1)
+HWTEST_F(ViewAbstractTestNg, ViewAbstractHandleHoverTipsInfoTest001ForPropertyConfig, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. Create some FrameNode and params.
@@ -1581,7 +1581,7 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractHandleHoverTipsInfoTest001, TestSize.Le
     }
     EXPECT_EQ(overlayManager->GetPopupInfo(targetNode->GetId()).popupNode, nullptr);
 }
-HWTEST_F(ViewAbstractTestNg, ViewAbstractBindTipsTest002, TestSize.Level1)
+HWTEST_F(ViewAbstractTestNg, ViewAbstractBindTipsTest002ForPropertyConfig, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. Create some FrameNode and params.
@@ -1612,7 +1612,7 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractBindTipsTest002, TestSize.Level1)
     EXPECT_NE(pattern->IsTipsAppearing(), true);
     EXPECT_NE(overlayManager->GetTipsStatus(targetNode->GetId()), true);
 }
-HWTEST_F(ViewAbstractTestNg, BackgroundResourceTest001, TestSize.Level1)
+HWTEST_F(ViewAbstractTestNg, BackgroundResourceTest001ForPropertyConfig, TestSize.Level1)
 {
     /**
      * @tc.steps: step1.Test backgroundColor.
@@ -1641,7 +1641,7 @@ HWTEST_F(ViewAbstractTestNg, BackgroundResourceTest001, TestSize.Level1)
      */
     EXPECT_NE(ViewStackProcessor::GetInstance()->GetMainElementNode(), nullptr);
 }
-HWTEST_F(ViewAbstractTestNg, BackgroundResourceTest002, TestSize.Level1)
+HWTEST_F(ViewAbstractTestNg, BackgroundResourceTest002ForPropertyConfig, TestSize.Level1)
 {
     /**
      * @tc.steps: step1.Test SetBackgroundImageWithResourceObj.
@@ -1679,7 +1679,7 @@ HWTEST_F(ViewAbstractTestNg, BackgroundResourceTest002, TestSize.Level1)
      */
     EXPECT_NE(ViewStackProcessor::GetInstance()->GetMainElementNode(), nullptr);
 }
-HWTEST_F(ViewAbstractTestNg, BackgroundResourceTest003, TestSize.Level1)
+HWTEST_F(ViewAbstractTestNg, BackgroundResourceTest003ForPropertyConfig, TestSize.Level1)
 {
     /**
      * @tc.steps: step1.Test SetBackgroundImageSizeUpdateFunc.
@@ -1704,7 +1704,7 @@ HWTEST_F(ViewAbstractTestNg, BackgroundResourceTest003, TestSize.Level1)
     ViewAbstract::SetBackgroundImageSizeUpdateFunc(BACKGROUNDSIZE, nullptr, "height");
     EXPECT_TRUE(resMap.find("backgroundImageSizeWidth") == resMap.end());
 }
-HWTEST_F(ViewAbstractTestNg, CustomBackgroundResourceTest001, TestSize.Level1)
+HWTEST_F(ViewAbstractTestNg, CustomBackgroundResourceTest001ForPropertyConfig, TestSize.Level1)
 {
     /**
      * @tc.steps: step1.Test customBackgroundColor.
@@ -1734,7 +1734,7 @@ HWTEST_F(ViewAbstractTestNg, CustomBackgroundResourceTest001, TestSize.Level1)
      */
     EXPECT_NE(ViewStackProcessor::GetInstance()->GetMainElementNode(), nullptr);
 }
-HWTEST_F(ViewAbstractTestNg, ViewAbstractClearJSFrameNodeOnClickTest001, TestSize.Level1)
+HWTEST_F(ViewAbstractTestNg, ViewAbstractClearJSFrameNodeOnClickTest001ForPropertyConfig, TestSize.Level1)
 {
     /**
      * @tc.steps1: Create a FrameNode and set a native onClick event via SetFrameNodeCommonOnClick.
@@ -1799,7 +1799,7 @@ HWTEST_F(ViewAbstractTestNg, SetOnTouchTestDone002, TestSize.Level1)
     ASSERT_NE(gestureHub, nullptr);
     EXPECT_NE(ViewStackProcessor::GetInstance()->GetMainElementNode(), nullptr);
 }
-HWTEST_F(ViewAbstractTestNg, FocusBoxTest001, TestSize.Level1)
+HWTEST_F(ViewAbstractTestNg, FocusBoxTest001ForPropertyConfig, TestSize.Level1)
 {
     /**
      * @tc.steps: step1.Test SetFocusBoxStyle.
