@@ -645,7 +645,8 @@ void CustomNodeBase::FireClearAllRecycleFunc()
 std::string CustomNodeBase::FireOnDumpInspectorFunc()
 {
     if (onDumpInspectorFunc_) {
-        return onDumpInspectorFunc_();
+        auto callback = onDumpInspectorFunc_;
+        return callback();
     }
     return "";
 }
