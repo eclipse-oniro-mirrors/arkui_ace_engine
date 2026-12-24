@@ -1901,7 +1901,7 @@ UecWindowTestContext CreateUecWindowTestContext(const std::string& namePrefix)
     subInfo.bundleName_ = namePrefix + "_BUNDLE";
     subInfo.moduleName_ = MODULE_NAME;
     subInfo.windowType_ = static_cast<uint32_t>(Rosen::WindowType::WINDOW_TYPE_APP_SUB_WINDOW);
-    subInfo.isSystem = true;
+    subInfo.isSystem_ = true;
     ctx.subSession = WindowSceneTest::ssm_->RequestSceneSession(subInfo);
     if (ctx.subSession == nullptr) {
         return ctx;
