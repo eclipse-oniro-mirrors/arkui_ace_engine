@@ -25,6 +25,7 @@
 #endif
 #include "unicode/dtfmtsym.h"
 #include "unicode/dtptngen.h"
+#include "unicode/locid.h"
 #include "unicode/measfmt.h"
 #include "unicode/numberformatter.h"
 #include "unicode/reldatefmt.h"
@@ -42,9 +43,35 @@ using namespace icu;
 constexpr int32_t INVALID_PRECISION = -1;
 
 struct LocaleProxy final {
-    LocaleProxy(const char* language, const char* countryOrRegion, const char* variant, const char* keywordsAndValues)
-        : instance(language, countryOrRegion, variant, keywordsAndValues)
-    {}
+    LocaleProxy(const char* language, const char* countryOrRegion, const char* script, const char* keywordsAndValues)
+    {
+        // An explicit script equal to the likely script is redundant for ICU resource fallback.
+        // Keeping it would skip language_REGION data (for example fr_Latn_CA -> fr_Latn -> fr instead of fr_CA).
+        if (script == nullptr || script[0] == '\0' ||
+            script == Localization::ComputeScript(language, countryOrRegion)) {
+            instance = Locale(language, countryOrRegion, "", keywordsAndValues);
+            return;
+        }
+        std::string localeTag = language;
+        localeTag.append("-").append(script);
+        if (countryOrRegion != nullptr && countryOrRegion[0] != '\0') {
+            localeTag.append("-").append(countryOrRegion);
+        }
+        UErrorCode status = U_ZERO_ERROR;
+        instance = Locale::forLanguageTag(StringPiece(localeTag.c_str()), status);
+        if (U_FAILURE(status)) {
+            LOGE("invalid locale tag: %{public}s", localeTag.c_str());
+            return;
+        }
+        if (keywordsAndValues != nullptr && keywordsAndValues[0] != '\0') {
+            std::string localeName = instance.getName();
+            localeName.append("@").append(keywordsAndValues);
+            instance = Locale(localeName.c_str());
+            if (instance.isBogus()) {
+                LOGE("invalid locale keywords: %{public}s", keywordsAndValues);
+            }
+        }
+    }
     ~LocaleProxy() = default;
 
     Locale instance;
@@ -120,7 +147,8 @@ Localization::~Localization() = default;
 void Localization::SetLocaleImpl(const std::string& language, const std::string& countryOrRegion,
     const std::string& script, const std::string& selectLanguage, const std::string& keywordsAndValues)
 {
-    locale_ = std::make_unique<LocaleProxy>(language.c_str(), countryOrRegion.c_str(), "", keywordsAndValues.c_str());
+    locale_ = std::make_unique<LocaleProxy>(
+        language.c_str(), countryOrRegion.c_str(), script.c_str(), keywordsAndValues.c_str());
 
     UErrorCode status = U_ZERO_ERROR;
     std::vector<std::string> keyValuePairs;
