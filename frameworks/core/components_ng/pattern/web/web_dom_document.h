@@ -94,6 +94,7 @@ public:
     WebDomDocument();
 
     void CreateFromJsonString(const std::string& jsonString);
+    void CreateFromJsonObject(std::unique_ptr<JsonValue> snapshot);
     void UpdateScrollInfoFromJsonString(const std::string& jsonString);
     std::unique_ptr<JsonValue> CreateTempFromJsonString(const std::string& jsonString);
 
