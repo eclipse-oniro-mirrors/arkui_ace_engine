@@ -26,8 +26,22 @@
 #include "core/components_v2/inspector/inspector_constants.h"
 #include "core/components_ng/pattern/toast/toast_layout_property.h"
 #include "core/components_ng/pattern/overlay/dialog_manager.h"
+#include "core/components_ng/base/inspector_id_helper.h"
 
 namespace OHOS::Ace::NG {
+namespace {
+const std::string PROMPT_ACTION_TOAST_PREFIX = "__PromptActionField__";
+const std::string PROMPT_ACTION_TOAST_SUFFIX = "Toast__";
+const std::string PROMPT_ACTION_TOAST_TEXT_SUFFIX = "ToastText__";
+
+bool UpdatePromptActionToastInspectorIdIfEmpty(
+    const RefPtr<FrameNode>& node, const std::string& suffix, const std::string& key = "")
+{
+    return InspectorIdHelper::UpdateInspectorIdIfEmptyWithSuffix(
+        node, PROMPT_ACTION_TOAST_PREFIX, PROMPT_ACTION_TOAST_PREFIX, suffix, key);
+}
+} // namespace
+
 constexpr float MAX_TOAST_SCALE = 2.0f;
 RefPtr<FrameNode> ToastView::CreateToastNode(const ToastInfo& toastInfo)
 {
@@ -61,6 +75,8 @@ RefPtr<FrameNode> ToastView::CreateToastNode(const ToastInfo& toastInfo)
     pattern->SetTextNode(textNode);
     UpdateTextLayoutProperty(textNode, toastInfo.message, toastInfo.isRightToLeft, toastInfo.textColor);
     UpdateToastContext(toastNode);
+    UpdatePromptActionToastInspectorIdIfEmpty(toastNode, PROMPT_ACTION_TOAST_SUFFIX);
+    UpdatePromptActionToastInspectorIdIfEmpty(textNode, PROMPT_ACTION_TOAST_TEXT_SUFFIX);
     textNode->MountToParent(toastNode);
     auto align = Alignment::ParseAlignment(toastInfo.alignment);
     if (align.has_value()) {
@@ -206,6 +222,7 @@ bool ToastView::ApplyDefaultMaterial(
     if (SystemProperties::GetUiMaterialLevel() == UiMaterialLevel::SMOOTH) {
         return DialogManager::HandleSmoothImmersiveMaterial(toastNode, defaultMaterial);
     }
+
     renderContext->UpdateBackBlurStyle(std::nullopt);
     renderContext->UpdateBackgroundColor(Color::TRANSPARENT);
     ViewAbstract::SetSystemMaterialForOverlay(AceType::RawPtr(toastNode), AceType::RawPtr(defaultMaterial));
@@ -347,7 +364,8 @@ Shadow ToastView::GetToastShadow(
             shadow = shadowTheme->GetShadow(shadowStyle, colorMode);
         }
     }
-        return shadow;
+
+    return shadow;
 }
 
 void ToastView::UpdateToastShadow(
