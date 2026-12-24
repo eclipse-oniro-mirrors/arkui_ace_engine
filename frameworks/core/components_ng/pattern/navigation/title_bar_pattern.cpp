@@ -396,11 +396,6 @@ void HandleDefaultIconForNavDestination(
     CHECK_NULL_VOID(navDestinationNode);
     auto theme = NavigationGetTheme();
     CHECK_NULL_VOID(theme);
-    auto titleBarPattern = hostNode->GetPattern<TitleBarPattern>();
-    CHECK_NULL_VOID(titleBarPattern);
-    if (titleBarPattern->IsColorInvertEnabled()) {
-        return;
-    }
     auto navDestinationEventHub = navDestinationNode->GetEventHub<EventHub>();
     CHECK_NULL_VOID(navDestinationEventHub);
     auto paintProperty = backButtonImageNode->GetPaintProperty<ImageRenderProperty>();
