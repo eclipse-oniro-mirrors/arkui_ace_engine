@@ -253,7 +253,7 @@ HWTEST_F(UITreeApiTest, PendingIsPerPipelineAndOwnerReplacementFailsOldRequest, 
     EXPECT_EQ(first.code, ARKUI_ERROR_CODE_UI_CONTEXT_INVALID);
     EXPECT_EQ(second.count, 1);
     EXPECT_EQ(second.code, ARKUI_ERROR_CODE_NO_ERROR);
-    EXPECT_EQ(second.json, R"({"schemaVersion":1,"treeInfo":null})");
+    EXPECT_EQ(second.json, R"({"schemaVersion":"26.1.0.1","treeInfo":null})");
     CloseUITreeRequests(*otherPipeline);
     MockContainer::SetGetContainerCallback({});
 }

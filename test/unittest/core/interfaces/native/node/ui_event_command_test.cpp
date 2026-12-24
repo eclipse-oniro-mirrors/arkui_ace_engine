@@ -332,7 +332,8 @@ protected:
     void RunComponentCommand(const RefPtr<FrameNode>& node, const RefPtr<DeferTaskExecutor>& executor,
         const std::string& type, const std::string& action)
     {
-        auto json = "{\"schemaVersion\":1,\"cmd\":{\"type\":\"" + type + "\",\"action_info\":" + action + "}}";
+        auto json = "{\"schemaVersion\":\"26.1.0.1\",\"cmd\":{\"type\":\"" + type +
+            "\",\"action_info\":" + action + "}}";
         CallbackState result;
         EXPECT_EQ(RunInject(node->GetId(), json, &result), ARKUI_ERROR_CODE_NO_ERROR);
         executor->Drain();
@@ -343,7 +344,7 @@ protected:
     void RunTextFieldCommand(const RefPtr<FrameNode>& node, const RefPtr<DeferTaskExecutor>& executor,
         const std::string& type, const std::string& action)
     {
-        const auto json = "{\"schemaVersion\":1,\"cmd\":{\"type\":\"" + type +
+        const auto json = "{\"schemaVersion\":\"26.1.0.1\",\"cmd\":{\"type\":\"" + type +
             "\",\"action_info\":" + action + "}}";
         CallbackState state;
         EXPECT_EQ(RunInject(node->GetId(), json, &state), ARKUI_ERROR_CODE_NO_ERROR);
@@ -395,7 +396,7 @@ protected:
 
 static const char* ValidJson()
 {
-    return "{\"schemaVersion\":1,\"cmd\":{\"type\":\"setText\",\"action_info\":{\"value\":\"hi\"}}}";
+    return "{\"schemaVersion\":\"26.1.0.1\",\"cmd\":{\"type\":\"setText\",\"action_info\":{\"value\":\"hi\"}}}";
 }
 
 // D-25: the old owner remains allocated but is no longer the registered instance.
@@ -672,10 +673,10 @@ HWTEST_F(UIEventCommandTest, ParseCommandPayloadRejections001, TestSize.Level1)
     struct TestCase { const char* json; const char* expectMsg; };
     const TestCase cases[] = {
         {"not json",                                            "invalid json payload"},
-        {R"({"schemaVersion":1,"action_info":{}})",             "missing cmd object"},
-        {R"({"schemaVersion":1,"cmd":{"type":"","action_info":{}}})", "missing cmd.type"},
-        {R"({"schemaVersion":1,"cmd":{"type":"setText"}})",     "missing action_info object"},
-        {"{\"schemaVersion\":1,\"cmd\":{\"type\":\"nope\",\"action_info\":{}}}", "unknown command type"},
+        {R"({"schemaVersion":"26.1.0.1","action_info":{}})",             "missing cmd object"},
+        {R"({"schemaVersion":"26.1.0.1","cmd":{"type":"","action_info":{}}})", "missing cmd.type"},
+        {R"({"schemaVersion":"26.1.0.1","cmd":{"type":"setText"}})",     "missing action_info object"},
+        {"{\"schemaVersion\":\"26.1.0.1\",\"cmd\":{\"type\":\"nope\",\"action_info\":{}}}", "unknown command type"},
     };
     for (const auto& tc : cases) {
         ResetErrorStore();
@@ -714,7 +715,7 @@ HWTEST_F(UIEventCommandTest, InvalidCommandFieldsRejectedBeforeQueue001, TestSiz
     };
     for (const auto& command : commands) {
         SCOPED_TRACE(command);
-        const auto json = "{\"schemaVersion\":1,\"cmd\":" + command + "}";
+        const auto json = "{\"schemaVersion\":\"26.1.0.1\",\"cmd\":" + command + "}";
         CallbackState result;
         EXPECT_EQ(RunInject(uid, json, &result), ARKUI_ERROR_CODE_PARAM_INVALID);
         EXPECT_FALSE(executor->RunNext()); // A rejected command must not execute or post a callback.
@@ -733,15 +734,19 @@ HWTEST_F(UIEventCommandTest, SchemaVersionRejected001, TestSize.Level1)
     const std::vector<std::pair<std::string, const char*>> payloads = {
         { R"({})", "missing schemaVersion" },
         { R"({"cmd":{"type":"setText","action_info":{"value":"x"}}})", "missing schemaVersion" },
-        { R"({"schemaVersion":2})", "schemaVersion must be the number 1" },
+        { R"({"schemaVersion":2})", "schemaVersion must be the string 26.1.0.1" },
         { R"({"schemaVersion":2,"cmd":{"type":"setText","action_info":{"value":"x"}}})",
-            "schemaVersion must be the number 1" },
+            "schemaVersion must be the string 26.1.0.1" },
         { R"({"schemaVersion":"1","cmd":{"type":"setText","action_info":{"value":"x"}}})",
-            "schemaVersion must be the number 1" },
+            "schemaVersion must be the string 26.1.0.1" },
         { R"({"schemaVersion":true,"cmd":{"type":"setText","action_info":{"value":"x"}}})",
-            "schemaVersion must be the number 1" },
+            "schemaVersion must be the string 26.1.0.1" },
         { R"({"schemaVersion":null,"cmd":{"type":"setText","action_info":{"value":"x"}}})",
-            "schemaVersion must be the number 1" },
+            "schemaVersion must be the string 26.1.0.1" },
+        { R"({"schemaVersion":"26.0.1.1","cmd":{"type":"setText","action_info":{"value":"x"}}})",
+            "schemaVersion must be the string 26.1.0.1" },
+        { R"({"schemaVersion":"26.0.1","cmd":{"type":"setText","action_info":{"value":"x"}}})",
+            "schemaVersion must be the string 26.1.0.1" },
     };
     for (const auto& [json, expectMsg] : payloads) {
         SCOPED_TRACE(json);
@@ -755,6 +760,52 @@ HWTEST_F(UIEventCommandTest, SchemaVersionRejected001, TestSize.Level1)
     }
     EXPECT_EQ(RunInject(uid, ValidJson()), ARKUI_ERROR_CODE_NO_ERROR);
     executor->Drain();
+}
+
+HWTEST_F(UIEventCommandTest, SchemaVersionStringAccepted001, TestSize.Level1)
+{
+    auto executor = AceType::MakeRefPtr<DeferTaskExecutor>();
+    MockPipelineContext::GetCurrent()->SetTaskExecutor(executor);
+    const auto uid = ElementRegister::GetInstance()->MakeUniqueId();
+    auto pattern = AceType::MakeRefPtr<TestPattern>(10);
+    auto node = FrameNode::CreateFrameNode(V2_TEXTINPUT_TAG, uid, pattern);
+    ASSERT_NE(node, nullptr);
+    nodes_.push_back(node);
+    const auto json = R"({"schemaVersion":"26.1.0.1","cmd":{"type":"setText","action_info":{"value":"x"}}})";
+    CallbackState state;
+    EXPECT_EQ(RunInject(uid, json, &state), ARKUI_ERROR_CODE_NO_ERROR);
+    EXPECT_EQ(state.count, 0);
+    EXPECT_EQ(pattern->GetCommandCount(), 0);
+    executor->Drain();
+    EXPECT_EQ(pattern->GetCommandCount(), 1);
+    EXPECT_EQ(state.count, 1);
+    EXPECT_EQ(state.result, INJECTION_SUCCESS);
+}
+
+HWTEST_F(UIEventCommandTest, SchemaVersionNumberRejected001, TestSize.Level1)
+{
+    auto executor = AceType::MakeRefPtr<DeferTaskExecutor>();
+    MockPipelineContext::GetCurrent()->SetTaskExecutor(executor);
+    const auto uid = ElementRegister::GetInstance()->MakeUniqueId();
+    auto pattern = AceType::MakeRefPtr<TestPattern>(10);
+    auto node = FrameNode::CreateFrameNode(V2_TEXTINPUT_TAG, uid, pattern);
+    ASSERT_NE(node, nullptr);
+    nodes_.push_back(node);
+    const std::vector<std::string> payloads = {
+        R"({"schemaVersion":1,"cmd":{"type":"setText","action_info":{"value":"x"}}})",
+        R"({"schemaVersion":1.0,"cmd":{"type":"setText","action_info":{"value":"x"}}})",
+    };
+    for (const auto& json : payloads) {
+        SCOPED_TRACE(json);
+        CallbackState state;
+        ResetErrorStore();
+        EXPECT_EQ(RunInject(uid, json, &state), ARKUI_ERROR_CODE_PARAM_INVALID);
+        EXPECT_TRUE(ErrorMessageContains("schemaVersion must be the string 26.1.0.1"));
+        EXPECT_FALSE(executor->RunNext());
+        executor->Drain();
+        EXPECT_EQ(pattern->GetCommandCount(), 0);
+        EXPECT_EQ(state.count, 0);
+    }
 }
 
 // Validate only the new converter/dispatch protocol; TestPattern does not execute component branches.
@@ -771,7 +822,7 @@ HWTEST_F(UIEventCommandTest, OptionalFieldsAndComponentBoundariesAccepted001, Te
     int32_t dispatched = 0;
     for (const auto& command : commands) {
         SCOPED_TRACE(command.input);
-        const auto json = std::string("{\"schemaVersion\":1,\"cmd\":") + command.input + "}";
+        const auto json = std::string("{\"schemaVersion\":\"26.1.0.1\",\"cmd\":") + command.input + "}";
         CallbackState state;
         EXPECT_EQ(RunInject(uid, json, &state), ARKUI_ERROR_CODE_NO_ERROR);
         EXPECT_EQ(state.count, 0);
@@ -802,7 +853,8 @@ HWTEST_F(UIEventCommandTest, CommandPayloadSnapshot001, TestSize.Level1)
     nodes_.push_back(node);
     CallbackState state;
     {
-        std::string input = R"({"schemaVersion":1,"cmd":{"type":"setText","action_info":{"value":"original"}}})";
+        std::string input =
+            R"({"schemaVersion":"26.1.0.1","cmd":{"type":"setText","action_info":{"value":"original"}}})";
         EXPECT_EQ(RunInject(uid, input, &state), ARKUI_ERROR_CODE_NO_ERROR);
         input.assign(input.size(), 'x'); // Caller storage is changed, then destroyed before dispatch.
     }
@@ -1312,7 +1364,8 @@ HWTEST_F(UIEventCommandTest, SwiperForwardBoundary001, TestSize.Level1)
     LayoutComponent(node);
     ASSERT_EQ(pattern->GetCurrentIndex(), 1);
     CallbackState result;
-    auto json = "{\"schemaVersion\":1,\"cmd\":{\"type\":\"swiperSwitch\",\"action_info\":{\"direction\":\"forward\"}}}";
+    auto json =
+        R"({"schemaVersion":"26.1.0.1","cmd":{"type":"swiperSwitch","action_info":{"direction":"forward"}}})";
     EXPECT_EQ(RunInject(node->GetId(), json, &result), ARKUI_ERROR_CODE_NO_ERROR);
     executor->Drain();
     EXPECT_EQ(result.count, 1);
@@ -1388,7 +1441,7 @@ HWTEST_F(UIEventCommandTest, ContextDestroyedNewCommandRejected001, TestSize.Lev
 HWTEST_F(UIEventCommandTest, DfxNoSensitiveContent001, TestSize.Level1)
 {
     auto uid = CreateNode(11); // Deterministically reject in the test Pattern, without a component failure branch.
-    const auto json = R"({"schemaVersion":1,"cmd":{"type":"setText","action_info":)"
+    const auto json = R"({"schemaVersion":"26.1.0.1","cmd":{"type":"setText","action_info":)"
         R"({"value":"synthetic-private-text"}}})";
     CallbackState state;
     EXPECT_EQ(RunInject(uid, json, &state), ARKUI_ERROR_CODE_NO_ERROR);
@@ -1408,7 +1461,7 @@ HWTEST_F(UIEventCommandTest, DfxNoLeakOnInvalid001, TestSize.Level1)
     auto executor = AceType::MakeRefPtr<DeferTaskExecutor>();
     MockPipelineContext::GetCurrent()->SetTaskExecutor(executor);
     auto uid = CreateNode();
-    const auto json = R"({"schemaVersion":1,"cmd":{"type":"addText","action_info":)"
+    const auto json = R"({"schemaVersion":"26.1.0.1","cmd":{"type":"addText","action_info":)"
         R"({"value":"synthetic-private-text","offset":"synthetic-private-offset"}}})";
     CallbackState state;
     EXPECT_EQ(RunInject(uid, json, &state), ARKUI_ERROR_CODE_PARAM_INVALID);

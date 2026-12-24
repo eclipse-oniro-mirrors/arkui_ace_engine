@@ -2827,7 +2827,7 @@ constexpr uint32_t TABS_CANCEL = OH_ARKUI_NATIVEMODULE_EVENT_TABS_CANCEL;
 constexpr uint32_t TABS_END = OH_ARKUI_NATIVEMODULE_EVENT_TABS_END;
 constexpr uint32_t NO_IGNORED_EVENTS = 0;
 constexpr uint32_t NO_SCROLL_EVENT_SOURCE = 0;
-constexpr int32_t CONTENT_CHANGE_SCHEMA_VERSION = 1;
+constexpr const char* CONTENT_CHANGE_SCHEMA_VERSION = "26.1.0.1";
 
 struct CapiTestState {
     RefPtr<ContentChangeManager> manager;
@@ -2933,7 +2933,7 @@ HWTEST_F(ContentChangeManagerTestNg, CapiStateSurvivesInnerStop, TestSize.Level1
     EXPECT_EQ(state.calls, EXPECTED_CALLBACK_COUNT);
     auto json = JsonUtil::ParseJsonString(state.json);
     ASSERT_TRUE(json);
-    EXPECT_EQ(json->GetInt("schemaVersion"), CONTENT_CHANGE_SCHEMA_VERSION);
+    EXPECT_EQ(json->GetString("schemaVersion"), CONTENT_CHANGE_SCHEMA_VERSION);
     EXPECT_EQ(json->GetInt("eventType"), PAGE_END);
     EXPECT_EQ(json->GetString("category"), "page");
     auto target = json->GetValue("targetNode");

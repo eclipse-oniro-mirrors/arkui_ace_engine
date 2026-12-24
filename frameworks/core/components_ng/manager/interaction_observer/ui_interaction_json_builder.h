@@ -76,7 +76,7 @@ struct ArkUIInteractionDragEndParam {
 // Field semantics follow the inspector JsonReport payloads
 // (frameworks/core/components_ng/manager/event/json_child_report.cpp) with the
 // schema changes required by the public contract: the top level always carries
-// "schemaVersion": 1 and "type": "<event type>", and all coordinates are
+// "schemaVersion": "26.1.0.1" and "type": "<event type>", and all coordinates are
 // screen physical pixels. Differences kept on purpose:
 // - Pan/Pinch/Rotation "cancel" payloads also carry id/point (and direction or
 //   fingers) as required by the interaction observer specification, while the

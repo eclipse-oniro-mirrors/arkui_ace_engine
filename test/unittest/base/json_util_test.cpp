@@ -1295,7 +1295,7 @@ constexpr uint32_t OUTPUT_SIZE_SENTINEL = 99;
 constexpr size_t TEST_JSON_BYTE_LIMIT = 4096;
 constexpr size_t MAX_TREE_BYTE_LIMIT = 5 * 1024 * 1024;
 constexpr int MAX_TEST_TREE_DEPTH = 5000;
-constexpr int TREE_SCHEMA_VERSION = 1;
+constexpr const char* TREE_SCHEMA_VERSION = "26.1.0.1";
 #ifdef ACE_HOST_PRODUCT
 constexpr int ALLOCATION_FAILURE_DISABLED = -1;
 constexpr int SUBTREE_ALLOCATION_COUNT = 5;
@@ -1457,7 +1457,7 @@ HWTEST_F(JsonUtilTest, EmptyTreeSerializationRejectsEveryJsonAllocationFailure, 
         ASSERT_NE(data, nullptr);
         auto result = JsonUtil::ParseJsonString(data);
         std::free(data);
-        EXPECT_EQ(result->GetInt("schemaVersion"), TREE_SCHEMA_VERSION);
+        EXPECT_EQ(result->GetString("schemaVersion"), TREE_SCHEMA_VERSION);
         EXPECT_TRUE(result->Contains("treeInfo"));
         EXPECT_TRUE(result->GetValue("treeInfo")->IsNull());
     }

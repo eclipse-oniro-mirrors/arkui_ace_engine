@@ -1464,7 +1464,7 @@ HWTEST_F(RelaxedInteractionManagerCallbackTest, InvalidCommandAndClearNeverCompl
 namespace OHOS::Ace::NG {
 namespace {
 using Result = OH_ArkUI_NativeModule_UIEventInjection_ResultCode;
-const std::string COMMAND = R"({"schemaVersion":1,"cmd":{"type":"backpress"}})";
+const std::string COMMAND = R"({"schemaVersion":"26.1.0.1","cmd":{"type":"backpress"}})";
 std::map<int32_t, std::vector<std::function<void(ExecutionState)>>> g_completions;
 ProcessResult g_processResult = ProcessResult::SUCCESS;
 std::string g_command;
@@ -1632,15 +1632,15 @@ HWTEST_F(RelaxedCommandProcessorTest, Completion_RestoresTypedCallbackAndMapsRes
 HWTEST_F(RelaxedCommandProcessorTest, Rejection_DoesNotRetainCallback, TestSize.Level1)
 {
     for (const auto* command : {
-             "{}", "invalid", "[]", R"({"schemaVersion":1,"cmd":[]})",
+             "{}", "invalid", "[]", R"({"schemaVersion":"26.1.0.1","cmd":[]})",
              R"({"schemaVersion":"1","cmd":{"type":"backpress"}})",
-             R"({"schemaVersion":1,"cmd":{"type":"backpress"},"fallback_cmd":{}})",
+             R"({"schemaVersion":"26.1.0.1","cmd":{"type":"backpress"},"fallback_cmd":{}})",
              R"({"schemaVersion":2,"cmd":{"type":"backpress"}})",
-             R"({"schemaVersion":1,"cmd":{"type":"unknown"}})",
-             R"({"schemaVersion":1,"cmd":{"type":"key","action_info":{"keyCode":2049}}})",
-             R"({"schemaVersion":1,"cmd":{"type":"key","action_info":{"code":999}}})",
-             R"({"schemaVersion":1,"cmd":{"type":"click"}})",
-             R"({"schemaVersion":1,"cmd":{"type":"content_switch","mode":"target",)"
+             R"({"schemaVersion":"26.1.0.1","cmd":{"type":"unknown"}})",
+             R"({"schemaVersion":"26.1.0.1","cmd":{"type":"key","action_info":{"keyCode":2049}}})",
+             R"({"schemaVersion":"26.1.0.1","cmd":{"type":"key","action_info":{"code":999}}})",
+             R"({"schemaVersion":"26.1.0.1","cmd":{"type":"click"}})",
+             R"({"schemaVersion":"26.1.0.1","cmd":{"type":"content_switch","mode":"target",)"
              R"("action_info":{"count":0,"coordinates":{"pos":{"x":1,"y":1}}}}})" }) {
         CompletionState state;
         EXPECT_EQ(Submit(command, &state), ARKUI_ERROR_CODE_PARAM_INVALID) << command;
@@ -1849,7 +1849,7 @@ HWTEST_F(RelaxedCommandProcessorTest, ConcurrentInstances_DoNotShareCallbacksOrB
 
 HWTEST_F(RelaxedCommandProcessorTest, ValidOptionalScrollDefaults_AreAcceptedFromWorker, TestSize.Level1)
 {
-    const std::string command = R"({"schemaVersion":1,"cmd":{"type":"scroll","mode":"simulating",)"
+    const std::string command = R"({"schemaVersion":"26.1.0.1","cmd":{"type":"scroll","mode":"simulating",)"
                                 R"("action_info":{"coordinates":{"x1":10,"y1":10}}}})";
     int32_t result = -1;
     std::thread worker([&result, &command]() { result = Submit(command, nullptr); });

@@ -122,8 +122,10 @@ typedef void (*OH_ArkUI_NativeModule_UIEventInjectionCallback)(
  * uiContext.
  *
  * The command is carried by an OH_ArkUI_NativeModule_UIJsonWrapper object created with
- * OH_ArkUI_NativeModule_UIJsonWrapper_Create. The command payload's top-level structure is:
- * {"schemaVersion": 1, "cmd": {"type": "<command type>", "action_info": { ... }}}
+ * OH_ArkUI_NativeModule_UIJsonWrapperCreate. The command payload's top-level structure is:
+ * {"schemaVersion": "<schema version>", "cmd": {"type": "<command type>", "action_info": { ... }}}
+ *
+ * schemaVersion must be a supported version string.
  *
  * Supported command types and their action_info parameters please refernce to developer guide.
  *
@@ -175,9 +177,10 @@ ArkUI_ErrorCode OH_ArkUI_NativeModule_UIEventInjectCompositeCommand(
  * @brief Injects a relaxed interaction command into the UI asynchronously.
  *
  * The JSON command has the following structure:
- * { "schemaVersion": 1, "cmd": { "type": "<command type>", "mode": "<execution mode>", "action_info": { ... } } }
+ * { "schemaVersion": "<schema version>", "cmd": { "type": "<command type>", "mode": "<execution mode>",
+ * "action_info": { ... } } }
  *
- * schemaVersion must be the number 1. Only the five command types below are accepted.
+ * schemaVersion must be a supported version string. Only the five command types below are accepted.
  * The command-specific parameters are as follows; unless marked required, the action_info fields
  * are optional.
  * - click: mode (optional, default "auto"); action_info.coordinates with x1 and y1 (both required).
