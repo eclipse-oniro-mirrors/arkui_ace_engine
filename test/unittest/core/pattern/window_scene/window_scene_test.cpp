@@ -1901,7 +1901,9 @@ UecWindowTestContext CreateUecWindowTestContext(const std::string& namePrefix)
     subInfo.bundleName_ = namePrefix + "_BUNDLE";
     subInfo.moduleName_ = MODULE_NAME;
     subInfo.windowType_ = static_cast<uint32_t>(Rosen::WindowType::WINDOW_TYPE_APP_SUB_WINDOW);
-    ctx.subSession = WindowSceneTest::ssm_->RequestSceneSession(subInfo);
+    auto subProperty = sptr<Rosen::WindowSessionProperty>::MakeSptr();
+    subProperty->SetWindowType(Rosen::WindowType::WINDOW_TYPE_APP_SUB_WINDOW);
+    ctx.subSession = WindowSceneTest::ssm_->RequestSceneSession(subInfo, subProperty);
     if (ctx.subSession == nullptr) {
         return ctx;
     }
@@ -1955,7 +1957,9 @@ HWTEST_F(WindowSceneTest, IsUIExtensionHideNonSecureWindow002, TestSize.Level1)
     sessionInfo.bundleName_ = "UIEXT_NO_PARENT_BUNDLE";
     sessionInfo.moduleName_ = MODULE_NAME;
     sessionInfo.windowType_ = static_cast<uint32_t>(Rosen::WindowType::WINDOW_TYPE_APP_SUB_WINDOW);
-    auto session = ssm_->RequestSceneSession(sessionInfo);
+    auto sessionProperty = sptr<Rosen::WindowSessionProperty>::MakeSptr();
+    sessionProperty->SetWindowType(Rosen::WindowType::WINDOW_TYPE_APP_SUB_WINDOW);
+    auto session = ssm_->RequestSceneSession(sessionInfo, sessionProperty);
     ASSERT_NE(session, nullptr);
     auto windowScene = AceType::MakeRefPtr<WindowScene>(session);
     ASSERT_NE(windowScene, nullptr);
