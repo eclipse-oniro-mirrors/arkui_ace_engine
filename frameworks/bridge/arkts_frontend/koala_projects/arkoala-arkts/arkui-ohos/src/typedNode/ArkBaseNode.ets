@@ -50,6 +50,7 @@ import { _animationStart, _animationStop } from "arkui/base/ArkAnimation"
 import { CustomProperty } from '#generated';
 import { dragController } from "@ohos.arkui.dragController"
 import { SpringLoadingContext, DragSpringLoadingConfiguration } from '#generated';
+import { Callback, TouchPadEvent } from '#generated';
 
 export class ArkBaseNode extends ComponentBase implements CommonAttribute {
 
@@ -242,6 +243,14 @@ export class ArkBaseNode extends ComponentBase implements CommonAttribute {
     }
     public onTouch(value: ((event: TouchEvent) => void) | undefined): this {
         this.getPeer().setOnTouchAttribute(value);
+        return this
+    }
+    public onTouchPadEvent(value: Callback<TouchPadEvent> | undefined): this {
+        this.getPeer().setOnTouchPadEventAttribute(value);
+        return this
+    }
+    public onTouchPadEventIntercept(value: Callback<TouchPadEvent, HitTestMode> | undefined): this {
+        this.getPeer().setOnTouchPadEventInterceptAttribute(value);
         return this
     }
     public onTouchTestDone(value: TouchTestDoneCallback | undefined): this {

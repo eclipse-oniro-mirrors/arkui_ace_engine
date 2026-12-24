@@ -24,7 +24,7 @@ import { CallbackTransformer } from './../CallbackTransformer'
 import { unifiedDataChannel_UnifiedData_serializer } from './../framework/ohos.data.unifiedDataChannel'
 import { default as unifiedDataChannel } from '@ohos.data.unifiedDataChannel'
 import { VoidCallback, Position_serializer, DirectionalEdgesT_F64_serializer, Position, DirectionalEdgesT, ConstraintSizeOptions_serializer, ConstraintSizeOptions, ResourceColor, Resource as arkui_component_units_Resource, Coordinate2D_serializer, Coordinate2D, SizeOptions, SizeOptions_serializer, ChainWeightOptions_serializer, Padding_serializer, LocalizedPadding_serializer, BorderOptions_serializer, EdgeStyles_serializer, EdgeWidths_serializer, LocalizedEdgeWidths_serializer, EdgeColors_serializer, LocalizedEdgeColors_serializer, OutlineOptions_serializer, EdgeOutlineStyles_serializer, EdgeOutlineWidths_serializer, OutlineRadiuses_serializer, Edges_serializer, LocalizedEdges_serializer, LocalizedPosition_serializer, AccessibilityActionOptions_serializer, AccessibilityNextFocusParams, AccessibilityNextFocusParams_serializer, BorderRadiuses_serializer, LocalizedBorderRadiuses_serializer, AccessibilityOptions_serializer, Length, ChainWeightOptions, Padding, LocalizedPadding, Margin, LocalizedMargin, ColorMetrics as arkui_component_units_ColorMetrics, ResourceStr, BorderOptions, EdgeStyles, EdgeWidths, LocalizedEdgeWidths, EdgeColors, LocalizedEdgeColors, OutlineOptions, EdgeOutlineStyles, Dimension, EdgeOutlineWidths, OutlineRadiuses, Area, Edges, LocalizedEdges, LocalizedPosition, AccessibilityActionOptions, BorderRadiuses, LocalizedBorderRadiuses, AccessibilityOptions, ScrollBarMargin_serializer, ScrollBarMargin, Bias, Font as arkui_component_units_Font, EdgeWidth, Bias_serializer, ColorFilter, ColorFilter_serializer, Area_serializer, arkui_component_units_Font_serializer, AccessibilityCustomAction, AccessibilityCustomAction_serializer } from './units'
-import { KeyType, KeySource, Color as arkui_component_enums_Color, TouchType, InteractionHand, HitTestMode, ImageSize, Alignment, BorderStyle, ColoringStrategy, HoverEffect, Visibility, ItemAlign, LocalizedAlignment, Direction, ShadowClipMode, ObscuredReasons, RenderFit, FocusDrawLevel, ImageRepeat, RenderStrategy, Axis, ResponseType, FunctionKey, ModifierKey, GradientDirection, Curve, SharedTransitionEffectType, ArrowPointPosition, TipsAnchorType, Placement, BarState, VibrancyMode, LineCapStyle, LineJoinStyle, CrownSensitivity, EdgeEffect, TextDecorationType, TextDecorationStyle, ResponseRegionSupportedTool, PlayMode, VerticalAlign, HorizontalAlign, FontWeight, FontStyle, GestureCollectIntervention, CrownAction, ClickEffectLevel, NestedScrollMode, PixelRoundCalcPolicy, ScrollSource, IlluminatedType, GestureShortcut, InputEventInterceptAction, AccessibilityHoverType, AxisAction, AxisType, AxisModel, MouseButton, MouseAction, EdgeLightPosition, AgentControlMode, TextOverflow } from './enums'
+import { KeyType, KeySource, Color as arkui_component_enums_Color, TouchType, InteractionHand, HitTestMode, ImageSize, Alignment, BorderStyle, ColoringStrategy, HoverEffect, Visibility, ItemAlign, LocalizedAlignment, Direction, ShadowClipMode, ObscuredReasons, RenderFit, FocusDrawLevel, ImageRepeat, RenderStrategy, Axis, ResponseType, FunctionKey, ModifierKey, GradientDirection, Curve, SharedTransitionEffectType, ArrowPointPosition, TipsAnchorType, Placement, BarState, VibrancyMode, LineCapStyle, LineJoinStyle, CrownSensitivity, EdgeEffect, TextDecorationType, TextDecorationStyle, ResponseRegionSupportedTool, PlayMode, VerticalAlign, HorizontalAlign, FontWeight, FontStyle, GestureCollectIntervention, CrownAction, ClickEffectLevel, NestedScrollMode, PixelRoundCalcPolicy, ScrollSource, IlluminatedType, GestureShortcut, InputEventInterceptAction, AccessibilityHoverType, AxisAction, AxisType, AxisModel, MouseButton, MouseAction, EdgeLightPosition, AgentControlMode, TextOverflow, TouchPadEventPhase } from './enums'
 import { IntentionCode } from '@ohos.multimodalInput.intentionCode'
 import { global_resource_Resource_serializer } from './../framework/resource'
 import { Resource as global_resource_Resource } from 'global.resource'
@@ -2878,6 +2878,451 @@ export class TouchObjectInternal implements MaterializedBase,TouchObject {
         thisSerializer.release()
     }
 }
+export class TouchPadEventInternal {
+    public static fromPtr(ptr: KPointer): TouchPadEvent {
+        return new TouchPadEvent(MaterializedBaseTag.NOP, ptr)
+    }
+}
+export class TouchPadEvent implements MaterializedBase {
+    public peer?: Finalizable | undefined = undefined
+    public getPeer(): Finalizable | undefined {
+        return this.peer
+    }
+    public timestamp: int64
+    public source: SourceType
+    public sourceTool: SourceTool
+    public deviceId: int32
+    public displayX: double
+    public displayY: double
+    public windowX: double
+    public windowY: double
+    public x: double
+    public y: double
+    public globalDisplayX: double
+    public globalDisplayY: double
+    public deviceWidth: double
+    public deviceHeight: double
+    public contacts: Array<TouchPadEventContact>
+    public changedContact: TouchPadEventContact
+    public target: EventTarget
+    public targetDisplayId?: int32 | undefined
+    public getModifierKeyState: ModifierKeyStateGetter
+    constructor(tag: MaterializedBaseTag, peerPtr: KPointer) {
+        this.peer = new Finalizable(peerPtr, TouchPadEvent.getFinalizer())
+        this.timestamp = this.getTimestamp()
+        this.source = this.getSource()
+        this.sourceTool = this.getSourceTool()
+        this.deviceId = this.getDeviceId()
+        this.displayX = this.getDisplayX()
+        this.displayY = this.getDisplayY()
+        this.windowX = this.getWindowX()
+        this.windowY = this.getWindowY()
+        this.x = this.getX()
+        this.y = this.getY()
+        this.globalDisplayX = this.getGlobalDisplayX()
+        this.globalDisplayY = this.getGlobalDisplayY()
+        this.deviceWidth = this.getDeviceWidth()
+        this.deviceHeight = this.getDeviceHeight()
+        this.contacts = this.getContacts()
+        this.changedContact = this.getChangedContact()
+        this.target = this.getTarget()
+        this.targetDisplayId = this.getTargetDisplayId()
+        this.getModifierKeyState = this.getGetModifierKeyState()
+    }
+    constructor() {
+        this(MaterializedBaseTag.NOP, TouchPadEvent.construct())
+        this.timestamp = this.getTimestamp()
+        this.source = this.getSource()
+        this.sourceTool = this.getSourceTool()
+        this.deviceId = this.getDeviceId()
+        this.displayX = this.getDisplayX()
+        this.displayY = this.getDisplayY()
+        this.windowX = this.getWindowX()
+        this.windowY = this.getWindowY()
+        this.x = this.getX()
+        this.y = this.getY()
+        this.globalDisplayX = this.getGlobalDisplayX()
+        this.globalDisplayY = this.getGlobalDisplayY()
+        this.deviceWidth = this.getDeviceWidth()
+        this.deviceHeight = this.getDeviceHeight()
+        this.contacts = this.getContacts()
+        this.changedContact = this.getChangedContact()
+        this.target = this.getTarget()
+        this.targetDisplayId = this.getTargetDisplayId()
+        this.getModifierKeyState = this.getGetModifierKeyState()
+    }
+    static construct(): KPointer {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_construct()
+        return retval
+    }
+    static getFinalizer(): KPointer {
+        return ArkUIGeneratedNativeModule._TouchPadEvent_getFinalizer()
+    }
+    public stopPropagation(): void {
+        this.stopPropagation_serialize()
+        return
+    }
+    private getTimestamp(): int64 {
+        return this.getTimestamp_serialize()
+    }
+    private setTimestamp(timestamp: int64): void {
+        const timestamp_casted = timestamp as (int64)
+        this.setTimestamp_serialize(timestamp_casted)
+        return
+    }
+    private getSource(): SourceType {
+        return this.getSource_serialize()
+    }
+    private setSource(source: SourceType): void {
+        const source_casted = source as (SourceType)
+        this.setSource_serialize(source_casted)
+        return
+    }
+    private getSourceTool(): SourceTool {
+        return this.getSourceTool_serialize()
+    }
+    private setSourceTool(sourceTool: SourceTool): void {
+        const sourceTool_casted = sourceTool as (SourceTool)
+        this.setSourceTool_serialize(sourceTool_casted)
+        return
+    }
+    private getDeviceId(): int32 {
+        return this.getDeviceId_serialize()
+    }
+    private setDeviceId(deviceId: int32): void {
+        const deviceId_casted = deviceId as (int32)
+        this.setDeviceId_serialize(deviceId_casted)
+        return
+    }
+    private getDisplayX(): double {
+        return this.getDisplayX_serialize()
+    }
+    private setDisplayX(displayX: double): void {
+        const displayX_casted = displayX as (double)
+        this.setDisplayX_serialize(displayX_casted)
+        return
+    }
+    private getDisplayY(): double {
+        return this.getDisplayY_serialize()
+    }
+    private setDisplayY(displayY: double): void {
+        const displayY_casted = displayY as (double)
+        this.setDisplayY_serialize(displayY_casted)
+        return
+    }
+    private getWindowX(): double {
+        return this.getWindowX_serialize()
+    }
+    private setWindowX(windowX: double): void {
+        const windowX_casted = windowX as (double)
+        this.setWindowX_serialize(windowX_casted)
+        return
+    }
+    private getWindowY(): double {
+        return this.getWindowY_serialize()
+    }
+    private setWindowY(windowY: double): void {
+        const windowY_casted = windowY as (double)
+        this.setWindowY_serialize(windowY_casted)
+        return
+    }
+    private getX(): double {
+        return this.getX_serialize()
+    }
+    private setX(x: double): void {
+        const x_casted = x as (double)
+        this.setX_serialize(x_casted)
+        return
+    }
+    private getY(): double {
+        return this.getY_serialize()
+    }
+    private setY(y: double): void {
+        const y_casted = y as (double)
+        this.setY_serialize(y_casted)
+        return
+    }
+    private getGlobalDisplayX(): double {
+        return this.getGlobalDisplayX_serialize()
+    }
+    private setGlobalDisplayX(globalDisplayX: double): void {
+        const globalDisplayX_casted = globalDisplayX as (double)
+        this.setGlobalDisplayX_serialize(globalDisplayX_casted)
+        return
+    }
+    private getGlobalDisplayY(): double {
+        return this.getGlobalDisplayY_serialize()
+    }
+    private setGlobalDisplayY(globalDisplayY: double): void {
+        const globalDisplayY_casted = globalDisplayY as (double)
+        this.setGlobalDisplayY_serialize(globalDisplayY_casted)
+        return
+    }
+    private getDeviceWidth(): double {
+        return this.getDeviceWidth_serialize()
+    }
+    private setDeviceWidth(deviceWidth: double): void {
+        const deviceWidth_casted = deviceWidth as (double)
+        this.setDeviceWidth_serialize(deviceWidth_casted)
+        return
+    }
+    private getDeviceHeight(): double {
+        return this.getDeviceHeight_serialize()
+    }
+    private setDeviceHeight(deviceHeight: double): void {
+        const deviceHeight_casted = deviceHeight as (double)
+        this.setDeviceHeight_serialize(deviceHeight_casted)
+        return
+    }
+    private getContacts(): Array<TouchPadEventContact> {
+        return this.getContacts_serialize()
+    }
+    private setContacts(contacts: Array<TouchPadEventContact>): void {
+        const contacts_casted = contacts as (Array<TouchPadEventContact>)
+        this.setContacts_serialize(contacts_casted)
+        return
+    }
+    private getChangedContact(): TouchPadEventContact {
+        return this.getChangedContact_serialize()
+    }
+    private setChangedContact(changedContact: TouchPadEventContact): void {
+        const changedContact_casted = changedContact as (TouchPadEventContact)
+        this.setChangedContact_serialize(changedContact_casted)
+        return
+    }
+    private getTarget(): EventTarget {
+        return this.getTarget_serialize()
+    }
+    private setTarget(target: EventTarget): void {
+        const target_casted = target as (EventTarget)
+        this.setTarget_serialize(target_casted)
+        return
+    }
+    private getTargetDisplayId(): int32 | undefined {
+        return this.getTargetDisplayId_serialize()
+    }
+    private setTargetDisplayId(targetDisplayId: int32 | undefined): void {
+        const targetDisplayId_casted = targetDisplayId as (int32 | undefined)
+        this.setTargetDisplayId_serialize(targetDisplayId_casted)
+        return
+    }
+    private getGetModifierKeyState(): ModifierKeyStateGetter {
+        return this.getGetModifierKeyState_serialize()
+    }
+    private setGetModifierKeyState(getModifierKeyState: ModifierKeyStateGetter): void {
+        const getModifierKeyState_casted = getModifierKeyState as (ModifierKeyStateGetter)
+        this.setGetModifierKeyState_serialize(getModifierKeyState_casted)
+        return
+    }
+    private stopPropagation_serialize(): void {
+        ArkUIGeneratedNativeModule._TouchPadEvent_stopPropagation(this.peer!.ptr)
+    }
+    private getTimestamp_serialize(): int64 {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getTimestamp(this.peer!.ptr)
+        return retval
+    }
+    private setTimestamp_serialize(timestamp: int64): void {
+        ArkUIGeneratedNativeModule._TouchPadEvent_setTimestamp(this.peer!.ptr, timestamp)
+    }
+    private getSource_serialize(): SourceType {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getSource(this.peer!.ptr)
+        return SourceType.fromValue(retval)
+    }
+    private setSource_serialize(source: SourceType): void {
+        ArkUIGeneratedNativeModule._TouchPadEvent_setSource(this.peer!.ptr, source.valueOf())
+    }
+    private getSourceTool_serialize(): SourceTool {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getSourceTool(this.peer!.ptr)
+        return SourceTool.fromValue(retval)
+    }
+    private setSourceTool_serialize(sourceTool: SourceTool): void {
+        ArkUIGeneratedNativeModule._TouchPadEvent_setSourceTool(this.peer!.ptr, sourceTool.valueOf())
+    }
+    private getDeviceId_serialize(): int32 {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getDeviceId(this.peer!.ptr)
+        return retval
+    }
+    private setDeviceId_serialize(deviceId: int32): void {
+        ArkUIGeneratedNativeModule._TouchPadEvent_setDeviceId(this.peer!.ptr, deviceId)
+    }
+    private getDisplayX_serialize(): double {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getDisplayX(this.peer!.ptr)
+        return retval
+    }
+    private setDisplayX_serialize(displayX: double): void {
+        ArkUIGeneratedNativeModule._TouchPadEvent_setDisplayX(this.peer!.ptr, displayX)
+    }
+    private getDisplayY_serialize(): double {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getDisplayY(this.peer!.ptr)
+        return retval
+    }
+    private setDisplayY_serialize(displayY: double): void {
+        ArkUIGeneratedNativeModule._TouchPadEvent_setDisplayY(this.peer!.ptr, displayY)
+    }
+    private getWindowX_serialize(): double {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getWindowX(this.peer!.ptr)
+        return retval
+    }
+    private setWindowX_serialize(windowX: double): void {
+        ArkUIGeneratedNativeModule._TouchPadEvent_setWindowX(this.peer!.ptr, windowX)
+    }
+    private getWindowY_serialize(): double {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getWindowY(this.peer!.ptr)
+        return retval
+    }
+    private setWindowY_serialize(windowY: double): void {
+        ArkUIGeneratedNativeModule._TouchPadEvent_setWindowY(this.peer!.ptr, windowY)
+    }
+    private getX_serialize(): double {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getX(this.peer!.ptr)
+        return retval
+    }
+    private setX_serialize(x: double): void {
+        ArkUIGeneratedNativeModule._TouchPadEvent_setX(this.peer!.ptr, x)
+    }
+    private getY_serialize(): double {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getY(this.peer!.ptr)
+        return retval
+    }
+    private setY_serialize(y: double): void {
+        ArkUIGeneratedNativeModule._TouchPadEvent_setY(this.peer!.ptr, y)
+    }
+    private getGlobalDisplayX_serialize(): double {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getGlobalDisplayX(this.peer!.ptr)
+        return retval
+    }
+    private setGlobalDisplayX_serialize(globalDisplayX: double): void {
+        ArkUIGeneratedNativeModule._TouchPadEvent_setGlobalDisplayX(this.peer!.ptr, globalDisplayX)
+    }
+    private getGlobalDisplayY_serialize(): double {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getGlobalDisplayY(this.peer!.ptr)
+        return retval
+    }
+    private setGlobalDisplayY_serialize(globalDisplayY: double): void {
+        ArkUIGeneratedNativeModule._TouchPadEvent_setGlobalDisplayY(this.peer!.ptr, globalDisplayY)
+    }
+    private getDeviceWidth_serialize(): double {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getDeviceWidth(this.peer!.ptr)
+        return retval
+    }
+    private setDeviceWidth_serialize(deviceWidth: double): void {
+        ArkUIGeneratedNativeModule._TouchPadEvent_setDeviceWidth(this.peer!.ptr, deviceWidth)
+    }
+    private getDeviceHeight_serialize(): double {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getDeviceHeight(this.peer!.ptr)
+        return retval
+    }
+    private setDeviceHeight_serialize(deviceHeight: double): void {
+        ArkUIGeneratedNativeModule._TouchPadEvent_setDeviceHeight(this.peer!.ptr, deviceHeight)
+    }
+    private getContacts_serialize(): Array<TouchPadEventContact> {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getContacts(this.peer!.ptr)
+        let retvalDeserializer: DeserializerBase = new DeserializerBase(retval, retval.length)
+        const bufferLength: int32 = retvalDeserializer.readInt32()
+        const buffer: Array<TouchPadEventContact> = new Array<TouchPadEventContact>(bufferLength, (arg0: int32):TouchPadEventContact => {
+            return TouchPadEventContact_serializer.read(retvalDeserializer);
+        })
+        const returnResult: Array<TouchPadEventContact> = buffer
+        retvalDeserializer.dispose()
+        return (returnResult as Array<TouchPadEventContact>)
+    }
+    private setContacts_serialize(contacts: Array<TouchPadEventContact>): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        thisSerializer.writeInt32((contacts.length).toInt())
+        for (let contactsCounterI = 0; contactsCounterI < contacts.length; contactsCounterI++) {
+            const contactsTmpElement: TouchPadEventContact = contacts[contactsCounterI]
+            TouchPadEventContact_serializer.write(thisSerializer, contactsTmpElement)
+        }
+        ArkUIGeneratedNativeModule._TouchPadEvent_setContacts(this.peer!.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
+    private getChangedContact_serialize(): TouchPadEventContact {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getChangedContact(this.peer!.ptr)
+        let retvalDeserializer: DeserializerBase = new DeserializerBase(retval, retval.length)
+        const returnResult: TouchPadEventContact = TouchPadEventContact_serializer.read(retvalDeserializer)
+        retvalDeserializer.dispose()
+        return (returnResult as TouchPadEventContact)
+    }
+    private setChangedContact_serialize(changedContact: TouchPadEventContact): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        TouchPadEventContact_serializer.write(thisSerializer, changedContact)
+        ArkUIGeneratedNativeModule._TouchPadEvent_setChangedContact(this.peer!.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
+    private getTarget_serialize(): EventTarget {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getTarget(this.peer!.ptr)
+        let retvalDeserializer: DeserializerBase = new DeserializerBase(retval, retval.length)
+        const returnResult: EventTarget = EventTarget_serializer.read(retvalDeserializer)
+        retvalDeserializer.dispose()
+        return (returnResult as EventTarget)
+    }
+    private setTarget_serialize(target: EventTarget): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        EventTarget_serializer.write(thisSerializer, target)
+        ArkUIGeneratedNativeModule._TouchPadEvent_setTarget(this.peer!.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
+    private getTargetDisplayId_serialize(): int32 | undefined {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getTargetDisplayId(this.peer!.ptr)
+        let retvalDeserializer: DeserializerBase = new DeserializerBase(retval, retval.length)
+        const buffer_runtimeType = retvalDeserializer.readInt8()!.toInt()
+        let buffer: int32 | undefined = undefined
+        if ((buffer_runtimeType) != (RuntimeType.UNDEFINED)) {
+            buffer = retvalDeserializer.readInt32()
+        }
+        const returnResult: int32 | undefined = buffer
+        retvalDeserializer.dispose()
+        return (returnResult as int32 | undefined)
+    }
+    private setTargetDisplayId_serialize(targetDisplayId: int32 | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (targetDisplayId !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const targetDisplayIdTmpValue = targetDisplayId!
+            thisSerializer.writeInt32(targetDisplayIdTmpValue)
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._TouchPadEvent_setTargetDisplayId(this.peer!.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
+    private getGetModifierKeyState_serialize(): ModifierKeyStateGetter {
+        const retval = ArkUIGeneratedNativeModule._TouchPadEvent_getGetModifierKeyState(this.peer!.ptr)
+        let retvalDeserializer: DeserializerBase = new DeserializerBase(retval, retval.length)
+        const bufferBufResource: CallbackResource = retvalDeserializer.readCallbackResource()
+        const bufferBufCall: KPointer = retvalDeserializer.readPointer()
+        const bufferBufCallSync: KPointer = retvalDeserializer.readPointer()
+        const bufferClosure = (keys: Array<string>):boolean => {
+            const bufferBufArgsSerializer: SerializerBase = SerializerBase.hold();
+            bufferBufArgsSerializer.writeInt32(bufferBufResource.resourceId);
+            bufferBufArgsSerializer.writePointer(bufferBufCall);
+            bufferBufArgsSerializer.writePointer(bufferBufCallSync);
+            bufferBufArgsSerializer.writeInt32((keys.length).toInt());
+            for (let keysCounterI = 0; keysCounterI < keys.length; keysCounterI++) {
+                const keysTmpElement: string = keys[keysCounterI];
+                bufferBufArgsSerializer.writeString(keysTmpElement);
+            }
+            let bufferBufContinuationValue: boolean | undefined;
+            const bufferBufContinuationCallback: ((isSelected: boolean) => void) = (value: boolean):void => {
+            bufferBufContinuationValue = value;
+        }
+            bufferBufArgsSerializer.holdAndWriteCallback(bufferBufContinuationCallback);
+            InteropNativeModule._CallCallbackSync(10, -1142029296, bufferBufArgsSerializer.asBuffer(), bufferBufArgsSerializer.length());
+            bufferBufArgsSerializer.release();
+            return (bufferBufContinuationValue as boolean);
+        }
+        resourceFinalizerRegister(bufferClosure, bufferBufResource)
+        const returnResult: ModifierKeyStateGetter = bufferClosure
+        retvalDeserializer.dispose()
+        return (returnResult as ModifierKeyStateGetter)
+    }
+    private setGetModifierKeyState_serialize(getModifierKeyState: ModifierKeyStateGetter): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        thisSerializer.holdAndWriteCallback(getModifierKeyState)
+        ArkUIGeneratedNativeModule._TouchPadEvent_setGetModifierKeyState(this.peer!.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
+}
 export class TransitionEffectInternal {
     public static fromPtr(ptr: KPointer): TransitionEffect {
         return new TransitionEffect(MaterializedBaseTag.NOP, ptr)
@@ -4301,6 +4746,30 @@ export class ArkCommonMethodPeer extends PeerNode {
             thisSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
         ArkUIGeneratedNativeModule._CommonMethod_setOnTouch(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
+    setOnTouchPadEventAttribute(value: Callback<TouchPadEvent> | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = value!
+            thisSerializer.holdAndWriteCallback(valueTmpValue)
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._CommonMethod_setOnTouchPadEvent(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
+    setOnTouchPadEventInterceptAttribute(value: Callback<TouchPadEvent, HitTestMode> | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = value!
+            thisSerializer.holdAndWriteCallback(valueTmpValue)
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._CommonMethod_setOnTouchPadEventIntercept(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
     setOnKeyEventAttribute(value: Callback<KeyEvent, boolean> | undefined): void {
@@ -8400,7 +8869,8 @@ export enum SourceType {
     Mouse = 1,
     TouchScreen = 2,
     KEY = 4,
-    JOYSTICK = 5
+    JOYSTICK = 5,
+    TOUCHPAD_TOUCH = 6
 }
 export enum SourceTool {
     Unknown = 0,
@@ -8611,6 +9081,12 @@ export interface HistoricalPoint {
     size: int32;
     force: double;
     timestamp: int64;
+}
+export interface TouchPadEventContact {
+    id: int32;
+    phase: TouchPadEventPhase;
+    positionX: double;
+    positionY: double;
 }
 export type SizeChangeCallback = (oldValue: SizeOptions, newValue: SizeOptions) => void;
 export type GestureRecognizerJudgeBeginCallback = (event: BaseGestureEvent, current: GestureRecognizer, recognizers: Array<GestureRecognizer>, touchRecognizers?: Array<TouchRecognizer>) => GestureJudgeResult;
@@ -9784,6 +10260,30 @@ export interface CommonMethod {
             }
         }
         throw new Error('Unimplemented method onTouch')
+    }
+    onTouchPadEvent(value: Callback<TouchPadEvent> | undefined): this {
+        const commonStyle: Array<(instance: CommonMethod) => void> | undefined = this.__get__commonStyles__Internal();
+        if (commonStyle) {
+            (commonStyle as Array<(instance: CommonMethod) => void>).push((instance: CommonMethod): void => instance.onTouchPadEvent(value));
+            return this;
+        } else {
+            if (this.__is_CustomComponent__Internal()) {
+                throw new Error('Common method onTouchPadEvent can only be set when creating a custom component.')
+            }
+        }
+        throw new Error('Unimplemented method onTouchPadEvent')
+    }
+    onTouchPadEventIntercept(value: Callback<TouchPadEvent, HitTestMode> | undefined): this {
+        const commonStyle: Array<(instance: CommonMethod) => void> | undefined = this.__get__commonStyles__Internal();
+        if (commonStyle) {
+            (commonStyle as Array<(instance: CommonMethod) => void>).push((instance: CommonMethod): void => instance.onTouchPadEventIntercept(value));
+            return this;
+        } else {
+            if (this.__is_CustomComponent__Internal()) {
+                throw new Error('Common method onTouchPadEventIntercept can only be set when creating a custom component.')
+            }
+        }
+        throw new Error('Unimplemented method onTouchPadEventIntercept')
     }
     onKeyEvent(value: Callback<KeyEvent, boolean> | undefined): this {
         const commonStyle: Array<(instance: CommonMethod) => void> | undefined = this.__get__commonStyles__Internal();
@@ -12949,6 +13449,16 @@ export class ArkCommonMethodComponent extends ComponentBase implements CommonMet
         this.getPeer()?.setOnTouchAttribute(value_casted)
         return this
     }
+    public onTouchPadEvent(value: Callback<TouchPadEvent> | undefined): this {
+        const value_casted = value as (Callback<TouchPadEvent> | undefined)
+        this.getPeer()?.setOnTouchPadEventAttribute(value_casted)
+        return this
+    }
+    public onTouchPadEventIntercept(value: Callback<TouchPadEvent, HitTestMode> | undefined): this {
+        const value_casted = value as (Callback<TouchPadEvent, HitTestMode> | undefined)
+        this.getPeer()?.setOnTouchPadEventInterceptAttribute(value_casted)
+        return this
+    }
     public onKeyEvent(value: Callback<KeyEvent, boolean> | undefined): this {
         const value_casted = value as (Callback<KeyEvent, boolean> | undefined)
         this.getPeer()?.setOnKeyEventAttribute(value_casted)
@@ -14673,6 +15183,17 @@ export class TouchObject_serializer {
         let valueDeserializer: DeserializerBase = buffer
         let ptr: KPointer = valueDeserializer.readPointer()
         return TouchObjectInternal.fromPtr(ptr)
+    }
+}
+export class TouchPadEvent_serializer {
+    public static write(buffer: SerializerBase, value: TouchPadEvent): void {
+        let valueSerializer: SerializerBase = buffer
+        valueSerializer.writePointer(toPeerPtr(value))
+    }
+    public static read(buffer: DeserializerBase): TouchPadEvent {
+        let valueDeserializer: DeserializerBase = buffer
+        let ptr: KPointer = valueDeserializer.readPointer()
+        return TouchPadEventInternal.fromPtr(ptr)
     }
 }
 export class TouchTestInfo_serializer {
@@ -17346,6 +17867,28 @@ export class TextContentControllerOptions_serializer {
         }
         const offsetTmpResult: int32 | undefined = offsetTmpBuf
         let value: TextContentControllerOptions = ({offset: offsetTmpResult} as TextContentControllerOptions)
+        return value
+    }
+}
+export class TouchPadEventContact_serializer {
+    public static write(buffer: SerializerBase, value: TouchPadEventContact): void {
+        let valueSerializer: SerializerBase = buffer
+        const valueHolderForId = value.id
+        valueSerializer.writeInt32(valueHolderForId)
+        const valueHolderForPhase = value.phase
+        valueSerializer.writeInt32(valueHolderForPhase.valueOf())
+        const valueHolderForPositionX = value.positionX
+        valueSerializer.writeFloat64(valueHolderForPositionX)
+        const valueHolderForPositionY = value.positionY
+        valueSerializer.writeFloat64(valueHolderForPositionY)
+    }
+    public static read(buffer: DeserializerBase): TouchPadEventContact {
+        let valueDeserializer: DeserializerBase = buffer
+        const idTmpResult: int32 = valueDeserializer.readInt32()
+        const phaseTmpResult: TouchPadEventPhase = TouchPadEventPhase.fromValue(valueDeserializer.readInt32())
+        const positionXTmpResult: double = valueDeserializer.readFloat64()
+        const positionYTmpResult: double = valueDeserializer.readFloat64()
+        let value: TouchPadEventContact = ({id: idTmpResult, phase: phaseTmpResult, positionX: positionXTmpResult, positionY: positionYTmpResult} as TouchPadEventContact)
         return value
     }
 }

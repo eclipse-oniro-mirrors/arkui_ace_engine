@@ -2199,6 +2199,15 @@ ani_array ResolveUIContext(ani_env* env, [[maybe_unused]] ani_object obj)
     return resultArray;
 }
 
+void EnableTouchPadEvent([[maybe_unused]] ani_env* env, [[maybe_unused]] ani_object obj, ani_boolean enabled)
+{
+    const auto* modifier = GetNodeAniModifier();
+    if (!modifier) {
+        return;
+    }
+    modifier->getCommonAniModifier()->enableTouchPadEvent(enabled);
+}
+
 void DumpLogPrint(ani_env* env, [[maybe_unused]] ani_object obj, ani_int depth, ani_string content)
 {
     std::string contentStr = AniUtils::ANIStringToStdString(env, content);

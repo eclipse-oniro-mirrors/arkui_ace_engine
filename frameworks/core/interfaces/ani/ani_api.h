@@ -709,6 +709,7 @@ struct ArkUIAniCommonModifier {
     void(*getLastForegroundUIContext)(int32_t& instance);
     void(*getAllInstanceIds)(std::vector<int32_t>& instance);
     void(*resolveUIContext)(std::vector<int32_t>& instance);
+    void (*enableTouchPadEvent)(ani_boolean enabled);
     ani_long (*getPageRootNode)();
     ani_boolean(*isEasySplit)(ArkUI_Int32 instanceId);
     ani_boolean(*isTransPageEnabled)(ArkUI_Int32 instanceId);

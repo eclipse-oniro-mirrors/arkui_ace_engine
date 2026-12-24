@@ -100,6 +100,7 @@
 #include "core/interfaces/native/implementation/text_field_modifier.h"
 #include "core/interfaces/native/implementation/search_modifier_impl.h"
 #include "core/interfaces/native/implementation/touch_event_peer.h"
+#include "core/interfaces/native/implementation/touch_pad_event_peer.h"
 #include "core/interfaces/native/implementation/transition_effect_peer_impl.h"
 #include "core/interfaces/native/node/node_button_modifier.h"
 #include "core/interfaces/native/node/menu_modifier.h"
@@ -117,6 +118,7 @@
 #include "core/interfaces/native/node/select_modifier.h"
 #include "core/event/function_key_name.h"
 #include "core/event/key_event.h"
+#include "core/event/touch_pad_event.h"
 
 using namespace OHOS::Ace::NG::Converter;
 
@@ -3597,6 +3599,117 @@ void SetOnTouchImpl(Ark_NativePointer node,
         arkCallback.InvokeSync(proxy);
     };
     ViewAbstract::SetOnTouch(frameNode, std::move(onEvent));
+}
+void SetOnTouchPadEventImpl(Ark_NativePointer node,
+                            const Opt_Callback_TouchPadEvent_Void* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto optValue = Converter::GetOptPtr(value);
+    if (!optValue) {
+        ViewAbstract::DisableOnTouchPadEvent(frameNode);
+        return;
+    }
+    auto eventHub = frameNode->GetEventHub<EventHub>();
+    auto getEventTargetImpl = eventHub ? eventHub->CreateGetEventTargetImpl() : nullptr;
+    auto onEvent = [arkCallback = CallbackHelper(*optValue),
+                    getEventTargetImpl](TouchPadEvent& info) {
+        auto peer = TouchPadEventPeer::Create();
+        peer->timestamp = info.timestamp;
+        peer->source = Converter::ArkValue<Ark_SourceType>(info.source);
+        peer->sourceTool = Converter::ArkValue<Ark_SourceTool>(info.sourceTool);
+        peer->deviceId = info.deviceId;
+        peer->displayX = info.displayX;
+        peer->displayY = info.displayY;
+        peer->windowX = info.windowX;
+        peer->windowY = info.windowY;
+        peer->x = info.x;
+        peer->y = info.y;
+        peer->globalDisplayX = info.globalDisplayX;
+        peer->globalDisplayY = info.globalDisplayY;
+        peer->deviceWidth = info.deviceWidth;
+        peer->deviceHeight = info.deviceHeight;
+        peer->targetDisplayId = info.targetDisplayId;
+        peer->pressedKeyCodes = info.pressedKeyCodes;
+        for (const auto& contact : info.contacts) {
+            TouchPadEventContactPeer peerContact;
+            peerContact.id = contact.id;
+            peerContact.phase = static_cast<Ark_TouchPadEventPhase>(contact.phase);
+            peerContact.positionX = contact.positionX;
+            peerContact.positionY = contact.positionY;
+            peer->contacts.emplace_back(peerContact);
+        }
+        peer->changedContact.id = info.changedContact.id;
+        peer->changedContact.phase = static_cast<Ark_TouchPadEventPhase>(info.changedContact.phase);
+        peer->changedContact.positionX = info.changedContact.positionX;
+        peer->changedContact.positionY = info.changedContact.positionY;
+        if (getEventTargetImpl) {
+            auto eventTarget = getEventTargetImpl();
+            if (eventTarget) {
+                peer->target = Converter::ArkValue<Ark_EventTarget>(*eventTarget, Converter::FC);
+            }
+        }
+        Ark_TouchPadEvent proxy = reinterpret_cast<Ark_TouchPadEvent>(peer);
+        arkCallback.InvokeSync(proxy);
+        info.stopPropagation = peer->stopPropagation;
+    };
+    ViewAbstract::SetOnTouchPadEvent(frameNode, std::move(onEvent));
+}
+void SetOnTouchPadEventInterceptImpl(Ark_NativePointer node,
+                                     const Opt_Callback_TouchPadEvent_HitTestMode* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto optValue = Converter::GetOptPtr(value);
+    if (!optValue) {
+        ViewAbstract::DisableOnTouchPadEventIntercept(frameNode);
+        return;
+    }
+    auto eventHub = frameNode->GetEventHub<EventHub>();
+    auto getEventTargetImpl = eventHub ? eventHub->CreateGetEventTargetImpl() : nullptr;
+    auto onIntercept = [arkCallback = CallbackHelper(*optValue),
+                        getEventTargetImpl](TouchPadEvent& info) -> HitTestMode {
+        auto peer = TouchPadEventPeer::Create();
+        peer->timestamp = info.timestamp;
+        peer->source = Converter::ArkValue<Ark_SourceType>(info.source);
+        peer->sourceTool = Converter::ArkValue<Ark_SourceTool>(info.sourceTool);
+        peer->deviceId = info.deviceId;
+        peer->displayX = info.displayX;
+        peer->displayY = info.displayY;
+        peer->windowX = info.windowX;
+        peer->windowY = info.windowY;
+        peer->x = info.x;
+        peer->y = info.y;
+        peer->globalDisplayX = info.globalDisplayX;
+        peer->globalDisplayY = info.globalDisplayY;
+        peer->deviceWidth = info.deviceWidth;
+        peer->deviceHeight = info.deviceHeight;
+        peer->targetDisplayId = info.targetDisplayId;
+        peer->pressedKeyCodes = info.pressedKeyCodes;
+        for (const auto& contact : info.contacts) {
+            TouchPadEventContactPeer peerContact;
+            peerContact.id = contact.id;
+            peerContact.phase = static_cast<Ark_TouchPadEventPhase>(contact.phase);
+            peerContact.positionX = contact.positionX;
+            peerContact.positionY = contact.positionY;
+            peer->contacts.emplace_back(peerContact);
+        }
+        peer->changedContact.id = info.changedContact.id;
+        peer->changedContact.phase = static_cast<Ark_TouchPadEventPhase>(info.changedContact.phase);
+        peer->changedContact.positionX = info.changedContact.positionX;
+        peer->changedContact.positionY = info.changedContact.positionY;
+        if (getEventTargetImpl) {
+            auto eventTarget = getEventTargetImpl();
+            if (eventTarget) {
+                peer->target = Converter::ArkValue<Ark_EventTarget>(*eventTarget, Converter::FC);
+            }
+        }
+        Ark_TouchPadEvent proxy = reinterpret_cast<Ark_TouchPadEvent>(peer);
+        auto resultOpt = arkCallback.InvokeWithOptConvertResult<
+            HitTestMode, Ark_HitTestMode, Callback_HitTestMode_Void>(proxy);
+        return resultOpt.value_or(HitTestMode::HTMDEFAULT);
+    };
+    ViewAbstract::SetOnTouchPadEventIntercept(frameNode, std::move(onIntercept));
 }
 void SetOnKeyEventImpl(Ark_NativePointer node,
                        const Opt_Callback_KeyEvent_Boolean* value)
@@ -7596,6 +7709,8 @@ const GENERATED_ArkUICommonMethodModifier* GetCommonMethodModifier()
         CommonMethodModifier::SetHoverEffectImpl,
         CommonMethodModifier::SetOnMouseImpl,
         CommonMethodModifier::SetOnTouchImpl,
+        CommonMethodModifier::SetOnTouchPadEventImpl,
+        CommonMethodModifier::SetOnTouchPadEventInterceptImpl,
         CommonMethodModifier::SetOnKeyEventImpl,
         CommonMethodModifier::SetOnDigitalCrownImpl,
         CommonMethodModifier::SetOnKeyPreImeImpl,
