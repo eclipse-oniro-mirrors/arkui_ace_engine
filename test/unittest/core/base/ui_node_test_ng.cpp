@@ -1585,6 +1585,7 @@ HWTEST_F(UINodeTestNg, DumpTreeById001, TestSize.Level1)
      * @tc.steps: step2. call DumpTreeById
      * @tc.expected: cover branch GetDumpFile is nullptr and result is false
      */
+    DumpLog::GetInstance().Reset();
     bool result = parent->UINode::DumpTreeById(0, "");
     EXPECT_FALSE(result);
 
@@ -1598,6 +1599,7 @@ HWTEST_F(UINodeTestNg, DumpTreeById001, TestSize.Level1)
 
     result = parent->UINode::DumpTreeById(0, "");
     EXPECT_TRUE(result);
+    DumpLog::GetInstance().Reset();
 }
 HWTEST_F(UINodeTestNg, DumpTreeById002, TestSize.Level1)
 {
