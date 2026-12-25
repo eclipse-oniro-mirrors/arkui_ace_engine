@@ -1153,7 +1153,7 @@ void DragDropManager::DispatchLastDragEventVoluntarily(bool isTrans)
         lastDragPointerEvent_.action != PointerAction::PULL_MOVE) {
         return;
     }
-    OnDragMove(lastDragPointerEvent_, extraInfo_, lastRootNode_);
+    OnDragMove(lastDragPointerEvent_, extraInfo_, lastRootNode_.Upgrade());
 }
 
 void DragDropManager::OnDragMove(const DragPointerEvent& pointerEvent, const std::string& extraInfo,

@@ -877,7 +877,7 @@ private:
     RefPtr<FrameNode> preGridTargetFrameNode_;
     RefPtr<FrameNode> itemDragOverlayNode_;
     RefPtr<FrameNode> rootNode_ = nullptr;
-    RefPtr<FrameNode> lastRootNode_ = nullptr;
+    WeakPtr<FrameNode> lastRootNode_ = nullptr;
     RefPtr<Clipboard> clipboard_;
     Point preMovePoint_ = Point(0, 0);
     DragPointerEvent preDragPointerEvent_;
