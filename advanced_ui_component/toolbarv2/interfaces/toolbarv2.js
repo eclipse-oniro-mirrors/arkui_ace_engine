@@ -711,15 +711,44 @@ let AdvancedToolBarV2Modifier = class AdvancedToolBarV2Modifier {
     constructor() {
         this.mainAxisLengthValue = LengthMetrics.percent(1);
         this.directionValue = Axis.Horizontal;
+        this.onAxisLengthChange = undefined;
+    }
+
+    static isSameLengthMetrics(a, b) {
+        if (a === b) {
+            return true;
+        }
+        if (a === undefined || b === undefined) {
+            return false;
+        }
+        return a.unit === b.unit && a.value === b.value;
     }
 
     mainAxisLength(value) {
-        this.mainAxisLengthValue = value;
+        if (AdvancedToolBarV2Modifier.isSameLengthMetrics(this.mainAxisLengthValue, value)) {
+            return this;
+        }
+        if (this.onAxisLengthChange) {
+            this.onAxisLengthChange(() => {
+                this.mainAxisLengthValue = value;
+            });
+        } else {
+            this.mainAxisLengthValue = value;
+        }
         return this;
     }
 
     crossAxisLength(value) {
-        this.crossAxisLengthValue = value;
+        if (AdvancedToolBarV2Modifier.isSameLengthMetrics(this.crossAxisLengthValue, value)) {
+            return this;
+        }
+        if (this.onAxisLengthChange) {
+            this.onAxisLengthChange(() => {
+                this.crossAxisLengthValue = value;
+            });
+        } else {
+            this.crossAxisLengthValue = value;
+        }
         return this;
     }
 
@@ -902,17 +931,17 @@ ToolBarV2Theme = __decorate([
 ], ToolBarV2Theme);
 
 function advLayoutCurve() {
-    return curves.springCurve(0, 1, ADV_LAYOUT_SPRING_STIFFNESS, ADV_LAYOUT_SPRING_DAMPING);
+    return curves.interpolatingSpring(0, 1, ADV_LAYOUT_SPRING_STIFFNESS, ADV_LAYOUT_SPRING_DAMPING);
 }
 
 function advItemTransition() {
     const effect = TransitionEffect.scale({ x: ADV_ITEM_SCALE_MIN, y: ADV_ITEM_SCALE_MIN })
         .animation({
-            curve: curves.springCurve(0, 1, ADV_ITEM_SPRING_STIFFNESS, ADV_ITEM_SPRING_DAMPING),
+            curve: curves.interpolatingSpring(0, 1, ADV_ITEM_SPRING_STIFFNESS, ADV_ITEM_SPRING_DAMPING),
             duration: ADV_ITEM_SPRING_DURATION,
         })
         .combine(TransitionEffect.OPACITY.animation({
-            curve: curves.springCurve(0, 1, ADV_ITEM_OPACITY_SPRING_STIFFNESS, ADV_ITEM_OPACITY_SPRING_DAMPING),
+            curve: curves.interpolatingSpring(0, 1, ADV_ITEM_OPACITY_SPRING_STIFFNESS, ADV_ITEM_OPACITY_SPRING_DAMPING),
             duration: ADV_ITEM_SPRING_DURATION,
         }));
     return TransitionEffect.asymmetric(effect, effect);
@@ -1174,6 +1203,9 @@ export class ToolBarV2 extends ViewV2 {
         this.advBuoyItemFadeProgress = 1;
         this.advTitleShowTimer = -1;
         this.advTitleHideTimer = -1;
+        this.attachedAdvModifier = undefined;
+        this.lastSyncedMainAxis = undefined;
+        this.lastSyncedCrossAxis = undefined;
         this.advTitleDeclIndex = -1;
         this.advTitleDeclItem = undefined;
         this.advTitleNaturalWidth = 0;
@@ -1316,11 +1348,70 @@ export class ToolBarV2 extends ViewV2 {
         return this.advancedToolBarModifier?.crossAxisLengthValue;
     }
 
+    attachAdvModifier(modifier) {
+        if (this.attachedAdvModifier === modifier) {
+            return;
+        }
+        if (this.attachedAdvModifier) {
+            this.attachedAdvModifier.onAxisLengthChange = undefined;
+        }
+        this.attachedAdvModifier = modifier;
+        if (modifier) {
+            modifier.onAxisLengthChange = (apply) => {
+                this.applyAxisConfigChange(apply);
+            };
+        }
+    }
+
+    applyAxisConfigChange(apply) {
+        const hadOverflowMenu = this.advOverflowMenuShowItem !== undefined;
+        if (hadOverflowMenu) {
+            this.advOverflowMenuShowItem = undefined;
+        }
+        const run = () => {
+            apply();
+            this.lastSyncedMainAxis = this.advancedToolBarModifier?.mainAxisLengthValue;
+            this.lastSyncedCrossAxis = this.advancedToolBarModifier?.crossAxisLengthValue;
+            if (this.bridge?.onAxisConfigChange) {
+                this.bridge.onAxisConfigChange();
+            } else if (this.isAdvancedMode && !this.isBuoyMode()) {
+                const main = this.getEffectiveMainAxisLength();
+                if (main.unit !== LengthUnit.PERCENT) {
+                    this.advBudgetSeeded = false;
+                    this.computeAdvVisibility(undefined, false, true);
+                }
+            }
+        };
+        const uiContext = this.getUIContext();
+        if (uiContext && !this.isBuoyMode() && !hadOverflowMenu) {
+            uiContext.animateTo({
+                curve: advLayoutCurve(),
+                duration: ADV_LAYOUT_SPRING_DURATION,
+            }, run);
+        } else {
+            run();
+        }
+    }
+
+    onAdvancedToolBarModifierChange() {
+        this.attachAdvModifier(this.advancedToolBarModifier);
+    }
+
     onMainAxisConfigChange() {
+        const current = this.advancedToolBarModifier?.mainAxisLengthValue;
+        if (current === this.lastSyncedMainAxis) {
+            return;
+        }
+        this.lastSyncedMainAxis = current;
         this.bridge?.onAxisConfigChange?.();
     }
 
     onCrossAxisConfigChange() {
+        const current = this.advancedToolBarModifier?.crossAxisLengthValue;
+        if (current === this.lastSyncedCrossAxis) {
+            return;
+        }
+        this.lastSyncedCrossAxis = current;
         this.bridge?.onAxisConfigChange?.();
     }
 
@@ -1356,6 +1447,9 @@ export class ToolBarV2 extends ViewV2 {
             .getHostContext()?.getApplicationContext()?.onSystemConfigurationUpdated(this.sysConfigUpdatedCallback);
         this.localActivatedIndex = this.activatedIndex ?? -1;
         this.isAdvancedMode = this.advancedToolBarModifier !== undefined;
+        this.lastSyncedMainAxis = this.advancedToolBarModifier?.mainAxisLengthValue;
+        this.lastSyncedCrossAxis = this.advancedToolBarModifier?.crossAxisLengthValue;
+        this.attachAdvModifier(this.advancedToolBarModifier);
         this.seedAdvVisibilityFromCache();
         if (this.bridge && this.advancedToolBarModifier) {
             this.bridge.setDirection = (dir) => {
@@ -3248,8 +3342,40 @@ export class ToolBarV2 extends ViewV2 {
         if (this.isBuoyMode()) {
             return this.getBuoySizeVp();
         }
-        return this.toLengthString(
-            this.isVertical() === isW ? this.getEffectiveCrossAxisLength() : this.getEffectiveMainAxisLength());
+        const cap = isW ? this.constraintMaxWidth : this.constraintMaxHeight;
+        if (this.isVertical() === isW) {
+            if (this.bridge !== undefined && cap !== undefined) {
+                return cap;
+            }
+            return this.toLengthString(this.getEffectiveCrossAxisLength());
+        }
+        if (this.bridge !== undefined && cap !== undefined) {
+            return cap;
+        }
+        const main = this.getEffectiveMainAxisLength();
+        if (main.unit === LengthUnit.PERCENT) {
+            return this.toLengthString(main);
+        }
+        const value = Util.lengthMetricsToVp(main);
+        return cap !== undefined ? Math.min(value, cap) : value;
+    }
+
+    getAdvContentAxisClamp(isW) {
+        if (this.isBuoyMode()) {
+            return isW ? this.constraintMaxWidth : this.constraintMaxHeight;
+        }
+        const cap = isW ? this.constraintMaxWidth : this.constraintMaxHeight;
+        if (this.bridge !== undefined && cap !== undefined) {
+            return undefined;
+        }
+        if (this.isVertical() !== isW) {
+            const main = this.getEffectiveMainAxisLength();
+            if (main.unit === LengthUnit.PERCENT) {
+                return cap;
+            }
+            return undefined;
+        }
+        return cap;
     }
 
     advToolBarContent(parent = null) {
@@ -3262,7 +3388,10 @@ export class ToolBarV2 extends ViewV2 {
             Stack.onSizeChange((_oldValue, newValue) => {
                 this.onAdvContentMainAxisSizeChange(newValue);
             });
-            Stack.constraintSize({ maxWidth: this.constraintMaxWidth, maxHeight: this.constraintMaxHeight });
+            Stack.constraintSize({
+                maxWidth: this.getAdvContentAxisClamp(true),
+                maxHeight: this.getAdvContentAxisClamp(false),
+            });
         }, Stack);
         this.renderAdvArea.bind(this)(ToolBarV2ItemPlacement.LEADING);
         this.renderAdvArea.bind(this)(ToolBarV2ItemPlacement.TRAILING);
@@ -3628,6 +3757,7 @@ export class ToolBarV2 extends ViewV2 {
     aboutToDisappear() {
         this.cancelAdvTitleShowTimer();
         this.cancelAdvTitleHideTimer();
+        this.attachAdvModifier(undefined);
         this.getUIContext()
             .getHostContext()?.getApplicationContext()?.offSystemConfigurationUpdated(this.sysConfigUpdatedCallback);
     }
@@ -5761,6 +5891,14 @@ export class ToolBarV2 extends ViewV2 {
         }
     }
 
+    getAdvRenderMainAxisLength() {
+        const cap = this.isVertical() ? this.constraintMaxHeight : this.constraintMaxWidth;
+        if (this.bridge !== undefined && cap !== undefined) {
+            return cap;
+        }
+        return this.getConstrainedAdvMainAxisLength();
+    }
+
     getAdvZoneJustifyContent(placement) {
         if (this.advAreaOverallAlign === ToolBarV2ItemPlacement.LEADING) {
             return FlexAlign.Start;
@@ -5773,7 +5911,7 @@ export class ToolBarV2 extends ViewV2 {
         if (placement === ToolBarV2ItemPlacement.TRAILING) {
             return FlexAlign.End;
         }
-        const budget = this.getConstrainedAdvMainAxisLength();
+        const budget = this.getAdvRenderMainAxisLength();
         const renderMetrics = this.getRenderMetrics();
         const liveOffset = this.computeAdvMainOffset(renderMetrics, budget);
         return this.isAdvMainOffsetClamped(renderMetrics, budget, liveOffset) ?
@@ -5831,7 +5969,7 @@ export class ToolBarV2 extends ViewV2 {
                 offset = t > 0 ? t + gap : 0;
             }
         } else {
-            const budget = this.getConstrainedAdvMainAxisLength();
+            const budget = this.getAdvRenderMainAxisLength();
             const liveOffset = this.computeAdvMainOffset(renderMetrics, budget);
             if (placement === ToolBarV2ItemPlacement.MAIN && liveOffset > 0 &&
                 this.isAdvMainOffsetClamped(renderMetrics, budget, liveOffset)) {
@@ -6691,6 +6829,9 @@ __decorate([
 __decorate([
     Computed
 ], ToolBarV2.prototype, 'crossAxisConfig', null);
+__decorate([
+    Monitor('advancedToolBarModifier')
+], ToolBarV2.prototype, 'onAdvancedToolBarModifierChange', null);
 __decorate([
     Monitor('mainAxisConfig')
 ], ToolBarV2.prototype, 'onMainAxisConfigChange', null);
