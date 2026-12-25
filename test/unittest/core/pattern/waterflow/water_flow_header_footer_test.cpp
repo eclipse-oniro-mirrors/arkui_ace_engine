@@ -125,4 +125,85 @@ HWTEST_F(WaterFlowHeaderFooterTest, WFHF_RowHidesEdges, TestSize.Level1)
     EXPECT_FALSE(footer->IsActive());
 }
 
+/**
+ * @tc.name: WFHF_HorizontalFooterFollowsBody
+ * @tc.desc: An uncontrolled legacy footer on a horizontal flow is placed after the body and stays active.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowHeaderFooterTest, WFHF_HorizontalFooterFollowsBody, TestSize.Level1)
+{
+    CreateWaterFlow();
+    layoutProperty_->UpdateWaterflowDirection(FlexDirection::ROW);
+    CreateWaterFlowItems(2);
+    pattern_->SetEdge(true, Edge(50.0f), pattern_->BeginEdgeUpdate(true));
+    auto footer = Edge(50.0f);
+    footer->GetLayoutProperty()->UpdateUserDefinedIdealSize(CalcSize(CalcLength(40.0f), CalcLength(50.0f)));
+    pattern_->AddFooter(footer);
+    CreateDone();
+
+    auto map = pattern_->GetEdgeIndexMap();
+    ASSERT_TRUE(map.hasFooter);
+    EXPECT_FALSE(pattern_->GetEdgeState().footerControlled);
+    auto header = AceType::DynamicCast<FrameNode>(frameNode_->GetChildByIndex(map.HeaderIndex()));
+    auto footerNode = AceType::DynamicCast<FrameNode>(frameNode_->GetChildByIndex(map.FooterIndex()));
+    ASSERT_TRUE(header);
+    ASSERT_TRUE(footerNode);
+    EXPECT_FALSE(header->IsActive());
+    EXPECT_TRUE(footerNode->IsActive());
+    EXPECT_FLOAT_EQ(pattern_->layoutInfo_->edgeFooterHeight_, 40.0f);
+    // body end = 100 + 200, no padding, offset = 0
+    EXPECT_FLOAT_EQ(footerNode->GetGeometryNode()->GetMarginFrameOffset().GetX(), 300.0f);
+    EXPECT_FLOAT_EQ(footerNode->GetGeometryNode()->GetMarginFrameOffset().GetY(), 0.0f);
+}
+
+/**
+ * @tc.name: WFHF_HorizontalReverseFooterMirrors
+ * @tc.desc: A reverse horizontal flow mirrors the footer to the main-axis start side of the body.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowHeaderFooterTest, WFHF_HorizontalReverseFooterMirrors, TestSize.Level1)
+{
+    CreateWaterFlow();
+    layoutProperty_->UpdateWaterflowDirection(FlexDirection::ROW_REVERSE);
+    CreateWaterFlowItems(2);
+    pattern_->SetEdge(true, Edge(50.0f), pattern_->BeginEdgeUpdate(true));
+    auto footer = Edge(50.0f);
+    footer->GetLayoutProperty()->UpdateUserDefinedIdealSize(CalcSize(CalcLength(40.0f), CalcLength(50.0f)));
+    pattern_->AddFooter(footer);
+    CreateDone();
+
+    auto map = pattern_->GetEdgeIndexMap();
+    auto footerNode = AceType::DynamicCast<FrameNode>(frameNode_->GetChildByIndex(map.FooterIndex()));
+    ASSERT_TRUE(footerNode);
+    // mirrored: 480 (viewport) - 40 (footer main size) - 300 (body end)
+    EXPECT_FLOAT_EQ(footerNode->GetGeometryNode()->GetMarginFrameOffset().GetX(), 140.0f);
+    EXPECT_FLOAT_EQ(footerNode->GetGeometryNode()->GetMarginFrameOffset().GetY(), 0.0f);
+    EXPECT_FLOAT_EQ(GetChildRect(frameNode_, map.DataToNode(0)).GetX(), 380.0f);
+}
+
+/**
+ * @tc.name: WFHF_HorizontalFooterTracksOffset
+ * @tc.desc: The horizontal footer follows the scrolled content offset after the body.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowHeaderFooterTest, WFHF_HorizontalFooterTracksOffset, TestSize.Level1)
+{
+    CreateWaterFlow();
+    layoutProperty_->UpdateWaterflowDirection(FlexDirection::ROW);
+    CreateWaterFlowItems(4);
+    pattern_->SetEdge(true, Edge(50.0f), pattern_->BeginEdgeUpdate(true));
+    auto footer = Edge(50.0f);
+    footer->GetLayoutProperty()->UpdateUserDefinedIdealSize(CalcSize(CalcLength(40.0f), CalcLength(50.0f)));
+    pattern_->AddFooter(footer);
+    CreateDone();
+    UpdateCurrentOffset(-100.0f);
+
+    auto map = pattern_->GetEdgeIndexMap();
+    auto footerNode = AceType::DynamicCast<FrameNode>(frameNode_->GetChildByIndex(map.FooterIndex()));
+    ASSERT_TRUE(footerNode);
+    // body end = 600, current offset = -100
+    EXPECT_FLOAT_EQ(footerNode->GetGeometryNode()->GetMarginFrameOffset().GetX(), 500.0f);
+    EXPECT_FLOAT_EQ(footerNode->GetGeometryNode()->GetMarginFrameOffset().GetY(), 0.0f);
+}
+
 } // namespace OHOS::Ace::NG
