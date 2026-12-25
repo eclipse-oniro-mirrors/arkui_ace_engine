@@ -1619,7 +1619,7 @@ private:
     // window on activate or on unactivate
     std::set<int32_t> onWindowActivateChangedCallbacks_;
     // window on drag
-    std::list<int32_t> onWindowSizeChangeCallbacks_;
+    std::unordered_set<int32_t> onWindowSizeChangeCallbacks_;
     // window size drag end
     std::list<std::function<void()>> onWindowSizeDragEndCallbacks_;
     // host window info changed callbacks for cross-window migration
