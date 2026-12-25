@@ -49,7 +49,11 @@ void ViewFunctions::ExecuteLayout(NG::LayoutWrapper* layoutWrapper)
     auto constraint = jsParam->GetConstraint();
     auto childArray = jsParam->GetChildArray();
     JSRef<JSVal> params[2] = { childArray, constraint };
-    jsLayoutFunc_.Lock()->Call(jsObject_.Lock(), 2, params);
+    auto func = jsLayoutFunc_.Lock();
+    if (func.IsEmpty()) {
+        return;
+    }
+    func->Call(jsObject_.Lock(), 2, params);
 }
 
 void ViewFunctions::ExecuteMeasure(NG::LayoutWrapper* layoutWrapper)
@@ -60,7 +64,11 @@ void ViewFunctions::ExecuteMeasure(NG::LayoutWrapper* layoutWrapper)
     auto constraint = jsParam->GetConstraint();
     auto childArray = jsParam->GetChildArray();
     JSRef<JSVal> params[2] = { childArray, constraint };
-    jsMeasureFunc_.Lock()->Call(jsObject_.Lock(), 2, params);
+    auto func = jsMeasureFunc_.Lock();
+    if (func.IsEmpty()) {
+        return;
+    }
+    func->Call(jsObject_.Lock(), 2, params);
 }
 
 void ViewFunctions::ExecutePlaceChildren(NG::LayoutWrapper* layoutWrapper)
@@ -74,7 +82,11 @@ void ViewFunctions::ExecutePlaceChildren(NG::LayoutWrapper* layoutWrapper)
     auto constraint = jsParam->GetPlaceChildrenConstraint();
 
     JSRef<JSVal> params[3] = { selfLayoutInfo, childArray, constraint };
-    jsPlaceChildrenFunc_.Lock()->Call(jsObject_.Lock(), 3, params); /* 3:params number */
+    auto func = jsPlaceChildrenFunc_.Lock();
+    if (func.IsEmpty()) {
+        return;
+    }
+    func->Call(jsObject_.Lock(), 3, params); /* 3:params number */
 }
 
 void ViewFunctions::InitJsParam(NG::LayoutWrapper* layoutWrapper)
@@ -99,7 +111,13 @@ void ViewFunctions::ExecuteMeasureSize(NG::LayoutWrapper* layoutWrapper)
     auto constraint = jsParam->GetConstraint();
 
     JSRef<JSVal> params[3] = { selfLayoutInfo, childArray, constraint };
-    JSRef<JSObject> result = jsMeasureSizeFunc_.Lock()->Call(jsObject_.Lock(), 3, params); /* 3:params number */
+    auto func = jsMeasureSizeFunc_.Lock();
+    if (func.IsEmpty()) {
+        layoutWrapper->GetGeometryNode()->SetFrameSize({ -1.0f, -1.0f });
+        return;
+    }
+    JSRef<JSObject> result = func->Call(jsObject_.Lock(), 3, params); /* 3:params number */
+    func.Reset();
     if (result->IsUndefined()) {
         layoutWrapper->GetGeometryNode()->SetFrameSize({ -1.0f, -1.0f });
         TAG_LOGW(AceLogTag::ACE_LAYOUT, "app return val of onMeasureSize API is empty or undefined");
