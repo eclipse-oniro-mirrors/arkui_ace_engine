@@ -21,6 +21,7 @@
 #include "core/components_ng/pattern/image/image_pattern.h"
 #include "core/components_ng/layout/layout_wrapper_node.h"
 #include "core/components_ng/property/accessibility_property.h"
+#include "core/common/event_manager.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -2894,6 +2895,52 @@ HWTEST_F(FrameNodeTestNg, FrameNodeSwapDirty003, TestSize.Level1)
     frameNode->SwapDirtyLayoutWrapperOnMainThread(layoutWrapper);
     EXPECT_TRUE(frameNode->GetEventHub<EventHub>()->GetOrCreateFocusHub()->IsCurrentFocus());
 }
+HWTEST_F(FrameNodeTestNg, GeometryNodeToJsonValueLayoutConstraint, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create value.
+     */
+    auto value = JsonUtil::Create(true);
+
+    /**
+     * @tc.steps: step2. construct parameters.
+     * @tc.expected: expect cover branch layoutProperty_ is nullptr.
+     */
+    auto frameNode = FrameNode::CreateFrameNode("frameNode", 2, AceType::MakeRefPtr<Pattern>());
+    InspectorFilter filter;
+    frameNode->GeometryNodeToJsonValue(value, filter);
+    EXPECT_NE(frameNode->layoutProperty_, nullptr);
+
+    /**
+     * @tc.steps: step3. set layoutProperty_ and call GeometryNodeToJsonValue.
+     * @tc.expected: expect cover branch layoutProperty_ is not nullptr.
+     */
+    auto layoutProperty = AceType::MakeRefPtr<LayoutProperty>();
+    frameNode->layoutProperty_ = layoutProperty;
+    frameNode->GeometryNodeToJsonValue(value, filter);
+    EXPECT_NE(frameNode->layoutProperty_, nullptr);
+
+    /**
+     * @tc.steps: step4. set calcLayoutConstraint_ and call GeometryNodeToJsonValue.
+     * @tc.expected: expect cover branch calcLayoutConstraint_ is not nullptr.
+     */
+    frameNode->layoutProperty_->calcLayoutConstraint_ = std::make_unique<MeasureProperty>();
+
+    frameNode->GeometryNodeToJsonValue(value, filter);
+    EXPECT_NE(frameNode->layoutProperty_->calcLayoutConstraint_, nullptr);
+
+    /**
+     * @tc.steps: step5. set selfIdealSize and call GeometryNodeToJsonValue.
+     * @tc.expected: expect cover branch selfIdealSize has value.
+     */
+    std::optional<CalcLength> idealWidth = CalcLength(20.0_vp);
+    std::optional<CalcLength> idealHeight = CalcLength(30.0_vp);
+    frameNode->layoutProperty_->calcLayoutConstraint_->selfIdealSize = CalcSize(idealWidth, idealHeight);
+    value = JsonUtil::Create(true);
+    frameNode->GeometryNodeToJsonValue(value, filter);
+    EXPECT_EQ(value->GetString("width"), "");
+    EXPECT_EQ(value->GetString("height"), "");
+}
 
 /**
  * @tc.name: FrameNodeDumpSimplifyCommonInfo
@@ -2956,6 +3003,63 @@ HWTEST_F(FrameNodeTestNg, FrameNodeDumpSimplifyCommonInfo, TestSize.Level1)
     const auto& valueParentLayout = json->GetValue("ParentLayoutConstraint");
     bool hasKeyParentLayout = !(valueParentLayout->IsNull());
     EXPECT_FALSE(hasKeyParentLayout);
+}
+HWTEST_F(FrameNodeTestNg, FrameNodeDumpSimplifySafeAreaInfo, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create frameNode.
+     * @tc.expected: expect is nullptr.
+     */
+    auto frameNode = FrameNode::CreateFrameNode("main", 1, AceType::MakeRefPtr<Pattern>(), true);
+    EXPECT_NE(frameNode, nullptr);
+
+    /**
+     * @tc.steps: step2. create json.
+     * @tc.expected: expect is nullptr.
+     */
+    std::unique_ptr<JsonValue> json = JsonUtil::Create(true);
+    EXPECT_NE(json, nullptr);
+
+    /**
+     * @tc.steps: step3. test DumpSimplifySafeAreaInfo.
+     * @tc.expected: expect is FALSE.
+     */
+    frameNode->DumpSimplifySafeAreaInfo(json);
+    const auto& valueExpandOpts = json->GetValue("SafeAreaExpandOpts");
+    bool hasvalueExpandOpts = !(valueExpandOpts->IsNull());
+    EXPECT_FALSE(hasvalueExpandOpts);
+
+    const auto& valueInsets = json->GetValue("SafeAreaInsets");
+    bool hasKeyInsets = !(valueInsets->IsNull());
+    EXPECT_FALSE(hasKeyInsets);
+
+    const auto& valueSelfAdjust = json->GetValue("SelfAdjust");
+    bool hasKeySelfAdjust = !(valueSelfAdjust->IsNull());
+    EXPECT_FALSE(hasKeySelfAdjust);
+
+    const auto& valueParentSelfAdjust = json->GetValue("ParentSelfAdjust");
+    bool hasKeyParentSelfAdjust = !(valueParentSelfAdjust->IsNull());
+    EXPECT_FALSE(hasKeyParentSelfAdjust);
+
+    const auto& valueIgnore = json->GetValue("IgnoreSafeArea");
+    bool hasKeyIgnore = !(valueIgnore->IsNull());
+    EXPECT_FALSE(hasKeyIgnore);
+
+    const auto& valueAvoidWindow = json->GetValue("IsNeedAvoidWindow");
+    bool hasKeyAvoidWindow = !(valueAvoidWindow->IsNull());
+    EXPECT_FALSE(hasKeyAvoidWindow);
+
+    const auto& valueIsFullScreen = json->GetValue("IsFullScreen");
+    bool hasKeyIsFullScreen = !(valueIsFullScreen->IsNull());
+    EXPECT_FALSE(hasKeyIsFullScreen);
+
+    const auto& valueIsKeyboard = json->GetValue("IsKeyboardAvoidMode");
+    bool hasKeyIsKeyboard = !(valueIsKeyboard->IsNull());
+    EXPECT_FALSE(hasKeyIsKeyboard);
+
+    const auto& valueIsUseCutout = json->GetValue("IsUseCutout");
+    bool hasKeyIsUseCutout = !(valueIsUseCutout->IsNull());
+    EXPECT_FALSE(hasKeyIsUseCutout);
 }
 
 /**
@@ -3787,7 +3891,7 @@ HWTEST_F(FrameNodeTestNg, FrameNodeIsJsCustomPropertyUpdated001, TestSize.Level1
     frameNode->SetCustomPropertyMapFlagByKey("key1");
     result = frameNode->IsJsCustomPropertyUpdated();
     EXPECT_TRUE(result);
-    
+
     frameNode->AddCustomProperty("key1", "value2");
     result = frameNode->IsJsCustomPropertyUpdated();
     EXPECT_FALSE(result);
