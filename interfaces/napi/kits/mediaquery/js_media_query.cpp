@@ -69,7 +69,7 @@ public:
     {
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            TAG_LOGI(AceLogTag::ACE_MEDIA_QUERY, "clean:%{public}s", media_.c_str());
+            TAG_LOGD(AceLogTag::ACE_MEDIA_QUERY, "clean:%{public}s", media_.c_str());
             CleanListenerSet();
         }
 
@@ -161,7 +161,7 @@ public:
                 napi_value result = nullptr;
                 napi_status status = napi_call_function(listener->env_, nullptr, cb, 1, &resultArg, &result);
                 if (status != napi_ok) {
-                    TAG_LOGI(AceLogTag::ACE_MEDIA_QUERY, "call faild:%{public}s status:%{public}d",
+                    TAG_LOGD(AceLogTag::ACE_MEDIA_QUERY, "call faild:%{public}s status:%{public}d",
                         listener->media_.c_str(), status);
                 }
             }
@@ -202,7 +202,7 @@ public:
         napi_ref ref = nullptr;
         napi_create_reference(env, cb, 1, &ref);
         listener->cbList_.emplace_back(ref);
-        TAG_LOGW(AceLogTag::ACE_MEDIA_QUERY, "on:%{public}s num=%{public}d", listener->media_.c_str(),
+        TAG_LOGD(AceLogTag::ACE_MEDIA_QUERY, "on:%{public}s num=%{public}d", listener->media_.c_str(),
             static_cast<int>(listener->cbList_.size()));
 
 #if defined(PREVIEW)
@@ -249,7 +249,7 @@ public:
                 TAG_LOGE(AceLogTag::ACE_MEDIA_QUERY, "off: Callback not found in listener cbList");
             }
         }
-        TAG_LOGW(AceLogTag::ACE_MEDIA_QUERY, "off:%{public}s num=%{public}d", listener->media_.c_str(),
+        TAG_LOGD(AceLogTag::ACE_MEDIA_QUERY, "off:%{public}s num=%{public}d", listener->media_.c_str(),
             static_cast<int>(listener->cbList_.size()));
         return nullptr;
     }
@@ -351,7 +351,7 @@ private:
     RefPtr<Framework::JsEngine> GetJsEngine()
     {
         if (GetInstanceId() == DEFAULT_INSTANCE_ID) {
-            TAG_LOGW(AceLogTag::ACE_MEDIA_QUERY, "matchMediaSync executes in non-UI context");
+            TAG_LOGD(AceLogTag::ACE_MEDIA_QUERY, "matchMediaSync executes in non-UI context");
             return EngineHelper::GetCurrentEngineSafely();
         } else {
             return EngineHelper::GetEngine(GetInstanceId());
