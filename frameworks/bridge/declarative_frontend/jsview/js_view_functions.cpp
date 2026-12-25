@@ -117,6 +117,7 @@ void ViewFunctions::ExecuteMeasureSize(NG::LayoutWrapper* layoutWrapper)
         return;
     }
     JSRef<JSObject> result = func->Call(jsObject_.Lock(), 3, params); /* 3:params number */
+    func.Reset();
     if (result->IsUndefined()) {
         layoutWrapper->GetGeometryNode()->SetFrameSize({ -1.0f, -1.0f });
         TAG_LOGW(AceLogTag::ACE_LAYOUT, "app return val of onMeasureSize API is empty or undefined");
