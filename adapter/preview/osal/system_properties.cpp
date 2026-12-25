@@ -128,6 +128,7 @@ bool SystemProperties::aceCommercialLogEnable_ = false;
 std::pair<float, float> SystemProperties::brightUpPercent_ = {};
 bool SystemProperties::faultInjectEnabled_ = false;
 bool SystemProperties::imageFrameworkEnable_ = false;
+bool SystemProperties::purgeableEnabled_ = false;
 float SystemProperties::pageCount_ = 1.0f;
 float SystemProperties::dragStartDampingRatio_ = 0.2f;
 float SystemProperties::dragStartPanDisThreshold_ = 10.0f;
@@ -662,6 +663,11 @@ int32_t SystemProperties::GetFormTaskPriority()
 }
 
 bool SystemProperties::IsSensorCorrectionEnabled()
+{
+    return false;
+}
+
+bool SystemProperties::GetPurgeableEnabled()
 {
     return false;
 }

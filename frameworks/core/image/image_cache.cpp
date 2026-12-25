@@ -16,6 +16,7 @@
 #include "core/image/image_cache.h"
 
 #include "base/log/dump_log.h"
+#include "core/components_ng/image_provider/image_data.h"
 #include "core/components_ng/image_provider/image_object.h"
 #include "core/image/image_object.h"
 
@@ -24,6 +25,41 @@ namespace {
 constexpr uint64_t MAX_WAITING_TIME = 1000; // 1000ms
 constexpr size_t SVG_NODE_ESTIMATE_SIZE = 500; // estimate 500B per svg cache node
 constexpr int32_t SINGLE_FRAME_COUNT = 1; // single frame image (non-animated)
+
+void AcquirePurgeablePin(const RefPtr<NG::ImageData>& imageData)
+{
+    auto pixmapData = AceType::DynamicCast<NG::PixmapData>(imageData);
+    if (!pixmapData) {
+        return;
+    }
+    const auto& pixelMap = pixmapData->GetPixmap();
+    if (!pixelMap || !pixelMap->IsPurgeable()) {
+        return;
+    }
+    pixelMap->PinPurgeableMemory();
+}
+
+void ReleasePurgeablePin(const RefPtr<NG::ImageData>& imageData)
+{
+    auto pixmapData = AceType::DynamicCast<NG::PixmapData>(imageData);
+    if (!pixmapData) {
+        return;
+    }
+    const auto& pixelMap = pixmapData->GetPixmap();
+    if (pixelMap && pixelMap->IsPurgeable()) {
+        pixelMap->UnpinPurgeableMemory();
+    }
+}
+
+bool IsSamePixelMap(const RefPtr<NG::ImageData>& left, const RefPtr<NG::ImageData>& right)
+{
+    auto leftData = AceType::DynamicCast<NG::PixmapData>(left);
+    auto rightData = AceType::DynamicCast<NG::PixmapData>(right);
+    if (!leftData || !rightData) {
+        return false;
+    }
+    return leftData->GetPixmap() == rightData->GetPixmap();
+}
 }
 RefPtr<ImageCache> ImageCache::Create()
 {
@@ -130,27 +166,35 @@ void ImageCache::CacheImageData(const std::string& key, const RefPtr<NG::ImageDa
         // if data is longer than half limit, do not cache it.
         // and if the key is in Cache, erase it.
         curDataSize_ -= oldSize;
+        ReleasePurgeablePin(iter->second->cacheObj);
         needErase.push_back(*(iter->second));
         dataCacheList_.erase(iter->second);
         imageDataCache_.erase(key);
         TAG_LOGW(AceLogTag::ACE_IMAGE, "data is %{public}d, bigger than half limit %{public}d, do not cache it",
             static_cast<int32_t>(dataSize), static_cast<int32_t>(dataSizeLimit_ >> 1));
     } else if (!largerHalfSize && !inCache && ProcessImageDataCacheInner(dataSize, needErase)) {
+        AcquirePurgeablePin(imageData);
         dataCacheList_.emplace_front(key, imageData);
         imageDataCache_.emplace(key, dataCacheList_.begin());
     } else if (!largerHalfSize && inCache && oldSize >= dataSize) {
         // if the image is in the cache, and dataSize <= oldSize, we can replace the imageData in cache.
         curDataSize_ = curDataSize_ + dataSize - oldSize;
+        if (!IsSamePixelMap(iter->second->cacheObj, imageData)) {
+            ReleasePurgeablePin(iter->second->cacheObj);
+            AcquirePurgeablePin(imageData);
+        }
         iter->second->cacheObj = imageData;
         dataCacheList_.splice(dataCacheList_.begin(), dataCacheList_, iter->second);
         iter->second = dataCacheList_.begin();
     } else if (!largerHalfSize && inCache && oldSize < dataSize) {
         // if the image is in the cache, and dataSize > oldSize, we erase the old one, the try to cache the new image.
         curDataSize_ -= oldSize;
+        ReleasePurgeablePin(iter->second->cacheObj);
         needErase.push_back(*(iter->second));
         dataCacheList_.erase(iter->second);
         imageDataCache_.erase(key);
         if (ProcessImageDataCacheInner(dataSize, needErase)) {
+            AcquirePurgeablePin(imageData);
             dataCacheList_.emplace_front(key, imageData);
             imageDataCache_.emplace(key, dataCacheList_.begin());
         }
@@ -161,6 +205,7 @@ bool ImageCache::ProcessImageDataCacheInner(size_t dataSize, std::vector<CacheNo
 {
     while (dataSize + curDataSize_ > dataSizeLimit_ && !dataCacheList_.empty()) {
         curDataSize_ -= dataCacheList_.back().cacheObj->GetSize();
+        ReleasePurgeablePin(dataCacheList_.back().cacheObj);
         needErase.push_back(dataCacheList_.back());
         imageDataCache_.erase(dataCacheList_.back().cacheKey);
         dataCacheList_.pop_back();
@@ -217,6 +262,7 @@ void ImageCache::ClearCacheImage(const std::string& key)
         std::scoped_lock lock(std::adopt_lock, dataCacheMutex_);
         auto iter = imageDataCache_.find(key);
         if (iter != imageDataCache_.end()) {
+            ReleasePurgeablePin(iter->second->cacheObj);
             dataCacheList_.erase(iter->second);
             imageDataCache_.erase(iter);
         }
@@ -241,6 +287,9 @@ void ImageCache::Clear()
         }
         // Adopt the already acquired lock
         std::scoped_lock lock(std::adopt_lock, dataCacheMutex_);
+        for (const auto& node : dataCacheList_) {
+            ReleasePurgeablePin(node.cacheObj);
+        }
         dataCacheList_.clear();
         imageDataCache_.clear();
     }

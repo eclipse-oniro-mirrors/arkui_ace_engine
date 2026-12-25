@@ -119,4 +119,23 @@ bool PixelMapOhos::ReadPixel(int32_t x, int32_t y, uint32_t& pixel) const
 {
     return false;
 }
+bool PixelMapOhos::IsPurgeable() const
+{
+    return false;
+}
+ 
+bool PixelMapOhos::GetPurgeableStatus(bool& pinAssociated) const
+{
+    return false;
+}
+ 
+bool PixelMapOhos::PinPurgeableMemory()
+{
+    return false;
+}
+ 
+bool PixelMapOhos::UnpinPurgeableMemory()
+{
+    return false;
+}
 } // namespace OHOS::Ace

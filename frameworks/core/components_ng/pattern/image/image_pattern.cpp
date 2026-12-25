@@ -188,6 +188,12 @@ ImagePattern::ImagePattern()
 
 ImagePattern::~ImagePattern()
 {
+    if (image_) {
+        auto pixelMap = image_->GetPixelMap();
+        if (pixelMap && pixelMap->IsPurgeable() && !image_->GetImageSourceInfo().IsPixmap()) {
+            pixelMap->UnpinPurgeableMemory();
+        }
+    }
     if (isEnableAnalyzer_) {
         ReleaseImageAnalyzer();
     }
@@ -587,6 +593,10 @@ void ImagePattern::OnImageLoadSuccess()
     srcRect_ = loadingCtx_->GetSrcRect();
     dstRect_ = loadingCtx_->GetDstRect();
     auto srcInfo = loadingCtx_->GetSourceInfo();
+    auto imageLayoutProperty = GetLayoutProperty<ImageLayoutProperty>();
+    if (imageLayoutProperty) {
+        imageLayoutProperty->SetPurgeablePixelMap(nullptr);
+    }
     imageDfxConfig_.SetFrameSize(geometryNode->GetFrameSize().Width(), geometryNode->GetFrameSize().Height());
 
     image_->SetImageDfxConfig(imageDfxConfig_);
@@ -1763,7 +1773,8 @@ bool ImagePattern::CheckCurrentImageSourceSupported(const RefPtr<FrameNode>& fra
     return sourceInfo.GetSrcType() != SrcType::UNSUPPORTED;
 }
 
-bool ImagePattern::DoRecycleImageData(const std::string& logSuffix, const std::string& traceTag, bool checkNetworkImage)
+bool ImagePattern::DoRecycleImageData(const std::string& logSuffix, const std::string& traceTag, bool checkNetworkImage,
+    bool handlePurgeable)
 {
     auto frameNode = GetHost();
     if (!frameNode) {
@@ -1771,6 +1782,19 @@ bool ImagePattern::DoRecycleImageData(const std::string& logSuffix, const std::s
     }
     if (checkNetworkImage && loadingCtx_ && !loadingCtx_->IsNetworkImageSafeToRecycle()) {
         return false;
+    }
+    if (handlePurgeable && SystemProperties::GetPurgeableEnabled() && image_) {
+        auto pixelMap = image_->GetPixelMap();
+        auto imageLayoutProperty = GetLayoutProperty<ImageLayoutProperty>();
+        if (pixelMap && pixelMap->IsPurgeable() && !image_->GetImageSourceInfo().IsPixmap()) {
+            pixelMap->UnpinPurgeableMemory();
+            TAG_LOGD(AceLogTag::ACE_IMAGE, "save purgeable pixelmap on recycle, %{public}s", logSuffix.c_str());
+            if (imageLayoutProperty) {
+                imageLayoutProperty->SetPurgeablePixelMap(pixelMap);
+            }
+        } else if (imageLayoutProperty) {
+            imageLayoutProperty->SetPurgeablePixelMap(nullptr);
+        }
     }
     if (loadingCtx_) {
         recycledSrc_ = loadingCtx_->GetSourceInfo();
@@ -1853,7 +1877,7 @@ void ImagePattern::OnRecycle()
         GetCanvasImageFromHolder(altErrorCtx_), GetCanvasImageFromHolder(imagePaintMethod_),
         GetCanvasImageFromHolder(contentMod_) });
 
-    DoRecycleImageData("OnRecycle", "OnRecycle", false);
+    DoRecycleImageData("OnRecycle", "OnRecycle", false, false);
     recycledSrc_.reset();
     ClearAltData();
     UnregisterWindowStateChangedCallback();
@@ -2143,6 +2167,14 @@ void ImagePattern::ExecuteNavDestRecycle()
     DoRecycleImageData("recycleImageData for Nav", "OnRecycleImageDataForNav");
 }
 
+void ImagePattern::PinPurgeablePixelMapBeforeProvide(const RefPtr<PixelMap>& pixelMap)
+{
+    CHECK_NULL_VOID(pixelMap);
+    if (SystemProperties::GetPurgeableEnabled() && pixelMap->IsPurgeable()) {
+        pixelMap->PinPurgeableMemory();
+    }
+}
+
 void ImagePattern::RegisterTabContentHiddenChange()
 {
     if (!SystemProperties::GetTabsImageRecycleEnabled()) {
@@ -2366,6 +2398,7 @@ void ImagePattern::HandleCopy()
     }
     auto pixmap = image_->GetPixelMap();
     if (pixmap) {
+        PinPurgeablePixelMapBeforeProvide(pixmap);
         clipboard_->SetPixelMapData(pixmap, copyOption_);
     } else {
         auto host = GetHost();
@@ -3075,6 +3108,7 @@ void ImagePattern::CreateAnalyzerOverlay()
     CHECK_NULL_VOID(image_);
     auto pixelMap = image_->GetPixelMap();
     CHECK_NULL_VOID(pixelMap);
+    PinPurgeablePixelMapBeforeProvide(pixelMap);
     imageAnalyzerManager_->CreateAnalyzerOverlay(pixelMap);
 #endif
 }
@@ -3090,6 +3124,7 @@ void ImagePattern::UpdateAnalyzerOverlay()
     CHECK_NULL_VOID(image_);
     auto pixelMap = image_->GetPixelMap();
     CHECK_NULL_VOID(pixelMap);
+    PinPurgeablePixelMapBeforeProvide(pixelMap);
     imageAnalyzerManager_->UpdateAnalyzerOverlay(pixelMap);
 #endif
 }
@@ -3206,6 +3241,12 @@ void ImagePattern::OnSensitiveStyleChange(bool isSensitive)
 
 void ImagePattern::ResetImage()
 {
+    if (image_) {
+        auto pixelMap = image_->GetPixelMap();
+        if (pixelMap && pixelMap->IsPurgeable() && !image_->GetImageSourceInfo().IsPixmap()) {
+            pixelMap->UnpinPurgeableMemory();
+        }
+    }
     image_ = nullptr;
     imageQuality_ = AIImageQuality::NONE;
     isImageReloadNeeded_ = false;
@@ -3366,6 +3407,7 @@ void ImagePattern::AddPixelMapToUiManager()
     CHECK_NULL_VOID(image_);
     auto pixmap = image_->GetPixelMap();
     CHECK_NULL_VOID(pixmap);
+    PinPurgeablePixelMapBeforeProvide(pixmap);
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     auto pipeline = host->GetContext();

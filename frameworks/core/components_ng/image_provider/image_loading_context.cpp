@@ -173,8 +173,53 @@ bool ImageLoadingContext::IsNetworkImageSafeToRecycle() const
     return DownloadManager::GetInstance()->IsContains(sourceInfo.GetSrc());
 }
 
+bool ImageLoadingContext::LoadPurgeablePixelMap()
+{
+    auto purgeablePixelMap = src_.GetPurgeablePixelMap();
+    if (!purgeablePixelMap) {
+        return false;
+    }
+    // The handle is transient; don't let it propagate into ImageObject/CanvasImage source info.
+    src_.SetPurgeablePixelMap(nullptr);
+    if (src_.IsSkipCacheRead()) {
+        return false;
+    }
+    src_.SetContainerId(containerId_);
+    auto src = src_;
+    TAG_LOGD(AceLogTag::ACE_IMAGE, "pin saved purgeable pixelmap on background, %{private}s", src.GetSrc().c_str());
+    auto task = [weak = WeakClaim(this), purgeablePixelMap, src]() {
+        if (!purgeablePixelMap->PinPurgeableMemory()) {
+            ImageUtils::PostToUI(
+                [weak]() {
+                    auto ctx = weak.Upgrade();
+                    CHECK_NULL_VOID(ctx);
+                    ctx->FailCallback("Failed to pin purgeable pixelmap");
+                },
+                "ArkUIImagePinPurgeableFail", src.GetContainerId());
+            return;
+        }
+        ImageUtils::PostToUI(
+            [weak, purgeablePixelMap, src]() {
+                auto ctx = weak.Upgrade();
+                if (!ctx || ctx->GetStateManger()->GetCurrentState() != ImageLoadingState::DATA_LOADING) {
+                    purgeablePixelMap->UnpinPurgeableMemory();
+                    return;
+                }
+                auto imageObj = MakeRefPtr<PixelMapImageObject>(purgeablePixelMap, src,
+                    SizeF(purgeablePixelMap->GetWidth(), purgeablePixelMap->GetHeight()));
+                ctx->DataReadyCallback(imageObj);
+            },
+            "ArkUIImagePurgeableDataReady", src.GetContainerId());
+    };
+    ImageUtils::PostToBg(std::move(task), "ArkUIImagePinPurgeable", containerId_);
+    return true;
+}
+
 void ImageLoadingContext::OnDataLoading()
 {
+    if (LoadPurgeablePixelMap()) {
+        return;
+    }
     auto obj = ImageProvider::QueryImageObjectFromCache(src_);
     if (obj) {
         TAG_LOGD(AceLogTag::ACE_IMAGE, "%{private}s obj hit cache", src_.GetSrc().c_str());

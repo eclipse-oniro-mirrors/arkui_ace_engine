@@ -199,6 +199,7 @@ private:
     // tasks that run when entering a new state
     void OnUnloaded();
     void OnDataLoading();
+    bool LoadPurgeablePixelMap();
     void OnMakeCanvasImage();
     void OnLoadSuccess();
     void OnLoadFail();

@@ -62,6 +62,11 @@ public:
     uint32_t GetInnerColorGamut() const override;
     void SetMemoryName(std::string pixelMapName) const override;
     bool ReadPixel(int32_t x, int32_t y, uint32_t& pixel) const override;
+    // delegate to media's IMAGE_PURGEABLE_PIXELMAP-gated APIs behind the ACE surface.
+    bool IsPurgeable() const override;
+    bool GetPurgeableStatus(bool& pinAssociated) const override;
+    bool PinPurgeableMemory() override;
+    bool UnpinPurgeableMemory() override;
 
 private:
     std::shared_ptr<Media::PixelMap> pixmap_;

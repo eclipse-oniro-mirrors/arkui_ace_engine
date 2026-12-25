@@ -65,6 +65,13 @@ public:
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(AltPlaceholder, ImageSourceInfo, PROPERTY_UPDATE_NORMAL);
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(IsYUVDecode, bool, PROPERTY_UPDATE_NORMAL);
 
+    void SetPurgeablePixelMap(const RefPtr<PixelMap>& pixelMap)
+    {
+        if (propImageSourceInfo_.has_value()) {
+            propImageSourceInfo_->SetPurgeablePixelMap(pixelMap);
+        }
+    }
+
 private:
     ACE_DISALLOW_COPY_AND_MOVE(ImageLayoutProperty);
 };

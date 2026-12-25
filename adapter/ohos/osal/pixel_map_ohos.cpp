@@ -22,6 +22,7 @@
 #include "media_errors.h"
 #include "pixel_map_manager.h"
 
+#include "base/log/ace_trace.h"
 #include "base/log/log.h"
 #include "core/image/image_file_cache.h"
 
@@ -493,5 +494,48 @@ bool PixelMapOhos::ReadPixel(int32_t x, int32_t y, uint32_t& pixel) const
     CHECK_NULL_RETURN(pixmap_, false);
     uint32_t errCode = pixmap_->ReadPixel({x, y}, pixel);
     return errCode == 0;
+}
+
+bool PixelMapOhos::IsPurgeable() const
+{
+#ifdef IMAGE_PURGEABLE_PIXELMAP
+    CHECK_NULL_RETURN(pixmap_, false);
+    return pixmap_->IsPurgeable();
+#else
+    return false;
+#endif
+}
+
+bool PixelMapOhos::GetPurgeableStatus(bool& pinAssociated) const
+{
+#ifdef IMAGE_PURGEABLE_PIXELMAP
+    CHECK_NULL_RETURN(pixmap_, false);
+    return pixmap_->GetPurgeableStatus(pinAssociated);
+#else
+    pinAssociated = false;
+    return false;
+#endif
+}
+
+bool PixelMapOhos::PinPurgeableMemory()
+{
+#ifdef IMAGE_PURGEABLE_PIXELMAP
+    CHECK_NULL_RETURN(pixmap_, false);
+    ACE_SCOPED_TRACE("PixelMapOhos::PinPurgeableMemory");
+    return pixmap_->PinPurgeableMemory();
+#else
+    return false;
+#endif
+}
+
+bool PixelMapOhos::UnpinPurgeableMemory()
+{
+#ifdef IMAGE_PURGEABLE_PIXELMAP
+    CHECK_NULL_RETURN(pixmap_, false);
+    ACE_SCOPED_TRACE("PixelMapOhos::UnpinPurgeableMemory");
+    return pixmap_->UnpinPurgeableMemory();
+#else
+    return false;
+#endif
 }
 } // namespace OHOS::Ace

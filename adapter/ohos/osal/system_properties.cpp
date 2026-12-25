@@ -764,6 +764,7 @@ bool SystemProperties::developerModeOn_ = IsDeveloperModeOn();
 std::atomic<bool> SystemProperties::layoutTraceEnable_(IsLayoutTraceEnabled() && developerModeOn_);
 std::atomic<bool> SystemProperties::attributeSetTraceEnable_(IsAttributeSetTraceEnabled() && developerModeOn_);
 bool SystemProperties::imageFrameworkEnable_ = IsImageFrameworkEnabled();
+bool SystemProperties::purgeableEnabled_ = false;
 std::atomic<bool> SystemProperties::traceInputEventEnable_(IsTraceInputEventEnabled() && developerModeOn_);
 std::atomic<bool> SystemProperties::stateManagerEnable_(IsStateManagerEnable());
 bool SystemProperties::buildTraceEnable_ = IsBuildTraceEnabled() && developerModeOn_;
@@ -1047,6 +1048,7 @@ void SystemProperties::ReadSystemParametersCallOnce()
         debugOffsetLogEnabled_ = IsDebugOffsetLogEnabled();
         downloadByNetworkEnabled_ = IsDownloadByNetworkDisabled();
         recycleImageEnabled_ = IsRecycleImageEnabled();
+        purgeableEnabled_ = system::GetBoolParameter("persist.ace.image.purgeable.enabled", false);
         navigationImageRecycleEnabled_ = IsNavigationImageRecycleEnabled();
         tabsImageRecycleEnabled_ = IsTabsImageRecycleEnabled();
         imageReleaseManageObjectEnabled_ = IsImageReleaseManageObjectEnabled();
@@ -1514,6 +1516,14 @@ ACE_WEAK_SYM bool SystemProperties::GetTransformEnabled()
 ACE_WEAK_SYM bool SystemProperties::GetCompatibleInputTransEnabled()
 {
     return compatibleInputTransEnabled_;
+}
+
+bool SystemProperties::GetPurgeableEnabled()
+{
+    // Unified capability switch (Owner 2026-11-09): gates BOTH purgeable pixelmap
+    // creation (image_decoder.cpp) and the unpin/pin reclaim strategy — no reclaim
+    // means no purgeable pixelmap either.
+    return purgeableEnabled_;
 }
 
 bool SystemProperties::GetWebDebugMaximizeResizeOptimize()

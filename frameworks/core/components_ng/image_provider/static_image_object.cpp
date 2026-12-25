@@ -56,14 +56,17 @@ void StaticImageObject::MakeCanvasImage(
         }
         cachedImage = QueryWeakCanvasFromCache(src_, targetSize);
         if (cachedImage) {
-            auto notifyMakeCanvasImageSuccess = [ctx, cachedImage]() { ctx->SuccessCallback(cachedImage); };
-            if (syncLoad) {
-                notifyMakeCanvasImageSuccess();
-            } else {
-                ImageUtils::PostToUI(
-                    std::move(notifyMakeCanvasImageSuccess), "ArkUIMakePixelmapSuccess", ctx->GetContainerId());
+            auto pixelMap = cachedImage->GetPixelMap();
+            if (!pixelMap || !pixelMap->IsPurgeable()) {
+                auto notifyMakeCanvasImageSuccess = [ctx, cachedImage]() { ctx->SuccessCallback(cachedImage); };
+                if (syncLoad) {
+                    notifyMakeCanvasImageSuccess();
+                } else {
+                    ImageUtils::PostToUI(
+                        std::move(notifyMakeCanvasImageSuccess), "ArkUIMakePixelmapSuccess", ctx->GetContainerId());
+                }
+                return;
             }
-            return;
         }
     }
     ImageProvider::MakeCanvasImage(Claim(this), ctx, targetSize,

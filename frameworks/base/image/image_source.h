@@ -27,6 +27,7 @@ struct PixelMapConfig {
     PixelFormat photoDecodeFormat = PixelFormat::UNKNOWN;
     PixelFormat desiredDecodeFormat = PixelFormat::UNKNOWN;
     AllocatorType allocatorType = AllocatorType::DEFAULT;
+    bool enablePurgeable = false;
 
     bool operator==(const PixelMapConfig& other) const
     {

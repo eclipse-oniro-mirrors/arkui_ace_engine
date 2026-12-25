@@ -509,6 +509,8 @@ public:
         return imageFrameworkEnable_;
     }
 
+    static bool GetPurgeableEnabled();
+
     /*
      * Set device orientation.
      */
@@ -927,6 +929,7 @@ private:
     static bool aceCommercialLogEnable_;
     static bool faultInjectEnabled_;
     static bool imageFrameworkEnable_;
+    static bool purgeableEnabled_;
     static float pageCount_;
     static std::pair<float, float> brightUpPercent_;
     static float dragStartDampingRatio_;

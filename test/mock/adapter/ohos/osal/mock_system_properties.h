@@ -25,6 +25,7 @@ extern bool g_isSuperFoldDisplayDevice;
 extern bool g_isCompatibleInputTransEnabled;
 extern bool g_isTransformEnabled;
 extern bool g_isPortraitFoldProduct;
+extern bool g_isPurgeableEnable;
 // injectable raw values for SystemProperties::GetImageMemStrategyParam (image memory tier strategy tests)
 extern std::map<std::string, std::string> g_imageMemStrategyParams;
 }

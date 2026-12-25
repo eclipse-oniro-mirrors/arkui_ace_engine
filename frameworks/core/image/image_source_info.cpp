@@ -297,6 +297,7 @@ void ImageSourceInfo::SetSrc(const std::string& src, std::optional<Color> fillCo
     isSvg_ = IsSVGSource(src, srcType_, resourceId_);
     fillColor_ = fillColor;
     pixmap_ = nullptr;
+    purgeablePixelMap_.Reset();
     GenerateCacheKey();
 }
 
@@ -316,6 +317,7 @@ void ImageSourceInfo::SetResourceId(InternalResource::ResourceId id, std::option
     isSvg_ = IsSVGSource(src_, srcType_, resourceId_);
     fillColor_ = fillColor;
     pixmap_ = nullptr;
+    purgeablePixelMap_.Reset();
     GenerateCacheKey();
 }
 
@@ -333,6 +335,7 @@ void ImageSourceInfo::SetPixMap(const RefPtr<PixelMap>& pixmap, std::optional<Co
     isSvg_ = IsSVGSource(src_, srcType_, resourceId_);
     fillColor_ = fillColor;
     pixmap_ = pixmap;
+    purgeablePixelMap_ = nullptr;
 }
 
 void ImageSourceInfo::SetBundleName(const std::string& bundleName)
@@ -469,6 +472,7 @@ void ImageSourceInfo::Reset()
     isSvg_ = false;
     fillColor_.reset();
     pixmap_ = nullptr;
+    purgeablePixelMap_.Reset();
     cacheKey_.clear();
 }
 

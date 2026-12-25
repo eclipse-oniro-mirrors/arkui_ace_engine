@@ -176,6 +176,7 @@ RefPtr<CanvasImage> ImageDecoder::MakePixmapImage(
 
     PixelMapConfig pixelMapConfig = { imageDecoderConfig.imageQuality_, imageDecoderConfig.isHdrDecoderNeed_,
         imageDecoderConfig.photoDecodeFormat_ };
+    pixelMapConfig.enablePurgeable = SystemProperties::GetPurgeableEnabled();
     // Handle special decode format cases for jepg and heic/heif
     HandleDecodeFormat(obj, source, pixelMapConfig, width, height);
     auto pixmap = source->CreatePixelMap({ width, height }, mediaErrorCode, pixelMapConfig);
@@ -186,6 +187,13 @@ RefPtr<CanvasImage> ImageDecoder::MakePixmapImage(
             "ErrorCode: " + std::to_string(mediaErrorCode) + ", pixelmap create failed." };
         return nullptr;
     }
+    bool pinAssociated = false;
+    bool isPurgeable = pixmap->IsPurgeable();
+    bool pinStatus = pixmap->GetPurgeableStatus(pinAssociated);
+    TAG_LOGD(AceLogTag::ACE_IMAGE, "PixelMap decode done, %{private}s, requestPurgeable:%{public}d, "
+        "isPurgeable:%{public}d, pinStatus:%{public}d, size:[%{public}d, %{public}d].", src.c_str(),
+        static_cast<int32_t>(pixelMapConfig.enablePurgeable), static_cast<int32_t>(isPurgeable),
+        static_cast<int32_t>(pinStatus), width, height);
 
     auto image = CreatePixelMapImage(imageDfxConfig, pixmap, imageDecoderConfig);
 
