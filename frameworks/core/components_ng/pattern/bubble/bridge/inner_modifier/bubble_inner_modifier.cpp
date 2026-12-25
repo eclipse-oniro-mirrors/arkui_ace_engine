@@ -19,7 +19,6 @@
 #include "core/common/ace_engine.h"
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/base/ui_node.h"
-#include "core/components_ng/base/view_abstract_model.h"
 #include "core/components_ng/pattern/bubble/bubble_pattern.h"
 #include "core/components_ng/pattern/bubble/bubble_view.h"
 #include "core/components_ng/pattern/bubble/bubble_event_hub.h"
@@ -27,6 +26,7 @@
 #include "core/components_ng/pattern/overlay/dialog_manager.h"
 #include "base/subwindow/subwindow_manager.h"
 #include "core/common/resource/resource_parse_utils.h"
+#include "core/components_ng/base/popup_resource_type.h"
 
 namespace OHOS::Ace::NG {
 

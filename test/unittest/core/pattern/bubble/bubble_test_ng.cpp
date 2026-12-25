@@ -668,6 +668,9 @@ HWTEST_F(BubbleTestNg, BubblePatternTest007, TestSize.Level0)
     popupParam->SetMessage(BUBBLE_NEW_MESSAGE);
     popupParam->SetUseCustomComponent(!popupParam->IsUseCustom());
     popupParam->SetHasAction(true);
+    // UpdatePopupParam refreshes message/mask/background on the bubble
+    // pattern; the inner modifier bridge dispatches the same updates with
+    // PopupType/PopupOptionsType enums (popup_resource_type.h).
     BubbleView::UpdatePopupParam(popupId, popupParam, targetNode);
     EXPECT_EQ(popupNode->GetPattern<BubblePattern>()->GetHasTransition(), true);
     auto secondTextNode = BubbleView::CreateMessage(popupParam->GetMessage(), popupParam->IsUseCustom());
@@ -726,6 +729,9 @@ HWTEST_F(BubbleTestNg, BubblePatternTest008, TestSize.Level0)
     int32_t settingApiVersion = 12;
     int32_t backupApiVersion = MockContainer::Current()->GetApiTargetVersion();
     MockContainer::Current()->SetApiTargetVersion(settingApiVersion);
+    // UpdateCustomPopupParam drives the same pattern updates; the
+    // modifier bridge dispatches them with PopupType/PopupOptionsType
+    // from popup_resource_type.h, not via view_abstract_model.h.
     BubbleView::UpdateCustomPopupParam(popupId, popupParam);
     MockContainer::Current()->SetApiTargetVersion(backupApiVersion);
     BubbleView::UpdateCustomPopupParam(popupId, popupParam);

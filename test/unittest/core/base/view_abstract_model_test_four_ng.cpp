@@ -29,6 +29,7 @@
 #include "core/components/common/properties/border_image.h"
 #include "core/components_ng/base/safe_area_inset_view.h"
 #include "core/components_ng/base/view_abstract_model_ng.h"
+#include "core/components_ng/base/popup_resource_type.h"
 #include "core/components_ng/event/gesture_event_hub.h"
 #include "core/components_ng/pattern/bubble/bubble_pattern.h"
 #include "core/components_ng/pattern/menu/menu_manager.h"
