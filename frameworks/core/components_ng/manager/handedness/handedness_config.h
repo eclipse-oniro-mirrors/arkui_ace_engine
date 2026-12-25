@@ -19,11 +19,12 @@
 #include "base/geometry/rect.h"
 #include "base/memory/ace_type.h"
 #include "core/common/window_size_breakpoint.h"
+#include "ui/base/macros.h"
 
 namespace OHOS::Ace::NG {
 class FrameNode;
 
-int32_t GetHandednessDebugMode();
+int32_t ACE_FORCE_EXPORT GetHandednessDebugMode();
 bool IsScreenReaderEnabled();
 WidthBreakpoint CalcHandednessWidthBreakpoint(const Rect& windowRect, double density);
 HeightBreakpoint CalcHandednessHeightBreakpoint(const Rect& windowRect);
