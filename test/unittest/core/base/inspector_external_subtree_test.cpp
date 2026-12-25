@@ -185,6 +185,11 @@ public:
  */
 HWTEST_F(InspectorExternalGapTest, InspectorExternalGap001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise inspector external gap 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     InspectorFilter filter;
     auto nullArray = JsonUtil::CreateArray(true);
     RefPtr<UINode> nullParent;
@@ -206,6 +211,11 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap001, TestSize.Level1)
  */
 HWTEST_F(InspectorExternalGapTest, InspectorExternalGap002, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise inspector external gap 002 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     std::string payload = R"([{"$type":"ShouldNotAppear","$ID":1}])";
     InspectorFilter webOff;
     auto webHost = CreateHostNode(V2::WEB_ETS_TAG, 800002);
@@ -231,6 +241,11 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap002, TestSize.Level1)
  */
 HWTEST_F(InspectorExternalGapTest, InspectorExternalGap003, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise inspector external gap 003 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800003);
 
@@ -258,6 +273,11 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap003, TestSize.Level1)
  */
 HWTEST_F(InspectorExternalGapTest, InspectorExternalGap004, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise inspector external gap 004 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800004);
 
@@ -287,6 +307,11 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap004, TestSize.Level1)
  */
 HWTEST_F(InspectorExternalGapTest, InspectorExternalGap005, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise inspector external gap 005 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800005);
     std::string payload = R"([
@@ -329,6 +354,11 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap005, TestSize.Level1)
  */
 HWTEST_F(InspectorExternalGapTest, InspectorExternalGap006, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise inspector external gap 006 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800006);
     std::string payload = R"([
@@ -358,6 +388,11 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap006, TestSize.Level1)
  */
 HWTEST_F(InspectorExternalGapTest, InspectorExternalGap007, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise inspector external gap 007 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800007);
     std::string payload = R"([
@@ -402,6 +437,11 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap007, TestSize.Level1)
  */
 HWTEST_F(InspectorExternalGapTest, InspectorExternalGap008, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise inspector external gap 008 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto context = MockPipelineContext::GetCurrent();
     ASSERT_NE(context, nullptr);
     context->SetDensity(2.0);
@@ -427,6 +467,11 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap008, TestSize.Level1)
  */
 HWTEST_F(InspectorExternalGapTest, InspectorExternalGap009, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise inspector external gap 009 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto context = MockPipelineContext::GetCurrent();
     ASSERT_NE(context, nullptr);
     context->SetDisplayWindowRectInfo(Rect(100, 200, 1000, 1000));
@@ -465,6 +510,11 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap009, TestSize.Level1)
  */
 HWTEST_F(InspectorExternalGapTest, InspectorExternalGap010, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise inspector external gap 010 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800010);
     std::string payload = R"([
@@ -500,6 +550,11 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap010, TestSize.Level1)
  */
 HWTEST_F(InspectorExternalGapTest, InspectorExternalGap011, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise inspector external gap 011 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800011);
     std::string payload = R"([
@@ -545,6 +600,11 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap011, TestSize.Level1)
  */
 HWTEST_F(InspectorExternalGapTest, InspectorExternalGap012, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise inspector external gap 012 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800012);
     const int inputLevels = 140;
@@ -572,6 +632,11 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap012, TestSize.Level1)
  */
 HWTEST_F(InspectorExternalGapTest, InspectorExternalGap012b, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise inspector external gap 012b and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 8000121);
     const int inputLevels = 40;
@@ -593,6 +658,11 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap012b, TestSize.Level1)
  */
 HWTEST_F(InspectorExternalGapTest, InspectorExternalGap013, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise inspector external gap 013 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800013);
     std::string payload = R"([
@@ -617,6 +687,11 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap013, TestSize.Level1)
  */
 HWTEST_F(InspectorExternalGapTest, InspectorExternalGap014, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise inspector external gap 014 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800014);
     auto array = JsonUtil::CreateArray(true);
@@ -634,6 +709,11 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap014, TestSize.Level1)
  */
 HWTEST_F(InspectorExternalGapTest, InspectorExternalGap015, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise inspector external gap 015 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     InspectorFilter filter;
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800015);
     std::string payloadA = R"([{"$type":"First","$ID":1}])";

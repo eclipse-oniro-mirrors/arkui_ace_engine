@@ -1429,10 +1429,17 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractBindTipsTest001, TestSize.Level1)
     ViewAbstract::BindTips(param2, targetNode2, spanString);
     EXPECT_NE(overlayManager->GetPopupInfo(targetNode->GetId()).popupNode, nullptr);
 }
+
+/**
+ * @tc.name: ViewAbstractAddHoverEventForTipsTest001
+ * @tc.desc: Verify view abstract add hover event for tips test 001 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractAddHoverEventForTipsTest001, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. Create some FrameNode and params.
+     * @tc.expected: All assertions pass as expected.
      */
     const RefPtr<FrameNode> targetNode = FrameNode::CreateFrameNode("two", 2, AceType::MakeRefPtr<Pattern>());
     auto param = AceType::MakeRefPtr<PopupParam>();
@@ -1466,10 +1473,17 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractAddHoverEventForTipsTest001, TestSize.L
     EXPECT_NE(overlayManager->GetPopupInfo(targetNode->GetId()).popupNode, nullptr);
     EXPECT_EQ(Events.size(), 1);
 }
+
+/**
+ * @tc.name: ViewAbstractAddHoverEventForTipsTest002ForPropertyConfig
+ * @tc.desc: Verify view abstract add hover event for tips test 002 for property config behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractAddHoverEventForTipsTest002ForPropertyConfig, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. Create some FrameNode and params.
+     * @tc.expected: All assertions pass as expected.
      */
     const RefPtr<FrameNode> targetNode = FrameNode::CreateFrameNode("two", 2, AceType::MakeRefPtr<Pattern>());
     auto param = AceType::MakeRefPtr<PopupParam>();
@@ -1504,10 +1518,17 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractAddHoverEventForTipsTest002ForPropertyC
     EXPECT_NE(overlayManager->GetPopupInfo(targetNode->GetId()).popupNode, nullptr);
     EXPECT_EQ(Events.size(), 1);
 }
+
+/**
+ * @tc.name: ViewAbstractAddMouseEventForTipsTest001ForPropertyConfig
+ * @tc.desc: Verify view abstract add mouse event for tips test 001 for property config behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractAddMouseEventForTipsTest001ForPropertyConfig, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. Create some FrameNode and params.
+     * @tc.expected: All assertions pass as expected.
      */
     const RefPtr<FrameNode> targetNode = FrameNode::CreateFrameNode("two", -2, AceType::MakeRefPtr<Pattern>());
     auto param = AceType::MakeRefPtr<PopupParam>();
@@ -1548,10 +1569,17 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractAddMouseEventForTipsTest001ForPropertyC
     auto pattern = popupInfo.popupNode->GetPattern<BubblePattern>();
     EXPECT_EQ(pattern->mouseOffset_, Offset(100.0, 100.0));
 }
+
+/**
+ * @tc.name: ViewAbstractHandleHoverTipsInfoTest001ForPropertyConfig
+ * @tc.desc: Verify view abstract handle hover tips info test 001 for property config behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractHandleHoverTipsInfoTest001ForPropertyConfig, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. Create some FrameNode and params.
+     * @tc.expected: All assertions pass as expected.
      */
     const RefPtr<FrameNode> targetNode = FrameNode::CreateFrameNode("two", 2, AceType::MakeRefPtr<Pattern>());
     auto param = AceType::MakeRefPtr<PopupParam>();
@@ -1581,10 +1609,17 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractHandleHoverTipsInfoTest001ForPropertyCo
     }
     EXPECT_EQ(overlayManager->GetPopupInfo(targetNode->GetId()).popupNode, nullptr);
 }
+
+/**
+ * @tc.name: ViewAbstractBindTipsTest002ForPropertyConfig
+ * @tc.desc: Verify view abstract bind tips test 002 for property config behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractBindTipsTest002ForPropertyConfig, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. Create some FrameNode and params.
+     * @tc.expected: All assertions pass as expected.
      */
     const RefPtr<FrameNode> targetNode = FrameNode::CreateFrameNode("two", 2, AceType::MakeRefPtr<Pattern>());
     const RefPtr<FrameNode> targetNode2 = FrameNode::CreateFrameNode("three", 3, AceType::MakeRefPtr<Pattern>());
@@ -1612,6 +1647,12 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractBindTipsTest002ForPropertyConfig, TestS
     EXPECT_NE(pattern->IsTipsAppearing(), true);
     EXPECT_NE(overlayManager->GetTipsStatus(targetNode->GetId()), true);
 }
+
+/**
+ * @tc.name: BackgroundResourceTest001ForPropertyConfig
+ * @tc.desc: Verify background resource test 001 for property config behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, BackgroundResourceTest001ForPropertyConfig, TestSize.Level1)
 {
     /**
@@ -1641,6 +1682,12 @@ HWTEST_F(ViewAbstractTestNg, BackgroundResourceTest001ForPropertyConfig, TestSiz
      */
     EXPECT_NE(ViewStackProcessor::GetInstance()->GetMainElementNode(), nullptr);
 }
+
+/**
+ * @tc.name: BackgroundResourceTest002ForPropertyConfig
+ * @tc.desc: Verify background resource test 002 for property config behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, BackgroundResourceTest002ForPropertyConfig, TestSize.Level1)
 {
     /**
@@ -1679,10 +1726,17 @@ HWTEST_F(ViewAbstractTestNg, BackgroundResourceTest002ForPropertyConfig, TestSiz
      */
     EXPECT_NE(ViewStackProcessor::GetInstance()->GetMainElementNode(), nullptr);
 }
+
+/**
+ * @tc.name: BackgroundResourceTest003ForPropertyConfig
+ * @tc.desc: Verify background resource test 003 for property config behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, BackgroundResourceTest003ForPropertyConfig, TestSize.Level1)
 {
     /**
      * @tc.steps: step1.Test SetBackgroundImageSizeUpdateFunc.
+     * @tc.expected: All assertions pass as expected.
      */
     auto resourceObject = AceType::MakeRefPtr<ResourceObject>();
     auto instance = ViewStackProcessor::GetInstance();
@@ -1704,6 +1758,12 @@ HWTEST_F(ViewAbstractTestNg, BackgroundResourceTest003ForPropertyConfig, TestSiz
     ViewAbstract::SetBackgroundImageSizeUpdateFunc(BACKGROUNDSIZE, nullptr, "height");
     EXPECT_TRUE(resMap.find("backgroundImageSizeWidth") == resMap.end());
 }
+
+/**
+ * @tc.name: CustomBackgroundResourceTest001ForPropertyConfig
+ * @tc.desc: Verify custom background resource test 001 for property config behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, CustomBackgroundResourceTest001ForPropertyConfig, TestSize.Level1)
 {
     /**
@@ -1734,10 +1794,16 @@ HWTEST_F(ViewAbstractTestNg, CustomBackgroundResourceTest001ForPropertyConfig, T
      */
     EXPECT_NE(ViewStackProcessor::GetInstance()->GetMainElementNode(), nullptr);
 }
+
+/**
+ * @tc.name: ViewAbstractClearJSFrameNodeOnClickTest001ForPropertyConfig
+ * @tc.desc: Verify view abstract clear js frame node on click test 001 for property config behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractClearJSFrameNodeOnClickTest001ForPropertyConfig, TestSize.Level1)
 {
     /**
-     * @tc.steps1: Create a FrameNode and set a native onClick event via SetFrameNodeCommonOnClick.
+     * @tc.steps: step1. Create a FrameNode and set a native onClick event via SetFrameNodeCommonOnClick.
      * @tc.expected: The nodeEventRegistered should be true.
      */
     auto frameNode = FrameNode::CreateFrameNode(
@@ -1752,13 +1818,19 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractClearJSFrameNodeOnClickTest001ForProper
     EXPECT_EQ(currentInfo.nodeEventRegistered, true);
 
     /**
-     * @tc.steps2: ClearJSFrameNodeOnClick.
+     * @tc.steps: step2. ClearJSFrameNodeOnClick.
      * @tc.expected: The nodeEventRegistered should be false.
      */
     ViewAbstract::ClearJSFrameNodeOnClick(AceType::RawPtr(frameNode));
     currentInfo = uiNode->GetInteractionEventBindingInfo();
     EXPECT_EQ(currentInfo.nodeEventRegistered, false);
 }
+
+/**
+ * @tc.name: SetOnTouchTestDone001
+ * @tc.desc: Verify set on touch test done 001 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, SetOnTouchTestDone001, TestSize.Level1)
 {
     /**
@@ -1779,6 +1851,12 @@ HWTEST_F(ViewAbstractTestNg, SetOnTouchTestDone001, TestSize.Level1)
     ASSERT_NE(gestureHub, nullptr);
     EXPECT_NE(ViewStackProcessor::GetInstance()->GetMainElementNode(), nullptr);
 }
+
+/**
+ * @tc.name: SetOnTouchTestDone002
+ * @tc.desc: Verify set on touch test done 002 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, SetOnTouchTestDone002, TestSize.Level1)
 {
     /**
@@ -1799,10 +1877,17 @@ HWTEST_F(ViewAbstractTestNg, SetOnTouchTestDone002, TestSize.Level1)
     ASSERT_NE(gestureHub, nullptr);
     EXPECT_NE(ViewStackProcessor::GetInstance()->GetMainElementNode(), nullptr);
 }
+
+/**
+ * @tc.name: FocusBoxTest001ForPropertyConfig
+ * @tc.desc: Verify focus box test 001 for property config behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, FocusBoxTest001ForPropertyConfig, TestSize.Level1)
 {
     /**
      * @tc.steps: step1.Test SetFocusBoxStyle.
+     * @tc.expected: All assertions pass as expected.
      */
     auto resourceObject = AceType::MakeRefPtr<ResourceObject>();
     auto instance = ViewStackProcessor::GetInstance();

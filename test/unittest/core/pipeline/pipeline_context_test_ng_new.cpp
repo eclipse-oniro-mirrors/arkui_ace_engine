@@ -67,6 +67,15 @@ const std::vector<TouchTimeTestCase> FLUSH_TOUCH_EVENTS_TESTCASES = {
     { DEFAULT_VSYNC_TIME, 0, { DEFAULT_VSYNC_TIME, AFTER_VSYNC_TIME }, 1, 2 },
 };
 
+AvgPoint MakeAvgPoint(float x, float y, uint64_t time)
+{
+    AvgPoint point;
+    point.x = x;
+    point.y = y;
+    point.time = time;
+    return point;
+}
+
 } // namespace
 /**
  * @tc.name: PipelineContextTestNg036
@@ -714,22 +723,20 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg063, TestSize.Level1)
     context_->CloseFrontendAnimation();
     EXPECT_TRUE(!context_->HasPendingAnimation());
 }
+
+/**
+ * @tc.name: PipelineContextTestNg064
+ * @tc.desc: Verify pipeline context test ng 064 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, PipelineContextTestNg064, TestSize.Level1)
 {
     /**
-     * @tc.steps1: history and current timestamps are equal to nanoTimeStamp
+     * @tc.steps: step1. history and current timestamps are equal to nanoTimeStamp
      * @tc.expected: Expect the result to be (0.0, 0.0)
      */
-    AvgPoint history_fs = {
-        .x = 1.0f,
-        .y = 2.0f,
-        .time = 1000
-    };
-    AvgPoint current_fs = {
-        .x = 2.0f,
-        .y = 2.0f,
-        .time = 2000
-    };
+    AvgPoint history_fs = MakeAvgPoint(1.0f, 2.0f, 1000);
+    AvgPoint current_fs = MakeAvgPoint(2.0f, 2.0f, 2000);
     uint64_t nanoTimeStampFs = 1000;
     auto result_fs = ResampleAlgo::LinearInterpolation(history_fs, current_fs, nanoTimeStampFs);
     EXPECT_EQ(result_fs.x, 0.0f);
@@ -738,19 +745,11 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg064, TestSize.Level1)
     EXPECT_EQ(result_fs.inputYDeltaSlope, 0.0f);
 
     /**
-     * @tc.steps2: history and current timestamps are equal to nanoTimeStamp
+     * @tc.steps: step2. history and current timestamps are equal to nanoTimeStamp
      * @tc.expected: Expect the result to be (0.0, 0.0)
      */
-    AvgPoint history_se = {
-        .x = 1.0f,
-        .y = 1.0f,
-        .time = 2000
-    };
-    AvgPoint current_se = {
-        .x = 2.0f,
-        .y = 2.0f,
-        .time = 1000
-    };
+    AvgPoint history_se = MakeAvgPoint(1.0f, 1.0f, 2000);
+    AvgPoint current_se = MakeAvgPoint(2.0f, 2.0f, 1000);
     uint64_t nanoTimeStampSe = 1500;
     auto result_se = ResampleAlgo::LinearInterpolation(history_se, current_se, nanoTimeStampSe);
     EXPECT_EQ(result_se.x, 0.0f);
@@ -759,19 +758,11 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg064, TestSize.Level1)
     EXPECT_EQ(result_se.inputYDeltaSlope, 0.0f);
 
     /**
-     * @tc.steps3: history and current timestamps are equal to nanoTimeStamp
+     * @tc.steps: step3. history and current timestamps are equal to nanoTimeStamp
      * @tc.expected: Expect the result to be (1.75, 1.75)
      */
-    AvgPoint history_th = {
-        .x = 1.0f,
-        .y = 1.0f,
-        .time = 1000
-    };
-    AvgPoint current_th = {
-        .x = 2.0f,
-        .y = 2.0f,
-        .time = 3000
-    };
+    AvgPoint history_th = MakeAvgPoint(1.0f, 1.0f, 1000);
+    AvgPoint current_th = MakeAvgPoint(2.0f, 2.0f, 3000);
     uint64_t nanoTimeStampTh = 2500;
     auto result_th = ResampleAlgo::LinearInterpolation(history_th, current_th, nanoTimeStampTh);
     EXPECT_EQ(result_th.x, 1.75f);
@@ -779,10 +770,16 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg064, TestSize.Level1)
     EXPECT_EQ(result_th.inputXDeltaSlope, 500000.0f);
     EXPECT_EQ(result_th.inputYDeltaSlope, 500000.0f);
 }
+
+/**
+ * @tc.name: PipelineContextTestNg065
+ * @tc.desc: Verify pipeline context test ng 065 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, PipelineContextTestNg065, TestSize.Level1)
 {
     /**
-     * @tc.steps1: GetResampleCoord illegal value verification
+     * @tc.steps: step1. GetResampleCoord illegal value verification
      * @tc.expected: All result is 0.0f.
      */
     std::vector<TouchEvent> emptyHistory;
@@ -814,8 +811,19 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg065, TestSize.Level1)
     EXPECT_FLOAT_EQ(0.0f, result.x);
     EXPECT_FLOAT_EQ(0.0f, result.y);
 }
+
+/**
+ * @tc.name: PipelineContextTestNg066
+ * @tc.desc: Verify pipeline context test ng 066 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, PipelineContextTestNg066, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise pipeline context test ng 066 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     bool originalDebugEnabled = SystemProperties::debugEnabled_;
     auto timeStampAce = TimeStamp(std::chrono::nanoseconds(1000));
     auto timeStampTwo = TimeStamp(std::chrono::nanoseconds(2000));
@@ -841,22 +849,20 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg066, TestSize.Level1)
     EXPECT_FLOAT_EQ(0.0f, resampledCoord.y);
     SystemProperties::debugEnabled_ = originalDebugEnabled;
 }
+
+/**
+ * @tc.name: PipelineContextTestNg067
+ * @tc.desc: Verify pipeline context test ng 067 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, PipelineContextTestNg067, TestSize.Level1)
 {
     /**
-     * @tc.steps1: nanoTimeStamp is less than history timestamp
+     * @tc.steps: step1. nanoTimeStamp is less than history timestamp
      * @tc.expected: Expect the result to be (0.0, 0.0)
      */
-    AvgPoint history_for = {
-        .x = 1.0f,
-        .y = 1.0f,
-        .time = 1000
-    };
-    AvgPoint current_for = {
-        .x = 2.0f,
-        .y = 2.0f,
-        .time = 2000
-    };
+    AvgPoint history_for = MakeAvgPoint(1.0f, 1.0f, 1000);
+    AvgPoint current_for = MakeAvgPoint(2.0f, 2.0f, 2000);
     uint64_t nanoTimeStampFor = 500;
     auto result_for = ResampleAlgo::LinearInterpolation(history_for, current_for, nanoTimeStampFor);
     EXPECT_EQ(result_for.x, 0.0f);
@@ -865,19 +871,11 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg067, TestSize.Level1)
     EXPECT_EQ(result_for.inputYDeltaSlope, 0.0f);
 
     /**
-     * @tc.steps2: nanoTimeStamp is less than current timestamp
+     * @tc.steps: step2. nanoTimeStamp is less than current timestamp
      * @tc.expected: Expect non-zero value
      */
-    AvgPoint history_fie = {
-        .x = 1.0f,
-        .y = 1.0f,
-        .time = 1000
-    };
-    AvgPoint current_fie = {
-        .x = 2.0f,
-        .y = 2.0f,
-        .time = 2000
-    };
+    AvgPoint history_fie = MakeAvgPoint(1.0f, 1.0f, 1000);
+    AvgPoint current_fie = MakeAvgPoint(2.0f, 2.0f, 2000);
     uint64_t nanoTimeStampFie = 1500;
     auto result_fie = ResampleAlgo::LinearInterpolation(history_fie, current_fie, nanoTimeStampFie);
     EXPECT_NE(result_fie.x, 0.0f);
@@ -886,19 +884,11 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg067, TestSize.Level1)
     EXPECT_NE(result_fie.inputYDeltaSlope, 0.0f);
 
     /**
-     * @tc.steps3: nanoTimeStamp is greater than current timestamp
+     * @tc.steps: step3. nanoTimeStamp is greater than current timestamp
      * @tc.expected: Expect non-zero value
      */
-    AvgPoint history_six = {
-        .x = 1.0f,
-        .y = 1.0f,
-        .time = 1000
-    };
-    AvgPoint current_six = {
-        .x = 2.0f,
-        .y = 2.0f,
-        .time = 2000
-    };
+    AvgPoint history_six = MakeAvgPoint(1.0f, 1.0f, 1000);
+    AvgPoint current_six = MakeAvgPoint(2.0f, 2.0f, 2000);
     uint64_t nanoTimeStampSix = 2500;
     auto result_six = ResampleAlgo::LinearInterpolation(history_six, current_six, nanoTimeStampSix);
     EXPECT_NE(result_six.x, 0.0f);
@@ -1396,10 +1386,16 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg086, TestSize.Level1)
     bool isUpdateBGIamge = context_->CheckNeedDisableUpdateBackgroundImage();
     ASSERT_EQ(isUpdateBGIamge, true);
 }
+
+/**
+ * @tc.name: PipelineContextTestNg087
+ * @tc.desc: Verify pipeline context test ng 087 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, PipelineContextTestNg087, TestSize.Level1)
 {
     /**
-     * @tc.steps1: initialize parameters.
+     * @tc.steps: step1. initialize parameters.
      * @tc.expected: All pointer is non-null.
      */
     ASSERT_NE(context_, nullptr);
@@ -3433,8 +3429,19 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg302, TestSize.Level1)
     result = context_->CheckIfGetTheme();
     EXPECT_FALSE(result);
 }
+
+/**
+ * @tc.name: TestAddIgnoreLayoutSafeAreaBundle
+ * @tc.desc: Verify test add ignore layout safe area bundle behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, TestAddIgnoreLayoutSafeAreaBundle, TestSize.Level0)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise test add ignore layout safe area bundle and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     UITaskScheduler taskScheduler;
     taskScheduler.AddIgnoreLayoutSafeAreaBundle(IgnoreLayoutSafeAreaBundle());
     taskScheduler.AddIgnoreLayoutSafeAreaBundle(IgnoreLayoutSafeAreaBundle());
@@ -3442,35 +3449,41 @@ HWTEST_F(PipelineContextTestNg, TestAddIgnoreLayoutSafeAreaBundle, TestSize.Leve
 
     EXPECT_EQ(taskScheduler.ignoreLayoutSafeAreaBundles_.size(), 3);
 }
+
+/**
+ * @tc.name: UITaskSchedulerTestNg001
+ * @tc.desc: Verify ui task scheduler test ng 001 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg001, TestSize.Level1)
 {
     /**
-     * @tc.steps1: Create taskScheduler.
+     * @tc.steps: step1. Create taskScheduler.
      */
     UITaskScheduler taskScheduler;
 
     /**
-     * @tc.steps2: Create frameInfo and StartRecordFrameInfo.
+     * @tc.steps: step2. Create frameInfo and StartRecordFrameInfo.
      */
     FrameInfo frameInfo;
     taskScheduler.StartRecordFrameInfo(&frameInfo);
 
     /**
-     * @tc.steps3: Create some frameNode.
+     * @tc.steps: step3. Create some frameNode.
      */
     auto frameNode = FrameNode::GetOrCreateFrameNode(TEST_TAG, 1, nullptr);
     frameNode->SetInDestroying();
     auto frameNode2 = FrameNode::GetOrCreateFrameNode(TEST_TAG, 2, nullptr);
 
     /**
-     * @tc.steps4: Calling FlushLayoutTask with no layout.
+     * @tc.steps: step4. Calling FlushLayoutTask with no layout.
      * @tc.expected: frame info not record.
      */
     taskScheduler.FlushLayoutTask(false);
     EXPECT_EQ(frameInfo.layoutInfos_.size(), 0);
 
     /**
-     * @tc.steps5: add some layoutNode and recall FlushLayoutTask with false .
+     * @tc.steps: step5. add some layoutNode and recall FlushLayoutTask with false .
      * @tc.expected: frame info not record.
      */
     taskScheduler.AddDirtyLayoutNode(frameNode);
@@ -3479,7 +3492,7 @@ HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg001, TestSize.Level1)
     EXPECT_EQ(frameInfo.layoutInfos_.size(), 1);
 
     /**
-     * @tc.steps6: add layoutNode again and set isLayoutDirtyMarked_ true  and recall FlushLayoutTask with false .
+     * @tc.steps: step6. add layoutNode again and set isLayoutDirtyMarked_ true  and recall FlushLayoutTask with false .
      * @tc.expected: frame info record true frameInfo.layoutInfos_.size is 2.
      */
     taskScheduler.AddDirtyLayoutNode(frameNode2);
@@ -3488,7 +3501,7 @@ HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg001, TestSize.Level1)
     EXPECT_EQ(frameInfo.layoutInfos_.size(), 2);
 
     /**
-     * @tc.steps7: add layoutNode again and call FlushLayoutTask with true .
+     * @tc.steps: step7. add layoutNode again and call FlushLayoutTask with true .
      * @tc.expected: frame info record true frameInfo.layoutInfos_.size is 3.
      */
     taskScheduler.AddDirtyLayoutNode(frameNode2);
@@ -3497,7 +3510,7 @@ HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg001, TestSize.Level1)
     EXPECT_EQ(frameInfo.layoutInfos_.size(), 3);
 
     /**
-     * @tc.steps8: finish FinishRecordFrameInfo and do step7.
+     * @tc.steps: step8. finish FinishRecordFrameInfo and do step7.
      * @tc.expected: frame info stop record frameInfo.layoutInfos_.size is 3.
      */
     taskScheduler.FinishRecordFrameInfo();
@@ -3506,20 +3519,26 @@ HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg001, TestSize.Level1)
     taskScheduler.FlushLayoutTask(true);
     EXPECT_EQ(frameInfo.layoutInfos_.size(), 3);
 }
+
+/**
+ * @tc.name: UITaskSchedulerTestNg002
+ * @tc.desc: Verify ui task scheduler test ng 002 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg002, TestSize.Level1)
 {
     /**
-     * @tc.steps1: Create taskScheduler.
+     * @tc.steps: step1. Create taskScheduler.
      */
     UITaskScheduler taskScheduler;
 
     /**
-     * @tc.steps2: Call FlushAfterLayoutTask.
+     * @tc.steps: step2. Call FlushAfterLayoutTask.
      */
     taskScheduler.FlushAfterLayoutTask();
 
     /**
-     * @tc.steps3: Call AddAfterLayoutTask.
+     * @tc.steps: step3. Call AddAfterLayoutTask.
      * @tc.expected: afterLayoutTasks_ in the taskScheduler size is 2.
      */
     taskScheduler.AddAfterLayoutTask([]() {});
@@ -3527,26 +3546,32 @@ HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg002, TestSize.Level1)
     EXPECT_EQ(taskScheduler.afterLayoutTasks_.size(), 2);
 
     /**
-     * @tc.steps4: Call FlushTaskWithCheck.
+     * @tc.steps: step4. Call FlushTaskWithCheck.
      * @tc.expected: afterLayoutTasks_ in the taskScheduler size is 0.
      */
     taskScheduler.FlushTaskWithCheck();
     EXPECT_EQ(taskScheduler.afterLayoutTasks_.size(), 0);
 }
+
+/**
+ * @tc.name: UITaskSchedulerTestNg003
+ * @tc.desc: Verify ui task scheduler test ng 003 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg003, TestSize.Level1)
 {
     /**
-     * @tc.steps1: Create taskScheduler.
+     * @tc.steps: step1. Create taskScheduler.
      */
     UITaskScheduler taskScheduler;
 
     /**
-     * @tc.steps2: Call FlushPredictTask.
+     * @tc.steps: step2. Call FlushPredictTask.
      */
     taskScheduler.FlushPredictTask(0);
 
     /**
-     * @tc.steps3: Call AddPredictTask.
+     * @tc.steps: step3. Call AddPredictTask.
      * @tc.expected: predictTask_ in the taskScheduler size is 2.
      */
     taskScheduler.AddPredictTask([](int64_t, bool) {});
@@ -3554,28 +3579,34 @@ HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg003, TestSize.Level1)
     EXPECT_EQ(taskScheduler.predictTask_.size(), 2);
 
     /**
-     * @tc.steps4: Call FlushPredictTask.
+     * @tc.steps: step4. Call FlushPredictTask.
      * @tc.expected: predictTask_ in the taskScheduler size is 0.
      */
     taskScheduler.FlushPredictTask(0);
     EXPECT_EQ(taskScheduler.predictTask_.size(), 0);
 }
+
+/**
+ * @tc.name: UITaskSchedulerTestNg004
+ * @tc.desc: Verify ui task scheduler test ng 004 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg004, TestSize.Level1)
 {
     /**
-     * @tc.steps1: Create taskScheduler.
+     * @tc.steps: step1. Create taskScheduler.
      */
     UITaskScheduler taskScheduler;
 
     /**
-     * @tc.steps2: Create some frameNode and configure the required parameters.
+     * @tc.steps: step2. Create some frameNode and configure the required parameters.
      */
     auto frameNode = FrameNode::GetOrCreateFrameNode(TEST_TAG, 1, nullptr);
     frameNode->layoutProperty_ = nullptr;
     auto frameNode2 = FrameNode::GetOrCreateFrameNode(TEST_TAG, 2, nullptr);
 
     /**
-     * @tc.steps3: Call AddDirtyLayoutNode with different parameters.
+     * @tc.steps: step3. Call AddDirtyLayoutNode with different parameters.
      * @tc.expected: NeedAdditionalLayout return false.
      */
     taskScheduler.AddDirtyLayoutNode(frameNode);
@@ -3583,7 +3614,7 @@ HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg004, TestSize.Level1)
     EXPECT_FALSE(taskScheduler.NeedAdditionalLayout());
 
     /**
-     * @tc.steps4: Create a appropriate node and recall AddDirtyLayoutNode.
+     * @tc.steps: step4. Create a appropriate node and recall AddDirtyLayoutNode.
      * @tc.expected: NeedAdditionalLayout return true.
      */
     auto frameNode3 = FrameNode::GetOrCreateFrameNode(TEST_TAG, 3, nullptr);
@@ -3596,21 +3627,27 @@ HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg004, TestSize.Level1)
     EXPECT_TRUE(taskScheduler.NeedAdditionalLayout());
     taskScheduler.CleanUp();
 }
+
+/**
+ * @tc.name: UITaskSchedulerTestNg005
+ * @tc.desc: Verify ui task scheduler test ng 005 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg005, TestSize.Level1)
 {
     /**
-     * @tc.steps1: Create taskScheduler.
+     * @tc.steps: step1. Create taskScheduler.
      */
     UITaskScheduler taskScheduler;
 
     /**
-     * @tc.steps2: Create frameInfo and StartRecordFrameInfo.
+     * @tc.steps: step2. Create frameInfo and StartRecordFrameInfo.
      */
     FrameInfo frameInfo;
     taskScheduler.StartRecordFrameInfo(&frameInfo);
 
     /**
-     * @tc.steps3: Create some frameNode.
+     * @tc.steps: step3. Create some frameNode.
      */
     auto frameNode = FrameNode::GetOrCreateFrameNode(TEST_TAG, 1, nullptr);
     frameNode->SetInDestroying();
@@ -3619,13 +3656,13 @@ HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg005, TestSize.Level1)
     auto frameNode2 = FrameNode::CreateFrameNode(TEST_TAG, 2, pattern);
 
     /**
-     * @tc.steps4: Calling FlushRenderTask with no layout.
+     * @tc.steps: step4. Calling FlushRenderTask with no layout.
      * @tc.expected: frame info not record.
      */
     taskScheduler.FlushRenderTask(false);
 
     /**
-     * @tc.steps5: add some layoutNode and recall FlushRenderTask with false .
+     * @tc.steps: step5. add some layoutNode and recall FlushRenderTask with false .
      * @tc.expected: frame info not record.
      */
     taskScheduler.AddDirtyRenderNode(frameNode);
@@ -3633,20 +3670,26 @@ HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg005, TestSize.Level1)
     taskScheduler.FlushRenderTask(false);
     EXPECT_EQ(frameInfo.renderInfos_.size(), 0);
 }
+
+/**
+ * @tc.name: UITaskSchedulerTestNg006
+ * @tc.desc: Verify ui task scheduler test ng 006 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg006, TestSize.Level1)
 {
     /**
-     * @tc.steps1: Create taskScheduler.
+     * @tc.steps: step1. Create taskScheduler.
      */
     UITaskScheduler taskScheduler;
 
     /**
-     * @tc.steps2: Call FlushAfterLayoutTask.
+     * @tc.steps: step2. Call FlushAfterLayoutTask.
      */
     taskScheduler.FlushAfterLayoutTask();
 
     /**
-     * @tc.steps3: Call AddAfterLayoutTask.
+     * @tc.steps: step3. Call AddAfterLayoutTask.
      * @tc.expected: afterLayoutTasks_ in the taskScheduler size is 2.
      */
     taskScheduler.AddPersistAfterLayoutTask([]() {});
@@ -3654,31 +3697,44 @@ HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg006, TestSize.Level1)
     EXPECT_EQ(taskScheduler.persistAfterLayoutTasks_.size(), 2);
 
     /**
-     * @tc.steps4: Call FlushTaskWithCheck.
+     * @tc.steps: step4. Call FlushTaskWithCheck.
      * @tc.expected: afterLayoutTasks_ in the taskScheduler size is 0.
      */
     taskScheduler.FlushTaskWithCheck();
     EXPECT_EQ(taskScheduler.afterLayoutTasks_.size(), 0);
 }
+
+/**
+ * @tc.name: UITaskSchedulerTestNg007
+ * @tc.desc: Verify ui task scheduler test ng 007 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg007, TestSize.Level1)
 {
     /**
-     * @tc.steps1: Create taskScheduler add layoutNode.
+     * @tc.steps: step1. Create taskScheduler add layoutNode.
      */
     UITaskScheduler taskScheduler;
     auto layoutNode = AceType::MakeRefPtr<FrameNode>("test", -1, AceType::MakeRefPtr<Pattern>(), false);
 
     /**
-     * @tc.steps2: Call AddLayoutNode.
+     * @tc.steps: step2. Call AddLayoutNode.
      * @tc.expected: taskScheduler.layoutNodes_.size() = 1
      */
     taskScheduler.AddLayoutNode(layoutNode);
     EXPECT_EQ(taskScheduler.layoutNodes_.size(), 1);
 }
+
+/**
+ * @tc.name: UITaskSchedulerTestNg008
+ * @tc.desc: Verify ui task scheduler test ng 008 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg008, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. prepare the environment variables for the function.
+     * @tc.expected: All assertions pass as expected.
      */
     UITaskScheduler taskScheduler;
     auto layoutNode = AceType::MakeRefPtr<FrameNode>("test", -1, AceType::MakeRefPtr<Pattern>(), false);
@@ -3691,10 +3747,17 @@ HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg008, TestSize.Level1)
     taskScheduler.SetLayoutNodeRect();
     EXPECT_EQ(layoutNode->isFind_, false);
 }
+
+/**
+ * @tc.name: UITaskSchedulerTestNg009
+ * @tc.desc: Verify ui task scheduler test ng 009 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg009, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. prepare the environment variables for the function.
+     * @tc.expected: All assertions pass as expected.
      */
     UITaskScheduler taskScheduler;
     auto frameNode = FrameNode::GetOrCreateFrameNode(TEST_TAG, 1, nullptr);
@@ -3707,10 +3770,17 @@ HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg009, TestSize.Level1)
     taskScheduler.AddDirtyRenderNode(frameNode);
     EXPECT_TRUE(DumpLog::GetInstance().result_.find("Fail to emplace"));
 }
+
+/**
+ * @tc.name: UITaskSchedulerTestNg010
+ * @tc.desc: Verify ui task scheduler test ng 010 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg010, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. prepare the environment variables for the function.
+     * @tc.expected: All assertions pass as expected.
      */
     UITaskScheduler taskScheduler;
     auto frameNode = FrameNode::GetOrCreateFrameNode(TEST_TAG, 1, nullptr);
@@ -3723,10 +3793,17 @@ HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg010, TestSize.Level1)
     taskScheduler.FlushLayoutTask(false);
     EXPECT_TRUE(DumpLog::GetInstance().result_.find("you are already"));
 }
+
+/**
+ * @tc.name: UITaskSchedulerTestNg012
+ * @tc.desc: Verify ui task scheduler test ng 012 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg012, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. prepare the environment variables for the function.
+     * @tc.expected: All assertions pass as expected.
      */
     UITaskScheduler taskScheduler;
     int record = taskScheduler.multiLayoutCount_;
@@ -3738,10 +3815,17 @@ HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg012, TestSize.Level1)
     taskScheduler.FlushTaskWithCheck();
     EXPECT_EQ(record + 1, taskScheduler.multiLayoutCount_);
 }
+
+/**
+ * @tc.name: UITaskSchedulerTestNg013
+ * @tc.desc: Verify ui task scheduler test ng 013 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg013, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. prepare the environment variables for the function and test FlushAllSingleNodeTasks.
+     * @tc.expected: All assertions pass as expected.
      */
     UITaskScheduler taskScheduler;
     auto frameNode = FrameNode::GetOrCreateFrameNode(TEST_TAG, 1, nullptr);
@@ -3766,10 +3850,17 @@ HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg013, TestSize.Level1)
     taskScheduler2.FlushSafeAreaPaddingProcess();
     taskScheduler.RequestFrameOnLayoutCountExceeds();
 }
+
+/**
+ * @tc.name: UITaskSchedulerTestNg014
+ * @tc.desc: Verify ui task scheduler test ng 014 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg014, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. prepare the environment variables for the function.
+     * @tc.expected: All assertions pass as expected.
      */
     UITaskScheduler taskScheduler;
     RefPtr<NG::UINode> previewCustomNode = NG::ViewStackProcessor::GetInstance()->Finish();
@@ -3784,20 +3875,26 @@ HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg014, TestSize.Level1)
     bool isempty = taskScheduler.safeAreaPaddingProcessTasks_.empty();
     EXPECT_EQ(isempty, true);
 }
+
+/**
+ * @tc.name: UITaskSchedulerTestNg015
+ * @tc.desc: Verify ui task scheduler test ng 015 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg015, TestSize.Level1)
 {
     /**
-     * @tc.steps1: Create taskScheduler.
+     * @tc.steps: step1. Create taskScheduler.
      */
     UITaskScheduler taskScheduler;
 
     /**
-     * @tc.steps2: Call FlushAfterModifierTask.
+     * @tc.steps: step2. Call FlushAfterModifierTask.
      */
     taskScheduler.FlushAfterModifierTask();
 
     /**
-     * @tc.steps3: Call FlushAfterModifierTask.
+     * @tc.steps: step3. Call FlushAfterModifierTask.
      * @tc.expected: afterModifierTasks_ in the taskScheduler size is 2.
      */
     taskScheduler.AddAfterModifierTask([]() {});
@@ -3805,7 +3902,7 @@ HWTEST_F(PipelineContextTestNg, UITaskSchedulerTestNg015, TestSize.Level1)
     EXPECT_EQ(taskScheduler.afterModifierTasks_.size(), 2);
 
     /**
-     * @tc.steps4: Call FlushAfterModifierTask.
+     * @tc.steps: step4. Call FlushAfterModifierTask.
      * @tc.expected: afterModifierTasks_ in the taskScheduler size is 0.
      */
     taskScheduler.FlushAfterModifierTask();
@@ -4009,10 +4106,16 @@ HWTEST_F(PipelineContextTestNg, PipelineFlushTouchEvents001, TestSize.Level1)
         EXPECT_EQ(context_->touchEvents_.size(), testCase.originTouchEventSize);
     }
 }
+
+/**
+ * @tc.name: PipelineFlushTouchEvents002
+ * @tc.desc: Verify pipeline flush touch events 002 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, PipelineFlushTouchEvents002, TestSize.Level1)
 {
     /**
-     * @tc.steps1: initialize parameters.
+     * @tc.steps: step1. initialize parameters.
      * @tc.expected: All pointer is non-null.
      */
     ASSERT_NE(context_, nullptr);
@@ -4041,10 +4144,16 @@ HWTEST_F(PipelineContextTestNg, PipelineFlushTouchEvents002, TestSize.Level1)
     }
     context_->touchAccelarate_ = isAcc;
 }
+
+/**
+ * @tc.name: PipelineOnHoverMove001
+ * @tc.desc: Verify pipeline on hover move 001 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, PipelineOnHoverMove001, TestSize.Level1)
 {
     /**
-     * @tc.steps1: initialize parameters.
+     * @tc.steps: step1. initialize parameters.
      * @tc.expected: All pointer is non-null.
      */
     ASSERT_NE(context_, nullptr);
@@ -4056,10 +4165,16 @@ HWTEST_F(PipelineContextTestNg, PipelineOnHoverMove001, TestSize.Level1)
     bool ret = penHoverMoveEventTarget_->HandlePenHoverMoveEvent(event);
     EXPECT_EQ(ret, false);
 }
+
+/**
+ * @tc.name: PipelineOnHoverMove002
+ * @tc.desc: Verify pipeline on hover move 002 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, PipelineOnHoverMove002, TestSize.Level1)
 {
     /**
-     * @tc.steps1: initialize parameters.
+     * @tc.steps: step1. initialize parameters.
      * @tc.expected: All pointer is non-null.
      */
     ASSERT_NE(context_, nullptr);
@@ -4201,15 +4316,32 @@ HWTEST_F(PipelineContextTestNg, AddNeedReloadNodes001, TestSize.Level1)
     context_->AddNeedReloadNodes(AceType::RawPtr(dirtyNode));
     EXPECT_EQ(context_->needReloadNodes_.size(), 1);
 }
+
+/**
+ * @tc.name: LinearColorGetValue001
+ * @tc.desc: Verify linear color get value 001 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, LinearColorGetValue001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise linear color get value 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     LinearColor linearColor(-1, -1, -1, -1);
     EXPECT_EQ(linearColor.GetValue(), 0x00000000);
 }
+
+/**
+ * @tc.name: FlushPendingDeleteCustomNode001
+ * @tc.desc: Verify flush pending delete custom node 001 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(PipelineContextTestNg, FlushPendingDeleteCustomNode001, TestSize.Level1)
 {
     /**
-     * @tc.steps1: initialize parameters.
+     * @tc.steps: step1. initialize parameters.
      * @tc.expected: All pointer is non-null.
      */
     ASSERT_NE(context_, nullptr);
