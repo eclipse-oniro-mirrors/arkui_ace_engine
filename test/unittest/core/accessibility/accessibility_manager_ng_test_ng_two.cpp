@@ -638,7 +638,7 @@ HWTEST_F(AccessibilityManagerNgTestNg, AccessibilityMgrGap001, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. Prepare the test environment and inputs.
-     * @tc.steps: step2. Exercise accessibility mgr gap 001 and verify the result.
+     * @tc.steps: step2. Exercise manager hover gap 001 and verify the result.
      * @tc.expected: All assertions pass as expected.
      */
     MockPipelineContext::SetUp();
@@ -675,7 +675,7 @@ HWTEST_F(AccessibilityManagerNgTestNg, AccessibilityMgrGap002, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. Prepare the test environment and inputs.
-     * @tc.steps: step2. Exercise accessibility mgr gap 002 and verify the result.
+     * @tc.steps: step2. Exercise manager hover gap 002 and verify the result.
      * @tc.expected: All assertions pass as expected.
      */
     MockPipelineContext::SetUp();
@@ -728,7 +728,7 @@ HWTEST_F(AccessibilityManagerNgTestNg, AccessibilityMgrGap003, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. Prepare the test environment and inputs.
-     * @tc.steps: step2. Exercise accessibility mgr gap 003 and verify the result.
+     * @tc.steps: step2. Exercise manager hover gap 003 and verify the result.
      * @tc.expected: All assertions pass as expected.
      */
     MockPipelineContext::SetUp();
@@ -778,7 +778,7 @@ HWTEST_F(AccessibilityManagerNgTestNg, AccessibilityMgrGap004, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. Prepare the test environment and inputs.
-     * @tc.steps: step2. Exercise accessibility mgr gap 004 and verify the result.
+     * @tc.steps: step2. Exercise manager hover gap 004 and verify the result.
      * @tc.expected: All assertions pass as expected.
      */
     AccessibilityManagerNG manager;
@@ -817,7 +817,7 @@ HWTEST_F(AccessibilityManagerNgTestNg, AccessibilityMgrGap005, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. Prepare the test environment and inputs.
-     * @tc.steps: step2. Exercise accessibility mgr gap 005 and verify the result.
+     * @tc.steps: step2. Exercise manager hover gap 005 and verify the result.
      * @tc.expected: All assertions pass as expected.
      */
     MockPipelineContext::SetUp();

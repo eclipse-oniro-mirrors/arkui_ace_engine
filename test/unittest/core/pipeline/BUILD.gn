@@ -150,6 +150,7 @@ ace_unittest("pipeline_context_test_ng") {
     "pipeline_context_test_ng_eight.cpp",
     "pipeline_context_test_ng_five.cpp",
     "pipeline_context_test_ng_four.cpp",
+    "pipeline_context_test_ng_gap.cpp",
     "pipeline_context_test_ng_new.cpp",
     "pipeline_context_test_ng_seven.cpp",
     "pipeline_context_test_ng_six.cpp",
