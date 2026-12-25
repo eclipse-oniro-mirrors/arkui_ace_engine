@@ -280,13 +280,17 @@ HWTEST_F(DragDropManagerTestNgPlus, DragDropManagerTestNgPlus006, TestSize.Level
     manager->DispatchLastDragEventVoluntarily(true);
     EXPECT_NE(manager->preDragPointerEvent_.pointerEventId, manager->lastDragPointerEvent_.pointerEventId);
     manager->lastDragPointerEvent_.action = PointerAction::PULL_MOVE;
+    auto frameNode = FrameNode::CreateFrameNode(
+        "dragRoot", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(frameNode, nullptr);
+    manager->SetLastDragPointerEvent(manager->lastDragPointerEvent_, frameNode);
     manager->DispatchLastDragEventVoluntarily(true);
     EXPECT_EQ(manager->preDragPointerEvent_.pointerEventId, manager->lastDragPointerEvent_.pointerEventId);
 }
 
 /**
  * @tc.name: DragDropManagerTestNgPlusLastRootNodeWeakRef
- * @tc.desc: lastRootNode_ is a weak reference and replay tolerates an expired root node.
+ * @tc.desc: lastRootNode_ is a weak reference and an expired root does not dispatch replay.
  * @tc.type: FUNC
  */
 HWTEST_F(DragDropManagerTestNgPlus, DragDropManagerTestNgPlusLastRootNodeWeakRef, TestSize.Level1)
@@ -304,14 +308,19 @@ HWTEST_F(DragDropManagerTestNgPlus, DragDropManagerTestNgPlusLastRootNodeWeakRef
     pointerEvent.action = PointerAction::PULL_MOVE;
     manager->SetLastDragPointerEvent(pointerEvent, frameNode);
     EXPECT_FALSE(manager->lastRootNode_.Invalid());
-    frameNode.Reset();
-    EXPECT_TRUE(weakNode.Invalid());
-    EXPECT_EQ(manager->lastRootNode_.Upgrade(), nullptr);
-
     manager->currentPullId_ = 1;
     manager->isFlushed_ = false;
     manager->DispatchLastDragEventVoluntarily(true);
     EXPECT_EQ(manager->preDragPointerEvent_.pointerEventId, pointerEvent.pointerEventId);
+
+    manager->preDragPointerEvent_ = DragPointerEvent();
+    const int32_t preEventId = manager->preDragPointerEvent_.pointerEventId;
+    frameNode.Reset();
+    EXPECT_TRUE(weakNode.Invalid());
+    EXPECT_EQ(manager->lastRootNode_.Upgrade(), nullptr);
+    ASSERT_NE(Container::Current(), nullptr);
+    manager->DispatchLastDragEventVoluntarily(true);
+    EXPECT_EQ(manager->preDragPointerEvent_.pointerEventId, preEventId);
 
     manager->DoDragReset();
     EXPECT_TRUE(manager->lastRootNode_.Invalid());
