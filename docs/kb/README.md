@@ -264,6 +264,7 @@ docs/kb/
 | EtcAbcLoadingFailure | etc目录ABC文件加载失败 | `docs/kb/issues/compatibility/etc-abc-loading-failure.md` | 新建 |
 | ElementRegisterThreadLocalLeak | ElementRegister线程局部内存泄漏与VM生命周期稳定性风险 | `docs/kb/issues/lifecycle/element-register-thread-local-leak.md` | 新建 |
 | ReentrantCallbackLifetime | 回调重入时的闭包生命周期：排查与迁移 | `docs/kb/issues/lifecycle/reentrant-callback.md` | 新建 |
+| ArkUINodeCallbackLifetime | ArkUI Native 节点回调生命周期编码规范 | `docs/kb/issues/lifecycle/arkui-node-callback.md` | 新建 |
 | KeyboardEventFocusChain | 键盘事件目标与焦点链 | `docs/kb/issues/interaction/keyboard-event-focus-chain.md` | 新建 |
 
 ## 检索
