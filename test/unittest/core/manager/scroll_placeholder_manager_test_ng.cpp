@@ -911,6 +911,61 @@ HWTEST_F(ScrollPlaceholderManagerTestNg, RealBuildStaleTemplateGeneration001, Te
 }
 
 /**
+ * @tc.name: RealBuildUnregisteredAtEnqueueSurvivesRegister001
+ * @tc.desc: A task enqueued for an unregistered id (the degraded size-only shell
+ *           path queues with generation 0) must survive a later RegisterTemplate:
+ *           generations start at 1, so the flush-time stale check would otherwise
+ *           drop the task and leave the already-mounted shell permanently blank.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPlaceholderManagerTestNg, RealBuildUnregisteredAtEnqueueSurvivesRegister001, TestSize.Level1)
+{
+    int executed = 0;
+    auto builder = []() -> RefPtr<UINode> { return TestPlaceholderNode::CreateTestNode(1); };
+    // Degraded-shell path: no template registered yet, the producer queues with generation 0.
+    manager_->EnqueueRealBuild(
+        MakeParams(ScrollPlaceholderComponentType::LIST, "lateTpl", 3, 0), 0,
+        [&executed]() {
+            executed++;
+            return true;
+        },
+        ScrollPlaceholderRealBuildPriority::VISIBLE);
+
+    // The provider registers the id after the shell mounted: generation bumps to 1.
+    manager_->RegisterTemplate("lateTpl", ScrollPlaceholderBuilder(builder));
+    manager_->FlushRealBuild(GetSysTimestamp() + 100 * 1000000);
+    EXPECT_EQ(executed, 1);
+    EXPECT_EQ(manager_->GetPendingRealBuildCount(), 0u);
+    auto diagnostics = manager_->GetDiagnostics();
+    EXPECT_EQ(diagnostics.realBuildDropped, 0u);
+}
+
+/**
+ * @tc.name: RealBuildUnregisteredAtEnqueueSurvivesUnregister001
+ * @tc.desc: A real item queued for a degraded shell survives registration and unregistration of its ID.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPlaceholderManagerTestNg, RealBuildUnregisteredAtEnqueueSurvivesUnregister001, TestSize.Level1)
+{
+    int executed = 0;
+    auto builder = []() -> RefPtr<UINode> { return TestPlaceholderNode::CreateTestNode(1); };
+    manager_->EnqueueRealBuild(
+        MakeParams(ScrollPlaceholderComponentType::GRID, "lateTpl", 3, 0), 0,
+        [&executed]() {
+            executed++;
+            return true;
+        },
+        ScrollPlaceholderRealBuildPriority::VISIBLE);
+
+    manager_->RegisterTemplate("lateTpl", ScrollPlaceholderBuilder(builder));
+    ASSERT_TRUE(manager_->UnregisterTemplate("lateTpl"));
+    EXPECT_EQ(manager_->GetPendingRealBuildCount(), 1u);
+    manager_->FlushRealBuild(GetSysTimestamp() + 100 * 1000000);
+    EXPECT_EQ(executed, 1);
+    EXPECT_EQ(manager_->GetPendingRealBuildCount(), 0u);
+}
+
+/**
  * @tc.name: RealBuildCancelHost001
  * @tc.desc: Cancelling a host removes its pending tasks and reports the reason code.
  * @tc.type: FUNC

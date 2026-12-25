@@ -27,7 +27,6 @@
 #include "string_wrapper.h"
 #include "zchar_wrapper.h"
 
-
 namespace OHOS::Ace::Napi {
 /**
  * @brief Init param of wantOptions.

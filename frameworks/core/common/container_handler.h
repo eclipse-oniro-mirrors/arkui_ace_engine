@@ -83,6 +83,8 @@ public:
 
     virtual void GetHostFocusWindowSceneCloseKeyboard(const std::function<void(bool)>& getKeyCallback) {};
 
+    virtual int64_t GetWindowRefreshPeriod() const { return 0; }
+
 protected:
     HostConfig hostConfig_;
 };

@@ -449,6 +449,9 @@ public:
     virtual void OnWindowSizeChanged(int32_t width, int32_t height, WindowSizeChangeReason type) {}
     virtual void OnNotifyMemoryLevel(int32_t level) {}
 
+    // called by memory manager when the host window purgable state changes.
+    virtual void OnWindowPurgableChange(bool pin) {}
+
     // get XTS inspector value
     virtual void ToJsonValue(std::unique_ptr<JsonValue>& json, const InspectorFilter& filter) const {}
 

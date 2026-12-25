@@ -209,7 +209,6 @@ private:
     bool previous_ = false;
 };
 
-
 ArkUI_NodeHandle CreateNodeSafely(ArkUI_NodeType type)
 {
     static const ArkUINodeType nodes[] = { ARKUI_CUSTOM, ARKUI_TEXT, ARKUI_SPAN, ARKUI_IMAGE_SPAN, ARKUI_IMAGE,
@@ -241,8 +240,12 @@ ArkUI_NodeHandle CreateNodeSafely(ArkUI_NodeType type)
         return nullptr;
     }
     impl->getBasicAPI()->markDirty(uiNode, ARKUI_DIRTY_FLAG_ATTRIBUTE_DIFF);
-    ArkUI_Node* arkUINode = new ArkUI_Node({ .type = type, .uiNodeHandle = uiNode, .cNode = true,
-        .threadSafeNode = true, .magic = ARKUI_NODE_MAGIC_VALID });
+    ArkUI_Node* arkUINode = new ArkUI_Node();
+    arkUINode->type = type;
+    arkUINode->uiNodeHandle = uiNode;
+    arkUINode->cNode = true;
+    arkUINode->threadSafeNode = true;
+    arkUINode->magic = ARKUI_NODE_MAGIC_VALID;
     impl->getExtendedAPI()->setAttachNodePtr(uiNode, reinterpret_cast<void*>(arkUINode));
     {
         std::lock_guard<std::mutex> lock(g_nodeSetMutex_);

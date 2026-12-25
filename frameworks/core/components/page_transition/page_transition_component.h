@@ -24,7 +24,7 @@
 #include "core/components/page_transition/page_transition_element.h"
 #include "core/components/page_transition/page_transition_info.h"
 #include "core/components/stack/stack_component.h"
-#include "core/components/tween/tween_component.h"
+#include "core/components/common/properties/tween_option.h"
 
 namespace OHOS::Ace {
 

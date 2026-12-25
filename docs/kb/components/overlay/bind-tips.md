@@ -81,7 +81,7 @@ bindTips 复用 Bubble Pattern，无独立 Pattern 目录和 Bridge。通过 `Is
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
 | 窗口子系统 | `frameworks/core/components_ng/pattern/bubble/bubble_pattern.cpp` | `window_manager` | `interfaces/innerkits/wm/window_manager.h` | tips 子窗口创建与管理（`SubwindowType::TYPE_TIPS`） |
-| 图形渲染 | `frameworks/core/components_ng/pattern/bubble/bubble_paint_method.cpp` | `foundation/graphic/graphic_2d` | `rosen/modules/render_service_base/include/` | RSNode / RSCanvas 绘制 tips 背景、双边框、圆角、阴影 |
+| 图形渲染 | `frameworks/core/components_ng/pattern/bubble/bubble_paint_method.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/render_service_base/include/` | RSNode / RSCanvas 绘制 tips 背景、双边框、圆角、阴影 |
 
 ### 测试入口
 

@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+#include <unordered_set>
+
 #include "base/geometry/calc_dimension.h"
 #include "base/utils/utils.h"
 #include "core/common/resource/resource_parse_utils.h"
@@ -349,11 +351,15 @@ void SheetPresentationPattern::RegisterTitleBlurNestedScroll(WeakPtr<NestableScr
     auto currentContainer = sourceScrollNode.Upgrade();
     CHECK_NULL_VOID(currentContainer);
 
+    std::unordered_set<int32_t> visitedNodeIds;
     while (currentContainer) {
         auto currentNode = currentContainer->GetHost();
         CHECK_NULL_VOID(currentNode);
         auto currentNodeId = currentNode->GetId();
         if (currentNodeId == scrollNodeId) {
+            return;
+        }
+        if (!visitedNodeIds.insert(currentNodeId).second) {
             return;
         }
         nestedScrollNodeList_.push_back(WeakClaim(AceType::RawPtr(currentNode)));
@@ -393,11 +399,17 @@ void SheetPresentationPattern::UnRegisterTitleBlurNestedScroll()
 {
     for (auto weakNode : nestedScrollNodeList_) {
         auto scrollableNode = weakNode.Upgrade();
-        CHECK_NULL_VOID(scrollableNode);
+        if (!scrollableNode) {
+            continue;
+        }
         auto currentPattern = scrollableNode->GetPattern<ScrollablePattern>();
-        CHECK_NULL_VOID(currentPattern);
+        if (!currentPattern) {
+            continue;
+        }
         auto controller = currentPattern->GetOrCreatePositionController();
-        CHECK_NULL_VOID(controller);
+        if (!controller) {
+            continue;
+        }
         auto obsMgr = controller->GetObserverManager();
         if (!obsMgr) {
             continue;

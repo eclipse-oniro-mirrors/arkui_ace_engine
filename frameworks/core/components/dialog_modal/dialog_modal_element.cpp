@@ -15,7 +15,8 @@
 
 #include "core/components/dialog_modal/dialog_modal_element.h"
 
-#include "core/components/clip/clip_element.h"
+#include "core/components/clip/clip_compatible_modifier_helper.h"
+#include "core/components/tween/tween_compatible_modifier_helper.h"
 #include "core/components/dialog_modal/render_dialog_modal.h"
 #include "core/components/root/render_root.h"
 
@@ -46,22 +47,24 @@ Size GetPageLayoutSize(const RefPtr<PageElement>& page)
 
 RefPtr<OverlayElement> DialogModalElement::GetOverlayElement() const
 {
-    auto tween = AceType::DynamicCast<TweenElement>(GetFirstChild());
-    if (!tween) {
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto tweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(GetFirstChild()) : nullptr;
+    if (!tweenAccessor) {
         LOGE("Get overlay element failed. Tween element is null!");
         return RefPtr<OverlayElement>();
     }
-    auto box = AceType::DynamicCast<BoxElement>(tween->GetContentElement());
+    auto box = AceType::DynamicCast<BoxElement>(tweenAccessor->GetContentElement());
     if (!box) {
         LOGE("Get overlay element failed. Box element is null!");
         return RefPtr<OverlayElement>();
     }
-    auto clip = AceType::DynamicCast<ClipElement>(box->GetFirstChild());
-    if (!clip) {
+    auto clipChild = box->GetFirstChild();
+    auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+    if (!clipModifier || !clipModifier->getRenderClipAccessor(clipChild->GetRenderNode())) {
         LOGE("Get overlay element failed. Clip element is null!");
         return RefPtr<OverlayElement>();
     }
-    auto bgBox = AceType::DynamicCast<BoxElement>(clip->GetFirstChild());
+    auto bgBox = AceType::DynamicCast<BoxElement>(clipChild->GetFirstChild());
     if (!bgBox) {
         LOGE("Get overlay element failed. bgBox element is null!");
         return RefPtr<OverlayElement>();
@@ -81,22 +84,24 @@ RefPtr<OverlayElement> DialogModalElement::GetOverlayElement() const
 
 RefPtr<StageElement> DialogModalElement::GetStageElement() const
 {
-    auto tween = AceType::DynamicCast<TweenElement>(GetFirstChild());
-    if (!tween) {
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto tweenAccessor = tweenModifier ? tweenModifier->getTweenElementAccessor(GetFirstChild()) : nullptr;
+    if (!tweenAccessor) {
         LOGE("Get overlay element failed. Tween element is null!");
         return RefPtr<StageElement>();
     }
-    auto box = AceType::DynamicCast<BoxElement>(tween->GetContentElement());
+    auto box = AceType::DynamicCast<BoxElement>(tweenAccessor->GetContentElement());
     if (!box) {
         LOGE("Get overlay element failed. Box element is null!");
         return RefPtr<StageElement>();
     }
-    auto clip = AceType::DynamicCast<ClipElement>(box->GetFirstChild());
-    if (!clip) {
+    auto clipChild = box->GetFirstChild();
+    auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+    if (!clipModifier || !clipModifier->getRenderClipAccessor(clipChild->GetRenderNode())) {
         LOGE("Get overlay element failed. Clip element is null!");
         return RefPtr<StageElement>();
     }
-    auto bgBox = AceType::DynamicCast<BoxElement>(clip->GetFirstChild());
+    auto bgBox = AceType::DynamicCast<BoxElement>(clipChild->GetFirstChild());
     if (!bgBox) {
         LOGE("Get overlay element failed. bgBox element is null!");
         return RefPtr<StageElement>();
@@ -181,7 +186,8 @@ void DialogModalElement::PerformBuild()
         option_.SetTransformFloatAnimation(AnimationType::SCALE, scale);
         option_.SetOpacityAnimation(opacity);
 
-        auto tween = AceType::DynamicCast<TweenElement>(GetFirstChild());
+        auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+        auto tween = tweenModifier ? tweenModifier->getTweenElementAccessor(GetFirstChild()) : nullptr;
         if (!tween) {
             LOGE("Dialog Modal perform build failed. tween is null.");
             return;
@@ -200,7 +206,9 @@ void DialogModalElement::CreateOriginAnimation()
         LOGE("Create origin animation failed. dialog Render is null.");
         return;
     }
-    const auto& clip = dialogRender->GetRenderClip();
+    auto clipRender = dialogRender->GetRenderClip();
+    auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+    auto clip = clipModifier ? clipModifier->getRenderClipAccessor(clipRender) : nullptr;
     if (!clip) {
         LOGE("Create origin animation failed. clip is null.");
         return;
@@ -209,11 +217,12 @@ void DialogModalElement::CreateOriginAnimation()
     if (controller_) {
         controller_->ClearInterpolators();
     }
-    const auto& clipRect = clip->GetClipRect(clip->GetPaintRect().GetOffset());
+    const auto& clipRect = clip->GetClipRect(clipRender->GetPaintRect().GetOffset());
     double centerX = clipRect.GetOffset().GetX() + clipRect.Width() / 2.0;
     double centerY = clipRect.GetOffset().GetY() + clipRect.Height() / 2.0;
     option_.SetTransformOrigin(Dimension(centerX), Dimension(centerY));
-    auto tween = AceType::DynamicCast<TweenElement>(GetFirstChild());
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    auto tween = tweenModifier ? tweenModifier->getTweenElementAccessor(GetFirstChild()) : nullptr;
     if (!tween) {
         LOGE("Create origin animation failed. tween is null.");
         return;

@@ -16,9 +16,7 @@
 #include "core/components/page_transition/page_transition_element.h"
 
 #include "core/animation/shared_transition_controller.h"
-#include "core/components/clip/clip_component.h"
-#include "core/components/clip/clip_element.h"
-#include "core/components/clip/render_clip.h"
+#include "core/components/clip/clip_compatible_modifier_helper.h"
 #include "core/components/page_transition/page_transition_component.h"
 #include "core/components/transition/transition_component.h"
 
@@ -224,12 +222,11 @@ void PageTransitionElement::InitTransitionClip()
         return;
     }
     auto clipElement = contentTransition_->GetContentElement();
-    if (AceType::InstanceOf<ClipElement>(clipElement)) {
-        RefPtr<RenderClip> clipRender = DynamicCast<RenderClip>(clipElement->GetRenderNode());
-        if (clipRender) {
-            clipRender->SetWidth(0.0);
-            clipRender->SetHeight(0.0);
-        }
+    auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+    auto clipAccessor = clipModifier ? clipModifier->getRenderClipAccessor(clipElement->GetRenderNode()) : nullptr;
+    if (clipAccessor) {
+        clipAccessor->SetWidth(0.0);
+        clipAccessor->SetHeight(0.0);
     }
 }
 
@@ -299,7 +296,8 @@ RefPtr<Element> PageTransitionElement::GetContentElement() const
         return nullptr;
     }
     auto element = contentTransition_->GetContentElement();
-    if (AceType::InstanceOf<ClipElement>(element)) {
+    auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+    if (clipModifier && clipModifier->getRenderClipAccessor(element->GetRenderNode())) {
         auto transition = DynamicCast<TransitionElement>(element->GetFirstChild());
         if (transition) {
             auto frontDecorationBox = transition->GetContentElement();
@@ -435,7 +433,8 @@ void PageTransitionElement::BuildCombinedChild(const RefPtr<StackComponent>& com
     auto transition = AceType::MakeRefPtr<TransitionComponent>(
         TransitionComponent::AllocTransitionComponentId(), "frontDecoration_transition", box);
 
-    auto clip = AceType::MakeRefPtr<ClipComponent>(transition);
+    auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+    auto clip = clipModifier ? clipModifier->createClipComponent(transition) : RefPtr<Component>(transition);
     Component::MergeRSNode(clip);
     auto contentTransitionComponent = AceType::MakeRefPtr<TransitionComponent>(
         TransitionComponent::AllocTransitionComponentId(), "page_transition_content", clip);

@@ -1389,8 +1389,12 @@ HWTEST_F(SpanTestNg, ImageSpanEventTest001, TestSize.Level1)
     /**
      * @tc.steps: step2. set onComplete event
      */
-    bool isTrigger = false;
-    auto onComplete = [&isTrigger](const LoadImageSuccessEvent& info) { isTrigger = true; };
+    int32_t callbackCount = 0;
+    LoadImageSuccessEvent callbackEvent(0, 0, 0, 0);
+    auto onComplete = [&callbackCount, &callbackEvent](const LoadImageSuccessEvent& info) {
+        ++callbackCount;
+        callbackEvent = info;
+    };
     imageSpan.SetOnComplete(std::move(onComplete));
 
     /**
@@ -1402,9 +1406,24 @@ HWTEST_F(SpanTestNg, ImageSpanEventTest001, TestSize.Level1)
     EXPECT_EQ(frameNode->GetTag(), V2::IMAGE_ETS_TAG);
     auto eventHub = frameNode->GetEventHub<NG::ImageEventHub>();
     ASSERT_NE(eventHub, nullptr);
-    LoadImageSuccessEvent loadImageSuccessEvent(IMAGE_SOURCESIZE_WIDTH, IMAGE_SOURCESIZE_HEIGHT, WIDTH, HEIGHT, 1);
+    constexpr int32_t loadingStatus = 1;
+    constexpr double contentWidth = 350.0;
+    constexpr double contentHeight = 250.0;
+    constexpr double contentOffsetX = 12.0;
+    constexpr double contentOffsetY = 18.0;
+    LoadImageSuccessEvent loadImageSuccessEvent(IMAGE_SOURCESIZE_WIDTH, IMAGE_SOURCESIZE_HEIGHT, WIDTH, HEIGHT,
+        loadingStatus, contentWidth, contentHeight, contentOffsetX, contentOffsetY);
     eventHub->FireCompleteEvent(loadImageSuccessEvent);
-    EXPECT_EQ(isTrigger, true);
+    EXPECT_EQ(callbackCount, 1);
+    EXPECT_DOUBLE_EQ(callbackEvent.GetWidth(), IMAGE_SOURCESIZE_WIDTH);
+    EXPECT_DOUBLE_EQ(callbackEvent.GetHeight(), IMAGE_SOURCESIZE_HEIGHT);
+    EXPECT_DOUBLE_EQ(callbackEvent.GetComponentWidth(), WIDTH);
+    EXPECT_DOUBLE_EQ(callbackEvent.GetComponentHeight(), HEIGHT);
+    EXPECT_EQ(callbackEvent.GetLoadingStatus(), loadingStatus);
+    EXPECT_DOUBLE_EQ(callbackEvent.GetContentWidth(), contentWidth);
+    EXPECT_DOUBLE_EQ(callbackEvent.GetContentHeight(), contentHeight);
+    EXPECT_DOUBLE_EQ(callbackEvent.GetContentOffsetX(), contentOffsetX);
+    EXPECT_DOUBLE_EQ(callbackEvent.GetContentOffsetY(), contentOffsetY);
 }
 
 /**
@@ -1423,17 +1442,30 @@ HWTEST_F(SpanTestNg, ImageSpanEventTest002, TestSize.Level1)
     imageInfoConfig.pixelMap = pixMap;
     imageSpan.Create(imageInfoConfig);
     NG::ImageSpanView::Create();
-    bool isTrigger = false;
-    auto onError = [&isTrigger](const LoadImageFailEvent& info) { isTrigger = true; };
+    int32_t callbackCount = 0;
+    double callbackComponentWidth = 0.0;
+    double callbackComponentHeight = 0.0;
+    std::string callbackErrorMessage;
+    auto onError = [&callbackCount, &callbackComponentWidth, &callbackComponentHeight, &callbackErrorMessage](
+                       const LoadImageFailEvent& info) {
+        ++callbackCount;
+        callbackComponentWidth = info.GetComponentWidth();
+        callbackComponentHeight = info.GetComponentHeight();
+        callbackErrorMessage = info.GetErrorMessage();
+    };
     imageSpan.SetOnError(std::move(onError));
     auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
     ASSERT_NE(frameNode, nullptr);
     EXPECT_EQ(frameNode->GetTag(), V2::IMAGE_ETS_TAG);
     auto eventHub = frameNode->GetEventHub<NG::ImageEventHub>();
     ASSERT_NE(eventHub, nullptr);
-    LoadImageFailEvent loadImageFailEvent(WIDTH, HEIGHT, "image load error!", {});
+    const std::string errorMessage = "image load error!";
+    LoadImageFailEvent loadImageFailEvent(WIDTH, HEIGHT, errorMessage, {});
     eventHub->FireErrorEvent(loadImageFailEvent);
-    EXPECT_EQ(isTrigger, true);
+    EXPECT_EQ(callbackCount, 1);
+    EXPECT_DOUBLE_EQ(callbackComponentWidth, WIDTH);
+    EXPECT_DOUBLE_EQ(callbackComponentHeight, HEIGHT);
+    EXPECT_EQ(callbackErrorMessage, errorMessage);
 }
 
 /**

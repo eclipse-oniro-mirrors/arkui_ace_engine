@@ -23,6 +23,7 @@
 namespace OHOS::Ace::Napi {
 static const TargetInfo INVALID_TARGET_INFO = TargetInfo();
 static constexpr uint32_t PARAM_SIZE_TWO = 2;
+constexpr napi_type_tag LUMINANCE_SAMPLER_TYPE_TAG = { 0x5D9B3E7F2A6C8D1E, 0x3F7A5C9E4B8D1F6A };
 
 LuminanceSampler::LuminanceSampler() {}
 
@@ -172,10 +173,14 @@ TargetInfo LuminanceSampler::ParseTargetInfo(napi_env& env, napi_callback_info& 
 
 SamplerInstance* LuminanceSampler::GetSamplerInstance(napi_env env, napi_callback_info info)
 {
-    SamplerInstance* samplerInstance = nullptr;
     napi_value thisVar;
     napi_get_cb_info(env, info, nullptr, nullptr, &thisVar, nullptr);
-    napi_unwrap(env, thisVar, reinterpret_cast<void**>(&samplerInstance));
+    SamplerInstance* samplerInstance = nullptr;
+    napi_status status = napi_unwrap_s(env, thisVar, &LUMINANCE_SAMPLER_TYPE_TAG,
+        reinterpret_cast<void**>(&samplerInstance));
+    if (status != napi_ok) {
+        return nullptr;
+    }
     return samplerInstance;
 }
 
@@ -213,14 +218,14 @@ napi_value LuminanceSampler::CreateJSSamplerInstance(napi_env env, SamplerInstan
 {
     napi_value jsSampler = nullptr;
     napi_create_object(env, &jsSampler);
-    napi_wrap(
+    napi_wrap_s(
         env, jsSampler, samplerInstance,
         [](napi_env env, void* data, void* hint) {
             SamplerInstance* samplerInstance = (SamplerInstance*)data;
             // release four references(onFunc) before releasing samplerInstance
             samplerInstance->Destroy(env);
         },
-        nullptr, nullptr);
+        nullptr, &LUMINANCE_SAMPLER_TYPE_TAG, nullptr);
     napi_property_descriptor resultFuncs[] = {
         DECLARE_NAPI_FUNCTION("setBackgroundLuminanceSamplingConfigs", JSSetBackgroundLuminanceSamplingOptions),
         DECLARE_NAPI_FUNCTION("onBackgroundLuminanceChange", JSOnBackgroundLuminanceChange),

@@ -257,6 +257,10 @@ public:
         const ListItemGroupPara& listItemGroupPara, int32_t maxListItemIndex);
 
     ScrollOffsetAbility GetScrollOffsetAbility(bool isAccessibility = false) override;
+    std::optional<float> GetFocusMoveOffset(
+        const RefPtr<FrameNode>& target, const FocusMoveOffsetParam& param) const override;
+    std::optional<float> TryGetFocusAutoScrollOffset(
+        const RefPtr<FrameNode>& target, const MoveOffsetParam& param) const override;
 
     std::function<bool(int32_t)> GetScrollIndexAbility() override;
 
@@ -728,7 +732,7 @@ private:
     void CalculateCrossAxisPosition(int32_t lane, float listCrossSize, float& crossPos, float& crossSize) const;
     void ApplyRtlTransform(float& mainPos, float mainSize) const;
     RectF GetItemRectWithItemPosition(int32_t index, const std::map<int32_t, ListItemInfo>& itemPosition) const;
-    void CheckAndUpdateAnimateTo(float relativeOffset, float prevOffset);
+    void CheckAndUpdateAnimateTo(float relativeOffset, double prevOffset);
     void ResetScrollToIndexParams();
     void OnScrollEndCallback() override;
     void FireOnReachStart(const OnReachEvent& onReachStart, const OnReachEvent& onJSFrameNodeReachStart) override;
@@ -816,6 +820,8 @@ private:
     void CreatePositionInfo(std::unique_ptr<JsonValue>& json);
     bool ScrollToLastFocusIndex(const KeyEvent& event);
     bool UpdateStartIndex(int32_t index, int32_t indexInGroup = -1);
+    bool CanRecordFocusRecovery(FrameNode& host, int32_t index, int32_t indexInGroup);
+    bool RestoreItemFocusAfterLayout(const RefPtr<FrameNode>& host, int32_t index, int32_t indexInGroup);
     bool IsInViewport(int32_t index) const;
     void FireFocus();
     bool CheckValidInList(int32_t index);

@@ -14,7 +14,6 @@
  */
 
 #include <memory>
-#include "core/accessibility/accessibility_manager.h"
 
 #include "gtest/gtest.h"
 #include "include/core/SkCanvas.h"
@@ -25,11 +24,12 @@
 #include "base/geometry/ng/size_t.h"
 #include "base/memory/ace_type.h"
 #include "base/memory/referenced.h"
+#include "core/accessibility/accessibility_manager.h"
 #include "core/components/common/properties/color.h"
 #include "core/components_ng/base/frame_node.h"
+#include "core/components_ng/base/geometry_node.h"
 #include "core/components_ng/base/ui_node.h"
 #include "core/components_ng/base/view_stack_processor.h"
-#include "core/components_ng/base/geometry_node.h"
 #include "core/components_ng/layout/layout_wrapper_node.h"
 #include "core/components_ng/pattern/shape/line_model_ng.h"
 #include "core/components_ng/pattern/shape/line_paint_property.h"
@@ -118,7 +118,7 @@ public:
         ASSERT_NE(geometryNode, nullptr);
         LayoutWrapperNode layoutWrapper = LayoutWrapperNode(frameNode, geometryNode, frameNode->GetLayoutProperty());
         auto size = layoutAlgorithm->MeasureContent(layoutProperty->CreateContentConstraint(), &layoutWrapper);
-        EXPECT_TRUE(size.has_value());
+        ASSERT_TRUE(size.has_value());
         auto paintMethod = pattern->CreateNodePaintMethod();
         EXPECT_NE(paintMethod, nullptr);
         frameNode->GetGeometryNode()->SetContentSize(size.value());

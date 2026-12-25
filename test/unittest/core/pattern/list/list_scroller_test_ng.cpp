@@ -2085,6 +2085,39 @@ HWTEST_F(ListFastScrollerTestNg, FastScrollPreparesLargeTargetBeforeAnimation001
 }
 
 /**
+ * @tc.name: FastScrollKeepsAnimationAtLargeFractionalOffset
+ * @tc.desc: A large List offset must not restart the fast scroll animation without a layout correction.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListFastScrollerTestNg, FastScrollKeepsAnimationAtLargeFractionalOffset, TestSize.Level1)
+{
+    constexpr int32_t targetIndex = 8;
+    constexpr double previousOffset = 6328933.203125; // Rounding to float would lose more than 0.1 px.
+    auto model = CreateList();
+    model.SetInitialIndex(10);
+    CreateListItemGroups(14);
+    CreateDone();
+
+    pattern_->currentOffset_ = previousOffset;
+    pattern_->posMap_->UpdatePos(targetIndex, { 10323.0f, ITEM_MAIN_SIZE * GROUP_ITEM_NUMBER, true });
+    pattern_->InitializeFastScrollRequest(
+        targetIndex, ScrollAlign::START, 0.0f, FastScrollMode::SKIP_CREATE_AND_MEASURE);
+    pattern_->GetOrCreateFastScrollPreparation().preparation = FastScrollPreparation::READY;
+    pattern_->TryStartFastScroll();
+    ASSERT_TRUE(pattern_->AnimateRunning());
+    const auto animation = pattern_->springAnimation_;
+    ASSERT_NE(animation, nullptr);
+
+    pattern_->CheckAndUpdateAnimateTo(0.0f, previousOffset);
+    EXPECT_EQ(pattern_->springAnimation_, animation);
+
+    // A real correction must still retarget the animation.
+    pattern_->CheckAndUpdateAnimateTo(0.0f, previousOffset - 0.25);
+    EXPECT_NE(pattern_->springAnimation_, animation);
+    EXPECT_TRUE(pattern_->AnimateRunning());
+}
+
+/**
  * @tc.name: FastScrollDisabledKeepsSingleCorrection001
  * @tc.desc: Disabling fast scroll preserves the existing target reset on the first animation correction.
  * @tc.type: FUNC

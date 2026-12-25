@@ -107,7 +107,7 @@ void FfiOHOSAceFrameworkRefreshCreateWithChangeEvent(
 
     WeakPtr<NG::FrameNode> targetNode = AceType::WeakClaim(NG::ViewStackProcessor::GetInstance()->GetMainFrameNode());
     auto changeEvent = [lambda = CJLambda::Create(callback), node = targetNode](const std::string& value) -> void {
-        LOGI("FfiOHOSAceFrameworkRefreshCreateWithChangeEvent refreshing is %{public}s", value.c_str());
+        LOGD("FfiOHOSAceFrameworkRefreshCreateWithChangeEvent refreshing is %{public}s", value.c_str());
         PipelineContext::SetCallBackNode(node);
         bool newValue = value == "true";
         lambda(newValue);
@@ -119,7 +119,6 @@ void FfiOHOSAceFrameworkRefreshCreateWithChangeEvent(
     if (offset.Value() <= 0.0) {
         GetRefreshModel()->SetRefreshDistance(theme->GetRefreshDistance());
     } else {
-        LOGI("FfiOHOSAceFrameworkRefreshCreateWithChangeEvent, offset value > 0");
         GetRefreshModel()->SetUseOffset(true);
         GetRefreshModel()->SetIndicatorOffset(offset);
     }
@@ -143,7 +142,6 @@ void FfiOHOSAceFrameworkRefreshOnStateChange(void (*callback)(const int32_t valu
 {
     WeakPtr<NG::FrameNode> targetNode = AceType::WeakClaim(NG::ViewStackProcessor::GetInstance()->GetMainFrameNode());
     auto onStateChange = [func = CJLambda::Create(callback), node = targetNode](const int32_t& key) {
-        LOGI("Refresh.OnStateChange");
         PipelineContext::SetCallBackNode(node);
         func(key);
     };
@@ -158,7 +156,6 @@ void FfiOHOSAceFrameworkRefreshOnRefreshing(void (*callback)())
 {
     WeakPtr<NG::FrameNode> targetNode = AceType::WeakClaim(NG::ViewStackProcessor::GetInstance()->GetMainFrameNode());
     auto onRefreshing = [func = CJLambda::Create(callback), node = targetNode]() {
-        LOGI("Refresh.OnRefreshing");
         PipelineContext::SetCallBackNode(node);
         func();
     };
@@ -173,7 +170,6 @@ void FfiOHOSAceFrameworkRefreshOnOffsetChange(void (*callback)(const float value
 {
     WeakPtr<NG::FrameNode> targetNode = AceType::WeakClaim(NG::ViewStackProcessor::GetInstance()->GetMainFrameNode());
     auto onOffsetChange = [func = CJLambda::Create(callback), node = targetNode](const float value) {
-        LOGI("Refresh.OnRefreshing");
         PipelineContext::SetCallBackNode(node);
         func(value);
     };

@@ -58,6 +58,7 @@ class ResponseCtrl;
 class ActiveRecognizerManager;
 class RelaxedInteractionManager;
 class TouchPadEventManager;
+class PipelineContext;
 class TouchDelegate : public AceType {
     DECLARE_ACE_TYPE(TouchDelegate, AceType);
 public:
@@ -118,6 +119,13 @@ public:
 
     EventManager();
     ~EventManager() override;
+
+    /**
+     * @brief Record the component whose recognizer won the gesture as the handedness anchor source,
+     * together with the click position (display coords) used as the degradation snapshot.
+     */
+    void UpdateHandednessOnGestureAccepted(
+        const RefPtr<NG::FrameNode>& frameNode, const NG::OffsetF& touchPointDisplay);
     // After the touch down event is triggered, the touch test is performed to collect the corresponding
     // touch event target list.
     void TouchTest(const TouchEvent& touchPoint, const RefPtr<RenderNode>& renderNode,
@@ -519,6 +527,10 @@ public:
     void HandleRelaxedInteractionMouse(const MouseEvent& event);
     void HandleRelaxedInteractionAxis(const AxisEvent& event);
     void HandleRelaxedInteractionKey(const NonPointerEvent& event);
+    // Window blur: a blurred window receives no further key events, so a recorded key
+    // DOWN would never see its UP - drop the real key state instead of letting the
+    // stale entry keep rejecting PC key commands.
+    void ClearRelaxedRealKeys();
 
 #ifdef RELAXED_INTERACTION_SUPPORT
     // P1 drag suppression seam: while a press_and_move injection runs, system drag start is rejected.
@@ -569,6 +581,11 @@ private:
     void FalsifyHoverCancelEventAndDispatch(const TouchEvent& touchPoint);
     void UpdateHandednessOnTouchDown(const TouchEvent& event);
     void UpdateHandednessOnTouchUp(const TouchEvent& event);
+    /**
+     * @brief Resolve the pipeline that owns the handedness anchor for this EventManager: the main
+     * pipeline for subwindow containers (menus / popups), otherwise this manager's own pipeline.
+     */
+    RefPtr<NG::PipelineContext> GetHandednessMainPipeline(const RefPtr<NG::PipelineContext>& pipeline);
     void UpdateDragInfo(TouchEvent& point);
     void UpdateInfoWhenFinishDispatch(const TouchEvent& point, bool sendOnTouch);
     void EraseEventRefereeWithStrategy(const TouchEvent& point);
@@ -717,7 +734,7 @@ private:
     std::set<std::pair<int64_t, int32_t>> relaxedRealTouches_;
     std::set<std::pair<int64_t, int32_t>> relaxedRealKeys_;
     std::set<std::pair<int64_t, int32_t>> relaxedRealAxes_;
-    std::unordered_map<int64_t, int32_t> relaxedRealMouseButtons_;
+    std::unordered_map<int64_t, uint32_t> relaxedRealMouseButtons_; // bitmask of pressed real mouse buttons
 };
 
 } // namespace OHOS::Ace

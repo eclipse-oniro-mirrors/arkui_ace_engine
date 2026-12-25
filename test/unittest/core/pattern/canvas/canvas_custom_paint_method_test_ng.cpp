@@ -23,6 +23,7 @@
 
 #define protected public
 #define private public
+#include "base/utils/system_properties.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/rosen/mock_canvas.h"
 
@@ -1153,6 +1154,10 @@ HWTEST_F(CanvasCustomPaintMethodTestNg, CanvasCustomPaintMethodTest028, TestSize
     ASSERT_NE(paintMethod, nullptr);
     paintMethod->rsCanvas_ = std::make_shared<RSCanvas>();
     paintMethod->paragraph_ = std::make_unique<RSParagraph>();
+    // paragraphHistory_ is only recorded when canvas debug mode is enabled
+    // (see CanvasPaintMethod::AddParagraphHistory); the mock default is 0.
+    uint32_t oldCanvasDebugMode = SystemProperties::canvasDebugMode_;
+    SystemProperties::canvasDebugMode_ = 1;
     Testing::MockTypography typography;
     Testing::MockCanvas canvas;
     /**
@@ -1194,6 +1199,7 @@ HWTEST_F(CanvasCustomPaintMethodTestNg, CanvasCustomPaintMethodTest028, TestSize
         paintMethod->PaintText(width, 1.0, 1.0, maxWidth, true);
     }
     EXPECT_EQ(paintMethod->paragraphHistory_.size(), MAX_PARAGRAPH_HISTORY_SIZE);
+    SystemProperties::canvasDebugMode_ = oldCanvasDebugMode;
 }
 
 /**

@@ -530,7 +530,7 @@ void NativeRichEditorController::ParseRichEditorAbstractImageStyleResult(
 
 NativeRichEditorController::NativeRichEditorController() : FFIData()
 {
-    LOGI("Native TextAreaController constructed: %{public}" PRId64, GetID());
+    LOGD("Native TextAreaController constructed: %{public}" PRId64, GetID());
 }
 
 int32_t NativeRichEditorController::GetCaretOffset()
@@ -618,11 +618,11 @@ int32_t NativeRichEditorController::AddTextSpan(std::string value, NativeRichEdi
 void NativeRichEditorController::ParseTextStyle(const NativeRichEditorTextStyle& nativeStyle, TextStyle& style)
 {
     if (!Utils::CheckParamsValid(nativeStyle.fontStyle, FONTSTYLE_TYPES.size())) {
-        LOGE("AddTextSpan error, invalid value for fontStyle");
+        LOGW("AddTextSpan error, invalid value for fontStyle");
     }
 
     if (!Utils::CheckParamsValid(nativeStyle.decoration.type, TEXTDECORATION_TYPES.size())) {
-        LOGE("AddTextSpan error, invalid value for fontStyle");
+        LOGW("AddTextSpan error, invalid value for fontStyle");
     }
 
     auto fontColor = Color(nativeStyle.fontColor);
@@ -1143,8 +1143,7 @@ NativeRichEditorSpanResultList NativeRichEditorController::GetSpans(int32_t star
     if (!richEditorController) {
         return result;
     }
-    LOGI("RichEditor GetSpans, start: %{public}d", start);
-    LOGI("RichEditor GetSpans, end: %{public}d", end);
+    LOGD("RichEditor GetSpans, start: %{public}d, end: %{public}d", start, end);
 
     SelectionInfo selectionInfo = richEditorController->GetSpansInfo(start, end);
     const std::list<ResultObject>& spanObjectList = selectionInfo.GetSelection().resultObjects;
@@ -1162,7 +1161,6 @@ NativeRichEditorSpanResultList NativeRichEditorController::GetSpans(int32_t star
     result.array = spans;
     result.size = static_cast<int64_t>(spanObjectList.size());
     result.free = NativeRichEditorSpanResultListFree;
-    LOGI("FfiOHOSAceFrameworkRichEditorOnSelect parse success");
     return result;
 }
 
@@ -1174,8 +1172,7 @@ NativeRichEditorSpanResultList12 NativeRichEditorController::GetSpans12(int32_t 
     if (!richEditorController) {
         return result;
     }
-    LOGI("RichEditor GetSpans, start: %{public}d", start);
-    LOGI("RichEditor GetSpans, end: %{public}d", end);
+    LOGD("RichEditor GetSpans, start: %{public}d, end: %{public}d", start, end);
 
     SelectionInfo selectionInfo = richEditorController->GetSpansInfo(start, end);
     const std::list<ResultObject>& spanObjectList = selectionInfo.GetSelection().resultObjects;
@@ -1193,7 +1190,6 @@ NativeRichEditorSpanResultList12 NativeRichEditorController::GetSpans12(int32_t 
     result.array = spans;
     result.size = static_cast<int64_t>(spanObjectList.size());
     result.free = NativeRichEditorSpanResultListFree12;
-    LOGI("FfiOHOSAceFrameworkRichEditorOnSelect parse success");
     return result;
 }
 
@@ -1440,7 +1436,7 @@ int64_t FfiOHOSAceFrameworkRichEditorControllerGetCaretOffset(int64_t controller
     if (nativeController != nullptr) {
         return nativeController->GetCaretOffset();
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
         return -1;
     }
 }
@@ -1451,7 +1447,7 @@ bool FfiOHOSAceFrameworkRichEditorControllerSetCaretOffset(int64_t controllerId,
     if (nativeController != nullptr) {
         return nativeController->SetCaretOffset(value);
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
         return false;
     }
 }
@@ -1463,7 +1459,7 @@ int32_t FfiOHOSAceFrameworkRichEditorControllerAddTextSpan(
     if (nativeController != nullptr) {
         return nativeController->AddTextSpan(value, params);
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
         return 0;
     }
 }
@@ -1475,7 +1471,7 @@ int32_t FfiOHOSAceFrameworkRichEditorControllerAddTextSpan12(
     if (nativeController != nullptr) {
         return nativeController->AddTextSpan(value, params);
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
         return 0;
     }
 }
@@ -1487,7 +1483,7 @@ int32_t FfiOHOSAceFrameworkRichEditorControllerAddImageSpan(
     if (nativeController != nullptr) {
         return nativeController->AddImageSpan(value, params);
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
         return 0;
     }
 }
@@ -1499,7 +1495,7 @@ int32_t FfiOHOSAceFrameworkRichEditorControllerAddImageSpan12(
     if (nativeController != nullptr) {
         return nativeController->AddImageSpan(value, params);
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
         return 0;
     }
 }
@@ -1510,7 +1506,7 @@ void FfiOHOSAceFrameworkRichEditorControllerDeleteSpans(int64_t controllerId, in
     if (nativeController != nullptr) {
         return nativeController->DeleteSpans(start, end);
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
     }
 }
 
@@ -1520,7 +1516,7 @@ void FfiOHOSAceFrameworkRichEditorControllerDeleteAllSpans(int64_t controllerId)
     if (nativeController != nullptr) {
         return nativeController->DeleteAllSpans();
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
     }
 }
 
@@ -1530,7 +1526,7 @@ void FfiOHOSAceFrameworkRichEditorControllerCloseSelectionMenu(int64_t controlle
     if (nativeController != nullptr) {
         nativeController->CloseSelectionMenu();
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
     }
 }
 
@@ -1541,7 +1537,7 @@ void FfiOHOSAceFrameworkRichEditorControllerUpdateSpanStyleText(
     if (nativeController != nullptr) {
         nativeController->UpdateSpanStyleText(start, end, params);
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
     }
 }
 
@@ -1552,7 +1548,7 @@ void FfiOHOSAceFrameworkRichEditorControllerUpdateSpanStyleText12(
     if (nativeController != nullptr) {
         nativeController->UpdateSpanStyleText(start, end, params);
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
     }
 }
 
@@ -1563,7 +1559,7 @@ void FfiOHOSAceFrameworkRichEditorControllerUpdateSpanStyleImage(
     if (nativeController != nullptr) {
         nativeController->UpdateSpanStyleImage(start, end, params);
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
     }
 }
 
@@ -1575,7 +1571,7 @@ NativeRichEditorSpanResultList FfiOHOSAceFrameworkRichEditorControllerGetSpans(
     if (nativeController != nullptr) {
         result = nativeController->GetSpans(start, end);
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
     }
     return result;
 }
@@ -1588,7 +1584,7 @@ NativeRichEditorSpanResultList12 FfiOHOSAceFrameworkRichEditorControllerGetSpans
     if (nativeController != nullptr) {
         result = nativeController->GetSpans12(start, end);
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
     }
     return result;
 }
@@ -1600,7 +1596,7 @@ void FfiOHOSAceFrameworkRichEditorControllerUpdateParagraphStyle(
     if (nativeController != nullptr) {
         nativeController->UpdateParagraphStyle(start, end, params);
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
     }
 }
 
@@ -1610,7 +1606,7 @@ bool FfiOHOSAceFrameworkRichEditorControllerIsEditing(int64_t controllerId)
     if (nativeController != nullptr) {
         return nativeController->IsEditing();
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
         return false;
     }
 }
@@ -1621,7 +1617,7 @@ void FfiOHOSAceFrameworkRichEditorControllerStopEditing(int64_t controllerId)
     if (nativeController != nullptr) {
         nativeController->StopEditing();
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
     }
 }
 
@@ -1631,7 +1627,7 @@ NativeRichEditorRange FfiOHOSAceFrameworkRichEditorStyledStringControllerGetSele
     if (nativeController != nullptr) {
         return nativeController->StyledStringGetSelection();
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
         return {};
     }
 }
@@ -1643,7 +1639,7 @@ int32_t FfiOHOSAceFrameworkRichEditorControllerAddBuilderSpan(int64_t controller
         auto builderFunc = CJLambda::Create(value);
         return nativeController->AddBuilderSpan(builderFunc, offset);
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
         return {};
     }
 }
@@ -1655,7 +1651,7 @@ int32_t FfiOHOSAceFrameworkRichEditorControllerAddSymbolSpan(
     if (nativeController != nullptr) {
         return nativeController->AddSymbolSpan(value, params);
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
         return {};
     }
 }
@@ -1666,7 +1662,7 @@ NativePreviewText FfiOHOSAceFrameworkRichEditorControllerGetPreviewText(int64_t 
     if (nativeController != nullptr) {
         return nativeController->GetPreviewText();
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
         return {};
     }
 }
@@ -1678,7 +1674,7 @@ void FfiOHOSAceFrameworkRichEditorControllerSetSelection(int64_t controllerId,
     if (nativeController != nullptr) {
         return nativeController->SetSelection(start, end, menuPolicy);
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
     }
 }
 
@@ -1689,7 +1685,7 @@ NativeParagraphsResultList FfiOHOSAceFrameworkRichEditorControllerGetParagraphs(
     if (nativeController != nullptr) {
         return nativeController->GetParagraphs(start, end);
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
         return {};
     }
 }
@@ -1700,7 +1696,7 @@ NativeRichEditorSelectionWithFree FfiOHOSAceFrameworkRichEditorControllerGetSele
     if (nativeController != nullptr) {
         return nativeController->GetSelection();
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
         return {};
     }
 }
@@ -1711,7 +1707,7 @@ void FfiOHOSAceFrameworkRichEditorControllerSetTypingStyle(int64_t controllerId,
     if (nativeController != nullptr) {
         nativeController->SetTypingStyle(value);
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
     }
 }
 
@@ -1721,7 +1717,7 @@ NativeRichEditorTextStyleResult12 FfiOHOSAceFrameworkRichEditorControllerGetTypi
     if (nativeController != nullptr) {
         return nativeController->GetTypingStyle();
     } else {
-        LOGE("RichEditor: invalid richEditorController id");
+        LOGW("RichEditor: invalid richEditorController id");
         return {};
     }
 }

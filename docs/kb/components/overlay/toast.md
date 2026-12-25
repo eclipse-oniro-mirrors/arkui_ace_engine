@@ -67,7 +67,7 @@ Toast **尚未组件化**——不是声明式组件，没有 JSView/Bridge/Modi
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
 | 窗口子系统 | `frameworks/core/components_ng/pattern/overlay/overlay_manager.cpp` | `window_manager` | `interfaces/innerkits/wm/window_manager.h` | Toast 子窗口创建与管理（跨窗口场景） |
-| 图形渲染 | `frameworks/core/components_ng/pattern/toast/toast_pattern.cpp` | `foundation/graphic/graphic_2d` | `rosen/modules/render_service_base/include/` | RSNode / RSCanvas 绘制 Toast 背景、圆角 |
+| 图形渲染 | `frameworks/core/components_ng/pattern/toast/toast_pattern.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/render_service_base/include/` | RSNode / RSCanvas 绘制 Toast 背景、圆角 |
 
 ### 测试入口
 

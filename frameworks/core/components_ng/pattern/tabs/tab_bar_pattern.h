@@ -770,6 +770,8 @@ public:
     // Called when bottom tab bar becomes visible or when defaultVisibility changes.
     void ApplyDefaultVisibility();
 
+    Color GetTabBarBackgroundColor() const;
+
 private:
     void OnModifyDone() override;
     void OnAttachToFrameNode() override;
@@ -861,7 +863,6 @@ private:
     void GetIndicatorStyle(IndicatorStyle& indicatorStyle, OffsetF& indicatorOffset, RectF& tabBarItemRect);
     void CalculateIndicatorStyle(
         int32_t startIndex, int32_t nextIndex, IndicatorStyle& indicatorStyle, OffsetF& indicatorOffset);
-    Color GetTabBarBackgroundColor() const;
     SizeF GetContentSize() const;
     float GetLeftPadding() const;
     void HandleBottomTabBarAnimation(int32_t index);

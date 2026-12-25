@@ -1267,6 +1267,13 @@ void ResolveUIContext(std::vector<int32_t>& instnace)
     instnace.push_back(static_cast<int32_t>(currnetId.second));
 }
 
+void EnableTouchPadEvent(ani_boolean enabled)
+{
+    auto pipeline = NG::PipelineContext::GetCurrentContext();
+    CHECK_NULL_VOID(pipeline);
+    pipeline->SetTouchPadEventEnabled(enabled);
+}
+
 ani_long GetPageRootNodeInStatic()
 {
     auto context = NG::PipelineContext::GetCurrentContextSafely();
@@ -1456,6 +1463,7 @@ const ArkUIAniCommonModifier* GetCommonAniModifier()
         .getLastForegroundUIContext = OHOS::Ace::NG::GetLastForegroundUIContext,
         .getAllInstanceIds = OHOS::Ace::NG::GetAllInstanceIds,
         .resolveUIContext = OHOS::Ace::NG::ResolveUIContext,
+        .enableTouchPadEvent = OHOS::Ace::NG::EnableTouchPadEvent,
         .getPageRootNode = OHOS::Ace::NG::GetPageRootNodeInStatic,
         .isEasySplit = OHOS::Ace::NG::IsEasySplit,
         .isTransPageEnabled = OHOS::Ace::NG::IsTransPageEnabled,

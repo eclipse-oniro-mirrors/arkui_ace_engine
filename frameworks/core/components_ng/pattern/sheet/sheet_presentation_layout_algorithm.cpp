@@ -20,6 +20,8 @@
 #include "core/components_ng/pattern/sheet/sheet_presentation_pattern.h"
 #include "core/components_ng/pattern/sheet/sheet_view.h"
 #include "core/components_ng/pattern/sheet/sheet_wrapper_pattern.h"
+#include "base/hiviewdfx/histogram_wrapper.h"
+#include "core/components_ng/manager/handedness/handedness_config.h"
 #include "base/subwindow/subwindow_manager.h"
 #include "core/common/ace_engine.h"
 #include "core/components/common/properties/placement.h"
@@ -46,64 +48,79 @@ float GetHostWindowWidth(const RefPtr<FrameNode>& host)
     return windowWidth;
 }
 
+struct HandednessResolveContext {
+    RefPtr<HandednessManager> handednessMgr;
+    float windowWidth = 0.0f;
+    RefPtr<SheetWrapperPattern> sheetWrapperPattern;
+};
+
 bool TryResolveSubwindowHandedness(const RefPtr<FrameNode>& host, bool showInSubWindow,
-    RefPtr<HandednessManager>& handednessMgr, RefPtr<WindowManager>& windowManager, float& windowWidth)
+    HandednessResolveContext& ctx)
 {
     if (!showInSubWindow) {
         return true;
     }
     auto sheetWrapper = SheetPresentationPattern::GetParentSkipEffectComponent(host);
     CHECK_NULL_RETURN(sheetWrapper, false);
-    auto sheetWrapperPattern = sheetWrapper->GetPattern<SheetWrapperPattern>();
-    CHECK_NULL_RETURN(sheetWrapperPattern, false);
-    if (sheetWrapperPattern->ShowInUEC()) {
-        return true;
-    }
+    ctx.sheetWrapperPattern = sheetWrapper->GetPattern<SheetWrapperPattern>();
+    CHECK_NULL_RETURN(ctx.sheetWrapperPattern, false);
     auto parentContainerId =
-        SubwindowManager::GetInstance()->GetParentContainerId(sheetWrapperPattern->GetSubWindowId());
-    ContainerScope scope(parentContainerId);
-    auto container = AceEngine::Get().GetContainer(parentContainerId);
-    CHECK_NULL_RETURN(container, false);
-    auto mainWindowContext = AceType::DynamicCast<NG::PipelineContext>(container->GetPipelineContext());
-    CHECK_NULL_RETURN(mainWindowContext, false);
-    handednessMgr = mainWindowContext->GetHandednessManager();
-    CHECK_NULL_RETURN(handednessMgr, false);
-    windowManager = mainWindowContext->GetWindowManager();
-    CHECK_NULL_RETURN(windowManager, false);
-    windowWidth = sheetWrapperPattern->GetMainWindowRect().Width();
+        SubwindowManager::GetInstance()->GetParentContainerId(ctx.sheetWrapperPattern->GetSubWindowId());
+    auto mainContext = PipelineContext::GetContextByContainerId(parentContainerId);
+    CHECK_NULL_RETURN(mainContext, false);
+    ctx.handednessMgr = mainContext->GetHandednessManager();
+    if (!ctx.sheetWrapperPattern->ShowInUEC()) {
+        ctx.windowWidth = ctx.sheetWrapperPattern->GetMainWindowRect().Width();
+    }
     return true;
 }
 
-std::optional<PopupSide> ResolveHandednessSide(const RefPtr<FrameNode>& host, HandednessFollowMode mode,
-    const RefPtr<HandednessManager>& handednessMgr, const RefPtr<WindowManager>& windowManager,
-    float windowWidth)
+std::optional<OffsetF> ResolveSheetAnchor(const RefPtr<SheetPresentationPattern>& sheetPattern,
+    const HandednessResolveContext& ctx)
 {
-    auto sheetPattern = host->GetPattern<SheetPresentationPattern>();
-    CHECK_NULL_RETURN(sheetPattern, std::nullopt);
+    const auto queryNodeId = sheetPattern->GetHandednessAnchorNodeId();
+    if (sheetPattern->IsHandednessAnchorCaptured(ctx.windowWidth)) {
+        if (queryNodeId == -1) {
+            return std::nullopt;
+        }
+        return sheetPattern->GetCachedHandednessAnchor();
+    }
+    auto [nodeId, anchor] = ctx.handednessMgr->QueryLayoutAnchor(queryNodeId);
+    if (nodeId == -1) {
+        if (queryNodeId == -1) {
+            sheetPattern->CaptureHandednessAnchor(-1, OffsetF(), ctx.windowWidth);
+            return std::nullopt;
+        }
+        nodeId = queryNodeId;
+        anchor = sheetPattern->GetCachedHandednessAnchor();
+    } else if (ctx.sheetWrapperPattern && ctx.sheetWrapperPattern->ShowInUEC()) {
+        const auto& ueaRect = ctx.sheetWrapperPattern->GetUeaDisplayRect();
+        anchor = anchor + OffsetF(ueaRect.Left(), ueaRect.Top());
+    }
+    sheetPattern->CaptureHandednessAnchor(nodeId, anchor, ctx.windowWidth);
+    return anchor;
+}
+
+std::optional<PopupSide> ResolveHandednessSide(const RefPtr<SheetPresentationPattern>& sheetPattern,
+    HandednessFollowMode mode, const HandednessResolveContext& ctx)
+{
+    WidthBreakpoint widthBp;
+    if (!ctx.handednessMgr || !ctx.handednessMgr->IsHandednessEnabled(&widthBp)) {
+        return std::nullopt;
+    }
     if (mode == HandednessFollowMode::FOLLOW_ANCHOR) {
-        // On first layout, query HandednessManager for the anchor node and cache the
-        // returned nodeId on the pattern. On subsequent re-layouts, re-query using the
-        // cached nodeId so the sheet keeps following the same anchor component captured
-        // when the sheet was opened, instead of whatever lastFocusNodeId_ points to now.
-        int32_t queryNodeId = sheetPattern->GetHandednessAnchorNodeId();
-        auto [nodeId, anchorCenter] = handednessMgr->QueryAnchorPosition(queryNodeId);
-        if (nodeId < 0) {
+        auto anchor = ResolveSheetAnchor(sheetPattern, ctx);
+        if (!anchor) {
             return std::nullopt;
         }
-        sheetPattern->SetHandednessAnchorNodeId(nodeId);
-        auto widthBp = windowManager->GetWidthBreakpointCallback();
         if (widthBp == WidthBreakpoint::WIDTH_MD) {
-            return anchorCenter.GetX() < windowWidth / DOUBLE_SIZE ? PopupSide::LEFT : PopupSide::RIGHT;
+            return anchor->GetX() < ctx.windowWidth / DOUBLE_SIZE ? PopupSide::LEFT : PopupSide::RIGHT;
         }
-        if (widthBp != WidthBreakpoint::WIDTH_LG && widthBp != WidthBreakpoint::WIDTH_XL &&
-            widthBp != WidthBreakpoint::WIDTH_XXL) {
-            return std::nullopt;
-        }
-        float oneThird = windowWidth / 3.0f;
-        if (anchorCenter.GetX() < oneThird) {
+        float oneThird = ctx.windowWidth / 3.0f;
+        if (anchor->GetX() < oneThird) {
             return PopupSide::LEFT;
         }
-        if (anchorCenter.GetX() < oneThird * DOUBLE_SIZE) {
+        if (anchor->GetX() < oneThird * DOUBLE_SIZE) {
             return PopupSide::CENTER;
         }
         return PopupSide::RIGHT;
@@ -115,7 +132,7 @@ std::optional<PopupSide> ResolveHandednessSide(const RefPtr<FrameNode>& host, Ha
         if (sheetPattern->IsHandednessPopupSideCaptured()) {
             return sheetPattern->GetHandednessPopupSide();
         }
-        auto side = handednessMgr->QueryPopupSideByHoldingHand();
+        auto side = ctx.handednessMgr->QueryPopupSideByHoldingHand();
         sheetPattern->SetHandednessPopupSide(side);
         sheetPattern->MarkHandednessPopupSideCaptured();
         return side;
@@ -137,9 +154,12 @@ std::optional<float> ResolveOffsetBySide(const RefPtr<FrameNode>& host, PopupSid
     }
     float marginPx = marginOpt.value().ConvertToPx();
     if (side == PopupSide::LEFT) {
+        TAG_LOGI(AceLogTag::ACE_SHEET, "Handedness: layout, side=LEFT, offsetX=%{public}f", marginPx);
         return marginPx;
     }
-    return windowWidth - sheetWidth - marginPx;
+    float offsetX = windowWidth - sheetWidth - marginPx;
+    TAG_LOGI(AceLogTag::ACE_SHEET, "Handedness: layout, side=RIGHT, offsetX=%{public}f", offsetX);
+    return offsetX;
 }
 } // namespace
 
@@ -422,7 +442,23 @@ void SheetPresentationLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
 float SheetPresentationLayoutAlgorithm::ComputeHandednessOffsetX(LayoutWrapper* layoutWrapper, float defaultCenterX)
 {
     CHECK_NULL_RETURN(layoutWrapper, defaultCenterX);
-    auto mode = sheetStyle_.adaptToHandedness.value_or(HandednessFollowMode::NONE);
+    auto appMode = sheetStyle_.adaptToHandedness.value_or(HandednessFollowMode::NONE);
+    auto mode = appMode;
+    {
+        auto debugMode = NG::GetHandednessDebugMode();
+        if (debugMode == static_cast<int32_t>(HandednessFollowMode::FOLLOW_ANCHOR) ||
+            debugMode == static_cast<int32_t>(HandednessFollowMode::FOLLOW_GRIP_HAND)) {
+            TAG_LOGI(AceLogTag::ACE_SHEET,
+                "Handedness: debug_override, appMode=%{public}d -> debugMode=%{public}d",
+                static_cast<int32_t>(appMode), debugMode);
+            mode = static_cast<HandednessFollowMode>(debugMode);
+        }
+    }
+    if (!handednessStateLogged_) {
+        handednessStateLogged_ = true;
+        TAG_LOGI(AceLogTag::ACE_SHEET, "Handedness: mode, adapt=%{public}d, active=%{public}d",
+            static_cast<int32_t>(mode), mode != HandednessFollowMode::NONE ? 1 : 0);
+    }
     if (mode == HandednessFollowMode::NONE || IsCenterLargeStyle()) {
         return defaultCenterX;
     }
@@ -430,25 +466,39 @@ float SheetPresentationLayoutAlgorithm::ComputeHandednessOffsetX(LayoutWrapper* 
     CHECK_NULL_RETURN(host, defaultCenterX);
     auto pipeline = host->GetContext();
     CHECK_NULL_RETURN(pipeline, defaultCenterX);
-    auto handednessMgr = pipeline->GetHandednessManager();
-    CHECK_NULL_RETURN(handednessMgr, defaultCenterX);
-    auto windowManager = pipeline->GetWindowManager();
-    CHECK_NULL_RETURN(windowManager, defaultCenterX);
+    auto sheetPattern = host->GetPattern<SheetPresentationPattern>();
+    CHECK_NULL_RETURN(sheetPattern, defaultCenterX);
 
     float windowWidth = GetHostWindowWidth(host);
     if (LessOrEqual(windowWidth, 0.0f)) {
         windowWidth = sheetMaxWidth_;
     }
     bool showInSubWindow = sheetStyle_.showInSubWindow.value_or(false);
-    if (!TryResolveSubwindowHandedness(host, showInSubWindow, handednessMgr, windowManager, windowWidth)) {
+    HandednessResolveContext ctx;
+    ctx.handednessMgr = pipeline->GetHandednessManager();
+    ctx.windowWidth = windowWidth;
+    if (!TryResolveSubwindowHandedness(host, showInSubWindow, ctx)) {
+        TAG_LOGW(AceLogTag::ACE_SHEET,
+            "Handedness: inactive, reason=subwindow_resolve_failed, showInSubWindow=%{public}d",
+            showInSubWindow);
         return defaultCenterX;
     }
 
-    auto side = ResolveHandednessSide(host, mode, handednessMgr, windowManager, windowWidth);
-    if (!side.has_value() || LessOrEqual(windowWidth, sheetWidth_)) {
+    auto side = ResolveHandednessSide(sheetPattern, mode, ctx);
+    if (!side.has_value() || LessOrEqual(ctx.windowWidth, sheetWidth_)) {
         return defaultCenterX;
     }
-    return ResolveOffsetBySide(host, side.value(), windowWidth, sheetWidth_).value_or(defaultCenterX);
+    TAG_LOGI(AceLogTag::ACE_SHEET,
+        "Handedness: layout, mode=%{public}d, side=%{public}d, "
+        "nodeId=%{public}d, windowWidth=%{public}f, sheetWidth=%{public}f",
+        static_cast<int32_t>(mode), static_cast<int32_t>(side.value()),
+        sheetPattern->GetHandednessAnchorNodeId(),
+        ctx.windowWidth, sheetWidth_);
+    if (sheetPattern->MarkHandednessReported()) {
+        ACE_ENGINE_HISTOGRAM_ENUMERATION("Handedness.Sheet.Follow",
+            mode == HandednessFollowMode::FOLLOW_GRIP_HAND ? static_cast<int32_t>(side.value()) : 3, 3);
+    }
+    return ResolveOffsetBySide(host, side.value(), ctx.windowWidth, sheetWidth_).value_or(defaultCenterX);
 }
 
 void SheetPresentationLayoutAlgorithm::ComputeCenterStyleOffset(LayoutWrapper* layoutWrapper)
@@ -636,7 +686,7 @@ void SheetPresentationLayoutAlgorithm::LayoutCloseIcon(const NG::OffsetF& transl
         AceApplicationInfo::GetInstance().GreatOrEqualTargetAPIVersion(PlatformVersion::VERSION_TWELVE)) {
         closeIconX = static_cast<float>(sheetTheme->GetTitleTextMargin().ConvertToPx());
     }
-    auto closeIconY = static_cast<float>(sheetTheme->GetTitleTextMargin().ConvertToPx());
+    auto closeIconY = static_cast<float>(sheetTheme->GetTitleTextVerticalMargin().ConvertToPx());
     OffsetF positionOffset;
     positionOffset.SetX(closeIconX + translate.GetX());
     positionOffset.SetY(closeIconY + translate.GetY());

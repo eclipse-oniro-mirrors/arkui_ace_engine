@@ -21,7 +21,7 @@
 #include "core/components/common/properties/shadow_config.h"
 #include "core/components/popup/popup_theme.h"
 #include "core/components/stack/stack_element.h"
-#include "core/components/tween/tween_component.h"
+#include "compatible/components/tween/tween_component.h"
 
 namespace OHOS::Ace {
 

@@ -25,7 +25,7 @@ namespace OHOS::Matrix4 {
 
 NativeMatrix::NativeMatrix() : FFIData()
 {
-    LOGI("Native NativeMatrix constructed");
+    LOGD("Native NativeMatrix constructed");
 }
 } // namespace OHOS::Matrix4
 
@@ -47,7 +47,7 @@ int64_t FfiOHOSMatrix4Init(VectorFloat32Ptr array)
 
     const auto& vector = *reinterpret_cast<std::vector<float>*>(array);
     if (vector.size() != Matrix4::DIMENSION * Matrix4::DIMENSION) {
-        LOGE("FfiOHOSMatrix4Init: invalid size of matrix4 array");
+        LOGW("FfiOHOSMatrix4Init: invalid size of matrix4 array");
         nativeMatrix->SetMatrix4(std::move(matrix));
         return nativeMatrix->GetID();
     }
@@ -86,7 +86,7 @@ int64_t FfiOHOSMatrix4Copy(int64_t id)
         result->SetMatrix4(std::move(copyMatrix));
         return result->GetID();
     } else {
-        LOGE("FfiOHOSMatrix4Copy: invalid id of Matrix");
+        LOGW("FfiOHOSMatrix4Copy: invalid id of Matrix");
         return FFI_ERROR_CODE;
     }
 }
@@ -101,7 +101,7 @@ void FfiOHOSMatrix4Invert(int64_t id)
         auto invertMatrix = Matrix4::Invert(nativeMatrix->GetMatrix4());
         nativeMatrix->SetMatrix4(std::move(invertMatrix));
     } else {
-        LOGE("FfiOHOSMatrix4Invert: invalid id of Matrix");
+        LOGW("FfiOHOSMatrix4Invert: invalid id of Matrix");
     }
 }
 
@@ -110,11 +110,11 @@ void FfiOHOSMatrix4Combine(int64_t origin, int64_t target)
     auto nativeMatrixOrigin = FFIData::GetData<NativeMatrix>(origin);
     auto nativeMatrixTarget = FFIData::GetData<NativeMatrix>(target);
     if (nativeMatrixOrigin == nullptr) {
-        LOGE("FfiOHOSMatrix4Combine: invalid id of MatrixResult");
+        LOGW("FfiOHOSMatrix4Combine: invalid id of MatrixResult");
         return;
     }
     if (nativeMatrixTarget == nullptr) {
-        LOGE("FfiOHOSMatrix4Combine: invalid id of MatrixTarge");
+        LOGW("FfiOHOSMatrix4Combine: invalid id of MatrixTarge");
         return;
     }
     Matrix4 originMatrix4 = nativeMatrixOrigin->GetMatrix4();
@@ -129,7 +129,7 @@ void FfiOHOSMatrix4Translate(int64_t id, float x, float y, float z)
         auto result = Matrix4::CreateTranslate(x, y, z) * nativeMatrix->GetMatrix4();
         nativeMatrix->SetMatrix4(std::move(result));
     } else {
-        LOGE("FfiOHOSMatrix4Translate: invalid id of Matrix4");
+        LOGW("FfiOHOSMatrix4Translate: invalid id of Matrix4");
     }
 }
 
@@ -147,7 +147,7 @@ void FfiOHOSMatrix4Scale(int64_t id, FfiScaleParams params)
         auto result = scaleMatrix * nativeMatrix->GetMatrix4();
         nativeMatrix->SetMatrix4(std::move(result));
     } else {
-        LOGE("FfiOHOSMatrix4Scale: invalid id of Matrix4");
+        LOGW("FfiOHOSMatrix4Scale: invalid id of Matrix4");
     }
 }
 
@@ -165,7 +165,7 @@ void FfiOHOSMatrix4Rotate(int64_t id, FfiRotateParams params)
         auto result = rotateMatrix * nativeMatrix->GetMatrix4();
         nativeMatrix->SetMatrix4(std::move(result));
     } else {
-        LOGE("FfiOHOSMatrix4Scale: invalid id of Matrix4");
+        LOGW("FfiOHOSMatrix4Scale: invalid id of Matrix4");
     }
 }
 
@@ -181,7 +181,7 @@ FfiPoint FfiOHOSMatrix4TransformPoint(int64_t id, FfiPoint ffiPoint)
         result.y = target.GetY();
         return result;
     } else {
-        LOGE("FfiOHOSMatrix4TransformPoint: invalid id of Matrix4");
+        LOGW("FfiOHOSMatrix4TransformPoint: invalid id of Matrix4");
         return result;
     }
 }
@@ -194,7 +194,7 @@ void FfiOHOSMatrix4Skew(int64_t id, float x, float y)
         auto result = skewMatrix * nativeMatrix->GetMatrix4();
         nativeMatrix->SetMatrix4(std::move(result));
     } else {
-        LOGE("FfiOHOSMatrix4Skew: invalid id of Matrix4");
+        LOGW("FfiOHOSMatrix4Skew: invalid id of Matrix4");
     }
 }
 
@@ -202,7 +202,7 @@ void SetMatrix4PolyToPoly(const int64_t id, const std::vector<OHOS::Ace::NG::Poi
 {
     auto nativeMatrix = FFIData::GetData<NativeMatrix>(id);
     if (nativeMatrix == nullptr) {
-        LOGE("SetMatrix4PolyToPoly: invalid id of Matrix4");
+        LOGW("SetMatrix4PolyToPoly: invalid id of Matrix4");
         return;
     }
     auto matrix3d = OHOS::Rosen::Drawing::Matrix();
@@ -239,7 +239,7 @@ void FfiOHOSMatrix4SetPolyToPoly(int64_t id, FfiPolyToPolyOptions option)
 {
     auto nativeMatrix = FFIData::GetData<NativeMatrix>(id);
     if (nativeMatrix == nullptr) {
-        LOGE("FfiOHOSMatrix4SetPolyToPoly: invalid id of Matrix4");
+        LOGW("FfiOHOSMatrix4SetPolyToPoly: invalid id of Matrix4");
         return;
     }
     const auto& xSrcVector = *reinterpret_cast<std::vector<int32_t>*>(option.srcX);
@@ -251,17 +251,17 @@ void FfiOHOSMatrix4SetPolyToPoly(int64_t id, FfiPolyToPolyOptions option)
     int32_t pointCount = option.pointCount;
     if (pointCount <= 0 || pointCount > static_cast<int32_t>(xSrcVector.size()) ||
         pointCount > static_cast<int32_t>(xDstVector.size())) {
-        LOGE("setpPolyToPoly pointCount out of range pointCount:%{public}d, src size:%{public}d, dst size:%{public}d",
+        LOGW("setpPolyToPoly pointCount out of range pointCount:%{public}d, src size:%{public}d, dst size:%{public}d",
             static_cast<int>(pointCount), static_cast<int>(xSrcVector.size()), static_cast<int>(xDstVector.size()));
         return;
     }
     if (srcIndex < 0 || (pointCount + srcIndex) > static_cast<int32_t>(xSrcVector.size())) {
-        LOGE("setpPolyToPoly srcIndex out of range srcIndex:%{public}d, pointCount:%{public}d, src size%{public}d",
+        LOGW("setpPolyToPoly srcIndex out of range srcIndex:%{public}d, pointCount:%{public}d, src size%{public}d",
             static_cast<int>(srcIndex), static_cast<int>(pointCount), static_cast<int>(xSrcVector.size()));
         return;
     }
     if (dstIndex < 0 || (pointCount + dstIndex) > static_cast<int32_t>(xDstVector.size())) {
-        LOGE("setpPolyToPoly dstIndex out of range dstIndex:%{public}d, pointCount:%{public}d, dst size%{public}d",
+        LOGW("setpPolyToPoly dstIndex out of range dstIndex:%{public}d, pointCount:%{public}d, dst size%{public}d",
             static_cast<int>(dstIndex), static_cast<int>(pointCount), static_cast<int>(xDstVector.size()));
         return;
     }

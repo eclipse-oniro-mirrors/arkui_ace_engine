@@ -24,7 +24,7 @@
 #include "core/components/flex/flex_component.h"
 #include "core/components/positioned/positioned_component.h"
 #include "core/components/stage/stage_element.h"
-#include "core/components/tween/tween_component.h"
+#include "core/components/tween/tween_compatible_modifier_helper.h"
 
 namespace OHOS::Ace {
 namespace {
@@ -181,16 +181,22 @@ void ToastComponent::Show(const RefPtr<PipelineContext>& context, const std::str
     // get toast animation playing time
     toastDurationTime_ = duration;
     Dimension bottomPosition = StringUtils::StringToDimensionWithThemeValue(bottom, true, toastTheme->GetBottom());
-    RefPtr<TweenComponent> tween =
-        AceType::MakeRefPtr<TweenComponent>(TweenComponent::AllocTweenComponentId(), TOAST_TWEEN_NAME, box);
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    if (!tweenModifier) {
+        return;
+    }
+    RefPtr<Component> tween =
+        tweenModifier->createTweenComponentWithChild(tweenModifier->allocTweenComponentId(), TOAST_TWEEN_NAME, box);
     InitToastAnimation();
-    tween->SetTweenOption(tweenOption_);
-    tween->SetAnimationOperation(AnimationOperation::PLAY);
-    // to prevent flicking when play animation
-    tween->SetIsFirstFrameShow(false);
-
-    // prevent layer from clipping shadows
-    tween->SetShadow(ShadowConfig::DefaultShadowL);
+    auto tweenAccessor = tweenModifier->getTweenComponentAccessor(tween);
+    if (tweenAccessor) {
+        tweenAccessor->SetTweenOption(tweenOption_);
+        tweenAccessor->SetAnimationOperation(AnimationOperation::PLAY);
+        // to prevent flicking when play animation
+        tweenAccessor->SetIsFirstFrameShow(false);
+        // prevent layer from clipping shadows
+        tweenAccessor->SetShadow(ShadowConfig::DefaultShadowL);
+    }
 
     if (deviceType == DeviceType::WATCH) {
         // center alignment

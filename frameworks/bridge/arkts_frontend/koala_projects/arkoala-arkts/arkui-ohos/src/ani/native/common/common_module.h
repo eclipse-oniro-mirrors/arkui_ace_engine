@@ -153,6 +153,7 @@ ani_int GetLastFocusedUIContext(ani_env* env, [[maybe_unused]]ani_object obj);
 ani_int GetLastForegroundUIContext(ani_env* env, [[maybe_unused]]ani_object obj);
 ani_array GetAllUIContexts(ani_env* env, [[maybe_unused]]ani_object obj);
 ani_array ResolveUIContext(ani_env* env, [[maybe_unused]]ani_object obj);
+void EnableTouchPadEvent(ani_env* env, ani_object obj, ani_boolean enabled);
 ani_long GetPageRootNode(ani_env* env, [[maybe_unused]] ani_object obj);
 void DumpLogPrint(ani_env* env, [[maybe_unused]] ani_object obj, ani_int depth, ani_string content);
 ani_int BuilderNodeGetParentViewId(ani_env* env, [[maybe_unused]] ani_object obj, ani_long ptr);

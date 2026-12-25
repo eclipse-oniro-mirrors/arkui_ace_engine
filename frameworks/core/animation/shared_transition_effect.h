@@ -28,7 +28,6 @@ namespace OHOS::Ace {
 class SharedTransitionElement;
 class OverlayElement;
 class Animator;
-class TweenElement;
 
 class ACE_EXPORT SharedTransitionEffect : public AceType {
     DECLARE_ACE_TYPE(SharedTransitionEffect, AceType);
@@ -89,7 +88,7 @@ protected:
     WeakPtr<SharedTransitionElement> src_;
     WeakPtr<SharedTransitionElement> currentWorking_;
     RefPtr<Animator> controller_;
-    WeakPtr<TweenElement> tweenSeatElement_;
+    WeakPtr<Element> tweenSeatElement_;
 };
 
 class SharedTransitionExchange : public SharedTransitionEffect {

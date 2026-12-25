@@ -44,7 +44,7 @@ constexpr double DEFAULT_OFFSET_Y = 5.0;
 const std::string DEFAULT_TRACK_BACKGROUND = "#08182431";
 }
 
-FrameNode* GetFrameNode(ArkUINodeHandle node)
+static FrameNode* GetFrameNode(ArkUINodeHandle node)
 {
     return node ? reinterpret_cast<FrameNode*>(node) : ViewStackProcessor::GetInstance()->GetMainFrameNode();
 }
@@ -852,7 +852,7 @@ void SetDataPanelStrokeWidthNewImpl(
 {}
 #endif
 
-ArkUINodeHandle CreateFrameNode(ArkUI_Int32 nodeId)
+static ArkUINodeHandle CreateFrameNode(ArkUI_Int32 nodeId)
 {
     return nullptr;
 }

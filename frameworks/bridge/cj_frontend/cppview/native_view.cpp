@@ -44,12 +44,12 @@ static void HandleProfilerNameMapping(NativeView* self)
     }
     auto node = self->GetViewNode();
     if (!node) {
-        LOGW("NativeView:HandleProfilerNameMapping node null skip flush");
+        LOGD("NativeView:HandleProfilerNameMapping node null skip flush");
         return;
     }
     auto uiNode = AceType::DynamicCast<NG::UINode>(node);
     if (!uiNode) {
-        LOGW("NativeView:HandleProfilerNameMapping uiNode null skip flush");
+        LOGD("NativeView:HandleProfilerNameMapping uiNode null skip flush");
         return;
     }
     int32_t viewId = uiNode->GetId();
@@ -67,7 +67,7 @@ static void HandleProfilerNameMapping(NativeView* self)
     if (!profilerViewName.empty()) {
         CjProfilerRegisterViewElementName(viewId, profilerViewName.c_str());
     }
-    LOGI("NativeView:HandleProfilerNameMapping profiler keep name mapping viewId=%{public}d tag=%{public}s",
+    LOGD("NativeView:HandleProfilerNameMapping profiler keep name mapping viewId=%{public}d tag=%{public}s",
         viewId, tag.c_str());
 }
 
@@ -129,7 +129,7 @@ RefPtr<AceType> NativeView::CreateUI()
             CHECK_NULL_VOID(self);
             ContainerScope scope(self->instanceId_);
             if (!self->needsUpdate_) {
-                LOGW("the view does not need to update");
+                LOGD("the view does not need to update");
                 return;
             }
             self->needsUpdate_ = false;
@@ -283,7 +283,7 @@ void NativeView::FinishUpdateFunc(int32_t elmtId)
 void NativeView::Destroy()
 {
     if (!cjView_) {
-        LOGE("NativeView::Destroy error, nativeId: %{public}" PRId64 " cj view not exist.", GetID());
+        LOGW("NativeView::Destroy error, nativeId: %{public}" PRId64 " cj view not exist.", GetID());
         return;
     }
     auto holder = node_.Upgrade();
@@ -291,7 +291,7 @@ void NativeView::Destroy()
         auto uiNode = AceType::DynamicCast<NG::UINode>(holder);
         if (uiNode) {
             int32_t elmtId = uiNode->GetId();
-            LOGI("NativeView:Destroy unregister profiler elmtId=%{public}d", elmtId);
+            LOGD("NativeView:Destroy unregister profiler elmtId=%{public}d", elmtId);
             CjProfilerUnregisterViewElementName(elmtId);
         }
     }
@@ -304,7 +304,6 @@ void NativeView::Destroy()
         cjView_->OnAboutToBeDeleted();
     }
     pendingUpdateTasks_.clear();
-    LOGD("NativeView::Destroy end");
 }
 
 void NativeView::Create(const sptr<NativeView>& view)
@@ -342,7 +341,6 @@ void NativeView::CreateRecycle(
 
 void NativeView::CleanUpAbandonedChild()
 {
-    LOGD("NativeView::CleanUpAbandonedChild");
 }
 
 void NativeView::FireOnShow()

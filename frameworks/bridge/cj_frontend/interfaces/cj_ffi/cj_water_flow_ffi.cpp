@@ -58,7 +58,7 @@ void FfiOHOSAceFrameworkWaterFlowCreate(void (*footer)(), int32_t scrollerID, bo
     if (scrollerHasValue) {
         auto scroller = FFIData::GetData<NativeNGScroller>(scrollerID);
         if (scroller == nullptr) {
-            LOGE("invalid scrollerID");
+            LOGW("invalid scrollerID");
             return;
         }
         auto positionController = GetWaterFlowModel()->CreateScrollController();
@@ -75,7 +75,7 @@ void FfiOHOSAceFrameworkWaterFlowCreate(void (*footer)(), int32_t scrollerID, bo
     if (sectionsIDHasValue) {
         auto self = FFIData::GetData<NativeWaterFlowSections>(sectionID);
         if (self == nullptr) {
-            LOGE("invalid sectionID");
+            LOGW("invalid sectionID");
             return;
         }
         auto waterFlowSections = GetWaterFlowModel()->GetOrCreateWaterFlowSections();
@@ -299,7 +299,7 @@ bool FfiOHOSAceFrameworkWaterFlowSectionsSplice(
         localSections->ChangeData(start, deleteCount, newSections);
         return true;
     } else {
-        LOGE("invalid water flow sections id in splice");
+        LOGW("invalid water flow sections id in splice");
         return false;
     }
 }
@@ -347,7 +347,7 @@ bool FfiOHOSAceFrameworkWaterFlowSectionsUpdate(
         localSections->ChangeData(sectionIndex, 1, newSections);
         return true;
     } else {
-        LOGE("invalid water flow sections id in update");
+        LOGW("invalid water flow sections id in update");
         return false;
     }
 }
@@ -361,14 +361,14 @@ uint32_t FfiOHOSAceFrameworkWaterFlowSectionsLength(int64_t selfID)
         result = localSections->GetSectionInfo().size();
         return result;
     } else {
-        LOGE("invalid water flow sections id in length");
+        LOGW("invalid water flow sections id in length");
         return 0;
     }
 }
 
 void FfiOHOSAceFrameworkWaterFlowSectionsValue(int64_t selfID, CArrNativeSectionOptions sections)
 {
-    LOGE("tbd");
+    LOGW("FfiOHOSAceFrameworkWaterFlowSectionsValue is not implemented, selfID: %{public}" PRId64, selfID);
     return;
 }
 

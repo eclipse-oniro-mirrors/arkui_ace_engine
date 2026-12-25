@@ -19,7 +19,7 @@
 import { AttributeModifier, DrawModifier, extractors, GestureModifier, GestureType, hookDrawModifier, hookAllowDrop, hookStateStyleImpl, hookGestureModifier, hookCustomPropertyImpl, hookGesture, hookPriorityGesture, hookParallelGesture, hookDragPreviewOptions, hookCommonMethodModifierCustomProperty } from '#handwritten'
 import { AttributeUpdaterFlag } from './AttributeUpdaterFlag'
 import { PeerNode } from './PeerNode'
-import { ArkCommonMethodPeer, LayoutPolicy, Rectangle, ResponseRegion, TouchTestInfo, TouchResult, PixelRoundPolicy, PixelMap, ForegroundEffectOptions, VisualEffect, Filter, BorderImageOption, OutlineStyle, ClickEvent, HoverEvent, Callback as arkui_component_common_Callback, AccessibilityCallback, AccessibilityHoverEvent, AccessibilityTransparentCallback, TouchEvent, MouseEvent, KeyEvent, CrownEvent, FocusAxisEvent, AxisEvent, FocusMovement, AnimateParam, TransitionEffect, MotionBlurOptions, InvertOptions, TranslateOptions, ScaleOptions, RotateOptions, RotateAngleOptions, Matrix4Transit, AlignRuleOption, LocalizedAlignRuleOptions, ClickEffect, DragEvent, DragItemInfo, UniformDataType, PreDragStatus, LinearGradientOptions, SweepGradientOptions, RadialGradientOptions, MotionPathOptions, ShadowOptions, ShadowStyle, ProgressMask, StateStyles, PixelStretchEffectOptions, SpatialEffectParams, AccessibilitySamePageMode, AccessibilityRoleType, AccessibilityFocusCallback, AccessibilityActionInterceptCallback, AccessibilityAction, ReuseOptions, BackgroundBrightnessOptions, GestureRecognizerJudgeBeginCallback, ShouldBuiltInRecognizerParallelWithCallback, ShouldRecognizerParallelWithCallback, SizeChangeCallback, TouchTestDoneCallback, GestureCollectInterceptCallback, SystemUiMaterial, OnNeedSoftkeyboardCallback, CustomProperty, SafeAreaType, SafeAreaEdge, SafeAreaInsetOptions, LayoutSafeAreaType, LayoutSafeAreaEdge, BackgroundOptions, BackgroundImageOptions, BlurStyle, BackgroundBlurStyleOptions, SystemAdaptiveOptions, BackgroundEffectOptions, ForegroundBlurStyleOptions, TransitionFinishCallback, BlurOptions, LinearGradientBlurOptions, EffectType, sharedTransitionOptions, ChainStyle, OnDragEventCallback, DropOptions, SpringLoadingContext, DragSpringLoadingConfiguration, PreviewConfiguration, DragPreviewOptions, DragInteractionOptions, OverlayOptions, BlendMode, BlendApplyType, Blender, BlenderBase, GeometryTransitionOptions, TipsMessageType, TipsOptions, PopupOptions, CustomPopupOptions, MenuElement, MenuOptions, Bindable, ContextMenuOptions, ModalTransition, ContentCoverOptions, SheetOptions, VisibleAreaChangeCallback, VisibleAreaEventOptions, AreaChangeCallback, AreaChangeOptions, CommonMethod, GravityCenterOptions, EdgeLightParams, SmartGestureShortcutOptions } from './component/common'
+import { ArkCommonMethodPeer, LayoutPolicy, Rectangle, ResponseRegion, TouchTestInfo, TouchResult, PixelRoundPolicy, PixelMap, ForegroundEffectOptions, VisualEffect, Filter, BorderImageOption, OutlineStyle, ClickEvent, HoverEvent, Callback as arkui_component_common_Callback, AccessibilityCallback, AccessibilityHoverEvent, AccessibilityTransparentCallback, TouchPadEvent, TouchEvent, MouseEvent, KeyEvent, CrownEvent, FocusAxisEvent, AxisEvent, FocusMovement, AnimateParam, TransitionEffect, MotionBlurOptions, InvertOptions, TranslateOptions, ScaleOptions, RotateOptions, RotateAngleOptions, Matrix4Transit, AlignRuleOption, LocalizedAlignRuleOptions, ClickEffect, DragEvent, DragItemInfo, UniformDataType, PreDragStatus, LinearGradientOptions, SweepGradientOptions, RadialGradientOptions, MotionPathOptions, ShadowOptions, ShadowStyle, ProgressMask, StateStyles, PixelStretchEffectOptions, SpatialEffectParams, AccessibilitySamePageMode, AccessibilityRoleType, AccessibilityFocusCallback, AccessibilityActionInterceptCallback, AccessibilityAction, ReuseOptions, BackgroundBrightnessOptions, GestureRecognizerJudgeBeginCallback, ShouldBuiltInRecognizerParallelWithCallback, ShouldRecognizerParallelWithCallback, SizeChangeCallback, TouchTestDoneCallback, GestureCollectInterceptCallback, SystemUiMaterial, OnNeedSoftkeyboardCallback, CustomProperty, SafeAreaType, SafeAreaEdge, SafeAreaInsetOptions, LayoutSafeAreaType, LayoutSafeAreaEdge, BackgroundOptions, BackgroundImageOptions, BlurStyle, BackgroundBlurStyleOptions, SystemAdaptiveOptions, BackgroundEffectOptions, ForegroundBlurStyleOptions, TransitionFinishCallback, BlurOptions, LinearGradientBlurOptions, EffectType, sharedTransitionOptions, ChainStyle, OnDragEventCallback, DropOptions, SpringLoadingContext, DragSpringLoadingConfiguration, PreviewConfiguration, DragPreviewOptions, DragInteractionOptions, OverlayOptions, BlendMode, BlendApplyType, Blender, BlenderBase, GeometryTransitionOptions, TipsMessageType, TipsOptions, PopupOptions, CustomPopupOptions, MenuElement, MenuOptions, Bindable, ContextMenuOptions, ModalTransition, ContentCoverOptions, SheetOptions, VisibleAreaChangeCallback, VisibleAreaEventOptions, AreaChangeCallback, AreaChangeOptions, CommonMethod, GravityCenterOptions, EdgeLightParams, SmartGestureShortcutOptions } from './component/common'
 import { int32, int64 } from '@koalaui/common'
 import { ModifierState } from './CommonModifier'
 import { Length, Resource as arkui_component_units_Resource, SizeOptions, ConstraintSizeOptions, ChainWeightOptions, Padding, LocalizedPadding, Margin, LocalizedMargin, ResourceColor, ColorMetrics as arkui_component_units_ColorMetrics, ResourceStr, Position, BorderOptions, EdgeStyles, EdgeWidths, LocalizedEdgeWidths, EdgeColors, LocalizedEdgeColors, OutlineOptions, EdgeOutlineStyles, Dimension, EdgeOutlineWidths, OutlineRadiuses, VoidCallback, Area, Edges, LocalizedEdges, LocalizedPosition, AccessibilityActionOptions, BorderRadiuses, LocalizedBorderRadiuses, AccessibilityOptions, AccessibilityCustomAction, AccessibilityNextFocusParams } from './component/units'
@@ -101,6 +101,8 @@ export class CommonMethodModifier implements CommonMethod {
     public _hoverEffect_0_0value?: HoverEffect | undefined
     public _onMouse_0_0value?: ((event: MouseEvent) => void) | undefined
     public _onTouch_0_0value?: ((event: TouchEvent) => void) | undefined
+    public _onTouchPadEvent_0_0value?: arkui_component_common_Callback<TouchPadEvent, void> | undefined
+    public _onTouchPadEventIntercept_0_0value?: arkui_component_common_Callback<TouchPadEvent, HitTestMode> | undefined
     public _onKeyEvent_0_0value?: arkui_component_common_Callback<KeyEvent, boolean> | undefined
     public _onDigitalCrown_0_0value?: arkui_component_common_Callback<CrownEvent, void> | undefined
     public _onKeyPreIme_0_0value?: arkui_component_common_Callback<KeyEvent, boolean> | undefined
@@ -1193,6 +1195,40 @@ export class CommonMethodModifier implements CommonMethod {
                 default: {
                     flagArray[46] = 0;
                     peer.setOnTouchAttribute(undefined);
+                }
+            }
+        }
+        if (flagArray[233] != 0) {
+            switch (flagArray[233]) {
+                case 1: {
+                    peer.setOnTouchPadEventAttribute((this._onTouchPadEvent_0_0value as arkui_component_common_Callback<TouchPadEvent, void> | undefined));
+                    flagArray[233] = 2;
+                    break;
+                }
+                case 3: {
+                    flagArray[233] = 2;
+                    break;
+                }
+                default: {
+                    flagArray[233] = 0;
+                    peer.setOnTouchPadEventAttribute(undefined);
+                }
+            }
+        }
+        if (flagArray[234] != 0) {
+            switch (flagArray[234]) {
+                case 1: {
+                    peer.setOnTouchPadEventInterceptAttribute((this._onTouchPadEventIntercept_0_0value as arkui_component_common_Callback<TouchPadEvent, HitTestMode> | undefined));
+                    flagArray[234] = 2;
+                    break;
+                }
+                case 3: {
+                    flagArray[234] = 2;
+                    break;
+                }
+                default: {
+                    flagArray[234] = 0;
+                    peer.setOnTouchPadEventInterceptAttribute(undefined);
                 }
             }
         }
@@ -4347,19 +4383,19 @@ export class CommonMethodModifier implements CommonMethod {
                 }
             }
         }
-        if (flagArray[232] != 0) {
-            switch (flagArray[232]) {
+        if (flagArray[234] != 0) {
+            switch (flagArray[234]) {
                 case 1: {
                     peer.setClipShape1Attribute((this._clipShape_1_0value as AnimatableRectShape | undefined));
-                    flagArray[232] = 2;
+                    flagArray[234] = 2;
                     break;
                 }
                 case 3: {
-                    flagArray[232] = 2;
+                    flagArray[234] = 2;
                     break;
                 }
                 default: {
-                    flagArray[232] = 0;
+                    flagArray[234] = 0;
                     peer.setClipShape1Attribute(undefined);
                 }
             }
@@ -4961,6 +4997,30 @@ export class CommonMethodModifier implements CommonMethod {
                 }
                 default: {
                     this.onTouch(undefined);
+                }
+            }
+        }
+        if (flagArray[233] != 0) {
+            switch (flagArray[233]) {
+                case 1:
+                case 3: {
+                    this.onTouchPadEvent((modifier._onTouchPadEvent_0_0value as arkui_component_common_Callback<TouchPadEvent, void> | undefined));
+                    break;
+                }
+                default: {
+                    this.onTouchPadEvent(undefined);
+                }
+            }
+        }
+        if (flagArray[234] != 0) {
+            switch (flagArray[234]) {
+                case 1:
+                case 3: {
+                    this.onTouchPadEventIntercept((modifier._onTouchPadEventIntercept_0_0value as arkui_component_common_Callback<TouchPadEvent, HitTestMode> | undefined));
+                    break;
+                }
+                default: {
+                    this.onTouchPadEventIntercept(undefined);
                 }
             }
         }
@@ -7200,8 +7260,8 @@ export class CommonMethodModifier implements CommonMethod {
                 }
             }
         }
-        if (flagArray[232] != 0) {
-            switch (flagArray[232]) {
+        if (flagArray[234] != 0) {
+            switch (flagArray[234]) {
                 case 1:
                 case 3: {
                     this.clipShape((modifier._clipShape_1_0value as AnimatableRectShape | undefined));
@@ -7690,6 +7750,26 @@ export class CommonMethodModifier implements CommonMethod {
             this._state.fireChange()
         } else {
             this._flagArray[46] = 3
+        }
+        return this
+    }
+    onTouchPadEvent(value: arkui_component_common_Callback<TouchPadEvent, void> | undefined): this {
+        if (((this._flagArray[233]) == (0)) || (true)) {
+            this._flagArray[233] = 1
+            this._onTouchPadEvent_0_0value = value
+            this._state.fireChange()
+        } else {
+            this._flagArray[233] = 3
+        }
+        return this
+    }
+    onTouchPadEventIntercept(value: arkui_component_common_Callback<TouchPadEvent, HitTestMode> | undefined): this {
+        if (((this._flagArray[234]) == (0)) || (true)) {
+            this._flagArray[234] = 1
+            this._onTouchPadEventIntercept_0_0value = value
+            this._state.fireChange()
+        } else {
+            this._flagArray[234] = 3
         }
         return this
     }
@@ -8484,12 +8564,12 @@ export class CommonMethodModifier implements CommonMethod {
         return this
     }
     clipShape(value: AnimatableRectShape | undefined): this {
-        if (((this._flagArray[232]) == (0)) || (true)) {
-            this._flagArray[232] = 1
+        if (((this._flagArray[234]) == (0)) || (true)) {
+            this._flagArray[234] = 1
             this._clipShape_1_0value = value
             this._state.fireChange()
         } else {
-            this._flagArray[232] = 3
+            this._flagArray[234] = 3
         }
         return this
     }

@@ -513,4 +513,18 @@ HWTEST_F(JsDrawableDescriptorTest, JsDrawableDescriptorTest037, TestSize.Level1)
     napi_value result = jsDrawableDescriptor.InitAnimatedDrawable(env);
     EXPECT_EQ(result, nullptr);
 }
+
+/**
+ * @tc.name: JsDrawableDescriptorTest038
+ * @tc.desc: test Load function;
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsDrawableDescriptorTest, JsDrawableDescriptorTest038, TestSize.Level1)
+{
+    napi_env env = nullptr;
+    napi_callback_info callbackInfo = nullptr;
+    JsDrawableDescriptor jsDrawableDescriptor;
+    napi_value result = jsDrawableDescriptor.Load(env, callbackInfo);
+    EXPECT_EQ(result, nullptr);
+}
 } // namespace OHOS::Ace

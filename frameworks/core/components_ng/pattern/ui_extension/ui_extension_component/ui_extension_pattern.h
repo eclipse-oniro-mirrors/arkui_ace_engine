@@ -16,6 +16,7 @@
 #ifndef FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERN_UI_EXTENSION_UEC_UI_EXTENSION_PATTERN_H
 #define FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERN_UI_EXTENSION_UEC_UI_EXTENSION_PATTERN_H
 
+#include "base/utils/reentrant_callback.h"
 #include "base/want/want_wrap.h"
 #include "core/common/container.h"
 #include "core/components_ng/event/input_event.h"
@@ -273,6 +274,7 @@ public:
     void DumpInfo(std::unique_ptr<JsonValue>& json) override;
     void DumpOthers();
     void DumpDpiFollowInfo();
+    void DumpDpiFollowInfo(std::unique_ptr<JsonValue>& json);
     void AddExtraInfoWithParamConfig(
         std::shared_ptr<JsonValue>& json, ParamConfig config = ParamConfig()) override;
     void ExecuteDumpTask(
@@ -480,20 +482,20 @@ private:
     std::shared_ptr<AccessibilityChildTreeCallback> accessibilityChildTreeCallback_;
 
     DelayTaskRecord dispatchDisplayAreaTaskTime_;
-    std::function<void()> onModalDestroy_;
-    std::function<void(const std::shared_ptr<ModalUIExtensionProxy>&)> onModalRemoteReadyCallback_;
-    std::function<void(const RefPtr<UIExtensionProxy>&)> onRemoteReadyCallback_;
-    std::function<void(int32_t)> onReleaseCallback_;
-    std::function<void(int32_t, const AAFwk::Want&)> onResultCallback_;
-    std::function<void(int32_t, const RefPtr<WantWrap>&)> onTerminatedCallback_;
-    std::function<void(const AAFwk::WantParams&)> onReceiveCallback_;
-    std::function<void(const UIExtensionOperationPhase&, int32_t)> onAbilityErrorCodeCallback_;
-    std::function<void(int32_t code, const std::string& name, const std::string& message)> onErrorCallback_;
+    ReentrantCallback<void()> onModalDestroy_;
+    ReentrantCallback<void(const std::shared_ptr<ModalUIExtensionProxy>&)> onModalRemoteReadyCallback_;
+    ReentrantCallback<void(const RefPtr<UIExtensionProxy>&)> onRemoteReadyCallback_;
+    ReentrantCallback<void(int32_t)> onReleaseCallback_;
+    ReentrantCallback<void(int32_t, const AAFwk::Want&)> onResultCallback_;
+    ReentrantCallback<void(int32_t, const RefPtr<WantWrap>&)> onTerminatedCallback_;
+    ReentrantCallback<void(const AAFwk::WantParams&)> onReceiveCallback_;
+    ReentrantCallback<void(const UIExtensionOperationPhase&, int32_t)> onAbilityErrorCodeCallback_;
+    ReentrantCallback<void(int32_t, const std::string&, const std::string&)> onErrorCallback_;
     std::list<std::function<void(const RefPtr<UIExtensionProxy>&)>> onSyncOnCallbackList_;
     std::list<std::function<void(const RefPtr<UIExtensionProxy>&)>> onAsyncOnCallbackList_;
-    std::function<void()> bindModalCallback_;
+    ReentrantCallback<void()> bindModalCallback_;
     std::map<PlaceholderType, RefPtr<NG::FrameNode>> placeholderMap_;
-    std::function<void()> onDrawReadyCallback_;
+    ReentrantCallback<void()> onDrawReadyCallback_;
 
     RefPtr<OHOS::Ace::WantWrap> curWant_;
     RefPtr<FrameNode> contentNode_;

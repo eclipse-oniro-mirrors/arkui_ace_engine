@@ -51,6 +51,16 @@ branch_protector_ret = "pac_ret"
       "components/chart/render_chart_creator.cpp",
       "components/chart/rosen_render_chart.cpp",
       "components/component_loader.cpp",
+      "components/clip/clip_component.cpp",
+      "components/clip/render_clip.cpp",
+      "components/clip/render_clip_creator.cpp",
+      "components/clip/rosen_render_clip.cpp",
+      "components/clip/clip_loader.cpp",
+      "components/clip/clip_modifier.cpp",
+      "components/tween/tween_component.cpp",
+      "components/tween/tween_element.cpp",
+      "components/tween/tween_loader.cpp",
+      "components/tween/tween_modifier.cpp",
       "components/grid_column/dom_grid_column.cpp",
       "components/grid_column/grid_col_component.cpp",
       "components/grid_column/grid_col_composed_element.cpp",
@@ -537,6 +547,26 @@ branch_protector_ret = "pac_ret"
         "components/popup/popup_loader.cpp",
         "components/popup/popup_modifier.cpp",
       ]
+    }
+
+    # RichText kept the same platform gate as the former core target
+    # (core/BUILD.gn:607): only non-standard OHOS products compile it.
+    if (!is_ohos_standard_system && !is_wearable_product &&
+        !use_mingw_win && !use_mac && !use_linux) {
+      sources += [
+        "components/rich_text/render_rich_text.cpp",
+        "components/rich_text/render_rich_text_creator.cpp",
+        "components/rich_text/resource/rich_text_delegate.cpp",
+        "components/rich_text/resource/rich_text_resource.cpp",
+        "components/rich_text/rich_text_component.cpp",
+        "components/rich_text/rich_text_declaration.cpp",
+        "components/rich_text/rich_text_element.cpp",
+        "components/rich_text/rich_text_loader.cpp",
+        "components/rich_text/rosen_render_rich_text.cpp",
+      ]
+      # Kept in lockstep with the rich_text gating so component_loader.cpp can
+      # register the "richtext" loader only when its sources are compiled.
+      defines += [ "ACE_RICH_TEXT_ENABLED" ]
     }
 
     if (qrcodegen_support) {

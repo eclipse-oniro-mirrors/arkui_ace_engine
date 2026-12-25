@@ -48,9 +48,11 @@
 #include "interfaces/inner_api/ace_kit/include/ui/view/theme/token_theme.h"
 #include "core/components_ng/pattern/window_scene/helper/window_scene_helper.h"
 #include "core/components_ng/pattern/window_scene/scene/system_window_scene.h"
+#include "core/components_ng/manager/handedness/handedness_manager.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "pointer_event.h"
 #include "bool_wrapper.h"
+#include "double_wrapper.h"
 #include "string_wrapper.h"
 #include "render_service_client/core/ui/rs_ui_director.h"
 #include "render_service_client/core/ui/rs_ui_context.h"
@@ -87,6 +89,10 @@ constexpr char UIEXTENSION_HOST_UICONTENT_ALLOW_CROSS_PROCESS_NESTING[] =
 constexpr const char* const UIEXTENSION_CONFIG_FIELD = "ohos.system.window.uiextension.params";
 constexpr const char* const UIEXTENSION_CONFIG_MENUBAR = "ohos.system.atomicservice.menubar.params";
 constexpr const char* const UIEXTENSION_CONFIG_WINDOW_MODE = "ohos.system.window.mode";
+// Handedness anchor snapshot (display coordinates) inside the launch config param.
+constexpr const char* const HANDEDNESS_ANCHOR_VALID = "handednessAnchorValid";
+constexpr const char* const HANDEDNESS_ANCHOR_X = "handednessAnchorX";
+constexpr const char* const HANDEDNESS_ANCHOR_Y = "handednessAnchorY";
 const std::string EMBEDDED_UI("embeddedUI");
 constexpr int32_t AVOID_DELAY_TIME = 30;
 constexpr int32_t INVALID_WINDOW_ID = -1;
@@ -672,7 +678,7 @@ Rosen::SessionViewportConfig ConvertToRosenSessionViewportConfig(const SessionVi
     return config_;
 }
 
-void SessionWrapperImpl::UpdateExtensionParent(uint32_t newHostWindowId, uint32_t windowSceneId)
+void SessionWrapperImpl::UpdateExtensionParent(uint32_t newHostWindowId)
 {
     CHECK_NULL_VOID(session_);
     auto container = Platform::AceContainer::GetContainer(instanceId_);
@@ -722,14 +728,17 @@ void SessionWrapperImpl::NotifyExtensionParentChanged()
     CHECK_NULL_VOID(container);
     auto pipeline = AceType::DynamicCast<PipelineContext>(container->GetPipelineContext());
     CHECK_NULL_VOID(pipeline);
-    auto newHostWindowId = static_cast<uint32_t>(pipeline->GetRealHostWindowId());
-    auto focusWindowId = static_cast<uint32_t>(pipeline->GetFocusWindowId());
+    auto newHostWindowId = static_cast<uint32_t>(pipeline->GetFocusWindowId());
     int32_t windowSceneId = GetWindowSceneId();
     if (container->IsSceneBoardWindow() && windowSceneId != INVALID_WINDOW_ID) {
-        focusWindowId = static_cast<uint32_t>(windowSceneId);
+        newHostWindowId = static_cast<uint32_t>(windowSceneId);
     }
-    UpdateExtensionParent(newHostWindowId, focusWindowId);
+    UpdateExtensionParent(newHostWindowId);
     ReDispatchWantParams();
+    auto pattern = hostPattern_.Upgrade();
+    if (pattern) {
+        pattern->DispatchDisplayArea(true);
+    }
 }
 
 void SessionWrapperImpl::UpdateWindowSceneId()
@@ -916,6 +925,28 @@ void SessionWrapperImpl::UpdateWantPtr(std::shared_ptr<AAFwk::Want>& wantPtr)
     if (IsWindowModeFollowHost()) {
         auto mode = container->GetWindowMode();
         configParam.SetParam(UIEXTENSION_CONFIG_WINDOW_MODE, AAFwk::Integer::Box(static_cast<int32_t>(mode)));
+    }
+    // Snapshot the anchor of the click that launches this UEC (display coordinates), so the
+    // bindSheet inside the UEC can follow that button without a cross-process query.
+    auto pattern = hostPattern_.Upgrade();
+    auto hostNode = pattern ? pattern->GetHost() : nullptr;
+    auto hostContext = hostNode ? hostNode->GetContext() : nullptr;
+    auto handednessMgr = hostContext ? hostContext->GetHandednessManager() : nullptr;
+    if (handednessMgr) {
+        auto anchorResult = handednessMgr->QueryAnchorPosition();
+        if (anchorResult.first >= 0) {
+            auto windowRect = hostContext->GetCurrentWindowRect();
+            auto displayX = static_cast<double>(anchorResult.second.GetX() + windowRect.Left());
+            auto displayY = static_cast<double>(anchorResult.second.GetY() + windowRect.Top());
+            configParam.SetParam(HANDEDNESS_ANCHOR_VALID, AAFwk::Boolean::Box(true));
+            configParam.SetParam(HANDEDNESS_ANCHOR_X, AAFwk::Double::Box(displayX));
+            configParam.SetParam(HANDEDNESS_ANCHOR_Y, AAFwk::Double::Box(displayY));
+            TAG_LOGI(AceLogTag::ACE_LAYOUT,
+                "Handedness: host_snapshot, nodeId=%{public}d, anchor=(%{public}f, %{public}f)",
+                anchorResult.first, static_cast<float>(displayX), static_cast<float>(displayY));
+        } else {
+            TAG_LOGI(AceLogTag::ACE_LAYOUT, "Handedness: host_snapshot, valid=false, reason=no_anchor");
+        }
     }
     AAFwk::WantParams wantParam(wantPtr->GetParams());
     wantParam.SetParam(UIEXTENSION_CONFIG_FIELD, AAFwk::WantParamWrapper::Box(configParam));

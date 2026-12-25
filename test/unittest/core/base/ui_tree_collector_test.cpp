@@ -383,15 +383,15 @@ HWTEST_F(UITreeCollectorTest, EmptyEnvelopeAndEscaping, TestSize.Level1)
     auto empty = JsonUtil::CreateSharedPtrJson();
     std::string output;
     EXPECT_EQ(Serialize(empty, false, output), ARKUI_ERROR_CODE_NO_ERROR);
-    EXPECT_EQ(output, R"({"schemaVersion":1,"treeInfo":null})");
+    EXPECT_EQ(output, R"({"schemaVersion":"26.1.0.1","treeInfo":null})");
     EXPECT_EQ(Serialize(empty, true, output), ARKUI_ERROR_CODE_NO_ERROR);
-    EXPECT_EQ(output, "{\n\t\"schemaVersion\":\t1,\n\t\"treeInfo\":\tnull\n}");
+    EXPECT_EQ(output, "{\n\t\"schemaVersion\":\t\"26.1.0.1\",\n\t\"treeInfo\":\tnull\n}");
     auto node = Node();
     node->Put("content", "引号\"\n\t\\");
     ASSERT_EQ(Serialize(node, false, output), ARKUI_ERROR_CODE_NO_ERROR);
     auto parsed = JsonUtil::ParseJsonString(output);
     ASSERT_TRUE(parsed->IsValid());
-    EXPECT_EQ(parsed->GetInt("schemaVersion"), 1);
+    EXPECT_EQ(parsed->GetString("schemaVersion"), "26.1.0.1");
     EXPECT_FALSE(parsed->Contains("nodeCount"));
     EXPECT_EQ(parsed->GetObject("treeInfo")->GetString("content"), "引号\"\n\t\\");
 }

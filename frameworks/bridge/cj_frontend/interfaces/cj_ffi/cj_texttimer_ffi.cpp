@@ -46,7 +46,7 @@ namespace OHOS::Ace::Framework {
 
 NativeTextTimerController::NativeTextTimerController() : FFIData()
 {
-    LOGI("Native TextAreaController constructed: %{public}" PRId64, GetID());
+    LOGD("Native TextAreaController constructed: %{public}" PRId64, GetID());
 }
 
 void NativeTextTimerController::Start()
@@ -81,17 +81,14 @@ constexpr double MAX_COUNT_DOWN = 86400000.0;
 extern "C" {
 VectorNativeTextTimerShadow FfiTextTimerCreateVectorNativeTextShadow(int64_t size)
 {
-    LOGI("Create NativeTextShadow Vector");
     return new std::vector<NativeTextTimerShadow>(size);
 }
 
 void FfiTextTimerVectorNativeTextShadowSetElement(
     VectorNativeTextTimerShadow vec, int64_t index, NativeTextTimerShadow textShadow)
 {
-    LOGI("NativeTextShadow Vector Set Element");
     auto actualVec = reinterpret_cast<std::vector<NativeTextTimerShadow>*>(vec);
     (*actualVec)[index] = textShadow;
-    LOGI("NativeTextShadow Vector Set Element Success");
 }
 
 void FfiTextTimerVectorNativeTextShadowDelete(VectorNativeTextTimerShadow vec)
@@ -109,7 +106,7 @@ void FfiOHOSAceFrameworkTextTimerCreate(bool isCountDown, int64_t count, int64_t
         if (count > 0 && count < MAX_COUNT_DOWN) {
             GetTextTimerModel()->SetInputCount(count);
         } else {
-            LOGE("Parameter out of range, use default value.");
+            LOGW("Parameter out of range, use default value.");
         }
     }
 
@@ -117,7 +114,7 @@ void FfiOHOSAceFrameworkTextTimerCreate(bool isCountDown, int64_t count, int64_t
     if (controller != nullptr) {
         controller->SetController(textTimer);
     } else {
-        LOGE("textTimerControllerId is invalid ");
+        LOGW("textTimerControllerId is invalid ");
     }
 }
 
@@ -128,7 +125,7 @@ void FfiOHOSAceFrameworkTextTimerSetFormat(const char* value)
         std::regex pattern(
             R"(^([Yy]*[_|\W\s]*[M]*[_|\W\s]*[d]*[_|\W\s]*[D]*[_|\W\s]*[Hh]*[_|\W\s]*[m]*[_|\W\s]*[s]*[_|\W\s]*[S]*)$)");
         if (!std::regex_match(value, pattern)) {
-            LOGE("The arg is wrong, because of format matching error.");
+            LOGW("The arg is wrong, because of format matching error.");
             return;
         }
         GetTextTimerModel()->SetFormat(valueString);
@@ -184,7 +181,7 @@ void FfiOHOSAceFrameworkTextTimerResetFontColor()
 void FfiOHOSAceFrameworkTextTimerSetFontStyle(int32_t fontStyle)
 {
     if (!Utils::CheckParamsValid(fontStyle, FONT_STYLES.size())) {
-        LOGE("invalid value for font style");
+        LOGW("invalid value for font style");
         return;
     }
     GetTextTimerModel()->SetItalicFontStyle(FONT_STYLES[fontStyle]);
@@ -239,7 +236,7 @@ void FfiOHOSAceFrameworkTextTimerControllerStart(int64_t selfID)
     if (self != nullptr) {
         self->Start();
     } else {
-        LOGE("FfiTextArea: invalid textTimerController");
+        LOGW("FfiTextArea: invalid textTimerController");
     }
 }
 
@@ -249,7 +246,7 @@ void FfiOHOSAceFrameworkTextTimerControllerPause(int64_t selfID)
     if (self != nullptr) {
         self->Pause();
     } else {
-        LOGE("FfiTextArea: invalid textTimerController");
+        LOGW("FfiTextArea: invalid textTimerController");
     }
 }
 
@@ -259,7 +256,7 @@ void FfiOHOSAceFrameworkTextTimerControllerReset(int64_t selfID)
     if (self != nullptr) {
         self->Reset();
     } else {
-        LOGE("FfiTextArea: invalid textTimerController");
+        LOGW("FfiTextArea: invalid textTimerController");
     }
 }
 }

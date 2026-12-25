@@ -65,26 +65,26 @@ NativeXComponentController::NativeXComponentController() : FFIData()
     modifier->createController(&controller);
     CHECK_NULL_VOID(controller);
     SetController(controller);
-    LOGI("Native XComponent Controller constructed: %{public}" PRId64, GetID());
+    LOGD("Native XComponent Controller constructed: %{public}" PRId64, GetID());
 }
 
 void NativeXComponentController::SetXComponentControllerOnCreated(
     const WeakPtr<NG::FrameNode>& targetNode, int64_t controllerId)
 {
-    LOGI("SetXComponentControllerOnCreated: %{public}" PRId64, controllerId);
+    LOGD("SetXComponentControllerOnCreated: %{public}" PRId64, controllerId);
     auto onSurfaceCreated = [remoteId = controllerId, node = targetNode](
                                 const std::string& surfaceId, const std::string& xcomponentId) {
         PipelineContext::SetCallBackNode(node);
-        LOGI("CJ XComponent[%{public}s] ControllerOnCreated surfaceId:%{public}s",
+        LOGD("CJ XComponent[%{public}s] ControllerOnCreated surfaceId:%{public}s",
             xcomponentId.c_str(), surfaceId.c_str());
         auto func = CJRuntimeDelegate::GetInstance()->GetCJXcompCtrFuncs().atCXComponentControllerOnSurfaceCreated;
         if (!func) {
-            LOGE("CJXcompCtr: OnSurfaceCreated is empty.");
+            LOGD("CJXcompCtr: OnSurfaceCreated is empty.");
             return;
         }
         auto surfaceIdLongInt = StringUtils::StringToLongInt(surfaceId);
         if (surfaceIdLongInt == 0) {
-            LOGE("surfaceId is not a long int.");
+            LOGW("surfaceId is not a long int.");
             return;
         }
         func(remoteId, surfaceIdLongInt);
@@ -95,20 +95,20 @@ void NativeXComponentController::SetXComponentControllerOnCreated(
 void NativeXComponentController::SetXComponentControllerOnChanged(
     const WeakPtr<NG::FrameNode>& targetNode, int64_t controllerId)
 {
-    LOGI("SetXComponentControllerOnChanged: %{public}" PRId64, controllerId);
+    LOGD("SetXComponentControllerOnChanged: %{public}" PRId64, controllerId);
     auto onSurfaceChanged = [remoteId = controllerId, node = targetNode](
                                 const std::string& surfaceId, const NG::RectF& rect) {
         PipelineContext::SetCallBackNode(node);
-        LOGI("CJ XComponent ControllerOnChanged surfaceId:%{public}s", surfaceId.c_str());
+        LOGD("CJ XComponent ControllerOnChanged surfaceId:%{public}s", surfaceId.c_str());
         auto func = CJRuntimeDelegate::GetInstance()->GetCJXcompCtrFuncs().atCXComponentControllerOnSurfaceChanged;
         if (!func) {
-            LOGE("CJXcompCtr: OnSurfaceChanged is empty.");
+            LOGD("CJXcompCtr: OnSurfaceChanged is empty.");
             return;
         }
         CJRectResult rectRes { rect.Left(), rect.Top(), rect.Width(), rect.Height() };
         auto surfaceIdLongInt = StringUtils::StringToLongInt(surfaceId);
         if (surfaceIdLongInt == 0) {
-            LOGE("surfaceId is not a long int.");
+            LOGW("surfaceId is not a long int.");
             return;
         }
         func(remoteId, surfaceIdLongInt, rectRes);
@@ -119,20 +119,20 @@ void NativeXComponentController::SetXComponentControllerOnChanged(
 void NativeXComponentController::SetXComponentControllerOnDestroyed(
     const WeakPtr<NG::FrameNode>& targetNode, int64_t controllerId)
 {
-    LOGI("SetXComponentControllerOnDestroyed: %{public}" PRId64, controllerId);
+    LOGD("SetXComponentControllerOnDestroyed: %{public}" PRId64, controllerId);
     auto onSurfaceDestroyed = [remoteId = controllerId, node = targetNode](
                                 const std::string& surfaceId, const std::string& xcomponentId) {
         PipelineContext::SetCallBackNode(node);
-        LOGI("CJ XComponent[%{public}s] ControllerOnDestroyed surfaceId:%{public}s",
+        LOGD("CJ XComponent[%{public}s] ControllerOnDestroyed surfaceId:%{public}s",
             xcomponentId.c_str(), surfaceId.c_str());
         auto func = CJRuntimeDelegate::GetInstance()->GetCJXcompCtrFuncs().atCXComponentControllerOnSurfaceDestroyed;
         if (!func) {
-            LOGE("CJXcompCtr: OnSurfaceDestroyed is empty.");
+            LOGD("CJXcompCtr: OnSurfaceDestroyed is empty.");
             return;
         }
         auto surfaceIdLongInt = StringUtils::StringToLongInt(surfaceId);
         if (surfaceIdLongInt == 0) {
-            LOGE("surfaceId is not a long int.");
+            LOGW("surfaceId is not a long int.");
             return;
         }
         func(remoteId, surfaceIdLongInt);
@@ -142,12 +142,10 @@ void NativeXComponentController::SetXComponentControllerOnDestroyed(
 
 void NativeXComponentController::SetXComponentControllerCallback(int64_t controllerId)
 {
-    LOGI("SetXComponentControllerCallback start");
     WeakPtr<NG::FrameNode> targetNode = AceType::WeakClaim(NG::ViewStackProcessor::GetInstance()->GetMainFrameNode());
     SetXComponentControllerOnCreated(targetNode, controllerId);
     SetXComponentControllerOnChanged(targetNode, controllerId);
     SetXComponentControllerOnDestroyed(targetNode, controllerId);
-    LOGI("SetXComponentControllerCallback end");
 }
 
 void NativeXComponentController::SetController(const std::shared_ptr<InnerXComponentController>& controller)

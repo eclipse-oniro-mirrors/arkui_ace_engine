@@ -38,6 +38,7 @@ struct ArkUITabsControllerModifier {
     void (*setOnChangeImpl)(const RefPtr<AceType>& controller,
                             const std::function<void(int32_t)>& callback);
     int32_t (*getBarDisplayMode)(const RefPtr<AceType>& controller);
+    void (*changeMiniBarStyle)(const RefPtr<AceType>& controller, int32_t style);
 };
 extern const ArkUITabsControllerModifier* GetTabsControllerModifier();
 }

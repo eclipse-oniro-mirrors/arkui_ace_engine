@@ -328,6 +328,11 @@ public:
 
     std::pair<float, float> GetItemGroupPosition(int32_t index);
 
+    const std::optional<ListItemGroupStickyOffset>& GetStickyOffset(bool header) const
+    {
+        return header ? stickyHeaderOffset_ : stickyFooterOffset_;
+    }
+
     float GetHeaderMainSize() const
     {
         return headerMainSize_;
@@ -582,6 +587,8 @@ private:
     int32_t backwardCachedIndex_ = INT_MAX;
     float totalMainSize_ = 0.0f;
     float prevTotalMainSize_ = 0.0f;
+    std::optional<ListItemGroupStickyOffset> stickyHeaderOffset_;
+    std::optional<ListItemGroupStickyOffset> stickyFooterOffset_;
     float headerMainSize_ = 0.0f;
     float footerMainSize_ = 0.0f;
     float startPos_ = 0.0f;

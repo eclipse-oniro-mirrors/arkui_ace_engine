@@ -32,6 +32,7 @@ public:
     void SetTabBarTranslate(const JSCallbackInfo& args);
     void SetTabBarOpacity(const JSCallbackInfo& args);
     void GetBarDisplayMode(const JSCallbackInfo& args);
+    void ChangeMiniBarStyle(const JSCallbackInfo& args);
 };
 } // namespace OHOS::Ace::Framework
 

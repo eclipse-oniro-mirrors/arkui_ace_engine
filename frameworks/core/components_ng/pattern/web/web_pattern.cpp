@@ -60,6 +60,7 @@
 #include "base/log/dump_log.h"
 #include "base/log/event_report.h"
 #include "base/mousestyle/mouse_style.h"
+#include "base/resource/data_provider_manager.h"
 #include "base/utils/date_util.h"
 #include "base/utils/linear_map.h"
 #include "base/utils/string_utils.h"
@@ -350,7 +351,6 @@ constexpr Color SELECTED_OPTION_BACKGROUND_COLOR = Color(0x19254FF7);
 
 constexpr int32_t MSDP_SPLIT_SIZE = 2;
 constexpr int32_t MSDP_SPLIT_COMPONENTID = 1;
-constexpr int32_t HALF = 2;
 constexpr int32_t AI_TIMEOUT_LIMIT = 200;
 constexpr int32_t CHECK_PRE_SIZE = 5;
 constexpr int32_t ADJUST_RATIO = 10;
@@ -390,6 +390,7 @@ enum PictureInPictureState {
     PIP_STATE_NONE,
     PIP_STATE_UPDATE_SURFACE,
     PIP_STATE_PAGE_CLOSE,
+    PIP_STATE_ABOUT_TO_STOP = 99,
 };
 
 struct PipData {
@@ -716,6 +717,9 @@ void PipLifecycleCallback(uint32_t controllerId, PictureInPicture_PipState state
                 case PictureInPicture_PipState::ABOUT_TO_RESTORE:
                     event = PIP_STATE_RESTORE;
                     break;
+                case PictureInPicture_PipState::ABOUT_TO_STOP:
+                    event = PIP_STATE_ABOUT_TO_STOP;
+                    break;
                 default:
                     event = PIP_STATE_NONE;
             }
@@ -954,6 +958,11 @@ WebPattern::~WebPattern()
     {
         std::lock_guard<std::mutex> lock(pipCallbackMapMutex_);
         for (auto& it: pipController_) {
+            auto pipDataIt = pipCallbackMap_.find(it);
+            if (pipDataIt != pipCallbackMap_.end()) {
+                SendPipEvent(pipDataIt->second.delegateId, pipDataIt->second.childId,
+                    pipDataIt->second.frameRoutingId, PIP_STATE_ABOUT_TO_STOP);
+            }
             OH_PictureInPicture_StopPip(it);
             OH_PictureInPicture_UnregisterAllResizeListeners(it);
             OH_PictureInPicture_DeletePip(it);
@@ -1936,7 +1945,26 @@ void WebPattern::RegisterRecoverable()
         RecoverableView::RegisterRecoverable(inspectorId.value());
         return;
     }
-    std::string path = host->GetPath();
+    // Do NOT call UINode::GetPath() here: it calls GetChildIndex() on every parent, which triggers
+    // GetChildren() and may re-enter LazyForEach::LoadChildren() while the outer
+    // AttachToMainTree recursion is iterating the same children list (use-after-free risk).
+    // Build the path locally instead: keep the sibling index for ordinary nodes (GetChildren() is
+    // a side-effect-free read there), but skip it for lazy containers, whose GetChildren() may
+    // rebuild the child list as a side effect.
+    std::string path;
+    RefPtr<UINode> current = host;
+    while (current) {
+        auto parent = current->GetParent();
+        std::string segment = current->GetTag();
+        if (parent) {
+            const auto& parentTag = parent->GetTag();
+            if (parentTag != V2::JS_LAZY_FOR_EACH_ETS_TAG && parentTag != V2::JS_REPEAT_ETS_TAG) {
+                segment += "[" + std::to_string(parent->GetChildIndex(current)) + "]";
+            }
+        }
+        path = "/" + segment + path;
+        current = parent;
+    }
     TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern::RegisterRecoverable: src path: %{public}s", path.c_str());
     auto pos = path.rfind("Navigation");
     if (pos != std::string::npos) {
@@ -4050,6 +4078,7 @@ void WebPattern::HandleFocusEvent()
     TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern::HandleFocusEvent webId:%{public}d, needOnFocus: %{public}d.", GetWebId(),
         needOnFocus_);
     CHECK_NULL_VOID(delegate_);
+    delegate_->SetSmartEdgeState(false);
     isFocus_ = true;
     if (needOnFocus_) {
         delegate_->OnFocus();
@@ -4079,7 +4108,19 @@ void WebPattern::HandleBlurEvent(const BlurReason& blurReason)
         delegate_->SetBlurReason(static_cast<OHOS::NWeb::BlurReason>(blurReason));
         delegate_->OnBlur();
     }
-    OnQuickMenuDismissed();
+    if (QuerySmartEdgeState()) {
+        if (IsQuickMenuShow()) {
+            ChangeVisibilityOfQuickMenu();
+        }
+        delegate_->SetSmartEdgeState(true);
+    } else {
+        OnQuickMenuDismissed();
+        if (IS_CALLING_FROM_M114() || (webSelectOverlay_ && !webSelectOverlay_->IsSingleHandle())) {
+            if (autoFillMenuType_ != WebMenuType::TYPE_QUICKMENU) {
+                SelectCancel();
+            }
+        }
+    }
     CloseContextSelectionMenu();
     if (!isVisible_ && isActive_ && IsDialogNested()) {
         TAG_LOGI(AceLogTag::ACE_WEB, "HandleBlurEvent, dialog nested blur but invisible while active, set inactive.");
@@ -4087,6 +4128,15 @@ void WebPattern::HandleBlurEvent(const BlurReason& blurReason)
     }
     HideMagnifier();
     EnableSecurityLayer(false);
+}
+
+bool WebPattern::QuerySmartEdgeState()
+{
+    auto pipeline = GetContext();
+    CHECK_NULL_RETURN(pipeline, false);
+    auto dataProviderManager = pipeline->GetDataProviderManager();
+    CHECK_NULL_RETURN(dataProviderManager, false);
+    return dataProviderManager->QuerySmartEdgeState();
 }
 
 bool WebPattern::IsContextMenuShow()
@@ -6254,11 +6304,21 @@ void WebPattern::HandleTouchUp(const TouchEventInfo& info, bool fromOverlay)
     }
 }
 
-void WebPattern::OnMagnifierHandleMove(const RectF& handleRect, bool isFirst)
+void WebPattern::OnMagnifierHandleMove(int x, int y)
 {
-    auto localX = handleRect.GetX() - webOffset_.GetX() + handleRect.Width() / HALF;
-    auto localY = handleRect.GetY() - webOffset_.GetY() + handleRect.Height() / HALF;
-    ShowMagnifier(localX, localY, true);
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto pipeline = host->GetContext();
+    CHECK_NULL_VOID(pipeline);
+    auto safeAreaManager = pipeline->GetSafeAreaManager();
+    CHECK_NULL_VOID(safeAreaManager);
+    auto keyboardInset = safeAreaManager->GetKeyboardWebInset();
+    if (GreatNotEqual(static_cast<float>(keyboardInset.Length()), 0.0f) &&
+        static_cast<float>(keyboardInset.start) <= y + webOffset_.GetY() && magnifierController_) {
+        magnifierController_->CloseMagnifier();
+        return;
+    }
+    ShowMagnifier(x, y, true);
 }
 
 void WebPattern::HandleTouchMove(const TouchEventInfo& info, bool fromOverlay)
@@ -6305,7 +6365,7 @@ void WebPattern::HandleTouchMove(const TouchEventInfo& info, bool fromOverlay)
         touchPointY = touchPoint.y;
         if (magnifierController_ && magnifierController_->GetMagnifierNodeExist() &&
             touchPoint.id == showMagnifierFingerId_) {
-            ShowMagnifier(touchPoint.x, touchPoint.y, true);
+            OnMagnifierHandleMove(touchPoint.x, touchPoint.y);
         }
 
         if (info.GetSourceTool() == SourceTool::PEN && !IS_CALLING_FROM_M114()) {

@@ -17,6 +17,7 @@
 #include "core/pipeline/container_window_manager.h"
 
 #include "core/components/container_modal/container_modal_constants.h"
+#include "core/components/clip/clip_compatible_modifier_helper.h"
 #include "core/components/focus_collaboration/render_focus_collaboration.h"
 #include "core/components/stack/stack_element.h"
 #include "core/common/dynamic_module_helper.h"
@@ -638,10 +639,15 @@ void RenderTextOverlay::PerformLayout()
             }
         }
         if (child && renderClip_) {
-            renderClip_->SetShadowBoxOffset(Offset(
-                std::max(
-                    child->GetLayoutSize().Width() - horizonOffsetForAnimation_ - NormalizeToPx(MORE_BUTTON_SIZE), 0.0),
-                0.0));
+            auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+            auto clipAccessor = clipModifier ? clipModifier->getRenderClipAccessor(renderClip_) : nullptr;
+            if (clipAccessor) {
+                clipAccessor->SetShadowBoxOffset(Offset(
+                    std::max(
+                        child->GetLayoutSize().Width() - horizonOffsetForAnimation_ - NormalizeToPx(MORE_BUTTON_SIZE),
+                        0.0),
+                    0.0));
+            }
         }
 
         if (textDirection_ == TextDirection::RTL) {
@@ -1243,9 +1249,10 @@ void RenderTextOverlay::InitRenderChild(const RefPtr<RenderNode>& render)
         if (!renderBox_) {
             renderBox_ = AceType::DynamicCast<RenderBox>(render);
         }
-    } else if (AceType::InstanceOf<RenderClip>(render)) {
+    } else if (auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+               clipModifier && clipModifier->getRenderClipAccessor(render)) {
         if (!renderClip_) {
-            renderClip_ = AceType::DynamicCast<RenderClip>(render);
+            renderClip_ = render;
         }
     } else if (AceType::InstanceOf<RenderSelectPopup>(render)) {
         if (!renderMenu_) {

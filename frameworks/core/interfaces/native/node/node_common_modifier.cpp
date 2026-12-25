@@ -13498,11 +13498,15 @@ void SetOnTouch(ArkUINodeHandle node, void* extraParam)
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
     CHECK_NULL_VOID(frameNode);
     int32_t nodeId = frameNode->GetId();
-    auto onEvent = [nodeId, extraParam](TouchEventInfo& eventInfo) {
+    auto arkUINode = static_cast<ArkUI_Node*>(extraParam);
+    CHECK_NULL_VOID(arkUINode);
+    auto observer = std::make_shared<LifeCycleObserver>(arkUINode);
+    auto onEvent = [nodeId, observer](TouchEventInfo& eventInfo) {
+        auto nodePtr = observer ? observer->Get<ArkUI_Node>() : nullptr;
         globalEventInfo = eventInfo;
-        ArkUINodeEvent event = CreateNodeEventFromTouchEvent(nodeId, extraParam, eventInfo);
+        ArkUINodeEvent event = CreateNodeEventFromTouchEvent(nodeId, nodePtr, eventInfo);
         std::array<ArkUITouchPoint, MAX_POINTS> touchPoints;
-        bool usePx = NodeModel::UsePXUnit(reinterpret_cast<ArkUI_Node*>(extraParam));
+        bool usePx = NodeModel::UsePXUnit(nodePtr);
         ParseTouchPoints(touchPoints, event, eventInfo, usePx);
         std::array<ArkUIHistoryTouchEvent, MAX_HISTORY_EVENT_COUNT> allHistoryEvents;
         std::array<std::array<ArkUITouchPoint, MAX_POINTS>, MAX_HISTORY_EVENT_COUNT> allHistoryPoints;

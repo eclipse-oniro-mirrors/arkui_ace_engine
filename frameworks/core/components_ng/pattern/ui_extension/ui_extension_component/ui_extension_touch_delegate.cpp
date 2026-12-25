@@ -15,7 +15,9 @@
 
 #include "core/components_ng/pattern/ui_extension/ui_extension_component/ui_extension_touch_delegate.h"
 
+#include "base/geometry/ng/offset_t.h"
 #include "base/utils/utils.h"
+#include "core/components_ng/manager/handedness/handedness_manager.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_component/ui_extension_pattern.h"
 #include "core/pipeline/pipeline_context.h"
 #include "core/pipeline_ng/pipeline_context.h"
@@ -37,6 +39,17 @@ void UIExtensionTouchDelegate::DelegateTouchEvent(const TouchEvent& point)
     CHECK_NULL_VOID(uiExtensionPattern);
     auto pointEvent = point.GetTouchEventPointerEvent();
     CHECK_NULL_VOID(pointEvent);
+    if (point.type == TouchType::UP) {
+        auto host = uiExtensionPattern->GetHost();
+        auto context = host ? host->GetContext() : nullptr;
+        auto handednessMgr = context ? context->GetHandednessManager() : nullptr;
+        if (host && handednessMgr) {
+            auto viewScale = context->GetViewScale();
+            auto screenX = GreatNotEqual(viewScale, 0.0f) ? point.screenX / viewScale : point.screenX;
+            auto screenY = GreatNotEqual(viewScale, 0.0f) ? point.screenY / viewScale : point.screenY;
+            handednessMgr->SetResponseNodeId(host->GetId(), OffsetF(screenX, screenY));
+        }
+    }
     bool ret = uiExtensionPattern->HandleTouchEvent(pointEvent);
     if (!ret) {
         TAG_LOGW(AceLogTag::ACE_UIEXTENSIONCOMPONENT, "UIExtension HandleTouchEvent failed, "

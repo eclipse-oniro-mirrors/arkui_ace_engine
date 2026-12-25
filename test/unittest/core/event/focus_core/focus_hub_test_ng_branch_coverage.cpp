@@ -587,7 +587,7 @@ HWTEST_F(FocusHubTestNg, AcceptFocusOfSpecifyChild01, TestSize.Level1)
 
 /**
  * @tc.name: ScrollByOffsetToParent001
- * @tc.desc: Test the function ScrollByOffsetToParent.
+ * @tc.desc: Focus traversal prepares a ListItem inside a ListItemGroup.
  * @tc.type: FUNC
  */
 HWTEST_F(FocusHubTestNg, ScrollByOffsetToParent001, TestSize.Level1)
@@ -623,7 +623,7 @@ HWTEST_F(FocusHubTestNg, ScrollByOffsetToParent001, TestSize.Level1)
     /**
      * @tc.steps: step2. Set the corresponding variables to ensure entry into the target branch.
      */
-    focusHub->ScrollByOffsetToParent(listNode);
+    focusHub->ScrollByOffset();
     EXPECT_EQ(listPattern->targetIndexInGroup_, 0);
 }
 } // namespace OHOS::Ace::NG

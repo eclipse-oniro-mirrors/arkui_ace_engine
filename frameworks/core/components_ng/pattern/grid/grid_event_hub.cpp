@@ -167,7 +167,7 @@ void GridEventHub::HandleOnItemDragStart(const GestureEvent& info)
 
     auto host = GetFrameNode();
     CHECK_NULL_VOID(host);
-    auto pipeline = host->GetContext();
+    auto pipeline = host->GetContextRefPtr();
     CHECK_NULL_VOID(pipeline);
 
     auto globalX = static_cast<float>(info.GetGlobalPoint().GetX());
@@ -190,7 +190,9 @@ void GridEventHub::HandleOnItemDragStart(const GestureEvent& info)
     dragDropManager->SetDraggingPressedState(true);
     dragDropManager->SetDragStartPoint(info.GetGlobalPoint().GetX(), info.GetGlobalPoint().GetY());
 #if defined(PIXEL_MAP_SUPPORTED)
-    auto callback = [id = Container::CurrentId(), pipeline, info, host, gridItem, weak = WeakClaim(this)](
+    auto callback = [id = Container::CurrentId(), info, gridItem, weakThis = WeakClaim(this),
+                        weakPipeline = WeakClaim(RawPtr(pipeline)),
+                        weakTaskScheduler = WeakPtr<TaskExecutor>(pipeline->GetTaskExecutor())](
                         std::shared_ptr<Media::PixelMap> mediaPixelMap, int32_t /*arg*/,
                         const std::function<void()>& finishCallback) {
         ContainerScope scope(id);
@@ -198,8 +200,7 @@ void GridEventHub::HandleOnItemDragStart(const GestureEvent& info)
             TAG_LOGE(AceLogTag::ACE_DRAG, "gridItem drag start failed, custom component screenshot is empty.");
             return;
         }
-        CHECK_NULL_VOID(pipeline);
-        auto taskScheduler = pipeline->GetTaskExecutor();
+        auto taskScheduler = weakTaskScheduler.Upgrade();
         CHECK_NULL_VOID(taskScheduler);
         taskScheduler->PostTask(
             [finishCallback]() {
@@ -211,9 +212,13 @@ void GridEventHub::HandleOnItemDragStart(const GestureEvent& info)
         auto pixelMap = PixelMap::CreatePixelMap(reinterpret_cast<void*>(&mediaPixelMap));
         CHECK_NULL_VOID(pixelMap);
         taskScheduler->PostTask(
-            [weak, pipeline, info, pixelMap, host, gridItem]() {
-                auto eventHub = weak.Upgrade();
+            [weakThis, weakPipeline, info, pixelMap, gridItem]() {
+                auto eventHub = weakThis.Upgrade();
                 CHECK_NULL_VOID(eventHub);
+                auto host = eventHub->GetFrameNode();
+                CHECK_NULL_VOID(host);
+                auto pipeline = weakPipeline.Upgrade();
+                CHECK_NULL_VOID(pipeline);
                 auto manager = pipeline->GetDragDropManager();
                 CHECK_NULL_VOID(manager);
                 eventHub->dragDropProxy_ = manager->CreateAndShowItemDragOverlay(pixelMap, info, eventHub);

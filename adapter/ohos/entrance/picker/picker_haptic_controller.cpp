@@ -116,18 +116,21 @@ bool PickerHapticController::IsThreadNone()
 void PickerHapticController::InitPlayThread()
 {
     ThreadRelease();
-    playThreadStatus_ = ThreadStatus::START;
+    {
+        std::lock_guard<std::recursive_mutex> guard(threadMutex_);
+        playThreadStatus_ = ThreadStatus::START;
+    }
     playThread_ = std::make_unique<std::thread>(&PickerHapticController::ThreadLoop, this);
-    if (playThread_) {
-        playThreadStatus_ = ThreadStatus::READY;
-    } else {
-        playThreadStatus_ = ThreadStatus::NONE;
+    {
+        std::lock_guard<std::recursive_mutex> guard(threadMutex_);
+        playThreadStatus_ = playThread_ ? ThreadStatus::READY : ThreadStatus::NONE;
     }
 }
 
 void PickerHapticController::ThreadLoop()
 {
     while (!IsThreadNone()) {
+        [[maybe_unused]] size_t speed = 0;
         {
             std::unique_lock<std::recursive_mutex> lock(threadMutex_);
             threadCv_.wait(lock, [this]() {
@@ -137,27 +140,43 @@ void PickerHapticController::ThreadLoop()
             if (playThreadStatus_ == ThreadStatus::NONE) {
                 return;
             }
+            // snapshot shared state under lock; do not read it unlocked in the play section below
+            speed = absSpeedInMm_;
         }
 #ifdef SUPPORT_DIGITAL_CROWN
-        playThreadStatus_ = ThreadStatus::READY;
+        {
+            std::lock_guard<std::recursive_mutex> guard(threadMutex_);
+            playThreadStatus_ = ThreadStatus::READY;
+        }
         VibratorUtils::StartVibraFeedback(CROWN_VIBRATOR_WEAK);
 #else
         CHECK_NULL_VOID(audioGroupMngr_);
         CHECK_NULL_VOID(effectAudioHapticPlayer_);
-        isInHapticLoop_ = true;
+        {
+            std::lock_guard<std::recursive_mutex> guard(threadMutex_);
+            isInHapticLoop_ = true;
+        }
         auto vol = audioGroupMngr_->GetVolume(AudioStandard::AudioVolumeType::STREAM_RING);
         auto userVolume = audioGroupMngr_->GetSystemVolumeInDb(
             AudioStandard::AudioVolumeType::STREAM_RING, vol, AudioStandard::DEVICE_TYPE_SPEAKER);
 
         // Set different volumes for different sliding speeds:
         float maxVolume = 0.6f + 0.4f * userVolume;
-        float volume = 0.6f + (maxVolume - 0.6f) * ((static_cast<float>(absSpeedInMm_) - SPEED_THRESHOLD) /
+        float volume = 0.6f + (maxVolume - 0.6f) * ((static_cast<float>(speed) - SPEED_THRESHOLD) /
                                                        (SPEED_MAX - SPEED_THRESHOLD));
         volume = std::clamp(volume, 0.6f, 1.f);
 
         // Different vibration parameters for different sliding speeds:
-        float haptic = absSpeedInMm_ * 0.01f + 50.f;
+        float haptic = speed * 0.01f + 50.f;
         haptic = std::clamp(haptic, 50.f, 98.f);
+        {
+            // re-check status before playing: honor Stop()/teardown requested during audio setup
+            std::lock_guard<std::recursive_mutex> guard(threadMutex_);
+            if (playThreadStatus_ != ThreadStatus::PLAYING && playThreadStatus_ != ThreadStatus::PLAY_ONCE) {
+                isInHapticLoop_ = false;
+                continue;
+            }
+        }
         effectAudioHapticPlayer_->SetVolume(volume);
         effectAudioHapticPlayer_->SetHapticIntensity(haptic);
         effectAudioHapticPlayer_->Start();
@@ -169,12 +188,19 @@ void PickerHapticController::ThreadLoop()
             if (playThreadStatus_ == ThreadStatus::PLAY_ONCE && isLoopReadyToStop_) { // 50ms delay after 40ms loop ends
                 delayTime = EXTENDED_DELAY;
             }
-            threadCv_.wait_until(lock, startTime + delayTime);
+            // predicate-based wait: wake immediately on NONE (teardown) or READY (Stop),
+            // so a notify issued while the worker was busy in audio setup still takes effect.
+            threadCv_.wait_until(lock, startTime + delayTime, [this]() {
+                return playThreadStatus_ == ThreadStatus::NONE || playThreadStatus_ == ThreadStatus::READY;
+            });
             if (playThreadStatus_ == ThreadStatus::PLAY_ONCE || isLoopReadyToStop_) {
                 playThreadStatus_ = ThreadStatus::READY;
             }
         }
-        isInHapticLoop_ = false;
+        {
+            std::lock_guard<std::recursive_mutex> guard(threadMutex_);
+            isInHapticLoop_ = false;
+        }
 #endif
     }
 }
@@ -245,19 +271,33 @@ void PickerHapticController::HandleDelta(double dy)
         recentSpeeds_.pop_front();
     }
 
-    if (!isInHapticLoop_ && isLoopReadyToStop_) {
+    // snapshot worker-shared flags under lock; recentSpeeds_/lastHandleDeltaTime_ are UI-thread only
+    bool inHapticLoop = false;
+    bool loopReadyToStop = false;
+    {
+        std::lock_guard<std::recursive_mutex> guard(threadMutex_);
+        inHapticLoop = isInHapticLoop_;
+        loopReadyToStop = isLoopReadyToStop_;
+    }
+    if (!inHapticLoop && loopReadyToStop) {
         // play haptic after 40ms 1oop
-        isLoopReadyToStop_ = false;
-        playThreadStatus_ = ThreadStatus::READY;
+        {
+            std::lock_guard<std::recursive_mutex> guard(threadMutex_);
+            isLoopReadyToStop_ = false;
+            playThreadStatus_ = ThreadStatus::READY;
+        }
         PlayOnce();
     } else if (isHapticCanLoopPlay_ && GetPlayStatus() == 1) { // 40ms 1oop
         Play(scrollSpeed);
-    } else if (GetPlayStatus() == -1 && IsThreadPlaying() && !isLoopReadyToStop_) {
+    } else if (GetPlayStatus() == -1 && IsThreadPlaying() && !loopReadyToStop) {
         // judging the time of next haptic after 40ms loop ends
-        isLoopReadyToStop_ = true;
         isHapticCanLoopPlay_ = false;
         recentSpeeds_.clear();
-        absSpeedInMm_ = scrollSpeed;
+        {
+            std::lock_guard<std::recursive_mutex> guard(threadMutex_);
+            isLoopReadyToStop_ = true;
+            absSpeedInMm_ = scrollSpeed;
+        }
     }
 #endif
 }

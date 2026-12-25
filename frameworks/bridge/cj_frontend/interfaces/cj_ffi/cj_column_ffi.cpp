@@ -42,7 +42,7 @@ void FfiOHOSAceFrameworkColumnCreateWithSpace(double space, int32_t unit)
 void FfiOHOSAceFrameworkColumnSetAlignItems(int32_t alignItems)
 {
     if (!Utils::CheckParamsValid(alignItems, FLEX_ALIGNS.size())) {
-        LOGE("invalid value for align item");
+        LOGW("invalid value for align item");
         return;
     }
     ColumnModel::GetInstance()->SetAlignItems(FLEX_ALIGNS[alignItems]);
@@ -51,7 +51,7 @@ void FfiOHOSAceFrameworkColumnSetAlignItems(int32_t alignItems)
 void FfiOHOSAceFrameworkColumnSetJustifyContent(int32_t justifyContent)
 {
     if (!Utils::CheckParamsValid(justifyContent, FLEX_ALIGNS.size())) {
-        LOGE("invalid value for justifyContent");
+        LOGW("invalid value for justifyContent");
         return;
     }
     ColumnModel::GetInstance()->SetJustifyContent(FLEX_ALIGNS[justifyContent]);

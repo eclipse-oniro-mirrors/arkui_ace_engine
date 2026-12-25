@@ -573,6 +573,10 @@ void JsDrawableDescriptor::LoadComplete(napi_env env, napi_status status, void* 
         }
     }
     napi_delete_async_work(env, context->work);
+    auto modifier = GetArkUIDrawableModifier();
+    if (modifier != nullptr) {
+        modifier->decreaseRef(context->native);
+    }
     if (context != nullptr) {
         delete context;
         context = nullptr;
@@ -602,8 +606,13 @@ napi_value JsDrawableDescriptor::Load(napi_env env, napi_callback_info info)
     if (type == LAYERED_DRAWABLE_DESCRIPTOR_NAME) {
         return scope.Escape(result);
     }
+    auto modifier = GetArkUIDrawableModifier();
+    if (modifier == nullptr) {
+        return scope.Escape(result);
+    }
     auto asyncContext = std::make_unique<LoadAsyncContext>();
     asyncContext->native = native;
+    modifier->increaseRef(native);
     napi_create_promise(env, &(asyncContext->deferred), &result);
     napi_value workName;
     napi_create_string_utf8(env, "AnimatedDrawableDescriptorLoad", NAPI_AUTO_LENGTH, &workName);
@@ -611,9 +620,33 @@ napi_value JsDrawableDescriptor::Load(napi_env env, napi_callback_info info)
         env, nullptr, workName, LoadExecute, LoadComplete, static_cast<void*>(asyncContext.get()), &asyncContext->work);
     if (status == napi_ok) {
         status = napi_queue_async_work_with_qos(env, asyncContext->work, napi_qos_user_initiated);
-        if (status == napi_ok) {
-            asyncContext.release();
+    }
+    if (status == napi_ok) {
+        asyncContext.release();
+    } else {
+        HILOGE("Load: async work create or queue failed, status = %{public}d", static_cast<int32_t>(status));
+        if (asyncContext->work != nullptr) {
+            napi_delete_async_work(env, asyncContext->work);
+            asyncContext->work = nullptr;
         }
+        if (asyncContext->deferred != nullptr) {
+            napi_value errorCode = nullptr;
+            napi_value errorMsg = nullptr;
+            napi_create_int32(env, ERROR_CODE_INTERNAL_ERROR, &errorCode);
+            napi_create_string_utf8(env, "resource loading failed.", NAPI_AUTO_LENGTH, &errorMsg);
+            napi_value error = nullptr;
+            napi_create_error(env, errorCode, errorMsg, &error);
+            napi_reject_deferred(env, asyncContext->deferred, error);
+        }
+    }
+    if (status != napi_ok) {
+        modifier->decreaseRef(native);
+        if (asyncContext->work != nullptr) {
+            napi_delete_async_work(env, asyncContext->work);
+        }
+        napi_value deffered = nullptr;
+        napi_get_undefined(env, &deffered);
+        napi_reject_deferred(env, asyncContext->deferred, deffered);
     }
     return scope.Escape(result);
 }
@@ -1209,6 +1242,16 @@ void JsDrawableDescriptor::ParseHdrCompositionOptions(
 napi_value JsDrawableDescriptor::SetHdrComposition(napi_env env, napi_callback_info info)
 {
     ScopeRAII scope(env);
+#ifdef IS_EMULATOR
+    napi_value errorCode = nullptr;
+    napi_value errorMsg = nullptr;
+    napi_create_int32(env, ERROR_CODE_EMULATOR_NOT_SUPPORTED, &errorCode);
+    napi_create_string_utf8(env, ERROR_MSG_EMULATOR_NOT_SUPPORTED, NAPI_AUTO_LENGTH, &errorMsg);
+    napi_value error = nullptr;
+    napi_create_error(env, errorCode, errorMsg, &error);
+    napi_throw(env, error);
+    return nullptr;
+#endif
     size_t argc = PARAMS_NUM_ONE;
     napi_value argv[PARAMS_NUM_ONE] = { nullptr };
     napi_value thisVar = nullptr;

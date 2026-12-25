@@ -979,6 +979,9 @@ typedef struct Opt_TimePickerResult Opt_TimePickerResult;
 typedef struct TouchObjectPeer TouchObjectPeer;
 typedef struct TouchObjectPeer* Ark_TouchObject;
 typedef struct Opt_TouchObject Opt_TouchObject;
+typedef struct TouchPadEventPeer TouchPadEventPeer;
+typedef struct TouchPadEventPeer* Ark_TouchPadEvent;
+typedef struct Opt_TouchPadEvent Opt_TouchPadEvent;
 typedef struct TouchRecognizerPeer TouchRecognizerPeer;
 typedef struct TouchRecognizerPeer* Ark_TouchRecognizer;
 typedef struct Opt_TouchRecognizer Opt_TouchRecognizer;
@@ -1395,6 +1398,8 @@ typedef struct Array_ToolbarItem Array_ToolbarItem;
 typedef struct Opt_Array_ToolbarItem Opt_Array_ToolbarItem;
 typedef struct Array_TouchObject Array_TouchObject;
 typedef struct Opt_Array_TouchObject Opt_Array_TouchObject;
+typedef struct Array_TouchPadEventContact Array_TouchPadEventContact;
+typedef struct Opt_Array_TouchPadEventContact Opt_Array_TouchPadEventContact;
 typedef struct Array_TouchRecognizer Array_TouchRecognizer;
 typedef struct Opt_Array_TouchRecognizer Opt_Array_TouchRecognizer;
 typedef struct Array_TouchTestInfo Array_TouchTestInfo;
@@ -1791,6 +1796,10 @@ typedef struct Callback_TouchEventProxy_HitTestMode Callback_TouchEventProxy_Hit
 typedef struct Opt_Callback_TouchEventProxy_HitTestMode Opt_Callback_TouchEventProxy_HitTestMode;
 typedef struct Callback_TouchEventProxy_Void Callback_TouchEventProxy_Void;
 typedef struct Opt_Callback_TouchEventProxy_Void Opt_Callback_TouchEventProxy_Void;
+typedef struct Callback_TouchPadEvent_HitTestMode Callback_TouchPadEvent_HitTestMode;
+typedef struct Opt_Callback_TouchPadEvent_HitTestMode Opt_Callback_TouchPadEvent_HitTestMode;
+typedef struct Callback_TouchPadEvent_Void Callback_TouchPadEvent_Void;
+typedef struct Opt_Callback_TouchPadEvent_Void Opt_Callback_TouchPadEvent_Void;
 typedef struct Callback_TouchResult_Void Callback_TouchResult_Void;
 typedef struct Opt_Callback_TouchResult_Void Opt_Callback_TouchResult_Void;
 typedef struct Callback_Tuple_I32_I32_I32_I32_Void Callback_Tuple_I32_I32_I32_I32_Void;
@@ -2829,6 +2838,8 @@ typedef struct Ark_ToggleConfiguration Ark_ToggleConfiguration;
 typedef struct Opt_ToggleConfiguration Opt_ToggleConfiguration;
 typedef struct Ark_ToolBarItemOptions Ark_ToolBarItemOptions;
 typedef struct Opt_ToolBarItemOptions Opt_ToolBarItemOptions;
+typedef struct Ark_TouchPadEventContact Ark_TouchPadEventContact;
+typedef struct Opt_TouchPadEventContact Opt_TouchPadEventContact;
 typedef struct Ark_TouchResult Ark_TouchResult;
 typedef struct Opt_TouchResult Opt_TouchResult;
 typedef struct Ark_TranslateOptions Ark_TranslateOptions;
@@ -7430,6 +7441,7 @@ typedef enum Ark_SourceType {
     ARK_SOURCE_TYPE_TOUCH_SCREEN = 2,
     ARK_SOURCE_TYPE_KEY = 4,
     ARK_SOURCE_TYPE_JOYSTICK = 5,
+    ARK_SOURCE_TYPE_TOUCHPAD_TOUCH = 6,
 } Ark_SourceType;
 typedef struct Opt_SourceType {
     Ark_Tag tag;
@@ -8063,6 +8075,16 @@ typedef struct Opt_ToolbarItemStatus {
     Ark_Tag tag;
     Ark_ToolbarItemStatus value;
 } Opt_ToolbarItemStatus;
+typedef enum Ark_TouchPadEventPhase {
+    ARK_TOUCH_PAD_EVENT_PHASE_BEGIN = 0,
+    ARK_TOUCH_PAD_EVENT_PHASE_MOVE = 1,
+    ARK_TOUCH_PAD_EVENT_PHASE_END = 2,
+    ARK_TOUCH_PAD_EVENT_PHASE_CANCEL = 3,
+} Ark_TouchPadEventPhase;
+typedef struct Opt_TouchPadEventPhase {
+    Ark_Tag tag;
+    Ark_TouchPadEventPhase value;
+} Opt_TouchPadEventPhase;
 typedef enum Ark_TouchTestStrategy {
     ARK_TOUCH_TEST_STRATEGY_DEFAULT = 0,
     ARK_TOUCH_TEST_STRATEGY_FORWARD_COMPETITION = 1,
@@ -9853,6 +9875,10 @@ typedef struct Opt_TouchObject {
     Ark_Tag tag;
     Ark_TouchObject value;
 } Opt_TouchObject;
+typedef struct Opt_TouchPadEvent {
+    Ark_Tag tag;
+    Ark_TouchPadEvent value;
+} Opt_TouchPadEvent;
 typedef struct Opt_TouchRecognizer {
     Ark_Tag tag;
     Ark_TouchRecognizer value;
@@ -11564,6 +11590,15 @@ typedef struct Opt_Array_TouchObject {
     Ark_Tag tag;
     Array_TouchObject value;
 } Opt_Array_TouchObject;
+typedef struct Array_TouchPadEventContact {
+    /* kind: ContainerType */
+    Ark_TouchPadEventContact* array;
+    Ark_Int32 length;
+} Array_TouchPadEventContact;
+typedef struct Opt_Array_TouchPadEventContact {
+    Ark_Tag tag;
+    Array_TouchPadEventContact value;
+} Opt_Array_TouchPadEventContact;
 typedef struct Array_TouchRecognizer {
     /* kind: ContainerType */
     Ark_TouchRecognizer* array;
@@ -13541,6 +13576,26 @@ typedef struct Opt_Callback_TouchEventProxy_Void {
     Ark_Tag tag;
     Callback_TouchEventProxy_Void value;
 } Opt_Callback_TouchEventProxy_Void;
+typedef struct Callback_TouchPadEvent_HitTestMode {
+    /* kind: Callback */
+    Ark_CallbackResource resource;
+    void (*call)(const Ark_Int32 resourceId, const Ark_TouchPadEvent data, const Callback_HitTestMode_Void continuation);
+    void (*callSync)(Ark_VMContext vmContext, const Ark_Int32 resourceId, const Ark_TouchPadEvent data, const Callback_HitTestMode_Void continuation);
+} Callback_TouchPadEvent_HitTestMode;
+typedef struct Opt_Callback_TouchPadEvent_HitTestMode {
+    Ark_Tag tag;
+    Callback_TouchPadEvent_HitTestMode value;
+} Opt_Callback_TouchPadEvent_HitTestMode;
+typedef struct Callback_TouchPadEvent_Void {
+    /* kind: Callback */
+    Ark_CallbackResource resource;
+    void (*call)(const Ark_Int32 resourceId, const Ark_TouchPadEvent data);
+    void (*callSync)(Ark_VMContext vmContext, const Ark_Int32 resourceId, const Ark_TouchPadEvent data);
+} Callback_TouchPadEvent_Void;
+typedef struct Opt_Callback_TouchPadEvent_Void {
+    Ark_Tag tag;
+    Callback_TouchPadEvent_Void value;
+} Opt_Callback_TouchPadEvent_Void;
 typedef struct Callback_TouchResult_Void {
     /* kind: Callback */
     Ark_CallbackResource resource;
@@ -18771,6 +18826,17 @@ typedef struct Opt_ToolBarItemOptions {
     Ark_Tag tag;
     Ark_ToolBarItemOptions value;
 } Opt_ToolBarItemOptions;
+typedef struct Ark_TouchPadEventContact {
+    /* kind: Interface */
+    Ark_Int32 id;
+    Ark_TouchPadEventPhase phase;
+    Ark_Float64 positionX;
+    Ark_Float64 positionY;
+} Ark_TouchPadEventContact;
+typedef struct Opt_TouchPadEventContact {
+    Ark_Tag tag;
+    Ark_TouchPadEventContact value;
+} Opt_TouchPadEventContact;
 typedef struct Ark_TouchResult {
     /* kind: Interface */
     Ark_TouchTestStrategy strategy;
@@ -25646,6 +25712,10 @@ typedef struct GENERATED_ArkUICommonMethodModifier {
                        const Opt_Callback_MouseEvent_Void* value);
     void (*setOnTouch)(Ark_NativePointer node,
                        const Opt_Callback_TouchEvent_Void* value);
+    void (*setOnTouchPadEvent)(Ark_NativePointer node,
+                               const Opt_Callback_TouchPadEvent_Void* value);
+    void (*setOnTouchPadEventIntercept)(Ark_NativePointer node,
+                                        const Opt_Callback_TouchPadEvent_HitTestMode* value);
     void (*setOnKeyEvent)(Ark_NativePointer node,
                           const Opt_Callback_KeyEvent_Boolean* value);
     void (*setOnDigitalCrown)(Ark_NativePointer node,
@@ -33456,6 +33526,70 @@ typedef struct GENERATED_ArkUITouchObjectAccessor {
                               const Opt_Float64* globalDisplayY);
 } GENERATED_ArkUITouchObjectAccessor;
 
+typedef struct GENERATED_ArkUITouchPadEventAccessor {
+    void (*destroyPeer)(Ark_TouchPadEvent peer);
+    Ark_TouchPadEvent (*construct)();
+    Ark_NativePointer (*getFinalizer)();
+    void (*stopPropagation)(Ark_TouchPadEvent peer);
+    Ark_Int64 (*getTimestamp)(Ark_TouchPadEvent peer);
+    void (*setTimestamp)(Ark_TouchPadEvent peer,
+                         Ark_Int64 timestamp);
+    Ark_SourceType (*getSource)(Ark_TouchPadEvent peer);
+    void (*setSource)(Ark_TouchPadEvent peer,
+                      Ark_SourceType source);
+    Ark_SourceTool (*getSourceTool)(Ark_TouchPadEvent peer);
+    void (*setSourceTool)(Ark_TouchPadEvent peer,
+                          Ark_SourceTool sourceTool);
+    Ark_Int32 (*getDeviceId)(Ark_TouchPadEvent peer);
+    void (*setDeviceId)(Ark_TouchPadEvent peer,
+                        Ark_Int32 deviceId);
+    Ark_Float64 (*getDisplayX)(Ark_TouchPadEvent peer);
+    void (*setDisplayX)(Ark_TouchPadEvent peer,
+                        Ark_Float64 displayX);
+    Ark_Float64 (*getDisplayY)(Ark_TouchPadEvent peer);
+    void (*setDisplayY)(Ark_TouchPadEvent peer,
+                        Ark_Float64 displayY);
+    Ark_Float64 (*getWindowX)(Ark_TouchPadEvent peer);
+    void (*setWindowX)(Ark_TouchPadEvent peer,
+                       Ark_Float64 windowX);
+    Ark_Float64 (*getWindowY)(Ark_TouchPadEvent peer);
+    void (*setWindowY)(Ark_TouchPadEvent peer,
+                       Ark_Float64 windowY);
+    Ark_Float64 (*getX)(Ark_TouchPadEvent peer);
+    void (*setX)(Ark_TouchPadEvent peer,
+                 Ark_Float64 x);
+    Ark_Float64 (*getY)(Ark_TouchPadEvent peer);
+    void (*setY)(Ark_TouchPadEvent peer,
+                 Ark_Float64 y);
+    Ark_Float64 (*getGlobalDisplayX)(Ark_TouchPadEvent peer);
+    void (*setGlobalDisplayX)(Ark_TouchPadEvent peer,
+                              Ark_Float64 globalDisplayX);
+    Ark_Float64 (*getGlobalDisplayY)(Ark_TouchPadEvent peer);
+    void (*setGlobalDisplayY)(Ark_TouchPadEvent peer,
+                              Ark_Float64 globalDisplayY);
+    Ark_Float64 (*getDeviceWidth)(Ark_TouchPadEvent peer);
+    void (*setDeviceWidth)(Ark_TouchPadEvent peer,
+                           Ark_Float64 deviceWidth);
+    Ark_Float64 (*getDeviceHeight)(Ark_TouchPadEvent peer);
+    void (*setDeviceHeight)(Ark_TouchPadEvent peer,
+                            Ark_Float64 deviceHeight);
+    Array_TouchPadEventContact (*getContacts)(Ark_TouchPadEvent peer);
+    void (*setContacts)(Ark_TouchPadEvent peer,
+                        const Array_TouchPadEventContact* contacts);
+    Ark_TouchPadEventContact (*getChangedContact)(Ark_TouchPadEvent peer);
+    void (*setChangedContact)(Ark_TouchPadEvent peer,
+                              const Ark_TouchPadEventContact* changedContact);
+    Ark_EventTarget (*getTarget)(Ark_TouchPadEvent peer);
+    void (*setTarget)(Ark_TouchPadEvent peer,
+                      const Ark_EventTarget* target);
+    Opt_Int32 (*getTargetDisplayId)(Ark_TouchPadEvent peer);
+    void (*setTargetDisplayId)(Ark_TouchPadEvent peer,
+                               const Opt_Int32* targetDisplayId);
+    ModifierKeyStateGetter (*getGetModifierKeyState)(Ark_TouchPadEvent peer);
+    void (*setGetModifierKeyState)(Ark_TouchPadEvent peer,
+                                   const ModifierKeyStateGetter* getModifierKeyState);
+} GENERATED_ArkUITouchPadEventAccessor;
+
 typedef struct GENERATED_ArkUITouchRecognizerAccessor {
     void (*destroyPeer)(Ark_TouchRecognizer peer);
     Ark_TouchRecognizer (*construct)();
@@ -34184,6 +34318,7 @@ typedef struct GENERATED_ArkUIAccessors {
     const GENERATED_ArkUIToggleExtenderAccessor* (*getToggleExtenderAccessor)();
     const GENERATED_ArkUITouchEventExtenderAccessor* (*getTouchEventExtenderAccessor)();
     const GENERATED_ArkUITouchObjectAccessor* (*getTouchObjectAccessor)();
+    const GENERATED_ArkUITouchPadEventAccessor* (*getTouchPadEventAccessor)();
     const GENERATED_ArkUITouchRecognizerAccessor* (*getTouchRecognizerAccessor)();
     const GENERATED_ArkUITransitionEffectAccessor* (*getTransitionEffectAccessor)();
     const GENERATED_ArkUIUICommonEventAccessor* (*getUICommonEventAccessor)();

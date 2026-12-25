@@ -305,11 +305,13 @@ RectF WebSelectOverlay::ChangeHandleHeight(const GestureEvent& event, bool isFir
     return handle.paintRect;
 }
 
-void WebSelectOverlay::OnMagnifierHandleMove(const RectF& handleRect, bool isFirst)
+void WebSelectOverlay::OnMagnifierHandleMove(const RectF& handleRect)
 {
     auto pattern = GetPattern<WebPattern>();
     CHECK_NULL_VOID(pattern);
-    pattern->OnMagnifierHandleMove(handleRect, isFirst);
+    auto localX = handleRect.GetX() - pattern->webOffset_.GetX() + handleRect.Width() / HALF;
+    auto localY = handleRect.GetY() - pattern->webOffset_.GetY() + handleRect.Height() / HALF;
+    pattern->OnMagnifierHandleMove(localX, localY);
 }
 
 void WebSelectOverlay::UpdateTouchHandleForOverlay(bool fromOverlay)
@@ -1080,7 +1082,7 @@ void WebSelectOverlay::OnHandleMove(const RectF& handleRect, bool isFirst)
         touch_point_infos.emplace_back(touch_point_info);
         pattern->delegate_->HandleTouchMove(touch_point_infos, true);
     }
-    OnMagnifierHandleMove(handleRect, isFirst);
+    OnMagnifierHandleMove(handleRect);
 }
 
 void WebSelectOverlay::OnHandleMoveStart(const GestureEvent& event, bool isFirst)
@@ -1105,6 +1107,9 @@ void WebSelectOverlay::OnHandleMoveStart(const GestureEvent& event, bool isFirst
     aiMenuType_ = TextDataDetectType::INVALID;
     webSelectInfo_.menuInfo.aiMenuOptionType = aiMenuType_;
     webSelectInfo_.menuInfo.isAskCeliaEnabled = canShowAIMenu_;
+    auto manager = GetManager<SelectContentOverlayManager>();
+    CHECK_NULL_VOID(manager);
+    manager->SetHandleCircleIsShow(isFirst, false);
     pattern->WebOverlayRequestFocus();
 }
 
@@ -1150,6 +1155,9 @@ void WebSelectOverlay::OnHandleMoveDone(const RectF& rect, bool isFirst)
         pattern->CloseSelectOverlay();
         SelectCancel();
     }
+    auto manager = GetManager<SelectContentOverlayManager>();
+    CHECK_NULL_VOID(manager);
+    manager->SetHandleCircleIsShow(isFirst, true);
     UpdateSingleHandleVisible(true);
 }
 

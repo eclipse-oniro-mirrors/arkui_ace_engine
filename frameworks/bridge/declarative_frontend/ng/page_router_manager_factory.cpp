@@ -23,7 +23,7 @@ RefPtr<PageRouterManager> PageRouterManagerFactory::CreateManager()
 {
 #ifdef ENABLE_SPLIT_MODE
     auto type = SystemProperties::GetDeviceType();
-    TAG_LOGI(AceLogTag::ACE_ROUTER, "createManager, deviceType: %{public}d", static_cast<int32_t>(type));
+    TAG_LOGD(AceLogTag::ACE_ROUTER, "createManager, deviceType: %{public}d", static_cast<int32_t>(type));
     if (ForceSplitUtils::IsForceSplitSupportedDeviceType() ||
         SystemProperties::IsForcibleLandscapeEnabled()) {
         TAG_LOGI(AceLogTag::ACE_ROUTER, "will create parallel PageRouterManager!");

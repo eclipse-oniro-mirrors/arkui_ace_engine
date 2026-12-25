@@ -22,7 +22,6 @@
 #include "core/animation/animator.h"
 #include "core/animation/curve_animation.h"
 #include "core/common/vibrator/vibrator_proxy.h"
-#include "core/components/clip/render_clip.h"
 #include "core/components/display/render_display.h"
 #include "core/components/flex/render_flex.h"
 #include "core/components/scroll/render_scroll.h"
@@ -31,11 +30,14 @@
 
 namespace OHOS::Ace {
 
+class RenderClip;
+
 class RenderPickerColumn : public RenderNode {
     DECLARE_ACE_TYPE(RenderPickerColumn, RenderNode);
 
 public:
     static RefPtr<RenderNode> Create();
+    ~RenderPickerColumn() override;
 
     void Update(const RefPtr<Component>& component) override;
     void PerformLayout() override;

@@ -15,6 +15,7 @@
 
 #include "gtest/gtest.h"
 #include "base/memory/ace_type.h"
+#include "base/utils/system_properties.h"
 #define private public
 #define protected public
 #include "core/components_ng/pattern/ui_extension/isolated_component/isolated_pattern.h"
@@ -221,6 +222,18 @@ void PreviewUIExtensionComponentTestNg::FireCallbacks(RefPtr<PreviewUIExtensionP
     pattern->FireSyncCallbacks();
     pattern->FireAsyncCallbacks();
     pattern->FireBindModalCallback();
+}
+
+/**
+ * @tc.name: UIExtensionSystemPropertiesDefault001
+ * @tc.desc: Pin the default value of the switches used by ui_extension module.
+ *           Usage: pattern/ui_extension/preview_ui_extension_component/preview_ui_extension_pattern.cpp:114
+ *                  GetMultiInstanceEnabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(PreviewUIExtensionComponentTestNg, UIExtensionSystemPropertiesDefault001, TestSize.Level1)
+{
+    EXPECT_TRUE(SystemProperties::GetMultiInstanceEnabled());
 }
 
 /**

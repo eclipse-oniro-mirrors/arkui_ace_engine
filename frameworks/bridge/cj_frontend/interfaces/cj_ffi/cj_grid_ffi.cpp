@@ -68,7 +68,7 @@ void FfiOHOSAceFrameworkGridCreateScroller(int64_t scrollerID)
 {
     auto scroller = FFIData::GetData<NativeNGScroller>(scrollerID);
     if (scroller == nullptr) {
-        LOGE("invalid scrollerID");
+        LOGW("invalid scrollerID");
         return;
     }
     RefPtr<ScrollProxy> scrollBarProxy;
@@ -422,7 +422,6 @@ void FfiOHOSAceFrameworkGridOnItemDragStartWithBack(
         auto x = dragInfo.GetX();
         auto y = dragInfo.GetY();
         CJItemDragInfo itemDragInfo = { .x = x, .y = y };
-        LOGI("FfiOHOSAceFrameworkGridOnItemDragStartWithBack lambda start");
         auto ret = lambda(itemDragInfo, itemIndex);
         if (ret.builder == nullptr) {
             LOGE("FfiOHOSAceFrameworkGridOnItemDragStartWithBack lambda ret is nullptr");

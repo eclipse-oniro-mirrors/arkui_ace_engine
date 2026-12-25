@@ -53,9 +53,20 @@ public:
         return options_;
     }
 
+    void SetClassName(const char* className)
+    {
+        className_ = className == nullptr ? "" : className;
+    }
+
+    const char* ClassName() const
+    {
+        return className_.c_str();
+    }
+
 private:
     const char* name_;
     MethodOptions options_;
+    std::string className_;
 };
 
 template<typename Class, typename ReturnType, typename... Args>

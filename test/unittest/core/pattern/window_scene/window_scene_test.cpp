@@ -1865,4 +1865,194 @@ HWTEST_F(WindowSceneTest, ReportStartingWindowAnimationEnd_ResetForwardsBundleNa
     EXPECT_EQ(GetLastSplashExitBundleNameForTest(), BUNDLE_NAME);
 }
 
+namespace {
+struct UecWindowTestContext {
+    sptr<Rosen::SceneSession> mainSession;
+    RefPtr<WindowScene> mainWindowScene;
+    sptr<Rosen::SceneSession> subSession;
+    RefPtr<WindowScene> subWindowScene;
+};
+
+UecWindowTestContext CreateUecWindowTestContext(const std::string& namePrefix)
+{
+    UecWindowTestContext ctx;
+    Rosen::SessionInfo mainInfo;
+    mainInfo.abilityName_ = namePrefix + "MAIN";
+    mainInfo.bundleName_ = namePrefix + "BUNDLE";
+    mainInfo.moduleName_ = MODULE_NAME;
+    ctx.mainSession = WindowSceneTest::ssm_->RequestSceneSession(mainInfo);
+    if (ctx.mainSession == nullptr) {
+        return ctx;
+    }
+    ctx.mainSession->scenePersistence_ = sptr<Rosen::ScenePersistence>::MakeSptr("bundleName", 1);
+    ctx.mainWindowScene = AceType::MakeRefPtr<WindowScene>(ctx.mainSession);
+    auto mainFrameNode = FrameNode::CreateFrameNode(V2::WINDOW_SCENE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), ctx.mainWindowScene);
+    ctx.mainWindowScene->frameNode_ = AceType::WeakClaim(AceType::RawPtr(mainFrameNode));
+    Rosen::RSSurfaceNodeConfig mainConfig = { .SurfaceNodeName = "MainSurfaceNode" };
+    ctx.mainSession->surfaceNode_ = Rosen::RSSurfaceNode::Create(mainConfig);
+    auto snapshotWindowNode = FrameNode::CreateFrameNode(V2::WINDOW_SCENE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), ctx.mainWindowScene);
+    ctx.mainWindowScene->snapshotWindow_ = AceType::RawPtr(snapshotWindowNode);
+    ctx.mainWindowScene->startingWindow_ = nullptr;
+
+    Rosen::SessionInfo subInfo;
+    subInfo.abilityName_ = namePrefix + "_SUB";
+    subInfo.bundleName_ = namePrefix + "_BUNDLE";
+    subInfo.moduleName_ = MODULE_NAME;
+    subInfo.windowType_ = static_cast<uint32_t>(Rosen::WindowType::WINDOW_TYPE_APP_SUB_WINDOW);
+    subInfo.isSystem_ = true;
+    ctx.subSession = WindowSceneTest::ssm_->RequestSceneSession(subInfo);
+    if (ctx.subSession == nullptr) {
+        return ctx;
+    }
+    Rosen::RSSurfaceNodeConfig subConfig = { .SurfaceNodeName = "SubSurfaceNode" };
+    ctx.subSession->surfaceNode_ = Rosen::RSSurfaceNode::Create(subConfig);
+    ctx.subWindowScene = AceType::MakeRefPtr<WindowScene>(ctx.subSession);
+    auto subFrameNode = FrameNode::CreateFrameNode(V2::WINDOW_SCENE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), ctx.subWindowScene);
+    ctx.subWindowScene->frameNode_ = AceType::WeakClaim(AceType::RawPtr(subFrameNode));
+    ctx.mainWindowScene->AddChild(ctx.mainWindowScene->GetHost(), subFrameNode, "subWindow");
+    ctx.subSession->SetParentPersistentId(ctx.mainSession->GetPersistentId());
+    return ctx;
+}
+
+void SetUecHideNonSecureFlag(const sptr<Rosen::SceneSession>& parent, int32_t extPersistentId,
+    Rosen::SessionState state)
+{
+    parent->SetSessionState(state);
+    Rosen::ExtensionWindowFlags flags;
+    flags.hideNonSecureWindowsFlag = true;
+    parent->UpdateExtWindowFlags(extPersistentId, flags, flags);
+}
+} // namespace
+
+/**
+ * @tc.name: IsUIExtensionHideNonSecureWindow001
+ * @tc.desc: Test IsUIExtensionHideNonSecureWindow returns true when the parent is foreground
+ *           and the combined extension flags contain hideNonSecureWindowsFlag.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, IsUIExtensionHideNonSecureWindow001, TestSize.Level1)
+{
+    auto ctx = CreateUecWindowTestContext("UIEXT_TRUE");
+    ASSERT_NE(ctx.mainSession, nullptr);
+    ASSERT_NE(ctx.subSession, nullptr);
+    ASSERT_NE(ctx.subWindowScene, nullptr);
+    SetUecHideNonSecureFlag(ctx.mainSession, ctx.subSession->GetPersistentId(),
+        Rosen::SessionState::STATE_FOREGROUND);
+    EXPECT_TRUE(ctx.subWindowScene->IsUIExtensionHideNonSecureWindow());
+}
+
+/**
+ * @tc.name: IsUIExtensionHideNonSecureWindow002
+ * @tc.desc: Test IsUIExtensionHideNonSecureWindow returns false when the session has no parent.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, IsUIExtensionHideNonSecureWindow002, TestSize.Level1)
+{
+    Rosen::SessionInfo sessionInfo;
+    sessionInfo.abilityName_ = "UIEXT_NO_PARENT";
+    sessionInfo.bundleName_ = "UIEXT_NO_PARENT_BUNDLE";
+    sessionInfo.moduleName_ = MODULE_NAME;
+    auto session = ssm_->RequestSceneSession(sessionInfo);
+    ASSERT_NE(session, nullptr);
+    auto windowScene = AceType::MakeRefPtr<WindowScene>(session);
+    ASSERT_NE(windowScene, nullptr);
+    EXPECT_FALSE(windowScene->IsUIExtensionHideNonSecureWindow());
+}
+
+/**
+ * @tc.name: IsUIExtensionHideNonSecureWindow003
+ * @tc.desc: Test IsUIExtensionHideNonSecureWindow returns false when the parent is not foreground.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, IsUIExtensionHideNonSecureWindow003, TestSize.Level1)
+{
+    auto ctx = CreateUecWindowTestContext("UIEXT_BACKGROUND");
+    ASSERT_NE(ctx.mainSession, nullptr);
+    ASSERT_NE(ctx.subSession, nullptr);
+    ASSERT_NE(ctx.subWindowScene, nullptr);
+    SetUecHideNonSecureFlag(ctx.mainSession, ctx.subSession->GetPersistentId(),
+        Rosen::SessionState::STATE_BACKGROUND);
+    EXPECT_FALSE(ctx.subWindowScene->IsUIExtensionHideNonSecureWindow());
+}
+
+/**
+ * @tc.name: OnAttachToMainTreeUIExtensionHide001
+ * @tc.desc: Test OnAttachToMainTree keeps the sub window hidden and does not restore visibility
+ *           when a UIExtension hides non-secure windows and the main session is not recent.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, OnAttachToMainTreeUIExtensionHide001, TestSize.Level1)
+{
+    auto ctx = CreateUecWindowTestContext("ATTACH_UIEXT_HIDE");
+    ASSERT_NE(ctx.mainSession, nullptr);
+    ASSERT_NE(ctx.subSession, nullptr);
+    ASSERT_NE(ctx.subWindowScene, nullptr);
+    SetUecHideNonSecureFlag(ctx.mainSession, ctx.subSession->GetPersistentId(),
+        Rosen::SessionState::STATE_FOREGROUND);
+    ctx.mainSession->SetShowRecent(false);
+    int32_t callCount = 0;
+    bool lastHide = false;
+    ctx.subSession->RegisterForceHideChangeCallback([&callCount, &lastHide](bool hide) {
+        callCount++;
+        lastHide = hide;
+    });
+    ctx.subWindowScene->OnAttachToMainTree();
+    EXPECT_EQ(callCount, 0);
+    EXPECT_FALSE(lastHide);
+}
+
+/**
+ * @tc.name: OnAttachToMainTreeUIExtensionHide002
+ * @tc.desc: Test OnAttachToMainTree still restores force hide state when the main session is recent,
+ *           even if a UIExtension hides non-secure windows.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, OnAttachToMainTreeUIExtensionHide002, TestSize.Level1)
+{
+    auto ctx = CreateUecWindowTestContext("ATTACH_UIEXT_RECENT");
+    ASSERT_NE(ctx.mainSession, nullptr);
+    ASSERT_NE(ctx.subSession, nullptr);
+    ASSERT_NE(ctx.subWindowScene, nullptr);
+    SetUecHideNonSecureFlag(ctx.mainSession, ctx.subSession->GetPersistentId(),
+        Rosen::SessionState::STATE_FOREGROUND);
+    ctx.mainSession->SetShowRecent(true);
+    int32_t callCount = 0;
+    bool lastHide = false;
+    ctx.subSession->RegisterForceHideChangeCallback([&callCount, &lastHide](bool hide) {
+        callCount++;
+        lastHide = hide;
+    });
+    ctx.subWindowScene->OnAttachToMainTree();
+    EXPECT_EQ(callCount, 1);
+    EXPECT_TRUE(lastHide);
+}
+
+/**
+ * @tc.name: OnAttachToMainTreeUIExtensionHide003
+ * @tc.desc: Test OnAttachToMainTree keeps the original restore behavior when no UIExtension
+ *           hides non-secure windows.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, OnAttachToMainTreeUIExtensionHide003, TestSize.Level1)
+{
+    auto ctx = CreateUecWindowTestContext("ATTACH_NO_UIEXT");
+    ASSERT_NE(ctx.mainSession, nullptr);
+    ASSERT_NE(ctx.subSession, nullptr);
+    ASSERT_NE(ctx.subWindowScene, nullptr);
+    ctx.mainSession->SetSessionState(Rosen::SessionState::STATE_FOREGROUND);
+    ctx.mainSession->SetShowRecent(false);
+    int32_t callCount = 0;
+    bool lastHide = true;
+    ctx.subSession->RegisterForceHideChangeCallback([&callCount, &lastHide](bool hide) {
+        callCount++;
+        lastHide = hide;
+    });
+    ctx.subWindowScene->OnAttachToMainTree();
+    EXPECT_EQ(callCount, 1);
+    EXPECT_FALSE(lastHide);
+}
+
 } // namespace OHOS::Ace::NG

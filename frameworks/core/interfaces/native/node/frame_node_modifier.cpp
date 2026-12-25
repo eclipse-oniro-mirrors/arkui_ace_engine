@@ -109,8 +109,10 @@ void ApplyAttributesFinish(ArkUINodeHandle node)
 
 ArkUI_Bool IsOnRenderTree(ArkUINodeHandle node)
 {
-    auto frameNode = reinterpret_cast<FrameNode*>(node);
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_RETURN(frameNode, false);
     auto renderContext = frameNode->GetRenderContext();
+    CHECK_NULL_RETURN(renderContext, false);
     return renderContext->IsOnRenderTree();
 }
 

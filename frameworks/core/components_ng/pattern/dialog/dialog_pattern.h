@@ -672,7 +672,6 @@ public:
     void SetCachedAnchorPos(const OffsetF& pos) { cachedAnchorPos_ = pos; }
     int32_t GetCachedAnchorNodeId() const { return cachedAnchorNodeId_; }
     void SetCachedAnchorNodeId(int32_t nodeId) { cachedAnchorNodeId_ = nodeId; }
-    void ResetHandednessCache();
 };
 } // namespace OHOS::Ace::NG
 

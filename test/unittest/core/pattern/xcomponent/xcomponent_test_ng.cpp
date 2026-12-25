@@ -765,6 +765,26 @@ HWTEST_F(XComponentTestNg, OnDetachFromFrameNodeMultiThread006, TestSize.Level1)
     EXPECT_FALSE(pattern->accessibilityChildTreeCallback_);
 }
 
+HWTEST_F(XComponentTestNg, ReplaceLoadCallbackDuringDispatch, TestSize.Level1)
+{
+    auto hub = AceType::MakeRefPtr<XComponentEventHub>();
+    std::weak_ptr<int> oldTarget;
+    std::vector<std::string> received;
+    auto replace = [&hub, &received, &oldTarget] {
+        hub->SetOnLoad([&received](const std::string& id) { received.push_back(id); });
+        EXPECT_FALSE(oldTarget.expired());
+        hub->FireLoadEvent("nested");
+    };
+    hub->SetOnLoad([&replace, &oldTarget, token = std::make_shared<int>(0)](const std::string&) {
+        oldTarget = token;
+        replace();
+    });
+    hub->FireLoadEvent("outer");
+    EXPECT_TRUE(oldTarget.expired());
+    hub->FireLoadEvent("next");
+    EXPECT_EQ(received, (std::vector<std::string> { "nested", "next" }));
+}
+
 /**
  * @tc.name: XComponentEventTest002
  * @tc.desc: Test XComponent onLoad and onDestroy event.

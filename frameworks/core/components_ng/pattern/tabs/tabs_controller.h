@@ -27,6 +27,7 @@ using CancelShowTabBarFunc = std::function<void()>;
 using UpdateTabBarHiddenOffsetFunc = std::function<void(float offset)>;
 using SetTabBarTranslateFunc = std::function<void(const TranslateOptions& options)>;
 using SetTabBarOpacityFunc = std::function<void(float opacity)>;
+using ChangeMiniBarStyleFunc = std::function<void(NG::TabsMiniBarStyle style)>;
 
 class TabsControllerNG : public SwiperController {
     DECLARE_ACE_TYPE(TabsControllerNG, SwiperController);
@@ -95,6 +96,18 @@ public:
         }
     }
 
+    void SetChangeMiniBarStyleImpl(const ChangeMiniBarStyleFunc& changeMiniBarStyleImpl)
+    {
+        changeMiniBarStyleImpl_ = changeMiniBarStyleImpl;
+    }
+
+    void ChangeMiniBarStyle(NG::TabsMiniBarStyle style)
+    {
+        if (changeMiniBarStyleImpl_) {
+            changeMiniBarStyleImpl_(style);
+        }
+    }
+
     TabBarDisplayMode GetBarDisplayMode() const
     {
         return barDisplayMode_;
@@ -111,6 +124,7 @@ private:
     UpdateTabBarHiddenOffsetFunc updateTabBarHiddenOffsetImpl_;
     SetTabBarTranslateFunc setTabBarTranslateImpl_;
     SetTabBarOpacityFunc setTabBarOpacityImpl_;
+    ChangeMiniBarStyleFunc changeMiniBarStyleImpl_;
     TabBarDisplayMode barDisplayMode_ = TabBarDisplayMode::BOTTOMTABBAR;
 };
 

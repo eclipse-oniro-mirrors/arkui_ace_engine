@@ -398,8 +398,8 @@ export struct IconGroupSuffix {
           width: this.getBackgroundSize(),
           height: this.getBackgroundSize()
         })
-        .systemMaterial(material)
         .backgroundColor(iconGroupSuffixTheme.backgroundColor)
+        .systemMaterial(material)
         .borderRadius(iconGroupSuffixTheme.borderRadius)
         .accessibilityText(this.getAccessibilityText(suffixItem))
         .accessibilityDescription(this.getAccessibilityDescription(suffixItem))

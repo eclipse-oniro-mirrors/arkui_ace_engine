@@ -126,7 +126,7 @@ bool CJPageRouter::AllowPopLastPage()
 void CJPageRouter::LoadPage(int32_t pageId, const OHOS::Ace::CJPageRouterAbstract::RouterPageInfo& target,
     const std::string& params, bool isRestore, bool needHideLast, bool needTransition)
 {
-    LOGI("LoadPage[%{public}d]: %{public}s.", pageId, target.url.c_str());
+    LOGD("LoadPage[%{public}d]: %{public}s.", pageId, target.url.c_str());
     if (pageId < 0) {
         LOGE("FrontendDelegateDeclarative, invalid page id");
         return;
@@ -187,7 +187,7 @@ void CJPageRouter::StartPush(const OHOS::Ace::CJPageRouterAbstract::RouterPageIn
 {
     ProcessGuard guard(this);
     if (target.url.empty()) {
-        LOGE("router.Push uri is empty");
+        LOGW("router.Push uri is empty");
         return;
     }
 
@@ -216,7 +216,7 @@ void CJPageRouter::StartReplace(const OHOS::Ace::CJPageRouterAbstract::RouterPag
 {
     ProcessGuard guard(this);
     if (target.url.empty()) {
-        LOGE("router.Push uri is empty");
+        LOGW("router.Push uri is empty");
         return;
     }
     std::string url = target.url;
@@ -232,7 +232,7 @@ void CJPageRouter::BackCheckAlert(const RouterPageInfo& target, const std::strin
     {
         ProcessGuard guard(this);
         if (pageRouterStack_.empty()) {
-            LOGI("page route stack is empty");
+            LOGD("page route stack is empty");
             return;
         }
         auto topPage = GetTopPage();
@@ -250,7 +250,7 @@ void CJPageRouter::StartClean()
 {
     ProcessGuard guard(this);
     if (pageRouterStack_.size() <= 1) {
-        LOGW("current page stack can not clean, %{public}d", static_cast<int32_t>(pageRouterStack_.size()));
+        LOGD("current page stack can not clean, %{public}d", static_cast<int32_t>(pageRouterStack_.size()));
         return;
     }
     std::list<RefPtr<JsAcePage>> temp;
@@ -269,7 +269,7 @@ void CJPageRouter::PopPage(const std::string& params, bool needShowNext, bool ne
         return;
     }
     if (needShowNext && (pageRouterStack_.size() == 1)) {
-        LOGE("page router stack size is only one, can not show next");
+        LOGD("page router stack size is only one, can not show next");
         return;
     }
     auto topNode = pageRouterStack_.back();

@@ -30,6 +30,8 @@ test_sources = [
   "toggle_button_pattern_test_ng.cpp",
   "toggle_checkbox_pattern_test_ng.cpp",
   "switch_theme_wrapper_test_ng.cpp",
+  "switch_pattern_coverage_test_ng.cpp",
+  "toggle_model_ng_coverage_test_ng.cpp",
   "$ace_root/frameworks/core/components/checkable/checkable_theme.cpp",
 ]
 

@@ -117,17 +117,17 @@ TabsController::TabsController() : FFIData()
     if (auto* modifier = GetTabsControllerModifier()) {
         swiperController_ = modifier->createController();
     }
-    LOGI("Native TabsController constructed: %{public}" PRId64, GetID());
+    LOGD("Native TabsController constructed: %{public}" PRId64, GetID());
 }
 
 TabsController::~TabsController()
 {
-    LOGI("Native TabsController Destroyed: %{public}" PRId64, GetID());
+    LOGD("Native TabsController Destroyed: %{public}" PRId64, GetID());
 }
 
 void TabsController::ChangeIndex(int32_t index)
 {
-    LOGI("Native TabsController %{public}" PRId64 "ChangeIndex: %{public}d", GetID(), index);
+    LOGD("Native TabsController %{public}" PRId64 "ChangeIndex: %{public}d", GetID(), index);
     if (swiperController_) {
         if (auto* modifier = GetTabsControllerModifier()) {
             modifier->changeIndex(swiperController_, index);
@@ -192,7 +192,7 @@ extern "C" {
 void FfiOHOSAceFrameworkTabsCreate(int32_t barPosition, int64_t controllerId, int32_t index)
 {
     if (!Utils::CheckParamsValid(barPosition, BAR_POSITIONS.size())) {
-        LOGE("invalid value for bar position");
+        LOGW("invalid value for bar position");
         return;
     }
     auto nativeTabsController = FFIData::GetData<TabsController>(controllerId);
@@ -256,7 +256,7 @@ void FfiOHOSAceFrameworkTabsSetBarHeight(double height, int32_t unit)
 void FfiOHOSAceFrameworkTabsSetBarMode(int32_t barMode)
 {
     if (!Utils::CheckParamsValid(barMode, TAB_BAR_MODES.size())) {
-        LOGE("invalid value for tab bar mode");
+        LOGW("invalid value for tab bar mode");
         return;
     }
     GetTabsModel()->SetTabBarMode(TAB_BAR_MODES[barMode]);
@@ -265,7 +265,7 @@ void FfiOHOSAceFrameworkTabsSetBarMode(int32_t barMode)
 void FfiOHOSAceFrameworkTabsSetBarModeWithOptions(int32_t barMode, CJTabsScrollableBarModeOptions options)
 {
     if (!Utils::CheckParamsValid(barMode, TAB_BAR_MODES.size())) {
-        LOGE("invalid value for tab bar mode");
+        LOGW("invalid value for tab bar mode");
         return;
     }
     TabBarMode barModeEnum = TabBarMode::FIXED;
@@ -312,7 +312,7 @@ void FfiOHOSAceFrameworkTabsSetAnimationDuration(float duration)
 void FfiOHOSAceFrameworkTabsSetAnimateMode(int32_t animateMode)
 {
     if (!Utils::CheckParamsValid(animateMode, TAB_ANIMATE_MODES.size())) {
-        LOGE("invalid value for tab animate mode");
+        LOGW("invalid value for tab animate mode");
         return;
     }
     GetTabsModel()->SetAnimateMode(TAB_ANIMATE_MODES[animateMode]);
@@ -321,7 +321,7 @@ void FfiOHOSAceFrameworkTabsSetAnimateMode(int32_t animateMode)
 void FfiOHOSAceFrameworkTabsSetBarPosition(int32_t barPosition)
 {
     if (!Utils::CheckParamsValid(barPosition, BAR_POSITIONS.size())) {
-        LOGE("invalid value for bar position");
+        LOGW("invalid value for bar position");
         return;
     }
     GetTabsModel()->SetTabBarPosition(BAR_POSITIONS[barPosition]);

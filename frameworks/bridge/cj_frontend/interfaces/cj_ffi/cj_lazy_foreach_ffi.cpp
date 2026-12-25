@@ -34,7 +34,7 @@ void FfiOHOSAceFrameworkLazyForEachCreate(int64_t viewID, int64_t parentViewID, 
     (void)parentViewID;
     auto lazyForeachFunc = LazyForEachFuncs::Create<LazyForEachFuncs>(lazyForEachFuncsID);
     if (!lazyForeachFunc) {
-        LOGE("LazyForEach: invalid funcs id=%{public}" PRId64, lazyForEachFuncsID);
+        LOGW("LazyForEach: invalid funcs id=%{public}" PRId64, lazyForEachFuncsID);
         return;
     }
     auto builder = AceType::MakeRefPtr<CJLazyForEachBuilder>(std::move(lazyForeachFunc));

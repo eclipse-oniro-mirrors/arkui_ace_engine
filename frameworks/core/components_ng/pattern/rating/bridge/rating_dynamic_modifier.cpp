@@ -34,7 +34,7 @@ namespace OHOS::Ace::NG {
 constexpr int32_t STARS_DEFAULT = 5;
 constexpr double STEPS_DEFAULT = 0.5;
 
-FrameNode* GetFrameNode(ArkUINodeHandle node)
+static FrameNode* GetFrameNode(ArkUINodeHandle node)
 {
     return node ? reinterpret_cast<FrameNode*>(node) : ViewStackProcessor::GetInstance()->GetMainFrameNode();
 }
@@ -190,7 +190,7 @@ void CreateRating(ArkUI_Float64 rating, ArkUI_Bool indicator)
     RatingModelNG::CreateRating(rating, static_cast<bool>(indicator));
 }
 
-void SetOnChangeEvent(void* callback)
+static void SetOnChangeEvent(void* callback)
 {
     if (callback) {
         auto onChange = reinterpret_cast<std::function<void(const std::string&)>*>(callback);
@@ -274,7 +274,7 @@ void SetStarStylePtrImpl(ArkUINodeHandle node, const char* backgroundUri,
     }
 }
 
-void SetOnChangeImpl(ArkUINodeHandle node, void* callback)
+static void SetOnChangeImpl(ArkUINodeHandle node, void* callback)
 {
     if (callback) {
         auto onChange = reinterpret_cast<std::function<void(const std::string&)>*>(callback);

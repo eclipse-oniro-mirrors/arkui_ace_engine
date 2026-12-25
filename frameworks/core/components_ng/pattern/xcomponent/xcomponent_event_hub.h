@@ -17,6 +17,7 @@
 #define FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERNS_XCOMPONENT_XCOMPONENT_EVENT_HUB_H
 
 #include "base/memory/ace_type.h"
+#include "base/utils/reentrant_callback.h"
 #include "core/components_ng/event/event_hub.h"
 #include "core/components_ng/event/gesture_event_hub.h"
 
@@ -123,12 +124,12 @@ public:
     }
 
 private:
-    LoadEvent loadEvent_;
+    ReentrantCallback<LoadEvent> loadEvent_;
     DestroyEvent destroyEvent_;
-    ExternalEvent surfaceInitEvent_;
+    ReentrantCallback<ExternalEvent> surfaceInitEvent_;
     DetachEvent detachEvent_;
-    SurfaceCreatedEvent controllerCreatedEvent_;
-    SurfaceChangedEvent controllerChangedEvent_;
+    ReentrantCallback<SurfaceCreatedEvent> controllerCreatedEvent_;
+    ReentrantCallback<SurfaceChangedEvent> controllerChangedEvent_;
     SurfaceDestroyedEvent controllerDestroyedEvent_;
 };
 } // namespace OHOS::Ace::NG

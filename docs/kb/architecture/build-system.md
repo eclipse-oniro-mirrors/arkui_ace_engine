@@ -50,15 +50,15 @@
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件/目标路径 | 说明 |
 |----------|----------|------------|----------------------------|------|
-| 图形渲染 | `build/ace_lib.gni` deps, `components.gni` | `foundation/graphic/graphic_2d` | `2d_graphics`, `librender_service_client`, `librender_service_base` | 主库和组件 source_set 编译依赖 |
-| Skia | `ace_config.gni` Skia 路径 | `third_party/skia` | Skia 头文件和库 | 条件编译 USE_ROSEN_DRAWING |
-| Ark 运行时 | `adapter/ohos/build/common.gni` js_engines | `arkcompiler/ets_runtime` | `ets_runtime:ark_js_runtime` | 分离引擎库依赖 |
-| NAPI | `interfaces/napi/kits/BUILD.gn` | `arkcompiler/napi` | `napi:ace_napi` | NAPI 模块编译依赖 |
-| ANI 运行时 | `interfaces/ets/BUILD.gn` | `arkcompiler/runtime_core` | `runtime_core:ani` | ANI 模块编译依赖 |
-| HiLog | `BUILD.gn` ace_config USE_HILOG | `base/hiviewdfx/hilog` | `hilog:libhilog` | 日志编译依赖 |
-| FFRT | `adapter/ohos/build/common.gni` | `foundation/resourceschedule/ffrt` | `ffrt:libffrt` | 异步任务调度编译依赖 |
-| EventHandler | `components.gni` | `base/eventhandler` | `eventhandler:libeventhandler` | 事件分发编译依赖 |
-| EGL/OpenGL | `components.gni` | `third_party/opengles` | `opengles:libGLES` | GPU 渲染编译依赖 |
+| 图形渲染 | `build/ace_lib.gni` deps, `components.gni` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `2d_graphics`, `librender_service_client`, `librender_service_base` | 主库和组件 source_set 编译依赖|
+| Skia | `ace_config.gni` Skia 路径 | `<OH_ROOT>/third_party/skia` | Skia 头文件和库 | 条件编译 USE_ROSEN_DRAWING |
+| Ark 运行时 | `adapter/ohos/build/common.gni` js_engines | `<OH_ROOT>/arkcompiler/ets_runtime` | `ets_runtime:ark_js_runtime` | 分离引擎库依赖 |
+| NAPI | `interfaces/napi/kits/BUILD.gn` | `<OH_ROOT>/foundation/arkui/napi` | `napi:ace_napi` | NAPI 模块编译依赖 |
+| ANI 运行时 | `interfaces/ets/BUILD.gn` | `<OH_ROOT>/arkcompiler/runtime_core` | `runtime_core:ani` | ANI 模块编译依赖 |
+| HiLog | `BUILD.gn` ace_config USE_HILOG | `<OH_ROOT>/base/hiviewdfx/hilog` | `hilog:libhilog` | 日志编译依赖 |
+| FFRT | `adapter/ohos/build/common.gni` | `<OH_ROOT>/foundation/resourceschedule/ffrt` | `ffrt:libffrt` | 异步任务调度编译依赖 |
+| EventHandler | `components.gni` | `<OH_ROOT>/base/notification/eventhandler` | `eventhandler:libeventhandler` | 事件分发编译依赖 |
+| EGL/OpenGL | `components.gni` | `<OH_ROOT>/third_party/opengles` | `opengles:libGLES` | GPU 渲染编译依赖 |
 
 ### 测试入口
 

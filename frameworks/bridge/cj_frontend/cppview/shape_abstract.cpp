@@ -21,12 +21,12 @@ namespace OHOS::Ace::Framework {
 
 NativeShapeAbstract::NativeShapeAbstract() : FFIData()
 {
-    LOGI("Native ShapeAbstract constructed: %{public}" PRId64, GetID());
+    LOGD("Native ShapeAbstract constructed: %{public}" PRId64, GetID());
 }
 
 NativeShapeAbstract::~NativeShapeAbstract()
 {
-    LOGI("Native ShapeAbstract Destroyed: %{public}" PRId64, GetID());
+    LOGD("Native ShapeAbstract Destroyed: %{public}" PRId64, GetID());
 }
 
 void NativeShapeAbstract::SetWidth(const Dimension& value)
@@ -34,7 +34,7 @@ void NativeShapeAbstract::SetWidth(const Dimension& value)
     if (basicShape_) {
         basicShape_->SetWidth(value);
     } else {
-        LOGE("basicShape is not exist");
+        LOGW("basicShape is not exist");
     }
 }
 
@@ -43,7 +43,7 @@ void NativeShapeAbstract::SetHeight(const Dimension& value)
     if (basicShape_) {
         basicShape_->SetHeight(value);
     } else {
-        LOGE("basicShape is not exist");
+        LOGW("basicShape is not exist");
     }
 }
 
@@ -58,7 +58,7 @@ void NativeShapeAbstract::SetOffset(const Dimension& x, const Dimension& y)
     if (basicShape_) {
         basicShape_->SetOffset(DimensionOffset(x, y));
     } else {
-        LOGE("basicShape is not exist");
+        LOGW("basicShape is not exist");
     }
 }
 
@@ -67,7 +67,7 @@ void NativeShapeAbstract::SetFill(const Color& color)
     if (basicShape_) {
         basicShape_->SetColor(color);
     } else {
-        LOGE("basicShape is not exist");
+        LOGW("basicShape is not exist");
     }
 }
 
@@ -77,12 +77,12 @@ NativeCircle::NativeCircle(const Dimension& width, const Dimension& height) : Na
     circle->SetWidth(width);
     circle->SetHeight(height);
     SetBasicShape(circle);
-    LOGI("NativeCircle constructed: %{public}" PRId64, GetID());
+    LOGD("NativeCircle constructed: %{public}" PRId64, GetID());
 }
 
 NativeCircle::~NativeCircle()
 {
-    LOGI("NativeCircle Destroyed: %{public}" PRId64, GetID());
+    LOGD("NativeCircle Destroyed: %{public}" PRId64, GetID());
 }
 
 NativeEllipse::NativeEllipse(const Dimension& width, const Dimension& height) : NativeShapeAbstract()
@@ -91,12 +91,12 @@ NativeEllipse::NativeEllipse(const Dimension& width, const Dimension& height) : 
     ellipse->SetWidth(width);
     ellipse->SetHeight(height);
     SetBasicShape(ellipse);
-    LOGI("NativeEllipse constructed: %{public}" PRId64, GetID());
+    LOGD("NativeEllipse constructed: %{public}" PRId64, GetID());
 }
 
 NativeEllipse::~NativeEllipse()
 {
-    LOGI("NativeEllipse Destroyed: %{public}" PRId64, GetID());
+    LOGD("NativeEllipse Destroyed: %{public}" PRId64, GetID());
 }
 
 NativeRect::NativeRect(const Dimension& width, const Dimension& height) : NativeShapeAbstract()
@@ -105,12 +105,12 @@ NativeRect::NativeRect(const Dimension& width, const Dimension& height) : Native
     rect->SetWidth(width);
     rect->SetHeight(height);
     SetBasicShape(rect);
-    LOGI("NativeRect constructed: %{public}" PRId64, GetID());
+    LOGD("NativeRect constructed: %{public}" PRId64, GetID());
 }
 
 NativeRect::~NativeRect()
 {
-    LOGI("NativeRect Destroyed: %{public}" PRId64, GetID());
+    LOGD("NativeRect Destroyed: %{public}" PRId64, GetID());
 }
 
 void NativeRect::SetRadius(const OHOS::Ace::Dimension& value)
@@ -125,7 +125,7 @@ void NativeRect::SetRadiusWidth(const OHOS::Ace::Dimension& value)
         auto rect = AceType::DynamicCast<ShapeRect>(basicShape_);
         rect->SetRadiusWidth(value);
     } else {
-        LOGE("basicShape is not exist");
+        LOGW("basicShape is not exist");
     }
 }
 
@@ -135,7 +135,7 @@ void NativeRect::SetRadiusHeight(const OHOS::Ace::Dimension& value)
         auto rect = AceType::DynamicCast<ShapeRect>(basicShape_);
         rect->SetRadiusHeight(value);
     } else {
-        LOGE("basicShape is not exist");
+        LOGW("basicShape is not exist");
     }
 }
 
@@ -144,11 +144,11 @@ NativePath::NativePath(const std::string& pathCmd) : NativeShapeAbstract()
     auto path = AceType::MakeRefPtr<Path>();
     path->SetValue(pathCmd);
     SetBasicShape(path);
-    LOGI("NativePath constructed: %{public}" PRId64, GetID());
+    LOGD("NativePath constructed: %{public}" PRId64, GetID());
 }
 
 NativePath::~NativePath()
 {
-    LOGI("NativePath Destroyed: %{public}" PRId64, GetID());
+    LOGD("NativePath Destroyed: %{public}" PRId64, GetID());
 }
 } // namespace OHOS::Ace::Framework

@@ -21,7 +21,7 @@
 
 namespace OHOS::Ace::NG {
 class FrameNode;
-void UpdateTextNodeFontColor(const RefPtr<FrameNode>& textNode, const Color& color);
+void UpdateTextNodeFontColor(const RefPtr<FrameNode>& textNode, const Color& color, bool force = false);
 } // namespace OHOS::Ace::NG
 
 #endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERN_CONTAINER_PICKER_CONTAINER_PICKER_TEXT_STYLE_H

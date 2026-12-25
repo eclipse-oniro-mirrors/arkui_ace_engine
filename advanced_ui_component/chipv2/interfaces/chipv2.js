@@ -672,8 +672,8 @@ export class ChipV2 extends ViewV2 {
             Button.size(this.getChipSize());
             Button.enabled(this.isChipEnabled());
             Button.direction(this.chipV2Options.direction);
-            Button.systemMaterial(this.getBackgroundSystemMaterial());
             Button.backgroundColor(this.getChipBackgroundColor());
+            Button.systemMaterial(this.getBackgroundSystemMaterial());
             Button.borderWidth(this.getChipNodeBorderWidth());
             Button.borderColor(this.getChipNodeBorderColor());
             Button.borderRadius(this.getChipBorderRadius());

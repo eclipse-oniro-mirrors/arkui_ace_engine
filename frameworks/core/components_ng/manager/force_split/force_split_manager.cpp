@@ -282,9 +282,53 @@ float ForceSplitManager::CalcCurrentSplitRatio()
         return DEFAULT_SPLIT_RATIO;
     }
     if (mode_ == ForceSplitMode::WIDE_SPLIT) {
-        return wideSplitRatio_.has_value() ? wideSplitRatio_.value() : DEFAULT_SPLIT_RATIO;
+        if (wideSplitRatio_.has_value()) {
+            return wideSplitRatio_.value();
+        }
+        return wideSplitIsDraggable_ ? lastWideDragRatio_ : DEFAULT_SPLIT_RATIO;
     }
-    return squareSplitRatio_.has_value() ? squareSplitRatio_.value() : DEFAULT_SPLIT_RATIO;
+    if (squareSplitRatio_.has_value()) {
+        return squareSplitRatio_.value();
+    }
+    return squareSplitIsDraggable_ ? lastSquareDragRatio_ : DEFAULT_SPLIT_RATIO;
+}
+
+void ForceSplitManager::ApplyForceSplitParam(ForceSplitParam& param)
+{
+    if (hasSetForceSplitConfig_) {
+        TAG_LOGW(AceLogTag::ACE_NAVIGATION, "ForceSplit config can only be setted for once time!");
+        return;
+    }
+    hasSetForceSplitConfig_ = true;
+    isForceSplitSupported_ = true;
+    SetIsRouter(param.isRouter);
+    SetDialogSupportSplit(param.dialogSupportSplit);
+    SetHomePageName(param.homePage);
+    SetRelatedPageName(param.relatedPage);
+    SetFullScreenPages(std::move(param.fullScreenPages));
+    SetWideSplitRatio(param.wideSplitRatio);
+    SetSquareSplitRatio(param.squareSplitRatio);
+    SetWideSplitIsDraggable(param.wideSplitIsDraggable);
+    SetSquareSplitIsDraggable(param.squareSplitIsDraggable);
+    SetLastWideDragRatio(param.lastWideDragRatio);
+    SetLastSquareDragRatio(param.lastSquareDragRatio);
+    SetSplitDividerColor(param.splitDividerColorLight, param.splitDividerColorDark);
+    SetBehaviorMode(param.behaviorMode);
+    SetPagePairs(std::move(param.pagePairs));
+    SetTransPages(std::move(param.transPages));
+    SetEnablePageLevelSplit(param.enablePageLevelSplit);
+    SetPageSplitOptions(std::move(param.pageSplitOptions));
+    SetEnableInheritSplitStrategy(param.enableInheritSplitStrategy);
+    if (!param.isRouter) {
+        auto context = pipeline_.Upgrade();
+        CHECK_NULL_VOID(context);
+        auto navManager = context->GetNavigationManager();
+        CHECK_NULL_VOID(navManager);
+        navManager->SetForceSplitNavigationId(param.navigationId);
+        navManager->SetForceSplitNavigationDepth(param.navigationDepth);
+        navManager->SetPlaceholderDisabled(param.navigationDisablePlaceholder);
+        navManager->SetDividerDisabled(param.navigationDisableDivider);
+    }
 }
 
 void ForceSplitManager::AddForceSplitRatioListener(int32_t nodeId, std::function<void(float)>&& listener)

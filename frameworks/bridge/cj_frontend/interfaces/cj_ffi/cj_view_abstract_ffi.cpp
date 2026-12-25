@@ -329,7 +329,7 @@ void ReplaceHolder(std::string& originStr, const std::string& param)
             shortHolderType = pos.length() == 0;
         } else {
             if (shortHolderType ^ (pos.length() == 0)) {
-                LOGE("wrong place holder,stop parse string");
+                LOGW("wrong place holder,stop parse string");
                 return;
             }
         }
@@ -518,7 +518,7 @@ void FfiOHOSAceFrameworkViewAbstractSetBorder(CJBorder params)
     Dimension widthDime(params.width, static_cast<DimensionUnit>(params.widthUnit));
     Dimension radiusDime(params.radius, static_cast<DimensionUnit>(params.radiusUnit));
     if (!Utils::CheckParamsValid(params.style, BORDER_STYLES.size())) {
-        LOGE("invalid value for border style");
+        LOGW("invalid value for border style");
         return;
     }
 
@@ -599,7 +599,7 @@ void FfiOHOSAceFrameworkViewAbstractSetAllBorderRadius(CJBorderRadius value)
 void FfiOHOSAceFrameworkViewAbstractSetBorderStyle(int32_t style)
 {
     if (!Utils::CheckParamsValid(style, BORDER_STYLES.size())) {
-        LOGE("invalid value for border style");
+        LOGW("invalid value for border style");
         return;
     }
 
@@ -701,7 +701,7 @@ void FfiOHOSAceFrameworkViewAbstractSetBackgroundColor(uint32_t color)
 void FfiOHOSAceFrameworkViewAbstractSetBackgroundImage(const char* src, int32_t repeat)
 {
     if (!Utils::CheckParamsValid(repeat, IMAGES_REPEATS.size())) {
-        LOGE("invalid value for image repeat");
+        LOGW("invalid value for image repeat");
         return;
     }
 
@@ -713,7 +713,7 @@ void FfiOHOSAceFrameworkViewAbstractSetBackgroundImage(const char* src, int32_t 
 void FfiOHOSAceFrameworkViewAbstractSetBackgroundImageSizeType(int32_t imageSize)
 {
     if (!Utils::CheckParamsValid(imageSize, IMAGE_SIZES.size())) {
-        LOGE("invalid value for image repeat");
+        LOGW("invalid value for image repeat");
         return;
     }
     BackgroundImageSize bgImgSize;
@@ -755,7 +755,7 @@ void FfiOHOSAceFrameworkViewAbstractSetBackgroundImageSize(
 void FfiOHOSAceFrameworkViewAbstractSetBackgroundImagePositionAlign(int32_t align)
 {
     if (!Utils::CheckParamsValid(align, ALIGNS.size())) {
-        LOGE("invalid value for align");
+        LOGW("invalid value for align");
         return;
     }
     BackgroundImagePosition bgImgPosition;
@@ -916,14 +916,14 @@ void FfiOHOSAceFrameworkViewAbstractSetTransform(int64_t id)
         }
         ViewAbstractModel::GetInstance()->SetTransformMatrix(matrixVector);
     } else {
-        LOGE("FfiOHOSMatrix4Translate: invalid id of Matrix");
+        LOGW("FfiOHOSMatrix4Translate: invalid id of Matrix");
     }
 }
 
 void FfiOHOSAceFrameworkViewAbstractSetAlign(int32_t value)
 {
     if (!Utils::CheckParamsValid(value, ALIGNMENT_LIST.size())) {
-        LOGE("set align error, invalid value for alignment");
+        LOGW("set align error, invalid value for alignment");
         return;
     }
     ViewAbstractModel::GetInstance()->SetAlign(ALIGNMENT_LIST[value]);
@@ -932,7 +932,7 @@ void FfiOHOSAceFrameworkViewAbstractSetAlign(int32_t value)
 void FfiOHOSAceFrameworkViewAbstractSetDirection(int32_t dirValue)
 {
     if (!Utils::CheckParamsValid(dirValue, TEXT_DIRECTIONS.size())) {
-        LOGE("invalid value for text direction");
+        LOGW("invalid value for text direction");
         return;
     }
     ViewAbstractModel::GetInstance()->SetLayoutDirection(TEXT_DIRECTIONS[dirValue]);
@@ -1140,7 +1140,7 @@ void FfiOHOSAceFrameworkViewAbstractSetBackdropBlur(double value)
 void FfiOHOSAceFrameworkViewAbstractSetWindowBlur(float progress, int32_t styleValue)
 {
     if (!Utils::CheckParamsValid(styleValue, WINDOW_BLUR_STYLES.size())) {
-        LOGE("invalid value for window blur style");
+        LOGW("invalid value for window blur style");
         return;
     }
     ViewAbstractModel::GetInstance()->SetWindowBlur(progress, WINDOW_BLUR_STYLES[styleValue]);
@@ -1153,7 +1153,7 @@ void FfiOHOSAceFrameworkViewAbstractSetShadow(double radius, uint32_t color, dou
     double radiusVal = radius;
     if (LessOrEqual(radius, 0.0) &&
         !Container::GreatOrEqualAPIVersion(PlatformVersion::VERSION_TWENTY_TWO)) {
-        LOGE("Shadow Parse radius failed, radius = %{public}lf", radius);
+        LOGW("Shadow Parse radius failed, radius = %{public}lf", radius);
         return;
     }
     std::vector<Shadow> shadows(1);
@@ -1404,7 +1404,7 @@ void FfiOHOSAceFrameworkViewAbstractSetOutline(CJOutline params)
     Dimension widthDime(params.width, static_cast<DimensionUnit>(params.widthUnit));
     Dimension radiusDime(params.radius, static_cast<DimensionUnit>(params.radiusUnit));
     if (!Utils::CheckParamsValid(params.style, BORDER_STYLES.size())) {
-        LOGE("invalid value for outline style");
+        LOGW("invalid value for outline style");
         return;
     }
 
@@ -1445,7 +1445,7 @@ void FfiOHOSAceFrameworkViewAbstractResetFlexShrink()
 void FfiOHOSAceFrameworkViewAbstractSetAlignSelf(int32_t alignValue)
 {
     if (!Utils::CheckParamsValid(alignValue, ITEM_ALIGNS.size())) {
-        LOGE("invalid value for image repeat");
+        LOGW("invalid value for image repeat");
         return;
     }
     ViewAbstractModel::GetInstance()->SetAlignSelf(ITEM_ALIGNS[alignValue]);
@@ -1459,7 +1459,7 @@ void FfiOHOSAceFrameworkViewAbstractSetZIndex(int32_t zIndex)
 void FfiOHOSAceFrameworkViewAbstractSetVisibility(int32_t visibility)
 {
     if (!Utils::CheckParamsValid(visibility, VISIBILITIES.size())) {
-        LOGE("invalid value for visibility");
+        LOGW("invalid value for visibility");
         return;
     }
     ViewAbstractModel::GetInstance()->SetVisibility(VISIBILITIES[visibility], [](int32_t visible) {});
@@ -1476,7 +1476,7 @@ void FfiOHOSAceFrameworkViewAbstractSetClipByShape(int64_t shapeId)
     if (context != nullptr) {
         ViewAbstractModel::GetInstance()->SetClipShape(context->GetBasicShape());
     } else {
-        LOGI("set clip error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
+        LOGW("set clip error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
     }
 }
 
@@ -1491,7 +1491,7 @@ void FfiOHOSAceFrameworkViewAbstractSetBackground(void (*builder)(), int32_t ali
     };
 
     if (!Utils::CheckParamsValid(align, ALIGNMENT_LIST.size())) {
-        LOGE("set align error, invalid value for alignment");
+        LOGW("set align error, invalid value for alignment");
         return;
     }
 
@@ -1648,7 +1648,7 @@ void FfiOHOSAceFrameworkViewAbstractSetMaskByProgressMask(int64_t progressId)
 {
     auto nativeMask = FFIData::GetData<NativeProgressMask>(progressId);
     if (nativeMask == nullptr) {
-        LOGI("set mask error, Cannot get NativeProgressMask by id: %{public}" PRId64, progressId);
+        LOGW("set mask error, Cannot get NativeProgressMask by id: %{public}" PRId64, progressId);
         return;
     }
     auto* frameNode = NG::ViewStackProcessor::GetInstance()->GetMainFrameNode();
@@ -1664,7 +1664,7 @@ void FfiOHOSAceFrameworkViewAbstractSetMaskByShape(int64_t shapeId)
     if (context != nullptr) {
         ViewAbstractModel::GetInstance()->SetMask(context->GetBasicShape());
     } else {
-        LOGI("set mask error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
+        LOGW("set mask error, Cannot get NativeShape by id: %{public}" PRId64, shapeId);
     }
 }
 
@@ -1745,7 +1745,7 @@ void FfiOHOSAceFrameworkViewAbstractPop()
 void FfiOHOSAceFrameworkViewAbstractSetOverlay(const char* title, int32_t align, double x, double y)
 {
     if (!Utils::CheckParamsValid(align, ALIGNMENT_LIST.size())) {
-        LOGE("set align error, invalid value for alignment");
+        LOGW("set align error, invalid value for alignment");
         return;
     }
     Dimension offsetX(x, DimensionUnit::VP);
@@ -1971,7 +1971,6 @@ void FfiOHOSAceFrameworkViewAbstractBindMenu(
     for (size_t i = 0; i < vectorValue.size(); ++i) {
         auto label = vectorValue[i];
         params[i].value = label;
-        LOGD("option #%{public}d is %{public}s", static_cast<int>(i), params[i].value.c_str());
         params[i].action = [menuActionHandle, label]() { menuActionHandle(label); };
     }
     NG::MenuParam options;
@@ -2425,7 +2424,7 @@ void FfiOHOSAceFrameworkViewAbstractResetRadialGradient(RadialGradientParam radi
 void FfiOHOSAceFrameworkViewAbstractRenderFit(int32_t fitMode)
 {
     if (!OHOS::Ace::Framework::Utils::CheckParamsValid(fitMode, RENDERFITS.size())) {
-        LOGE("invalid value for fitMode");
+        LOGW("invalid value for fitMode");
         return;
     }
     ViewAbstractModel::GetInstance()->SetRenderFit(RENDERFITS[fitMode]);
@@ -2443,7 +2442,6 @@ void FfiOHOSAceFrameworkViewAbstractSetId(const char* id)
 
 VectorNativeRectangleHandle FFICJCreateVectorNativeRectangle(int64_t size)
 {
-    LOGE("Create NativeRectangle Vector");
     return new std::vector<NativeRectangle>(size);
 }
 
@@ -2455,17 +2453,15 @@ void FFICJVectorNativeRectangleDelete(VectorNativeRectangleHandle vec)
 
 void FFICJVectorNativeRectangleSetElement(VectorNativeRectangleHandle vec, int64_t index, NativeRectangle rect)
 {
-    LOGE("NativeRectangle Vector Set Element");
     auto actualVec = reinterpret_cast<std::vector<NativeRectangle>*>(vec);
     (*actualVec)[index] = rect;
-    LOGE("NativeRectangle Vector Set Element Success");
 }
 
 ExternalString FFIOHOSAceFrameworkGetResourceStr(int64_t id, uint32_t type, const char* param)
 {
     std::string result;
     if (!ParseCjString(id, static_cast<ResourceType>(type), param, result)) {
-        LOGE("Parse String Failed.");
+        LOGW("Parse String Failed.");
     }
     return ::Utils::MallocCString(result);
 }
@@ -2474,7 +2470,7 @@ ExternalString FFIOHOSAceFrameworkGetResourcePluralStr(int64_t id, uint32_t type
 {
     std::string result;
     if (!ParseCjString(id, static_cast<ResourceType>(type), count, plural, result)) {
-        LOGE("Parse String Failed.");
+        LOGW("Parse String Failed.");
     }
     return ::Utils::MallocCString(result);
 }
@@ -2484,7 +2480,7 @@ RetDimension FFIOHOSAceFrameworkGetResourceDimension(int64_t id)
     Dimension result;
     RetDimension ret = { .value = 0.0, .unit = 0 };
     if (!ParseCjDimension(id, result)) {
-        LOGE("Parse Dimension Failed.");
+        LOGW("Parse Dimension Failed.");
     }
     ret.value = result.Value();
     ret.unit = static_cast<int32_t>(result.Unit());
@@ -2496,7 +2492,7 @@ uint32_t FFIOHOSAceFrameworkGetResourceColor(int64_t id)
     Color color;
     uint32_t result;
     if (!ParseColorById(id, color)) {
-        LOGE("Parse Color Failed.");
+        LOGW("Parse Color Failed.");
     }
     result = color.GetValue();
     return result;
@@ -2506,7 +2502,7 @@ ExternalString FFIOHOSAceFrameworkGetResourceMedia(int64_t id, uint32_t type, co
 {
     std::string result;
     if (!ParseCjMedia(id, static_cast<ResourceType>(type), param, result)) {
-        LOGE("Parse Media Failed.");
+        LOGW("Parse Media Failed.");
     }
     return ::Utils::MallocCString(result);
 }
@@ -3048,7 +3044,7 @@ ExternalString FFIGetResourceString(NativeResourceObject obj)
 {
     std::string result;
     if (!ViewAbstract::ParseCjString(obj, result)) {
-        LOGE("Parse string failed.");
+        LOGW("Parse string failed.");
     }
     return ::Utils::MallocCString(result);
 }
@@ -3057,7 +3053,7 @@ ExternalString FFIGetResourceMedia(NativeResourceObject obj)
 {
     std::string result;
     if (!ViewAbstract::ParseCjMedia(obj, result)) {
-        LOGE("Parse media failed.");
+        LOGW("Parse media failed.");
     }
     return ::Utils::MallocCString(result);
 }
@@ -3066,7 +3062,7 @@ uint32_t FFIGetResourceSymbolId(NativeResourceObject obj)
 {
     uint32_t symbolId = 0;
     if (!ViewAbstract::ParseCjSymbolId(obj, symbolId)) {
-        LOGE("Parse symbol id failed.");
+        LOGW("Parse symbol id failed.");
     }
     return symbolId;
 }
@@ -3075,7 +3071,7 @@ ExternalString FFIGetResourceColorString(NativeResourceObject obj)
 {
     Color color;
     if (!ViewAbstract::ParseCjColor(obj, color)) {
-        LOGE("Parse color failed.");
+        LOGW("Parse color failed.");
         return ::Utils::MallocCString("");
     }
     std::string result = color.ToString();
@@ -3086,7 +3082,7 @@ uint32_t FFIGetResourceColor(NativeResourceObject obj)
 {
     Color color;
     if (!ViewAbstract::ParseCjColor(obj, color)) {
-        LOGE("Parse color failed.");
+        LOGW("Parse color failed.");
     }
     return color.GetValue();
 }
@@ -3096,7 +3092,7 @@ RetDimension FFIGetResourceDimension(NativeResourceObject obj)
     CalcDimension result;
     RetDimension ret = { .value = 0.0, .unit = 0 };
     if (!ViewAbstract::ParseCjDimension(obj, result, DimensionUnit::VP)) {
-        LOGE("Parse dimension failed.");
+        LOGW("Parse dimension failed.");
     }
     ret.value = result.Value();
     ret.unit = static_cast<int32_t>(result.Unit());
@@ -3107,7 +3103,7 @@ double FFIGetResourceDouble(NativeResourceObject obj)
 {
     double result = 0.0;
     if (!ViewAbstract::ParseCjDouble(obj, result)) {
-        LOGE("Parse double failed.");
+        LOGW("Parse double failed.");
         return 0.0;
     }
     return result;
@@ -3117,7 +3113,7 @@ int32_t FFIGetResourceInt32(NativeResourceObject obj)
 {
     int32_t result;
     if (!ViewAbstract::ParseCjInteger(obj, result)) {
-        LOGE("Parse int32 failed.");
+        LOGW("Parse int32 failed.");
     }
     return result;
 }
@@ -3126,7 +3122,7 @@ uint32_t FFIGetResourceUInt32(NativeResourceObject obj)
 {
     uint32_t result;
     if (!ViewAbstract::ParseCjInteger(obj, result)) {
-        LOGE("Parse uint32 failed.");
+        LOGW("Parse uint32 failed.");
     }
     return result;
 }
@@ -3135,7 +3131,7 @@ bool FFIGetResourceBool(NativeResourceObject obj)
 {
     bool result;
     if (!ViewAbstract::ParseCjBool(obj, result)) {
-        LOGE("Parse bool failed.");
+        LOGW("Parse bool failed.");
     }
     return result;
 }
@@ -3144,7 +3140,7 @@ VectorUInt32Handle FFIGetResourceVectorUInt32(NativeResourceObject obj)
 {
     auto result = new std::vector<uint32_t>;
     if (!ViewAbstract::ParseCjIntegerArray(obj, *result)) {
-        LOGE("Parse uint32 array failed.");
+        LOGW("Parse uint32 array failed.");
     }
     return result;
 }
@@ -3153,7 +3149,7 @@ VectorStringHandle FFIGetResourceVectorString(NativeResourceObject obj)
 {
     auto result = new std::vector<std::string>;
     if (!ViewAbstract::ParseCjStringArray(obj, *result)) {
-        LOGE("Parse string array failed.");
+        LOGW("Parse string array failed.");
     }
     return result;
 }
@@ -3318,7 +3314,7 @@ bool ParseCjMedia(int64_t id, ResourceType type, const std::string& params, std:
         result = themeConstants->GetRawfile(params);
         return true;
     }
-    LOGE("CJImage::Create ParseCjMedia type is wrong");
+    LOGW("CJImage::Create ParseCjMedia type is wrong");
     return false;
 }
 
@@ -3335,7 +3331,7 @@ bool ParseCjString(int64_t id, ResourceType type, const std::string& params, std
         ReplaceHolder(originStr, params);
         result = originStr;
     } else {
-        LOGE("Resource type invalid");
+        LOGW("Resource type invalid");
         return false;
     }
     return true;
@@ -3354,7 +3350,7 @@ bool ParseCjString(int64_t id, ResourceType type, int64_t count, const std::stri
         ReplaceHolder(pluralStr, plural);
         result = pluralStr;
     } else {
-        LOGE("Resource type invalid");
+        LOGW("Resource type invalid");
         return false;
     }
     return true;
@@ -3455,12 +3451,12 @@ RefPtr<PixelMap> ParseDragPreviewPixelMap(int64_t pixelMapId)
     }
     auto pixelMapImpl = FFIData::GetData<OHOS::Media::PixelMapImpl>(pixelMapId);
     if (pixelMapImpl == nullptr) {
-        LOGE("DragPreview error, Cannot get PixelMapProxy by id: %{public}" PRId64, pixelMapId);
+        LOGW("DragPreview error, Cannot get PixelMapProxy by id: %{public}" PRId64, pixelMapId);
         return nullptr;
     }
     auto pixMap = pixelMapImpl->GetRealPixelMap();
     if (pixMap == nullptr) {
-        LOGE("DragPreview error, Cannot get pixMap in PixelMapProxy");
+        LOGW("DragPreview error, Cannot get pixMap in PixelMapProxy");
         return nullptr;
     }
     auto pixMapOhos = PixelMap::CreatePixelMap(&pixMap);

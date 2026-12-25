@@ -1441,19 +1441,43 @@ void EventManager::CheckUpEvent(const TouchEvent& touchEvent)
     }
 }
 
+RefPtr<NG::PipelineContext> EventManager::GetHandednessMainPipeline(const RefPtr<NG::PipelineContext>& pipeline)
+{
+    if (instanceId_ < MIN_SUBCONTAINER_ID) {
+        return pipeline;
+    }
+    ContainerScope scope(instanceId_);
+    return NG::PipelineContext::GetMainPipelineContext();
+}
+
 void EventManager::UpdateHandednessOnTouchDown(const TouchEvent& event)
 {
-    auto container = Container::GetContainer(instanceId_);
-    CHECK_NULL_VOID(container);
-    auto pipeline = AceType::DynamicCast<NG::PipelineContext>(container->GetPipelineContext());
+    auto pipeline = NG::PipelineContext::GetContextByContainerId(instanceId_);
     CHECK_NULL_VOID(pipeline);
     auto handednessMgr = pipeline->GetHandednessManager();
     CHECK_NULL_VOID(handednessMgr);
+    handednessMgr->ResetResponseSequence();
+    auto mainPipeline = GetHandednessMainPipeline(pipeline);
+    if (mainPipeline && mainPipeline != pipeline) {
+        auto mainMgr = mainPipeline->GetHandednessManager();
+        if (mainMgr) {
+            mainMgr->ResetResponseSequence();
+        }
+    }
     const auto& resultIter = touchTestResults_.find(event.id);
-    if (resultIter != touchTestResults_.end() && !resultIter->second.empty()) {
-        auto frameNode = resultIter->second.front()->GetAttachedNode().Upgrade();
-        if (frameNode) {
-            handednessMgr->SetLastFocusNodeId(frameNode->GetId());
+    if (resultIter == touchTestResults_.end() || resultIter->second.empty()) {
+        return;
+    }
+    auto frameNode = resultIter->second.front()->GetAttachedNode().Upgrade();
+    if (!frameNode) {
+        return;
+    }
+    auto touchPointDisplay = NG::OffsetF(event.screenX, event.screenY);
+    handednessMgr->SetLastFocusNodeId(frameNode->GetId(), touchPointDisplay);
+    if (mainPipeline && mainPipeline != pipeline) {
+        auto mainMgr = mainPipeline->GetHandednessManager();
+        if (mainMgr) {
+            mainMgr->SetLastFocusNodeId(frameNode->GetId(), touchPointDisplay);
         }
     }
 }
@@ -1467,6 +1491,26 @@ void EventManager::UpdateHandednessOnTouchUp(const TouchEvent& event)
     auto handednessMgr = pipeline->GetHandednessManager();
     CHECK_NULL_VOID(handednessMgr);
     handednessMgr->SetOperatingHand(event.operatingHand);
+}
+
+void EventManager::UpdateHandednessOnGestureAccepted(
+    const RefPtr<NG::FrameNode>& frameNode, const NG::OffsetF& touchPointDisplay)
+{
+    if (!frameNode) {
+        return;
+    }
+    auto pipeline = NG::PipelineContext::GetContextByContainerId(instanceId_);
+    CHECK_NULL_VOID(pipeline);
+    auto handednessMgr = pipeline->GetHandednessManager();
+    CHECK_NULL_VOID(handednessMgr);
+    handednessMgr->SetResponseNodeId(frameNode->GetId(), touchPointDisplay);
+    auto mainPipeline = GetHandednessMainPipeline(pipeline);
+    if (mainPipeline && mainPipeline != pipeline) {
+        auto mainMgr = mainPipeline->GetHandednessManager();
+        if (mainMgr) {
+            mainMgr->SetResponseNodeId(frameNode->GetId(), touchPointDisplay);
+        }
+    }
 }
 
 void EventManager::UpdateDragInfo(TouchEvent& point)
@@ -4534,18 +4578,23 @@ void EventManager::ClearRelaxedInteraction(NG::ExecutionState reason)
 
 namespace {
 #ifdef RELAXED_INTERACTION_SUPPORT
-bool IsPcCommand(const std::string& command)
+// Parses the PC command type (click / press_key / wheel_scroll / press_and_move);
+// empty for anything else (non-PC or malformed).
+std::string GetPcCommandType(const std::string& command)
 {
     auto json = JsonUtil::ParseJsonString(command);
     if (!json || !json->IsObject() || json->Contains(NG::FALLBACK_CMD_KEY)) {
-        return false;
+        return "";
     }
     auto cmd = json->GetValue(NG::CMD_KEY);
     if (!cmd || !cmd->IsObject()) {
-        return false;
+        return "";
     }
     auto type = cmd->GetString(NG::TYPE_KEY);
-    return type == NG::CLICK || type == NG::PRESS_KEY || type == NG::WHEEL_SCROLL || type == NG::PRESS_AND_MOVE;
+    if (type == NG::CLICK || type == NG::PRESS_KEY || type == NG::WHEEL_SCROLL || type == NG::PRESS_AND_MOVE) {
+        return type;
+    }
+    return "";
 }
 
 NG::RelaxedCommandResult PcCommandError(NG::RelaxedCommandErrorType type)
@@ -4615,15 +4664,24 @@ void EventManager::ProcessCommandWithResult(const std::string& command, std::fun
 {
     ContainerScope scope(instanceId_);
 #ifdef RELAXED_INTERACTION_SUPPORT
-    const bool pcCommand = IsPcCommand(command);
+    const std::string commandType = GetPcCommandType(command);
+    const bool pcCommand = !commandType.empty();
     auto errorResult = [pcCommand](NG::RelaxedCommandErrorType type) {
         return pcCommand ? PcCommandError(type) : NG::RelaxedCommandResult::Error(type);
     };
-    // Record real input before callbacks can reenter this admission check.
-    if (pcCommand && (!relaxedRealTouches_.empty() || !relaxedRealKeys_.empty() ||
-        !relaxedRealAxes_.empty() || !relaxedRealMouseButtons_.empty())) {
-        finishCallback(errorResult(NG::RelaxedCommandErrorType::USER_ACTION_PRIORITY));
-        return;
+    // Conflict-matrix admission: a real key in flight only rejects key-class PC
+    // commands (press_key); real pointer input in flight only rejects pointer-class
+    // commands (click / wheel_scroll / press_and_move). The classes do not
+    // cross-block, mirroring the execution-side interruption matrix (R-8.2/R-8.3).
+    if (pcCommand) {
+        const bool realKeyInFlight = !relaxedRealKeys_.empty();
+        const bool realPointerInFlight = !relaxedRealTouches_.empty() || !relaxedRealAxes_.empty() ||
+            !relaxedRealMouseButtons_.empty();
+        const bool keyClassCommand = commandType == NG::PRESS_KEY;
+        if (keyClassCommand ? realKeyInFlight : realPointerInFlight) {
+            finishCallback(errorResult(NG::RelaxedCommandErrorType::USER_ACTION_PRIORITY));
+            return;
+        }
     }
     auto relaxedInteractionManager = GetOrCreateRelaxedInteractionManager();
     if (!relaxedInteractionManager || (pcCommand && !relaxedInteractionManager->IsContextAvailable())) {
@@ -4688,18 +4746,20 @@ void EventManager::HandleRelaxedInteractionMouse(const MouseEvent& event)
     if (event.isInjected || event.isFalsifyCancel || event.isAgent) {
         return;
     }
-    const auto button = static_cast<int32_t>(event.button);
+    // Bit mask of the pressed mouse buttons; unsigned so the record/clear operations
+    // stay well-defined bitwise (MouseEvent::pressedButtons is a signed int32_t upstream).
+    const uint32_t buttonMask = static_cast<uint32_t>(event.button);
     switch (event.action) {
         case MouseAction::PRESS:
         case MouseAction::PULL_DOWN:
-            relaxedRealMouseButtons_[event.deviceId] |= button | event.pressedButtons;
+            relaxedRealMouseButtons_[event.deviceId] |= buttonMask | static_cast<uint32_t>(event.pressedButtons);
             break;
         case MouseAction::RELEASE:
         case MouseAction::PULL_UP: {
             auto iter = relaxedRealMouseButtons_.find(event.deviceId);
             if (iter != relaxedRealMouseButtons_.end()) {
-                iter->second &= ~button;
-                if (button == 0 || iter->second == 0) {
+                iter->second &= ~buttonMask;
+                if (buttonMask == 0 || iter->second == 0) {
                     relaxedRealMouseButtons_.erase(iter);
                 }
             }
@@ -4707,14 +4767,14 @@ void EventManager::HandleRelaxedInteractionMouse(const MouseEvent& event)
         }
         case MouseAction::CANCEL: relaxedRealMouseButtons_.erase(event.deviceId); break;
         case MouseAction::PULL_MOVE:
-            relaxedRealMouseButtons_[event.deviceId] |= event.pressedButtons;
+            relaxedRealMouseButtons_[event.deviceId] |= static_cast<uint32_t>(event.pressedButtons);
             break;
         case MouseAction::MOVE:
             if (event.pressedButtons == 0 && relaxedRealMouseButtons_.count(event.deviceId) == 0) {
                 return;
             }
             if (event.pressedButtons != 0) {
-                relaxedRealMouseButtons_[event.deviceId] |= event.pressedButtons;
+                relaxedRealMouseButtons_[event.deviceId] |= static_cast<uint32_t>(event.pressedButtons);
             }
             break;
         default: return;
@@ -4745,6 +4805,13 @@ void EventManager::HandleRelaxedInteractionAxis(const AxisEvent& event)
     if (manager) {
         manager->InterruptForUserInput(NG::RelaxedInteractionManager::UserInput::POINTER);
     }
+#endif
+}
+
+void EventManager::ClearRelaxedRealKeys()
+{
+#ifdef RELAXED_INTERACTION_SUPPORT
+    relaxedRealKeys_.clear();
 #endif
 }
 

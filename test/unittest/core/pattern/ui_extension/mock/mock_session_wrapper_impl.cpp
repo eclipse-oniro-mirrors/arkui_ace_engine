@@ -306,7 +306,7 @@ bool SessionWrapperImpl::SendBusinessData(
 
 void SessionWrapperImpl::NotifyHostWindowMode(int32_t mode) {}
 
-void SessionWrapperImpl::UpdateExtensionParent(uint32_t newHostWindowId, uint32_t windowSceneId) {}
+void SessionWrapperImpl::UpdateExtensionParent(uint32_t newHostWindowId) {}
 void SessionWrapperImpl::NotifyExtensionParentChanged() {}
 void SessionWrapperImpl::UpdateWindowSceneId() {}
 

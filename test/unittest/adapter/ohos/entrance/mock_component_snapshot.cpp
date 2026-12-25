@@ -12,16 +12,40 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <utility>
 #include <vector>
 
 #include "core/components_ng/render/adapter/component_snapshot.h"
 
 
 namespace OHOS::Ace::NG {
-std::vector<std::pair<uint64_t, std::shared_ptr<Media::PixelMap>>> ComponentSnapshot::GetSoloNode(
-    const RefPtr<FrameNode>& node)
+namespace {
+// Test hooks state: canned results returned by GetSoloNode in order, and the
+// stopNodeId argument recorded for each call.
+std::vector<ComponentSnapshot::SoloNodeSnapshotResult> g_cannedSoloResults;
+std::vector<uint64_t> g_receivedStopNodeIds;
+} // namespace
+
+void SetSoloNodeMockResults(std::vector<ComponentSnapshot::SoloNodeSnapshotResult> results)
 {
-    std::vector<std::pair<uint64_t, std::shared_ptr<Media::PixelMap>>> vec;
-    return vec;
+    g_cannedSoloResults = std::move(results);
+    g_receivedStopNodeIds.clear();
+}
+
+const std::vector<uint64_t>& GetSoloNodeMockReceivedStopNodeIds()
+{
+    return g_receivedStopNodeIds;
+}
+
+ComponentSnapshot::SoloNodeSnapshotResult ComponentSnapshot::GetSoloNode(
+    const RefPtr<FrameNode>& node, uint64_t stopNodeId)
+{
+    g_receivedStopNodeIds.push_back(stopNodeId);
+    if (g_cannedSoloResults.empty()) {
+        return {};
+    }
+    auto result = std::move(g_cannedSoloResults.front());
+    g_cannedSoloResults.erase(g_cannedSoloResults.begin());
+    return result;
 }
 } // namespace OHOS::Ace::NG

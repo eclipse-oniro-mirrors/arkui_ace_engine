@@ -97,6 +97,52 @@
       "attr": {
         "translatable": false
       }
+    },
+    {
+      "name": "number_120",
+      "value": "120",
+      "attr": {
+        "translatable": false
+      }
+    },
+    {
+      "name": "number_30",
+      "value": "30",
+      "attr": {
+        "translatable": false
+      }
+    },
+    {
+      "name": "number_50",
+      "value": "50",
+      "attr": {
+        "translatable": false
+      }
+    },
+    {
+      "name": "FeiFaZhi",
+      "value": "￥%$123abc",
+      "attr": {
+        "translatable": false
+      }
+    },
+    {
+      "name": "format",
+      "value": "yyyy-mm-dd",
+      "attr": {
+        "translatable": false
+      }
+    },
+    {
+      "name": "number_1",
+      "value": "1",
+      "attr": {
+        "translatable": false
+      }
+    },
+    {
+      "name": "string_value_10",
+      "value": "10"
     }
   ]
 }

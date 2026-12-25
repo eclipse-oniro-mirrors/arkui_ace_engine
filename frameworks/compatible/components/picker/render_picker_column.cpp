@@ -14,10 +14,11 @@
  */
 
 #include "compatible/components/picker/render_picker_column.h"
-#include "core/accessibility/accessibility_manager.h"
-#include "core/components_ng/pattern/date_picker/picker_theme.h"
 
 #include "base/log/event_report.h"
+#include "compatible/components/clip/render_clip.h"
+#include "core/accessibility/accessibility_manager.h"
+#include "core/components_ng/pattern/date_picker/picker_theme.h"
 
 namespace OHOS::Ace {
 namespace {
@@ -26,6 +27,8 @@ constexpr double PICKER_ROTATION_SENSITIVITY_NORMAL = 0.6;
 const std::string& VIBRATOR_TYPE_WATCH_CROWN_STRENGTH2 = "watchhaptic.crown.strength2";
 
 }
+
+RenderPickerColumn::~RenderPickerColumn() = default;
 
 void RenderPickerColumn::Update(const RefPtr<Component>& component)
 {

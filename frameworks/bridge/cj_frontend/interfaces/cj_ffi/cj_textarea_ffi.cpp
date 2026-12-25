@@ -43,7 +43,7 @@ namespace OHOS::Ace::Framework {
 
 NGNativeTextAreaController::NGNativeTextAreaController() : FFIData()
 {
-    LOGI("Native TextAreaController constructed: %{public}" PRId64, GetID());
+    LOGD("Native TextAreaController constructed: %{public}" PRId64, GetID());
 }
 
 void NGNativeTextAreaController::CaretPosition(int32_t caretPosition)
@@ -108,7 +108,7 @@ void FfiOHOSAceFrameworkTextAreaCreate(const char* placeholder, const char* text
 {
     auto controller = FFIData::GetData<NGNativeTextAreaController>(controllerId);
     if (controller == nullptr) {
-        LOGE("FfiTextArea invalid controllerId");
+        LOGW("FfiTextArea invalid controllerId");
         return;
     }
     std::string placeholderStr8(placeholder);
@@ -134,7 +134,7 @@ void FfiOHOSAceFrameworkTextAreaControllerCaretPosition(int64_t selfID, int32_t 
     if (self != nullptr) {
         self->CaretPosition(position);
     } else {
-        LOGE("FfiTextArea: invalid textAreaControllerId");
+        LOGW("FfiTextArea: invalid textAreaControllerId");
     }
 }
 
@@ -144,7 +144,7 @@ void FfiOHOSAceFrameworkTextAreaControllerStopEditing(int64_t selfID)
     if (self != nullptr) {
         self->StopEditing();
     } else {
-        LOGE("FfiTextArea: invalid textAreaControllerId");
+        LOGW("FfiTextArea: invalid textAreaControllerId");
     }
 }
 
@@ -162,7 +162,7 @@ void FfiOHOSAceFrameworkTextAreaControllerSetTextSelection(
     if (self != nullptr) {
         self->SetTextSelection(selectionStart, selectionEnd, options);
     } else {
-        LOGE("FfiTextArea: invalid textAreaControllerId");
+        LOGW("FfiTextArea: invalid textAreaControllerId");
     }
 }
 
@@ -173,7 +173,7 @@ CJRectResult FfiOHOSAceFrameworkTextAreaControllerGetTextContentRect(int64_t sel
     if (self != nullptr) {
         result = self->GetTextContentRect();
     } else {
-        LOGE("FfiTextArea: invalid textAreaControllerId");
+        LOGW("FfiTextArea: invalid textAreaControllerId");
     }
     return result;
 }
@@ -185,7 +185,7 @@ int32_t FfiOHOSAceFrameworkTextAreaControllerGetTextContentLineCount(int64_t sel
     if (self != nullptr) {
         result = self->GetTextContentLinesNum();
     } else {
-        LOGE("FfiTextArea: invalid textAreaControllerId");
+        LOGW("FfiTextArea: invalid textAreaControllerId");
     }
     return result;
 }
@@ -197,7 +197,7 @@ CJCaretOffset FfiOHOSAceFrameworkTextAreaControllerGetCaretOffset(int64_t selfID
     if (self != nullptr) {
         result = self->GetCaretOffset();
     } else {
-        LOGE("FfiTextArea: invalid textAreaControllerId");
+        LOGW("FfiTextArea: invalid textAreaControllerId");
     }
     return result;
 }

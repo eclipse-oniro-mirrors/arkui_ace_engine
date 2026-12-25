@@ -43,7 +43,7 @@ namespace OHOS::Ace::Framework {
 
 NGNativeTextInputController::NGNativeTextInputController() : FFIData()
 {
-    LOGI("Native TextInputController constructed: %{public}" PRId64, GetID());
+    LOGD("Native TextInputController constructed: %{public}" PRId64, GetID());
 }
 
 void NGNativeTextInputController::CaretPosition(int32_t caretPosition)
@@ -114,7 +114,7 @@ void FfiOHOSAceFrameworkTextInputCreate(const char* placeholder, const char* tex
 {
     auto controller = FFIData::GetData<NGNativeTextInputController>(controllerId);
     if (controller == nullptr) {
-        LOGE("FfiTextInput invalid controllerId");
+        LOGW("FfiTextInput invalid controllerId");
         return;
     }
     std::string placeHolderStr8(placeholder);
@@ -140,7 +140,7 @@ void FfiOHOSAceFrameworkTextInputControllerCaretPosition(int64_t selfID, int32_t
     if (self != nullptr) {
         self->CaretPosition(position);
     } else {
-        LOGE("FfiTextInput: invalid textInputControllerId");
+        LOGW("FfiTextInput: invalid textInputControllerId");
     }
 }
 
@@ -151,7 +151,7 @@ void FfiOHOSAceFrameworkTextInputControllerSetTextSelection(
     int32_t end = selectionEnd < 0 ? 0 : selectionEnd;
     auto self = FFIData::GetData<NGNativeTextInputController>(selfID);
     if (self == nullptr) {
-        LOGE("FfiTextInput: invalid textInputControllerId");
+        LOGW("FfiTextInput: invalid textInputControllerId");
         return;
     }
     std::optional<SelectionOptions> options = std::nullopt;
@@ -167,7 +167,7 @@ void FfiOHOSAceFrameworkTextInputControllerStopEditing(int64_t selfID)
 {
     auto self = FFIData::GetData<NGNativeTextInputController>(selfID);
     if (self == nullptr) {
-        LOGE("FfiTextInput: invalid textInputControllerId");
+        LOGW("FfiTextInput: invalid textInputControllerId");
         return;
     }
     self->StopEditing();
@@ -180,7 +180,7 @@ CJRectResult FfiOHOSAceFrameworkTextInputControllerGetTextContentRect(int64_t se
     if (self != nullptr) {
         result = self->GetTextContentRect();
     } else {
-        LOGE("FfiTextInput: invalid textInputControllerId");
+        LOGW("FfiTextInput: invalid textInputControllerId");
     }
     return result;
 }
@@ -192,7 +192,7 @@ int32_t FfiOHOSAceFrameworkTextInputControllerGetTextContentLineCount(int64_t se
     if (self != nullptr) {
         result = self->GetTextContentLinesNum();
     } else {
-        LOGE("FfiTextInput: invalid textInputControllerId");
+        LOGW("FfiTextInput: invalid textInputControllerId");
     }
     return result;
 }
@@ -204,7 +204,7 @@ CJCaretOffset FfiOHOSAceFrameworkTextInputControllerGetCaretOffset(int64_t selfI
     if (self != nullptr) {
         result = self->GetCaretOffset();
     } else {
-        LOGE("FfiTextInput: invalid textInputControllerId");
+        LOGW("FfiTextInput: invalid textInputControllerId");
     }
     return result;
 }

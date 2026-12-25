@@ -174,11 +174,24 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg039, TestSize.Level1)
      * @tc.expect: the return value of GetCurrentFrameInfo is null.
      */
     ASSERT_NE(context_, nullptr);
+    uint32_t oldDumpFrameCount = SystemProperties::dumpFrameCount_;
     SystemProperties::dumpFrameCount_ = 1;
     context_->dumpFrameInfos_.push_back({});
     auto rt = context_->GetCurrentFrameInfo(DEFAULT_UINT64_1, DEFAULT_UINT64_2);
     context_->DumpPipelineInfo();
     EXPECT_NE(rt, nullptr);
+    SystemProperties::dumpFrameCount_ = oldDumpFrameCount;
+}
+
+/**
+ * @tc.name: PipelineSystemPropertiesDefault001
+ * @tc.desc: Pin the default value of the switches used by pipeline module.
+ *           Usage: pipeline_ng/pipeline_context.cpp:5017 GetDumpFrameCount
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, PipelineSystemPropertiesDefault001, TestSize.Level1)
+{
+    EXPECT_EQ(SystemProperties::GetDumpFrameCount(), 10);
 }
 
 /**

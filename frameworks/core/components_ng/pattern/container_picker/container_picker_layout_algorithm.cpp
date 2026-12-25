@@ -56,6 +56,14 @@ void ContainerPickerLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
         currentDelta_ = 0.0f;
     }
     CalcMainAndMiddlePos();
+    // Re-apply the selected style to the center item before this pass measures the items;
+    // a frontend FlushReload may have overwritten it with the base style, and measuring that
+    // frame at the base width cause a visible horizontal jump on theme switch.
+    auto hostNode = layoutWrapper->GetHostNode();
+    auto pickerPattern = hostNode ? hostNode->GetPattern<ContainerPickerPattern>() : nullptr;
+    if (pickerPattern) {
+        pickerPattern->SyncCenterItemStyleBeforeMeasure();
+    }
     auto childLayoutConstraint =
         ContainerPickerUtils::CreateChildConstraint(pickerLayoutProperty, contentIdealSize, pickerItemHeight_);
     childLayoutConstraint_ = childLayoutConstraint;

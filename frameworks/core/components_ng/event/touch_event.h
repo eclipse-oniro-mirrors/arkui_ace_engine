@@ -83,6 +83,11 @@ public:
         return userCallback_ != nullptr || onTouchEventCallback_ != nullptr || commonTouchEventCallback_ != nullptr;
     }
 
+    bool HasTouchEvent() const
+    {
+        return HasDeveloperTouchCallback() || !touchEvents_.empty() || touchAfterEvents_ != nullptr;
+    }
+
     void OnFlushTouchEventsBegin() override;
     void OnFlushTouchEventsEnd() override;
 

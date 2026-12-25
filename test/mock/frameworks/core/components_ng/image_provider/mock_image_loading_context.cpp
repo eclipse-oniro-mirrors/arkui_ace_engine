@@ -45,7 +45,10 @@ void ImageLoadingContext::OnLoadSuccess() {}
 
 void ImageLoadingContext::OnLoadFail() {}
 
-void ImageLoadingContext::DataReadyCallback(const RefPtr<ImageObject>& imageObj) {}
+void ImageLoadingContext::DataReadyCallback(const RefPtr<ImageObject>& imageObj)
+{
+    imageObj_ = imageObj ? imageObj->Clone() : nullptr;
+}
 
 void ImageLoadingContext::SetOnProgressCallback(
     std::function<void(const uint32_t& dlNow, const uint32_t& dlTotal)>&& onProgress) {}
@@ -109,7 +112,8 @@ void ImageLoadingContext::MakeCanvasImage(
 
 SizeF ImageLoadingContext::GetImageSize() const
 {
-    return SizeF(GetSourceInfo().GetSourceSize().Width(), GetSourceInfo().GetSourceSize().Height());
+    CHECK_NULL_RETURN(imageObj_, SizeF(-1.0, -1.0));
+    return imageObj_->GetImageSize();
 }
 
 SizeF ImageLoadingContext::GetOriginImageSize() const

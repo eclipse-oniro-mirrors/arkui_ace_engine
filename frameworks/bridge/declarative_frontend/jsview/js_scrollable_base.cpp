@@ -158,6 +158,7 @@ void JSScrollableBase::JSBind(BindingTarget globalObj)
     JSClass<JSScrollableBase>::StaticMethod("backToTop", &JSScrollableBase::JSBackToTop);
     JSClass<JSScrollableBase>::StaticMethod("enableScrollWithMouse", &JSScrollableBase::JSEnableScrollWithMouse);
     JSClass<JSScrollableBase>::StaticMethod("enableScrollWithKeyboard", &JSScrollableBase::JSEnableScrollWithKeyboard);
+    JSClass<JSScrollableBase>::StaticMethod("focusScrollAlign", &JSScrollableBase::JSFocusScrollAlign);
     JSClass<JSScrollableBase>::StaticMethod("onWillStartDragging", &JSScrollableBase::JSOnWillStartDragging, opt);
     JSClass<JSScrollableBase>::StaticMethod("onDidStopDragging", &JSScrollableBase::JSOnDidStopDragging, opt);
     JSClass<JSScrollableBase>::StaticMethod("onWillStartFling", &JSScrollableBase::JSOnWillStartFling, opt);
@@ -257,6 +258,31 @@ void JSScrollableBase::JSEnableScrollWithKeyboard(const JSCallbackInfo& info)
     } else {
         NG::ScrollableModelNG::ResetEnableScrollWithKeyboard();
     }
+}
+
+void JSScrollableBase::JSFocusScrollAlign(const JSCallbackInfo& info)
+{
+    if (info.Length() < 1 || !info[0]->IsNumber()) {
+        NG::ScrollableModelNG::ResetFocusScrollAlign();
+        return;
+    }
+    const auto alignValue = info[0]->ToNumber<double>();
+    if (!std::isfinite(alignValue) || std::trunc(alignValue) != alignValue ||
+        alignValue < static_cast<int32_t>(ScrollAlign::START) ||
+        alignValue > static_cast<int32_t>(ScrollAlign::AUTO)) {
+        NG::ScrollableModelNG::ResetFocusScrollAlign();
+        return;
+    }
+
+    auto mode = FocusScrollMode::WHEN_NEEDED;
+    if (info.Length() > 1 && info[1]->IsObject() && !info[1]->IsNull()) {
+        const auto modeValue = JSRef<JSObject>::Cast(info[1])->GetProperty("mode");
+        if (modeValue->IsNumber() &&
+            modeValue->ToNumber<double>() == static_cast<int32_t>(FocusScrollMode::ALWAYS)) {
+            mode = FocusScrollMode::ALWAYS;
+        }
+    }
+    NG::ScrollableModelNG::SetFocusScrollAlign(static_cast<ScrollAlign>(static_cast<int32_t>(alignValue)), mode);
 }
 
 void JSScrollableBase::JSOnWillStartDragging(const JSCallbackInfo& args)

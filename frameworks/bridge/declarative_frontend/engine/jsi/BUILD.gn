@@ -13,6 +13,7 @@
 
 import("//build/config/components/ets_frontend/es2abc_config.gni")
 import("//build/ohos.gni")
+import("//build/templates/abc/ohos_abc.gni")
 import("//build/templates/common/collect_target.gni")
 import("//build/templates/metadata/module_info.gni")
 import("//foundation/arkui/ace_engine/ace_config.gni")
@@ -27,6 +28,8 @@ jsmocksystemplugin_obj_path = base_output_path + "/abc_js_mock_system_plugin.o"
 arkcommon_obj_path = base_output_path + "/abc_ark_common.o"
 arkdynamiccomponent_obj_path = base_output_path + "/abc_ark_dynamiccomponent.o"
 arkcomponentmock_obj_path = base_output_path + "/abc_ark_component_mock.o"
+arkwearablecomponentmock_obj_path =
+    base_output_path + "/abc_ark_wearable_component_mock.o"
 
 es2abc_gen_abc("gen_stateMgmt_abc") {
   extra_visibility = [ ":*" ]  # Only targets in this file can depend on this.
@@ -149,6 +152,100 @@ es2abc_gen_abc("gen_arkDynamicComponent_abc") {
 
   in_puts = [ "//foundation/arkui/ace_engine/frameworks/bridge/declarative_frontend/engine/arkDynamicComponent.js" ]
   out_puts = [ base_output_path + "/arkDynamicComponent.abc" ]
+}
+
+if (!is_arkui_x && ace_engine_feature_wearable) {
+  generator_dir = "$ace_root/build/tools/wearable_component_mock"
+  component_manifest = "$generator_dir/components.json"
+  wearable_mock_js = base_output_path + "/arkWearableComponentMock.js"
+  wearable_manifest = read_file(component_manifest, "json")
+  wearable_lazy_js_outputs = []
+  wearable_mock_napi_outputs = []
+  wearable_lazy_abc_targets = []
+  wearable_mock_index = 0
+
+  foreach(entry, wearable_manifest) {
+    if (defined(entry.output)) {
+      declaration_name = get_path_info(entry.path, "name")
+      napi_request_name = string_replace(declaration_name, "@ohos.", "")
+      napi_request_name = string_replace(napi_request_name, ".d", "")
+      napi_file_name = "ohos_" + string_replace(napi_request_name, ".", "_")
+      wearable_lazy_js_outputs += [ base_output_path + "/wearable_mock/js/${wearable_mock_index}.js" ]
+      wearable_mock_napi_outputs += [
+        base_output_path + "/napi/" + napi_file_name + ".js",
+      ]
+      # ohos_abc compiles the payload and registers it as an installable module, which
+      # is how the image picks the mock ABC up.
+      ohos_abc("gen_wearable_mock_${wearable_mock_index}_abc") {
+        sources = [ base_output_path + "/wearable_mock/js/${wearable_mock_index}.js" ]
+        output_name = get_path_info(entry.output, "name")
+        module_type = "abc"
+        install_images = [ "system" ]
+        module_install_dir = "etc/abc/" + get_path_info(entry.output, "dir")
+        subsystem_name = ace_engine_subsystem
+        part_name = ace_engine_part
+        deps = [ ":gen_ark_wearable_component_mock_js" ]
+      }
+      wearable_lazy_abc_targets += [ ":gen_wearable_mock_${wearable_mock_index}_abc" ]
+    }
+    wearable_mock_index += 1
+  }
+
+  action("gen_ark_wearable_component_mock_js") {
+    script = "$ace_root/build/tools/build_wearable_component_mock.py"
+    depfile = "$target_out_dir/gen_ark_wearable_component_mock_js.d"
+    work_dir = "$target_out_dir/wearable_component_mock"
+    inputs = [
+      component_manifest,
+      "$generator_dir/manifest_plan.js",
+      "$generator_dir/package.json",
+      "$generator_dir/tsconfig.json",
+      "$generator_dir/src/main.ts",
+      "$generator_dir/src/common/commonUtils.ts",
+      "$generator_dir/src/common/tsNodeUtils.ts",
+      "$generator_dir/src/declaration-node/sourceFileElementsAssembly.ts",
+      "$generator_dir/src/generate/generateContent.ts",
+      "$generator_dir/src/generate/generateIndex.ts",
+      "$generator_dir/src/generate/generateLazy.ts",
+      "$generator_dir/src/types/index.ts",
+    ]
+    outputs = [
+      wearable_mock_js,
+      base_output_path + "/napi/index.js",
+    ] + wearable_lazy_js_outputs + wearable_mock_napi_outputs
+    args = [
+      "--node-home",
+      rebase_path("//prebuilts/build-tools/common/nodejs/current"),
+      "--node-modules",
+      rebase_path("//prebuilts/build-tools/common/js-framework/node_modules"),
+      "--generator-dir",
+      rebase_path(generator_dir),
+      "--component-manifest",
+      rebase_path(component_manifest),
+      "--output",
+      rebase_path(wearable_mock_js),
+      "--depfile",
+      rebase_path(depfile),
+      "--source-root",
+      rebase_path("//"),
+      "--work-dir",
+      rebase_path(work_dir),
+    ]
+  }
+
+  group("wearable_lazy_abc") {
+    deps = wearable_lazy_abc_targets
+  }
+
+  es2abc_gen_abc("gen_arkWearableComponentMock_abc") {
+    extra_visibility = [ ":*" ]  # Only targets in this file can depend on this.
+    src_js = rebase_path(base_output_path + "/arkWearableComponentMock.js")
+    dst_file = rebase_path(base_output_path + "/arkWearableComponentMock.abc")
+
+    in_puts = [ base_output_path + "/arkWearableComponentMock.js" ]
+    out_puts = [ base_output_path + "/arkWearableComponentMock.abc" ]
+    extra_dependencies = [ ":gen_ark_wearable_component_mock_js" ]
+  }
 }
 
 if (!is_arkui_x && (use_mac || use_mingw_win || use_linux)) {
@@ -288,6 +385,18 @@ if (!is_arkui_x && (use_mac || use_mingw_win || use_linux)) {
   }
 }
 
+if (!is_arkui_x && ace_engine_feature_wearable) {
+  gen_obj("abc_ark_wearable_component_mock") {
+    input = base_output_path + "/arkWearableComponentMock.abc"
+    if (use_mac || use_mingw_win || use_linux) {
+      arkwearablecomponentmock_obj_path =
+          base_output_path + "/arkWearableComponentMock.c"
+    }
+    output = arkwearablecomponentmock_obj_path
+    snapshot_dep = [ ":gen_arkWearableComponentMock_abc" ]
+  }
+}
+
 if (!is_arkui_x) {
   abc_sources = [
     "arkCommon",
@@ -352,6 +461,7 @@ template("declarative_js_engine_ark") {
       "modules/jsi_syscap_module.cpp",
       "modules/jsi_timer_module.cpp",
       "nativeModule/arkts_native_api_impl_bridge.cpp",
+      "nativeModule/arkts_native_application_shortcut_bridge.cpp",
       "nativeModule/arkts_native_column_bridge.cpp",
       "nativeModule/arkts_native_common_bridge.cpp",
       "nativeModule/arkts_native_container_picker_bridge.cpp",
@@ -553,6 +663,11 @@ template("declarative_js_engine_ark") {
         "$ace_root/frameworks/bridge/js_frontend/engine/jsi/ark_js_value.cpp",
         "$ace_root/frameworks/bridge/js_frontend/engine/jsi/jsi_base_utils.cpp",
       ]
+    }
+
+    if (!is_arkui_x && ace_engine_feature_wearable) {
+      deps += [ ":gen_obj_src_abc_ark_wearable_component_mock" ]
+      deps += [ ":wearable_lazy_abc" ]
     }
 
     deps += [

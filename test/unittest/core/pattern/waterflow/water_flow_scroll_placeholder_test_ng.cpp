@@ -30,6 +30,7 @@
 #include "core/components_ng/pattern/linear_layout/linear_layout_pattern.h"
 #include "core/components_ng/pattern/waterflow/water_flow_item_pattern.h"
 #include "core/pipeline/base/element_register.h"
+#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
 using namespace testing;
@@ -371,6 +372,46 @@ HWTEST_F(WaterFlowScrollPlaceholderTestNg, WaterFlowScrollPlaceholderRegisteredT
 }
 
 /**
+ * @tc.name: WaterFlowScrollPlaceholderUnregisteredIdFallback001
+ * @tc.desc: A provider id that was never registered degrades to the size-only
+ *           default shell (SE-confirmed behavior): the shell mounts without
+ *           template content with generation 0, the real build still enters
+ *           the framed queue, and commit retires the shell.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollPlaceholderTestNg, WaterFlowScrollPlaceholderUnregisteredIdFallback001, TestSize.Level1)
+{
+    auto manager = MockPipelineContext::GetCurrent()->GetOrCreateScrollPlaceholderManager();
+    ASSERT_TRUE(manager);
+    ASSERT_FALSE(manager->IsTemplateRegistered("wf-tpl-never-registered"));
+    auto model = CreatePlaceholderWaterFlow(
+        [](int32_t index) -> std::optional<ScrollPlaceholderOptions> {
+            return MakeSizedWaterFlowPlaceholderOptions("wf-tpl-never-registered");
+        },
+        true);
+    CreateItemsAndDone();
+
+    // Unregistered id: no template content and generation 0, but the shell and
+    // the framed real-build queue must still engage (fallback, not refusal).
+    ASSERT_FALSE(pattern_->scrollPlaceholderItems_.empty());
+    pattern_->ReconcileScrollPlaceholderItems();
+    int32_t index = FindUnbuiltSlot();
+    ASSERT_GE(index, 0);
+    auto shell = pattern_->CreateScrollPlaceholderShell(index);
+    ASSERT_TRUE(shell);
+    const auto& info = pattern_->scrollPlaceholderItems_[index];
+    EXPECT_EQ(info.templateId, "wf-tpl-never-registered");
+    EXPECT_EQ(info.templateGen, 0u);
+    EXPECT_TRUE(info.shell->GetChildren().empty());
+    EXPECT_EQ(info.shell->FrameCount(), 0);
+    EXPECT_GE(manager->GetPendingRealBuildCount(), 1u);
+
+    EXPECT_TRUE(pattern_->CommitScrollPlaceholderRealBuild(index));
+    pattern_->ReconcileScrollPlaceholderItems();
+    EXPECT_FALSE(pattern_->HasScrollPlaceholderItem(index));
+}
+
+/**
  * @tc.name: WaterFlowScrollPlaceholderReplaceCancelsPending001
  * @tc.desc: Replacing the provider cancels the host's pending real-builds
  *           (RE_REGISTER); a null provider then retires every shell and clears
@@ -407,10 +448,10 @@ HWTEST_F(WaterFlowScrollPlaceholderTestNg, WaterFlowScrollPlaceholderReplaceCanc
 
 /**
  * @tc.name: WaterFlowScrollPlaceholderFooterExclusion001
- * @tc.desc: Section/footer exclusion (interface contract): the footer child
- *           indices [0, footerIndex_] never enter the placeholder selection —
- *           no provider call, no shell, no deferral - while item indices above
- *           the footer defer through the same funnel as without a footer.
+ * @tc.desc: Section/footer exclusion (interface contract): only the footer child
+ *           at footerIndex_ stays out of the placeholder selection — no provider
+ *           call, no shell, no deferral. Ordinary items use the same funnel as
+ *           they do without a footer.
  * @tc.type: FUNC
  */
 HWTEST_F(WaterFlowScrollPlaceholderTestNg, WaterFlowScrollPlaceholderFooterExclusion001, TestSize.Level1)
@@ -428,19 +469,50 @@ HWTEST_F(WaterFlowScrollPlaceholderTestNg, WaterFlowScrollPlaceholderFooterExclu
 
     ASSERT_GE(pattern_->layoutInfo_->footerIndex_, 0);
     const int32_t footerIndex = pattern_->layoutInfo_->footerIndex_;
-    // The footer child indices never deferred: no placeholder entry and no
-    // provider consultation below or at the footer index.
-    for (int32_t slot = 0; slot <= footerIndex; slot++) {
-        EXPECT_FALSE(pattern_->HasScrollPlaceholderItem(slot));
-    }
+    EXPECT_FALSE(pattern_->HasScrollPlaceholderItem(footerIndex));
     for (auto index : providerIndexes) {
-        EXPECT_GT(index, footerIndex);
+        EXPECT_NE(index, footerIndex);
     }
-    // The direct decision-side call refuses the footer range explicitly.
+    // The direct decision-side call refuses exactly the footer child.
     EXPECT_TRUE(pattern_->CreateScrollPlaceholderShell(footerIndex) == nullptr);
-    EXPECT_TRUE(pattern_->CreateScrollPlaceholderShell(0) == nullptr);
-    // Items above the footer still defer through the shared funnel.
     EXPECT_FALSE(pattern_->scrollPlaceholderItems_.empty());
+}
+
+/**
+ * @tc.name: WaterFlowScrollPlaceholderFooterExclusionSegmented001
+ * @tc.desc: The segmented layout moves the footer to the last child. Ordinary
+ *           item indices below footerIndex_ still defer; only the footer itself
+ *           is refused without consulting the provider.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollPlaceholderTestNg, WaterFlowScrollPlaceholderFooterExclusionSegmented001, TestSize.Level1)
+{
+    g_segmentedWaterflow = true;
+    auto model = CreateWaterFlow();
+    model.SetFooter(GetDefaultHeaderBuilder());
+    AnchorFrame(true);
+    pattern_->OnScrollCallback(0.0f, SCROLL_FROM_START);
+    std::set<int32_t> providerIndexes;
+    model.SetScrollPlaceholder([&providerIndexes](int32_t index) -> std::optional<ScrollPlaceholderOptions> {
+        providerIndexes.insert(index);
+        return MakeWaterFlowPlaceholderOptions();
+    });
+    CreateItemsAndDone();
+    g_segmentedWaterflow = false;
+
+    const int32_t footerIndex = pattern_->layoutInfo_->footerIndex_;
+    ASSERT_GT(footerIndex, 0);
+    EXPECT_EQ(footerIndex, TotalCount() - 1);
+    int32_t itemIndex = FindUnbuiltSlot();
+    ASSERT_GE(itemIndex, 0);
+    ASSERT_LT(itemIndex, footerIndex);
+
+    providerIndexes.clear();
+    auto shell = pattern_->CreateScrollPlaceholderShell(itemIndex);
+    ASSERT_TRUE(shell);
+    EXPECT_EQ(providerIndexes.count(itemIndex), 1u);
+    EXPECT_TRUE(pattern_->CreateScrollPlaceholderShell(footerIndex) == nullptr);
+    EXPECT_EQ(providerIndexes.count(footerIndex), 0u);
 }
 
 /**

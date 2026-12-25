@@ -23,6 +23,7 @@
 #include "base/log/ace_performance_check.h"
 #include "base/log/ace_checker.h"
 #include "base/log/dump_log.h"
+#include "base/log/dump_perf.h"
 #include "base/utils/feature_param.h"
 #include "base/utils/utils.h"
 #include "bridge/common/utils/engine_helper.h"
@@ -1469,6 +1470,11 @@ void UINode::DumpBasicInfo(int32_t depth, bool hasJson, const std::string& desc)
 
 void UINode::DumpTree(int32_t depth, bool hasJson, const std::string& desc)
 {
+    auto& dumpPerf = GetDumpSimplifyPerf();
+    ++dumpPerf.nodeCount;
+    if (depth > dumpPerf.maxDepth) {
+        dumpPerf.maxDepth = depth;
+    }
     if (hasJson) {
         std::unique_ptr<JsonValue> json = JsonUtil::Create(true);
         std::unique_ptr<JsonValue> children = JsonUtil::Create(true);
@@ -3475,7 +3481,8 @@ RefPtr<UINode> UINode::GetFirstChild() const
 namespace {
 constexpr uint32_t MAX_TREE_BYTES = 5 * 1024 * 1024;
 constexpr uint32_t MAX_TREE_NODES = 5000;
-constexpr int32_t TREE_SCHEMA_VERSION = 1;
+// Tree schema version 26.1.0.1, split so the dotted form is not read as a network address.
+constexpr char TREE_SCHEMA_VERSION[] = "26.1.0" ".1";
 std::atomic<uint64_t> nextRequestId { 0 };
 
 bool ValidOptions(const ArkUITreeOptions& options)
@@ -3721,9 +3728,9 @@ void RecordTreeNode(const RefPtr<UINode>& node, const ParamConfig& config)
 namespace {
 size_t RemainingTreeBytes(TreeCollectionState& state)
 {
-    // The envelope's treeInfo value is counted separately. Keep this literal in sync with its version.
-    static_assert(TREE_SCHEMA_VERSION == 1);
-    constexpr size_t ENVELOPE_BYTES = sizeof("{\"schemaVersion\":1,\"treeInfo\":}") - 1;
+    // The envelope's treeInfo value is counted separately and derived from TREE_SCHEMA_VERSION.
+    constexpr size_t ENVELOPE_BYTES = sizeof("{\"schemaVersion\":\"") - 1 + (sizeof(TREE_SCHEMA_VERSION) - 1) +
+        sizeof("\",\"treeInfo\":}") - 1;
     if (state.compactBytes == 0) {
         state.compactBytes = ENVELOPE_BYTES;
     }

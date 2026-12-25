@@ -564,7 +564,7 @@ HWTEST_F(FocusHubTestNg, FocusHubTestNg0101, TestSize.Level1)
 
 /**
  * @tc.name: FocusHubTestNg0102
- * @tc.desc: Test the function ScrollByOffsetToParent.
+ * @tc.desc: Focus scrolling skips non-scrollable ancestors and zero List offsets.
  * @tc.type: FUNC
  */
 HWTEST_F(FocusHubTestNg, FocusHubTestNg0102, TestSize.Level1)
@@ -581,16 +581,22 @@ HWTEST_F(FocusHubTestNg, FocusHubTestNg0102, TestSize.Level1)
     auto textFieldNode = FrameNodeOnTree::CreateFrameNode("frameNode", 103,
         AceType::MakeRefPtr<TextFieldPattern>());
     textFieldNode->GetOrCreateFocusHub();
-    auto textFieldFocusHub = textFieldNode->GetFocusHub();
     ASSERT_NE(textFieldNode, nullptr);
-    EXPECT_FALSE(focusHub->ScrollByOffsetToParent(textFieldNode));
+    auto textFieldFocusHub = textFieldNode->GetFocusHub();
+    ASSERT_NE(textFieldFocusHub, nullptr);
+    textFieldFocusHub->SetFocusType(FocusType::SCOPE);
+    frameNode->SetParent(textFieldNode);
+    ASSERT_EQ(focusHub->GetParentFocusHub(), textFieldFocusHub);
+    EXPECT_FALSE(focusHub->ScrollByOffset());
 
     auto listNode = FrameNodeOnTree::CreateFrameNode("frameNode", 104,
         AceType::MakeRefPtr<ListPattern>());
     listNode->GetOrCreateFocusHub();
     auto listFocusHub = listNode->GetFocusHub();
-    EXPECT_NE(listFocusHub, nullptr);
-    EXPECT_FALSE(focusHub->ScrollByOffsetToParent(listNode));
+    ASSERT_NE(listFocusHub, nullptr);
+    frameNode->SetParent(listNode);
+    ASSERT_EQ(focusHub->GetParentFocusHub(), listFocusHub);
+    EXPECT_FALSE(focusHub->ScrollByOffset());
 }
 
 

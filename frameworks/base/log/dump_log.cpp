@@ -15,6 +15,8 @@
 
 #include "base/log/dump_log.h"
 
+#include "base/log/dump_perf.h"
+
 #include <fstream>
 
 #if defined(OHOS_PLATFORM)
@@ -33,6 +35,12 @@ SINGLETON_INSTANCE_IMPL(DumpLog);
 
 DumpLog::DumpLog() = default;
 DumpLog::~DumpLog() = default;
+
+DumpSimplifyPerf& GetDumpSimplifyPerf()
+{
+    static thread_local DumpSimplifyPerf perf;
+    return perf;
+}
 
 void DumpLog::Print(int32_t depth, const std::string& className, int32_t childSize)
 {
@@ -270,20 +278,27 @@ int DumpLog::CompressString(const char* in_str, size_t in_len, std::string& out_
 
 void DumpLog::OutPutByCompress()
 {
+    auto& dumpPerf = GetDumpSimplifyPerf();
     if (!ostream_ || !ostream_->good()) {
+        dumpPerf.rawBytes = 0;
+        dumpPerf.zipBytes = 0;
         result_.clear();
         std::string tmp;
         result_.swap(tmp);
         return;
     }
     std::string compressString;
+    dumpPerf.rawBytes = result_.size();
 #if defined(OHOS_PLATFORM)
     if (CompressString(result_.c_str(), result_.size(), compressString, COMPRESS_VERSION) == Z_OK) {
+        dumpPerf.zipBytes = compressString.length();
         ostream_->write(compressString.c_str(), compressString.length());
     } else {
+        dumpPerf.zipBytes = result_.length();
         ostream_->write(result_.c_str(), result_.length());
     }
 #else
+    dumpPerf.zipBytes = result_.length();
     ostream_->write(result_.c_str(), result_.length());
 #endif
     result_.clear();

@@ -22,6 +22,7 @@
 #include "core/components/common/properties/ui_material.h"
 #include "core/components/toggle/toggle_theme.h"
 #include "core/components_ng/base/view_abstract.h"
+#include "core/components_ng/event/gesture_event_hub.h"
 #include "core/components_ng/pattern/button/button_pattern.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
 #include "core/components/text/text_theme.h"
@@ -920,7 +921,7 @@ void ButtonPattern::InitTouchEvent()
             TAG_LOGD(AceLogTag::ACE_SELECT_COMPONENT, "button touch up");
             buttonPattern->HandleNormalStyle();
             buttonPattern->UpdateTexOverflow(buttonPattern->isHover_ || buttonPattern->isFocus_);
-            buttonPattern->ReportButtonClickResult();
+            buttonPattern->ReportButtonClickResult(true);
         }
     };
     eventHub->AddSupportedUIStateWithCallback(UI_STATE_PRESSED | UI_STATE_NORMAL, touchListener_, true);
@@ -963,6 +964,7 @@ int32_t ButtonPattern::OnInjectionEvent(const std::string& command)
     auto eventHub = host->GetEventHub<EventHub>();
     CHECK_NULL_RETURN(eventHub, RET_FAILED);
     if (!eventHub->IsEnabled()) {
+        ReportButtonClickResult(false);
         return RET_FAILED;
     }
     double x = 0.0;
@@ -976,19 +978,24 @@ int32_t ButtonPattern::OnInjectionEvent(const std::string& command)
     SetButtonPress(x, y);
 
     auto gestureEventHub = host->GetOrCreateGestureEventHub();
-    if (gestureEventHub) {
-        auto clickEvent = gestureEventHub->GetClickEvent();
-        if (clickEvent) {
-            GestureEvent info;
-            info.SetLocalLocation(Offset(x, y));
-            clickEvent(info);
-        }
+    CHECK_NULL_RETURN(gestureEventHub, RET_FAILED);
+    GestureEvent info;
+    info.SetLocalLocation(Offset(x, y));
+    auto clickEvent = gestureEventHub->GetClickEvent();
+    if (clickEvent) {
+        clickEvent(info);
+        ReportButtonClickResult(true);
+        return RET_SUCCESS;
     }
-    ReportButtonClickResult();
-    return RET_SUCCESS;
+    if (gestureEventHub->ActClick()) {
+        ReportButtonClickResult(true);
+        return RET_SUCCESS;
+    }
+    ReportButtonClickResult(false);
+    return RET_FAILED;
 }
 
-void ButtonPattern::ReportButtonClickResult()
+void ButtonPattern::ReportButtonClickResult(bool isSuccess)
 {
 #ifndef CROSS_PLATFORM
     auto host = GetHost();
@@ -999,7 +1006,7 @@ void ButtonPattern::ReportButtonClickResult()
     buttonResult->Put("nodeId", id);
 
     buttonResult->Put("event", "onButtonClick");
-    buttonResult->Put("result", "success");
+    buttonResult->Put("result", isSuccess ? "success" : "fail");
 
     auto json = JsonUtil::Create();
     CHECK_NULL_VOID(json);

@@ -70,10 +70,10 @@ ImageAnimator 已完成组件化改造。动态模块注册名为 `ImageAnimator
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 单帧图片组件 | `frameworks/core/components_ng/pattern/image_animator/image_animator_model_ng.cpp`、`frameworks/core/components_ng/pattern/image_animator/image_animator_model_static.cpp` | `foundation/arkui/ace_engine` | `frameworks/core/components_ng/pattern/image/` | ImageAnimator 创建 Image 子节点承载每帧图片 |
-| 图片解码框架（经 Image 子节点） | `frameworks/core/components_ng/pattern/image/`、`frameworks/core/components_ng/image_provider/` | `foundation/multimedia/image_framework` | `interfaces/innerkits/include/pixel_map.h`、`interfaces/innerkits/include/image_source.h` | 帧图片源最终进入 Image/image_provider 加载和解码链路 |
-| 图形绘制（经 Image 子节点） | `frameworks/core/components_ng/render/adapter/` | `foundation/graphic/graphic_2d` | `rosen/modules/2d_graphics/include/draw/*` | 帧图片绘制和 CanvasImage 适配入口 |
-| DrawableDescriptor 帧源 | `interfaces/native/node_attributes/image_animator.h` | `foundation/arkui/ace_engine` | `interfaces/native/drawable_descriptor.h` | NDK 侧可从 `ArkUI_DrawableDescriptor` 创建帧信息 |
+| 单帧图片组件 | `frameworks/core/components_ng/pattern/image_animator/image_animator_model_ng.cpp`、`frameworks/core/components_ng/pattern/image_animator/image_animator_model_static.cpp` | `<OH_ROOT>/foundation/arkui/ace_engine` | `frameworks/core/components_ng/pattern/image/` | ImageAnimator 创建 Image 子节点承载每帧图片|
+| 图片解码框架（经 Image 子节点） | `frameworks/core/components_ng/pattern/image/`、`frameworks/core/components_ng/image_provider/` | `<OH_ROOT>/foundation/multimedia/image_framework` | `interfaces/innerkits/include/pixel_map.h`、`interfaces/innerkits/include/image_source.h` | 帧图片源最终进入 Image/image_provider 加载和解码链路 |
+| 图形绘制（经 Image 子节点） | `frameworks/core/components_ng/render/adapter/` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/2d_graphics/include/draw/*` | 帧图片绘制和 CanvasImage 适配入口 |
+| DrawableDescriptor 帧源 | `interfaces/native/node_attributes/image_animator.h` | `<OH_ROOT>/foundation/arkui/ace_engine` | `interfaces/native/drawable_descriptor.h` | NDK 侧可从 `ArkUI_DrawableDescriptor` 创建帧信息 |
 
 ### 测试入口
 

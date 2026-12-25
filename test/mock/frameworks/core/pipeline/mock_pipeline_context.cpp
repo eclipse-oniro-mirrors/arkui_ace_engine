@@ -648,6 +648,9 @@ void PipelineContext::WindowFocus(bool isFocus)
     onFocus_ = isFocus;
     if (!isFocus) {
         RootLostFocus(BlurReason::WINDOW_BLUR);
+        if (eventManager_) {
+            eventManager_->ClearRelaxedRealKeys();
+        }
     } else {
         isWindowHasFocused_ = true;
     }
@@ -1444,6 +1447,22 @@ void PipelineContext::FlushFocusView()
     }
 }
 
+void PipelineContext::FlushFocusScroll()
+{
+    CHECK_NULL_VOID(focusManager_);
+    if (focusManager_->TryFlushConfiguredFocusScroll()) {
+        return;
+    }
+    if (!focusManager_->GetNeedTriggerScroll()) {
+        return;
+    }
+    auto lastFocusStateNode = focusManager_->GetLastFocusStateNode();
+    CHECK_NULL_VOID(lastFocusStateNode);
+    if (!lastFocusStateNode->TriggerFocusScroll()) {
+        focusManager_->SetNeedTriggerScroll(false);
+    }
+}
+
 void PipelineContext::SetOverlayNodePositions(std::vector<Ace::RectF> rects) {}
 
 std::vector<Ace::RectF> PipelineContext::GetOverlayNodePositions()
@@ -1876,6 +1895,11 @@ Rect PipelineBase::GetGlobalDisplayWindowRect() const
 void PipelineBase::SetTextFieldManager(const RefPtr<ManagerInterface>& manager)
 {
     textFieldManager_ = manager;
+}
+
+void PipelineBase::SetDataProviderManager(const RefPtr<DataProviderManagerInterface>& dataProviderManager)
+{
+    dataProviderManager_ = dataProviderManager;
 }
 
 bool PipelineBase::HasFloatTitle() const

@@ -78,7 +78,8 @@ namespace {
 // a refused mount must not leave a registered-but-orphaned node behind.
 // Returns true when the mount should proceed; instance is set to the resolved
 // template (nullptr for a designed size-only default shell when the id is empty).
-// Returns false when the mount is refused (unregistered id or acquire failure).
+// Returns false when the mount is refused (acquire failure only): an
+// unregistered id degrades instead of refusing, see below.
 bool ResolveTemplateInstance(const ScrollPlaceholderOptions& options,
     const RefPtr<ScrollPlaceholderManager>& manager, RefPtr<UINode>& instance)
 {
@@ -88,11 +89,15 @@ bool ResolveTemplateInstance(const ScrollPlaceholderOptions& options,
         return true;
     }
     if (!manager->IsTemplateRegistered(options.id)) {
+        // Wiring anomaly, not a refusal (SE-confirmed behavior): degrade to the
+        // size-only default shell so the index still gets a placeholder and the
+        // real build still enters the framed queue. The warning keeps the
+        // wiring anomaly visible for diagnosis.
         TAG_LOGW(AceLogTag::ACE_SCROLL,
-            "ScrollPlaceholder shell mount refused: templateId=%{public}s "
+            "ScrollPlaceholder shell mounted without template content: templateId=%{public}s "
             "is not registered (check the provider id matches PlaceholderRegister.register)",
             options.id.c_str());
-        return false;
+        return true;
     }
     instance = manager->AcquireTemplateInstance(options.id);
     if (!instance) {

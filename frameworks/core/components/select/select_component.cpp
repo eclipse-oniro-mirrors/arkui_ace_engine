@@ -16,7 +16,7 @@
 #include "core/components/select/select_component.h"
 
 #include "core/components/box/box_component.h"
-#include "core/components/clip/clip_component.h"
+#include "core/components/clip/clip_compatible_modifier_helper.h"
 #include "core/components/common/properties/decoration.h"
 #include "core/components/flex/flex_item_component.h"
 #include "core/components/option/option_component.h"
@@ -143,7 +143,10 @@ bool SelectComponent::Initialize()
     box->SetPadding(innerPadding_);
     box->SetWidth(width_.Value(), width_.Unit());
     box->SetHeight(height_.Value(), height_.Unit());
-    box->SetChild(AceType::MakeRefPtr<ClipComponent>(row));
+    auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+    if (clipModifier) {
+        box->SetChild(clipModifier->createClipComponent(row));
+    }
     boxComponent_ = box;
     boxComponent_->SetMouseAnimationType(HoverAnimationType::OPACITY);
     SetChild(box);

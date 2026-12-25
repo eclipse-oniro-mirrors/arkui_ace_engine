@@ -875,6 +875,22 @@ bool RichEditorModelNG::GetRequestKeyboardOnFocus(FrameNode* frameNode)
     return richEditorPattern->GetRequestKeyboardOnFocus();
 }
 
+void RichEditorModelNG::SetShowKeyboardOnFocus(FrameNode* frameNode, bool value)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto richEditorPattern = frameNode->GetPattern<RichEditorPattern>();
+    CHECK_NULL_VOID(richEditorPattern);
+    richEditorPattern->SetShowKeyboardOnFocus(value);
+}
+
+bool RichEditorModelNG::GetShowKeyboardOnFocus(FrameNode* frameNode)
+{
+    CHECK_NULL_RETURN(frameNode, true);
+    auto richEditorPattern = frameNode->GetPattern<RichEditorPattern>();
+    CHECK_NULL_RETURN(richEditorPattern, true);
+    return richEditorPattern->GetShowKeyboardOnFocus();
+}
+
 void RichEditorModelNG::SetSupportPreviewText(FrameNode* frameNode, bool value)
 {
     CHECK_NULL_VOID(frameNode);

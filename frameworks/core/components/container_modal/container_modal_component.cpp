@@ -18,12 +18,13 @@
 #include "core/pipeline/container_window_manager.h"
 #include "core/accessibility/accessibility_manager.h"
 
-#include "core/components/clip/clip_component.h"
+#include "core/components/clip/clip_compatible_modifier_helper.h"
+#include "core/components/tween/tween_compatible_modifier_helper.h"
 #include "core/components/container_modal/container_modal_constants.h"
 #include "core/components/container_modal/container_modal_element.h"
 #include "core/components/container_modal/render_container_modal.h"
 #include "core/components/padding/padding_component.h"
-#include "core/components/tween/tween_component.h"
+#include "core/components/tween/tween_compatible_modifier_helper.h"
 #include "core/components_v2/inspector/inspector_composed_component.h"
 #include "core/components_v2/inspector/inspector_constants.h"
 #include "core/gestures/pan_gesture.h"
@@ -117,13 +118,17 @@ RefPtr<Component> ContainerModalComponent::BuildFloatingTitle()
     auto floatingTitleChildrenRow =
         AceType::MakeRefPtr<RowComponent>(FlexAlign::FLEX_START, FlexAlign::CENTER, BuildTitleChildren(true));
     titleBox->SetChild(floatingTitleChildrenRow);
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
     if (isDeclarative_) {
-        return AceType::MakeRefPtr<TweenComponent>(
-            "ContainerModal", AceType::MakeRefPtr<V2::InspectorComposedComponent>(
-                                  V2::InspectorComposedComponent::GenerateId(), V2::ROW_COMPONENT_TAG, titleBox));
+        return tweenModifier ? tweenModifier->createTweenComponentWithChild("ContainerModal", "ContainerModal",
+                                  AceType::MakeRefPtr<V2::InspectorComposedComponent>(
+                                      V2::InspectorComposedComponent::GenerateId(), V2::ROW_COMPONENT_TAG, titleBox))
+                             : RefPtr<Component>(titleBox);
     } else {
-        return AceType::MakeRefPtr<TweenComponent>("ContainerModal",
-            AceType::MakeRefPtr<ComposedComponent>(std::to_string(FLOATING_TITLE_ROW), DOM_FLEX_ROW, titleBox));
+        return tweenModifier ? tweenModifier->createTweenComponentWithChild("ContainerModal", "ContainerModal",
+                                  AceType::MakeRefPtr<ComposedComponent>(
+                                      std::to_string(FLOATING_TITLE_ROW), DOM_FLEX_ROW, titleBox))
+                             : RefPtr<Component>(titleBox);
     }
 }
 
@@ -138,8 +143,17 @@ RefPtr<Component> ContainerModalComponent::BuildContent()
     }
     contentBox->SetBackDecoration(contentDecoration);
 
-    auto clip = AceType::MakeRefPtr<ClipComponent>(contentBox);
-    clip->SetFlexWeight(1.0);
+    auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+    if (!clipModifier) {
+        return contentBox;
+    }
+    auto clip = clipModifier->createClipComponent(contentBox);
+    if (!clip) {
+        return contentBox;
+    }
+    if (auto renderComponent = AceType::DynamicCast<RenderComponent>(clip)) {
+        renderComponent->SetFlexWeight(1.0);
+    }
     return clip;
 }
 

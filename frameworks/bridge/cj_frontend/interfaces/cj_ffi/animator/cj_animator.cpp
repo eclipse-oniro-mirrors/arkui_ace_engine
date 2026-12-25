@@ -193,7 +193,7 @@ void AnimatorResultImpl::Destroy()
     if (animator_) {
         if (!animator_->IsStopped()) {
             animator_->Stop();
-            LOGI("Animator force stopping done, id:%{public}d", animator_->GetId());
+            LOGD("Animator force stopping done, id:%{public}d", animator_->GetId());
         }
     }
 }

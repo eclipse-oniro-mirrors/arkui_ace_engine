@@ -75,7 +75,7 @@ NativeCanvasRenderer::NativeCanvasRenderer() : FFIData()
 
 NativeCanvasRenderer::~NativeCanvasRenderer()
 {
-    LOGI("Native CanvasRenderer Destroyed: %{public}" PRId64, GetID());
+    LOGD("Native CanvasRenderer Destroyed: %{public}" PRId64, GetID());
 }
 
 void NativeCanvasRenderer::SetCanvasPattern(const RefPtr<AceType>& canvas)
@@ -254,7 +254,7 @@ void NativeCanvasRenderer::SetImageSmoothingQuality(const std::string& quality)
     if ((QUALITY_TYPE.find(quality) != QUALITY_TYPE.end())) {
         renderingContext2DModel_->SetSmoothingQuality(quality);
     } else {
-        LOGE("canvas error: Wrong quality");
+        LOGW("canvas error: Wrong quality");
     }
 }
 
@@ -686,7 +686,7 @@ int64_t NativeCanvasRenderer::GetPixelMap(double left, double top, double width,
     finalHeight = static_cast<uint32_t>(std::abs(imageSize.height));
     finalHeight = static_cast<uint32_t>(std::abs(imageSize.width));
     if (height > 0 && width > (UINT32_MAX / height)) {
-        LOGE("NativeCanvasRenderer GetPixelMap failed");
+        LOGW("NativeCanvasRenderer GetPixelMap failed");
         return 0;
     }
     auto pixelmap = renderingContext2DModel_->GetPixelMap(imageSize);
@@ -697,7 +697,7 @@ int64_t NativeCanvasRenderer::GetPixelMap(double left, double top, double width,
         }
         return ret->GetID();
     } else {
-        LOGE("NativeCanvasRenderer GetPixelMap failed");
+        LOGW("NativeCanvasRenderer GetPixelMap failed");
         return 0;
     }
 }
@@ -736,7 +736,7 @@ int64_t NativeCanvasRenderer::CreatePattern(int64_t bitMapId, const std::string&
 {
     auto renderImage = FFIData::GetData<CJRenderImage>(bitMapId);
     if (renderImage == nullptr) {
-        LOGE("canvas createCanvasPattern error, Cannot get CJRenderImage by id: %{public}" PRId64, bitMapId);
+        LOGW("canvas createCanvasPattern error, Cannot get CJRenderImage by id: %{public}" PRId64, bitMapId);
         return 0;
     }
     auto pattern = std::make_shared<Pattern>();

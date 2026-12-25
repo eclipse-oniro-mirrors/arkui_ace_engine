@@ -8,7 +8,7 @@
 
 TimePicker 是 ArkUI 的时间选择器组件，用于时分秒选择、12/24 小时制、时间文本格式、级联和选择事件等场景。本文档只作为 TimePicker 相关源码、SDK 声明、C API、测试和 Spec 的快速路由；具体行为、默认值、边界处理和兼容性以 SDK 声明、源码实现、测试用例和 Spec 为准。
 
-TimePicker 已完成组件化改造，动态模块名为 `TimePicker` / `TimePickerDialog`，组件模块通过 `arkui.components.arktimepicker` 加载，构建产物对应 `libarkui_timepicker.z.so`。
+TimePicker 已完成组件化改造，动态模块名为 `TimePicker` / `TimePickerDialog`，组件模块通过 `arkui.components.arktimepicker` 加载，构建产物对应 `libarkui_picker.z.so`（与 DatePicker/TextPicker 合并）。
 
 ## 快速路由
 
@@ -68,8 +68,8 @@ TimePicker 已完成组件化改造，Bridge 和动态属性路径统一到 `pat
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 触觉反馈 | `frameworks/core/components_ng/pattern/time_picker/timepicker_column_pattern.cpp` | `foundation/multimedia/player_framework` | `audio_haptic` | 通过 `PickerAudioHapticFactory` 获取音频触觉控制器 |
-| 触觉适配 | `adapter/ohos/entrance/picker/`、`adapter/ohos/entrance/vibrator/` | `base/sensors/miscdevice` | `vibrator_interface_native` | 平台侧触觉和 vibrator 适配 |
+| 触觉反馈 | `frameworks/core/components_ng/pattern/time_picker/timepicker_column_pattern.cpp` | `<OH_ROOT>/foundation/multimedia/player_framework` | `audio_haptic` | 通过 `PickerAudioHapticFactory` 获取音频触觉控制器|
+| 触觉适配 | `adapter/ohos/entrance/picker/`、`adapter/ohos/entrance/vibrator/` | `<OH_ROOT>/base/sensors/miscdevice` | `vibrator_interface_native` | 平台侧触觉和 vibrator 适配 |
 
 ### 测试入口
 

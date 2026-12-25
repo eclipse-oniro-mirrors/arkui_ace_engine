@@ -154,7 +154,7 @@ bool CheckKeysPressed(const std::vector<KeyCode>& pressedKeyCodes, std::vector<s
                 return false;
             }
         } else {
-            LOGE("CheckKeysPressed: indicate the keys are illegal");
+            LOGW("CheckKeysPressed: indicate the keys are illegal");
             return false;
         }
     }
@@ -349,7 +349,7 @@ void HandlerOnGestureEvent(
     RefPtr<GestureProcessor> gestureProcessor = NG::ViewStackProcessor::GetInstance()->GetOrCreateGestureProcessor();
     auto gesture = gestureProcessor->TopGestureNG();
     if (!gesture) {
-        LOGE("top gesture is illegal");
+        LOGW("top gesture is illegal");
         return;
     }
 
@@ -398,11 +398,11 @@ extern "C" {
 void FfiOHOSAceFrameworkGestureCreate(int32_t priority, int32_t mask)
 {
     if (!Utils::CheckParamsValid(priority, GESTURE_PRIORITY.size())) {
-        LOGE("invalid value for gesturePriority");
+        LOGW("invalid value for gesturePriority");
         return;
     }
     if (!Utils::CheckParamsValid(mask, GESTURE_MASK.size())) {
-        LOGE("invalid value for gestureMask");
+        LOGW("invalid value for gestureMask");
         return;
     }
 
@@ -474,7 +474,7 @@ void FfiOHOSAceFrameworkGestureFinish()
 
     auto gesture = gestureProcessor->FinishGestureNG();
     if (!gesture) {
-        LOGE("gesture is not exist when component finish");
+        LOGW("gesture is not exist when component finish");
         return;
     }
     gesture->SetGestureMask(gestureProcessor->GetGestureMask());
@@ -575,7 +575,7 @@ void FfiOHOSAceFrameworkPanGestureCreateWithOptions(int64_t optionId)
 {
     auto panGestureOption = FFIData::GetData<NativePanGestureOption>(optionId);
     if (panGestureOption == nullptr) {
-        LOGE("FfiGesture: invalid PanGestureOptions ID");
+        LOGW("FfiGesture: invalid PanGestureOptions ID");
     } else {
         RefPtr<GestureProcessor> gestureProcessor =
             NG::ViewStackProcessor::GetInstance()->GetOrCreateGestureProcessor();
@@ -589,7 +589,7 @@ void FfiOHOSAceFrameworkPanGestureCreateWithOptions(int64_t optionId)
 void FfiOHOSAceFrameworkGestureGroupCreate(int32_t mode)
 {
     if (!Utils::CheckParamsValid(mode, GROUP_GESTURE_MODE.size())) {
-        LOGE("invalid value for gesture group mode");
+        LOGW("invalid value for gesture group mode");
         return;
     }
 
@@ -619,7 +619,7 @@ void FfiOHOSAceFrameworkPanGestureOptionsSetFingers(int64_t selfID, int32_t fing
     if (self != nullptr) {
         self->SetFingers(fingers);
     } else {
-        LOGE("FfiGesture: invalid PanGestureOptions ID");
+        LOGW("FfiGesture: invalid PanGestureOptions ID");
     }
 }
 
@@ -632,7 +632,7 @@ void FfiOHOSAceFrameworkPanGestureOptionsSetDirection(int64_t selfID, uint32_t d
     if (self != nullptr) {
         self->SetDirection(panDirection);
     } else {
-        LOGE("FfiGesture: invalid PanGestureOptions ID");
+        LOGW("FfiGesture: invalid PanGestureOptions ID");
     }
 }
 
@@ -642,7 +642,7 @@ void FfiOHOSAceFrameworkPanGestureOptionsSetDistance(int64_t selfID, double dist
     if (self != nullptr) {
         self->SetDistance(distance);
     } else {
-        LOGE("FfiGesture: invalid PanGestureOptions ID");
+        LOGW("FfiGesture: invalid PanGestureOptions ID");
     }
 }
 
@@ -772,7 +772,7 @@ int64_t FfiOHOSAceFrameworkGestureGroupHandlerCtor(int32_t mode, VectorInt64Hand
     for (auto id : gestureList) {
         auto nativeGesture = FFIData::GetData<NativeGesture>(id);
         if (nativeGesture == nullptr) {
-            LOGE("FfiOHOSAceFrameworkGestureGroupHandlerCtor: invalid id");
+            LOGW("FfiOHOSAceFrameworkGestureGroupHandlerCtor: invalid id");
             return FFI_ERROR_CODE;
         }
         apiimpl->getNodeModifiers()->getGestureModifier()->addGestureToGestureGroupWithRefCountDecrease(
@@ -785,7 +785,7 @@ void FfiOHOSAceFrameworkGestureGroupHandlerSetOnCancel(int64_t id, void (*onCanc
 {
     auto nativeGesture = FFIData::GetData<NativeGestureGroup>(id);
     if (nativeGesture == nullptr) {
-        LOGE("FfiOHOSAceFrameworkGestureGroupHandlerSetOnCancel: invalid id");
+        LOGW("FfiOHOSAceFrameworkGestureGroupHandlerSetOnCancel: invalid id");
         return;
     }
     auto event = [ffiOnCancel = CJLambda::Create(onCancel)](GestureEvent& info) -> void { ffiOnCancel(); };
@@ -798,7 +798,7 @@ void FfiOHOSAceFrameworkGestureHandlerSetTag(int64_t id, const char* tag)
 {
     auto nativeGesture = FFIData::GetData<NativeGesture>(id);
     if (nativeGesture == nullptr) {
-        LOGE("FfiOHOSAceFrameworkGestureHandlerSetTag: invalid id");
+        LOGW("FfiOHOSAceFrameworkGestureHandlerSetTag: invalid id");
         return;
     }
     auto gesturePtr = Referenced::Claim(reinterpret_cast<OHOS::Ace::NG::Gesture*>(nativeGesture->getArkUIGesture()));
@@ -809,7 +809,7 @@ void FfiOHOSAceFrameworkGestureHandlerSetOnAction(int64_t id, void (*onActionCal
 {
     auto nativeGesture = FFIData::GetData<NativeGesture>(id);
     if (nativeGesture == nullptr) {
-        LOGE("FfiOHOSAceFrameworkLongPressGestureHandlerCtor: invalid id");
+        LOGW("FfiOHOSAceFrameworkLongPressGestureHandlerCtor: invalid id");
         return;
     }
     auto event = FormatGestureEvenFunctionV2(onActionCallback);
@@ -822,7 +822,7 @@ void FfiOHOSAceFrameworkGestureHandlerSetOnActionStart(int64_t id, void (*onActi
 {
     auto nativeGesture = FFIData::GetData<NativeGesture>(id);
     if (nativeGesture == nullptr) {
-        LOGE("FfiOHOSAceFrameworkGestureHandlerSetOnActionStart: invalid id");
+        LOGW("FfiOHOSAceFrameworkGestureHandlerSetOnActionStart: invalid id");
         return;
     }
     auto event = FormatGestureEvenFunctionV2(onActionCallback);
@@ -835,7 +835,7 @@ void FfiOHOSAceFrameworkGestureHandlerSetOnActionUpdate(int64_t id, void (*onAct
 {
     auto nativeGesture = FFIData::GetData<NativeGesture>(id);
     if (nativeGesture == nullptr) {
-        LOGE("FfiOHOSAceFrameworkGestureHandlerSetOnActionUpdate: invalid id");
+        LOGW("FfiOHOSAceFrameworkGestureHandlerSetOnActionUpdate: invalid id");
         return;
     }
     auto event = FormatGestureEvenFunctionV2(onActionCallback);
@@ -848,7 +848,7 @@ void FfiOHOSAceFrameworkGestureHandlerSetOnActionEnd(int64_t id, void (*onAction
 {
     auto nativeGesture = FFIData::GetData<NativeGesture>(id);
     if (nativeGesture == nullptr) {
-        LOGE("FfiOHOSAceFrameworkGestureHandlerSetOnActionEnd: invalid id");
+        LOGW("FfiOHOSAceFrameworkGestureHandlerSetOnActionEnd: invalid id");
         return;
     }
     auto event = FormatGestureEvenFunctionV2(onActionCallback);
@@ -861,7 +861,7 @@ void FfiOHOSAceFrameworkGestureHandlerSetOnActionCancel(int64_t id, void (*onCan
 {
     auto nativeGesture = FFIData::GetData<NativeGesture>(id);
     if (nativeGesture == nullptr) {
-        LOGE("FfiOHOSAceFrameworkGestureHandlerSetOnActionCancel: invalid id");
+        LOGW("FfiOHOSAceFrameworkGestureHandlerSetOnActionCancel: invalid id");
         return;
     }
     auto event = [ffiOnCancel = CJLambda::Create(onCancel)](GestureEvent& info) -> void { ffiOnCancel(); };
@@ -885,14 +885,14 @@ bool FfiOHOSAceFrameworkGestureGetModifierKeyState(void* baseEventInfoPtr, Vecto
         std::transform(code.begin(), code.end(), code.begin(), [](char& c) { return std::tolower(c); });
         auto it = std::find(validKeyCodes.begin(), validKeyCodes.end(), code.c_str());
         if (it == validKeyCodes.end()) {
-            LOGE("FfiOHOSAceFrameworkGestureGetModifierKeyState: indicate the keys are illegal");
+            LOGW("FfiOHOSAceFrameworkGestureGetModifierKeyState: indicate the keys are illegal");
             return false;
         } else {
             checkKeyCodes.emplace_back(code);
         }
     }
     if (checkKeyCodes.empty()) {
-        LOGE("FfiOHOSAceFrameworkGestureGetModifierKeyState: indicate the keys are illegal");
+        LOGW("FfiOHOSAceFrameworkGestureGetModifierKeyState: indicate the keys are illegal");
         return false;
     }
     return CheckKeysPressed(pressedKeyCodes, checkKeyCodes);
@@ -902,7 +902,7 @@ void FfiOHOSAceFrameworkViewAbstractSetGestureHandler(int64_t elemId, int64_t ge
 {
     auto nativeGesture = FFIData::GetData<NativeGesture>(gestureId);
     if (nativeGesture == nullptr) {
-        LOGE("FfiOHOSAceFrameworkViewAbstractSetGestureHandler: invalid id");
+        LOGW("FfiOHOSAceFrameworkViewAbstractSetGestureHandler: invalid id");
         return;
     }
     auto apiimpl = GetNodeAPIImpl();
@@ -920,7 +920,7 @@ void FfiOHOSAceFrameworkViewAbstractSetGestureGroupHandler(
 {
     auto nativeGesture = FFIData::GetData<NativeGestureGroup>(gestureId);
     if (nativeGesture == nullptr) {
-        LOGE("FfiOHOSAceFrameworkViewAbstractSetGestureGroupHandler: invalid id");
+        LOGW("FfiOHOSAceFrameworkViewAbstractSetGestureGroupHandler: invalid id");
         return;
     }
     auto apiimpl = GetNodeAPIImpl();
@@ -942,7 +942,7 @@ void FfiOHOSAceFrameworkViewAbstractClearGestureHandlers(int64_t elemId)
     }
     auto nativeNode = apiimpl->getNodeModifiers()->getFrameNodeModifier()->getFrameNodeById(elemId);
     if (!nativeNode) {
-        LOGE("FfiOHOSAceFrameworkViewAbstractClearGestureHandlers: invalid id");
+        LOGW("FfiOHOSAceFrameworkViewAbstractClearGestureHandlers: invalid id");
         return;
     }
     apiimpl->getNodeModifiers()->getGestureModifier()->clearGestures(nativeNode);
@@ -957,7 +957,7 @@ void FfiOHOSAceFrameworkViewAbstractRemoveGestureHandlerByTag(int64_t elemId, co
     }
     auto nativeNode = apiimpl->getNodeModifiers()->getFrameNodeModifier()->getFrameNodeById(elemId);
     if (!nativeNode) {
-        LOGE("FfiOHOSAceFrameworkViewAbstractRemoveGestureHandlerByTag: invalid id");
+        LOGW("FfiOHOSAceFrameworkViewAbstractRemoveGestureHandlerByTag: invalid id");
         return;
     }
     apiimpl->getNodeModifiers()->getGestureModifier()->removeGestureFromNodeByTag(nativeNode, tag);
@@ -1082,7 +1082,7 @@ void FfiOHOSAceFrameworkViewAbstractShouldBuiltInRecognizerParallelWith(int64_t 
         auto resultId = fficallback(id, &ids);
         auto result = FFIData::GetData<CJGestureRecognizer>(resultId);
         if (result == nullptr) {
-            LOGE("FfiOHOSAceFrameworkViewAbstractShouldBuiltInRecognizerParallelWith: invalid id");
+            LOGW("FfiOHOSAceFrameworkViewAbstractShouldBuiltInRecognizerParallelWith: invalid id");
             return FFIData::Create<CJGestureRecognizer>()->GetRecognizer().Upgrade();
         }
         return result->GetRecognizer().Upgrade();

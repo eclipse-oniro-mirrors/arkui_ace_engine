@@ -73,6 +73,12 @@ build_component_ng("ui_extension_pattern_ng") {
     "preview_ui_extension_component/preview_ui_extension_pattern.cpp",
   ]
 
+  if (!is_arkui_x) {
+    platform_deps = [
+      "$ace_root/frameworks/core/components_ng/manager/handedness:ace_core_components_handedness_manager_ng",
+    ]
+  }
+
   if (is_ohos_standard_system) {
     external_deps = [
       "ability_runtime:abilitykit_native",

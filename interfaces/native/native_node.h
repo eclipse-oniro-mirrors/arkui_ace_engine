@@ -7623,6 +7623,22 @@ typedef enum {
     NODE_TEXT_EDITOR_INPUT_FILTER = 22048,
 
     /**
+     * @brief Sets whether the keyboard pops up when the **TextEditor** component gains focus.
+     * <br>This attribute can be set, reset, and obtained as required through APIs.
+     * <br>The format of {@link ArkUI_AttributeItem} for property setting method parameters and property getting method return values is as follows.
+     * <br>**Parameter:**
+     * <br>.value[0].i32: whether to pop up the soft keyboard when the component gains focus. The value <b>true</b>
+     * means that the soft keyboard pops up when the component gains focus, and <b>false</b> means the opposite.
+     * The default value is <b>true</b>.
+     * <br>**Return:**
+     * <br>.value[0].i32: whether the soft keyboard pops up when the component gains focus.
+     *
+     * @ingroup Text Editor
+     * @since 26.2.0
+     */
+    NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS = 22049,
+
+    /**
      * @brief Defines the index string array.
      * The attribute can be set, reset, and obtained as required through APIs.
      *

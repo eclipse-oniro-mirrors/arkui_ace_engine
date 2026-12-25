@@ -26,7 +26,7 @@ namespace AAFwk {
 
 namespace Ace {
 struct HostWindowInfo {
-    int32_t hostInstanceId;
+    int32_t hostInstanceId = 0;
     uint32_t focusWindowId = 0;
     uint32_t realHostWindowId = 0;
     std::shared_ptr<OHOS::AAFwk::Want> hostWantParams;
@@ -45,6 +45,8 @@ struct DynamicInitialConfig {
 struct ForceSplitConfig {
     bool isRouter;
     std::string configJsonStr;
+    float lastWideDragRatio = 0.5f;
+    float lastSquareDragRatio = 0.5f;
 };
 
 struct FrameMetrics {

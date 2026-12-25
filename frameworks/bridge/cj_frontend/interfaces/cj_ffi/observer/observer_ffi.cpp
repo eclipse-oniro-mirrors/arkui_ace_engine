@@ -28,49 +28,41 @@ extern "C" {
 
 void FfiOHOSObserverRegisterScrollEventCallback(int64_t callbackId)
 {
-    LOGI("FfiOHOSObserverRegisterScrollEventCallback start");
     return ObserverProcess::GetInstance().ProcessScrollEventRegister(callbackId);
 }
 
 void FfiOHOSObserverUnRegisterScrollEventCallback(int64_t callbackId)
 {
-    LOGI("FfiOHOSObserverUnRegisterScrollEventCallback start");
     return ObserverProcess::GetInstance().ProcessScrollEventUnRegister(callbackId);
 }
 
 void FfiOHOSObserverRegisterScrollEventCallbackWithOptions(const char* options, int64_t callbackId)
 {
-    LOGI("FfiOHOSObserverRegisterScrollEventCallbackWithOptions start");
     return ObserverProcess::GetInstance().ProcessScrollEventRegisterWithOptions(options, callbackId);
 }
 
 void FfiOHOSObserverUnRegisterScrollEventCallbackWithOptions(const char* options, int64_t callbackId)
 {
-    LOGI("FfiOHOSObserverUnRegisterScrollEventCallbackWithOptions start");
     return ObserverProcess::GetInstance().ProcessScrollEventUnRegisterWithOptions(options, callbackId);
 }
 
 void FfiOHOSObserverRegisterTabContentUpdateCallback(int64_t callbackId)
 {
-    LOGI("FfiOHOSObserverRegisterTabContentUpdateCallback start");
     return ObserverProcess::GetInstance().ProcessTabContentUpdateRegister(callbackId);
 }
 
 void FfiOHOSObserverUnRegisterTabContentUpdateCallback(int64_t callbackId)
 {
-    LOGI("FfiOHOSObserverUnRegisterTabContentUpdateCallback start");
     return ObserverProcess::GetInstance().ProcessTabContentUpdateUnRegister(callbackId);
 }
 
 void FfiOHOSObserverRegisterTabContentUpdateCallbackWithOptions(const char* options, int64_t callbackId)
 {
-    LOGI("FfiOHOSObserverRegisterTabContentUpdateCallbackWithOptions start");
     return ObserverProcess::GetInstance().ProcessTabContentUpdateRegisterWithOptions(options, callbackId);
 }
 
 void FfiOHOSObserverUnRegisterTabContentUpdateCallbackWithOptions(const char* options, int64_t callbackId)
 {
-    LOGI("FfiOHOSObserverUnRegisterTabContentUpdateCallbackWithOptions start");
     return ObserverProcess::GetInstance().ProcessTabContentUpdateUnRegisterWithOptions(options, callbackId);
 }
 }

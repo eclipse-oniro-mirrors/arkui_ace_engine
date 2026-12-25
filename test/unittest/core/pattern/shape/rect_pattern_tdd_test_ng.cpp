@@ -15,8 +15,11 @@
 
 #include <array>
 
+#ifndef ACE_HOST_PRODUCT
+// Keep the private/protected access hack for device builds; host builds use -fno-access-control instead.
 #define private public
 #define protected public
+#endif
 
 #include "gtest/gtest.h"
 #include "test/mock/adapter/ohos/osal/mock_system_properties.h"
@@ -492,23 +495,23 @@ HWTEST_F(RectPatternTddTestNg, SetRadiusValueStatic001, TestSize.Level1)
     auto paintProperty = frameNode->GetPaintProperty<RectPaintProperty>();
     ASSERT_NE(paintProperty, nullptr);
 
-    RectModelNG::SetRadiusValue(AceType::RawPtr(frameNode),
-                                Dimension(11.0_vp), Dimension(12.0_vp), RectModel::TOP_LEFT_RADIUS);
+    RectModelNG::SetRadiusValue(
+        AceType::RawPtr(frameNode), Dimension(11.0_vp), Dimension(12.0_vp), RectModel::TOP_LEFT_RADIUS);
     EXPECT_EQ(paintProperty->HasTopLeftRadius(), true);
     EXPECT_FLOAT_EQ(paintProperty->GetTopLeftRadiusValue().GetX().ConvertToPx(), Dimension(11.0_vp).ConvertToPx());
 
-    RectModelNG::SetRadiusValue(AceType::RawPtr(frameNode),
-                                Dimension(13.0_vp), Dimension(14.0_vp), RectModel::TOP_RIGHT_RADIUS);
+    RectModelNG::SetRadiusValue(
+        AceType::RawPtr(frameNode), Dimension(13.0_vp), Dimension(14.0_vp), RectModel::TOP_RIGHT_RADIUS);
     EXPECT_EQ(paintProperty->HasTopRightRadius(), true);
     EXPECT_FLOAT_EQ(paintProperty->GetTopRightRadiusValue().GetX().ConvertToPx(), Dimension(13.0_vp).ConvertToPx());
 
-    RectModelNG::SetRadiusValue(AceType::RawPtr(frameNode),
-                                Dimension(15.0_vp), Dimension(16.0_vp), RectModel::BOTTOM_RIGHT_RADIUS);
+    RectModelNG::SetRadiusValue(
+        AceType::RawPtr(frameNode), Dimension(15.0_vp), Dimension(16.0_vp), RectModel::BOTTOM_RIGHT_RADIUS);
     EXPECT_EQ(paintProperty->HasBottomRightRadius(), true);
     EXPECT_FLOAT_EQ(paintProperty->GetBottomRightRadiusValue().GetX().ConvertToPx(), Dimension(15.0_vp).ConvertToPx());
 
-    RectModelNG::SetRadiusValue(AceType::RawPtr(frameNode),
-                                Dimension(17.0_vp), Dimension(18.0_vp), RectModel::BOTTOM_LEFT_RADIUS);
+    RectModelNG::SetRadiusValue(
+        AceType::RawPtr(frameNode), Dimension(17.0_vp), Dimension(18.0_vp), RectModel::BOTTOM_LEFT_RADIUS);
     EXPECT_EQ(paintProperty->HasBottomLeftRadius(), true);
     EXPECT_FLOAT_EQ(paintProperty->GetBottomLeftRadiusValue().GetX().ConvertToPx(), Dimension(17.0_vp).ConvertToPx());
 }
@@ -566,8 +569,8 @@ HWTEST_F(RectPatternTddTestNg, SetRadiusValueResObj001, TestSize.Level1)
     g_isConfigChangePerform = false;
     RefPtr<ResourceObject> radiusXResObj = AceType::MakeRefPtr<ResourceObject>("", "", 0);
     RefPtr<ResourceObject> radiusYResObj = AceType::MakeRefPtr<ResourceObject>("", "", 0);
-    rectModelNG.SetRadiusValue(Dimension(10.0_vp), Dimension(20.0_vp),
-                               radiusXResObj, radiusYResObj, RectModel::TOP_LEFT_RADIUS);
+    rectModelNG.SetRadiusValue(
+        Dimension(10.0_vp), Dimension(20.0_vp), radiusXResObj, radiusYResObj, RectModel::TOP_LEFT_RADIUS);
     EXPECT_EQ(paintProperty->HasTopLeftRadius(), false);
 }
 
@@ -588,8 +591,8 @@ HWTEST_F(RectPatternTddTestNg, SetRadiusValueResObjStatic001, TestSize.Level1)
     g_isConfigChangePerform = false;
     RefPtr<ResourceObject> radiusXResObj = AceType::MakeRefPtr<ResourceObject>("", "", 0);
     RefPtr<ResourceObject> radiusYResObj = AceType::MakeRefPtr<ResourceObject>("", "", 0);
-    RectModelNG::SetRadiusValue(AceType::RawPtr(frameNode), Dimension(10.0_vp), Dimension(20.0_vp),
-        radiusXResObj, radiusYResObj, RectModel::TOP_LEFT_RADIUS);
+    RectModelNG::SetRadiusValue(AceType::RawPtr(frameNode), Dimension(10.0_vp), Dimension(20.0_vp), radiusXResObj,
+        radiusYResObj, RectModel::TOP_LEFT_RADIUS);
     EXPECT_EQ(paintProperty->HasTopLeftRadius(), false);
 }
 
@@ -603,8 +606,8 @@ HWTEST_F(RectPatternTddTestNg, SetRadiusValueResObjStatic002, TestSize.Level1)
     g_isConfigChangePerform = true;
     RefPtr<ResourceObject> radiusXResObj = AceType::MakeRefPtr<ResourceObject>("", "", 0);
     RefPtr<ResourceObject> radiusYResObj = AceType::MakeRefPtr<ResourceObject>("", "", 0);
-    RectModelNG::SetRadiusValue(nullptr, Dimension(10.0_vp), Dimension(20.0_vp),
-        radiusXResObj, radiusYResObj, RectModel::TOP_LEFT_RADIUS);
+    RectModelNG::SetRadiusValue(
+        nullptr, Dimension(10.0_vp), Dimension(20.0_vp), radiusXResObj, radiusYResObj, RectModel::TOP_LEFT_RADIUS);
     g_isConfigChangePerform = false;
 }
 
@@ -636,8 +639,8 @@ HWTEST_F(RectPatternTddTestNg, SetRadiusValueResObjStatic003, TestSize.Level1)
     auto radiusYResObj = AceType::MakeRefPtr<ResourceObject>(
         ID_RADIUS_HEIGHT, static_cast<int32_t>(ResourceType::FLOAT), params, "", "", Container::CurrentIdSafely());
 
-    RectModelNG::SetRadiusValue(AceType::RawPtr(frameNode), Dimension(1.0_vp), Dimension(2.0_vp),
-        radiusXResObj, radiusYResObj, RectModel::TOP_LEFT_RADIUS);
+    RectModelNG::SetRadiusValue(AceType::RawPtr(frameNode), Dimension(1.0_vp), Dimension(2.0_vp), radiusXResObj,
+        radiusYResObj, RectModel::TOP_LEFT_RADIUS);
     pattern->resourceMgr_->ReloadResources();
     EXPECT_EQ(paintProperty->HasTopLeftRadius(), true);
     EXPECT_FLOAT_EQ(paintProperty->GetTopLeftRadiusValue().GetX().ConvertToPx(), TEST_RADIUS_X_DIM.ConvertToPx());
@@ -666,8 +669,8 @@ HWTEST_F(RectPatternTddTestNg, SetRadiusValueResObjStatic004, TestSize.Level1)
     RefPtr<ResourceObject> radiusXResObj;
     RefPtr<ResourceObject> radiusYResObj;
 
-    RectModelNG::SetRadiusValue(AceType::RawPtr(frameNode), Dimension(35.0_vp), Dimension(45.0_vp),
-        radiusXResObj, radiusYResObj, RectModel::TOP_RIGHT_RADIUS);
+    RectModelNG::SetRadiusValue(AceType::RawPtr(frameNode), Dimension(35.0_vp), Dimension(45.0_vp), radiusXResObj,
+        radiusYResObj, RectModel::TOP_RIGHT_RADIUS);
     pattern->resourceMgr_->ReloadResources();
     EXPECT_EQ(paintProperty->HasTopRightRadius(), true);
     EXPECT_FLOAT_EQ(paintProperty->GetTopRightRadiusValue().GetX().ConvertToPx(), Dimension(35.0_vp).ConvertToPx());
@@ -696,15 +699,15 @@ HWTEST_F(RectPatternTddTestNg, SetRadiusValueResObjStatic005, TestSize.Level1)
     RefPtr<ResourceObject> radiusXResObj;
     RefPtr<ResourceObject> radiusYResObj;
 
-    RectModelNG::SetRadiusValue(AceType::RawPtr(frameNode), Dimension(55.0_vp), Dimension(65.0_vp),
-        radiusXResObj, radiusYResObj, RectModel::BOTTOM_RIGHT_RADIUS);
+    RectModelNG::SetRadiusValue(AceType::RawPtr(frameNode), Dimension(55.0_vp), Dimension(65.0_vp), radiusXResObj,
+        radiusYResObj, RectModel::BOTTOM_RIGHT_RADIUS);
     pattern->resourceMgr_->ReloadResources();
     // Source maps BOTTOM_RIGHT_RADIUS to BottomLeftRadius property
     EXPECT_EQ(paintProperty->HasBottomLeftRadius(), true);
     EXPECT_FLOAT_EQ(paintProperty->GetBottomLeftRadiusValue().GetX().ConvertToPx(), Dimension(55.0_vp).ConvertToPx());
 
-    RectModelNG::SetRadiusValue(AceType::RawPtr(frameNode), Dimension(75.0_vp), Dimension(85.0_vp),
-        radiusXResObj, radiusYResObj, RectModel::BOTTOM_LEFT_RADIUS);
+    RectModelNG::SetRadiusValue(AceType::RawPtr(frameNode), Dimension(75.0_vp), Dimension(85.0_vp), radiusXResObj,
+        radiusYResObj, RectModel::BOTTOM_LEFT_RADIUS);
     pattern->resourceMgr_->ReloadResources();
     // Source maps BOTTOM_LEFT_RADIUS to BottomRightRadius property
     EXPECT_EQ(paintProperty->HasBottomRightRadius(), true);
@@ -794,8 +797,8 @@ HWTEST_F(RectPatternTddTestNg, SetRadiusValueResObjStaticInvalidResObj001, TestS
 
     g_isConfigChangePerform = true;
     RefPtr<ResourceObject> invalidResObj = AceType::MakeRefPtr<ResourceObject>("", "", 0);
-    RectModelNG::SetRadiusValue(frameNode, Dimension(10.0_vp), Dimension(20.0_vp),
-        invalidResObj, invalidResObj, RectModel::TOP_LEFT_RADIUS);
+    RectModelNG::SetRadiusValue(
+        frameNode, Dimension(10.0_vp), Dimension(20.0_vp), invalidResObj, invalidResObj, RectModel::TOP_LEFT_RADIUS);
     pattern->resourceMgr_->ReloadResources();
     EXPECT_EQ(paintProperty->HasTopLeftRadius(), true);
     EXPECT_FLOAT_EQ(paintProperty->GetTopLeftRadiusValue().GetX().ConvertToPx(), 0.0f);
@@ -822,8 +825,7 @@ HWTEST_F(RectPatternTddTestNg, SetRadiusValueResObjStaticInvalidIndex001, TestSi
 
     g_isConfigChangePerform = true;
     RefPtr<ResourceObject> resObj = AceType::MakeRefPtr<ResourceObject>("", "", 0);
-    RectModelNG::SetRadiusValue(frameNode, Dimension(10.0_vp), Dimension(20.0_vp),
-        resObj, resObj, -1);
+    RectModelNG::SetRadiusValue(frameNode, Dimension(10.0_vp), Dimension(20.0_vp), resObj, resObj, -1);
     pattern->resourceMgr_->ReloadResources();
     EXPECT_EQ(paintProperty->HasTopLeftRadius(), false);
     EXPECT_EQ(paintProperty->HasTopRightRadius(), false);
@@ -859,10 +861,8 @@ HWTEST_F(RectPatternTddTestNg, SetRadiusValueInstance001, TestSize.Level1)
 
     rectModelNG.SetRadiusValue(Dimension(15.0_vp), Dimension(16.0_vp), RectModel::BOTTOM_RIGHT_RADIUS);
     EXPECT_EQ(paintProperty->HasBottomRightRadius(), true);
-    EXPECT_FLOAT_EQ(
-        paintProperty->GetBottomRightRadiusValue().GetX().ConvertToPx(), Dimension(15.0_vp).ConvertToPx());
-    EXPECT_FLOAT_EQ(
-        paintProperty->GetBottomRightRadiusValue().GetY().ConvertToPx(), Dimension(16.0_vp).ConvertToPx());
+    EXPECT_FLOAT_EQ(paintProperty->GetBottomRightRadiusValue().GetX().ConvertToPx(), Dimension(15.0_vp).ConvertToPx());
+    EXPECT_FLOAT_EQ(paintProperty->GetBottomRightRadiusValue().GetY().ConvertToPx(), Dimension(16.0_vp).ConvertToPx());
 
     rectModelNG.SetRadiusValue(Dimension(17.0_vp), Dimension(18.0_vp), RectModel::BOTTOM_LEFT_RADIUS);
     EXPECT_EQ(paintProperty->HasBottomLeftRadius(), true);
@@ -998,8 +998,8 @@ HWTEST_F(RectPatternTddTestNg, SetRadiusValueResObjInstance002, TestSize.Level1)
     auto radiusYResObj = AceType::MakeRefPtr<ResourceObject>(
         ID_RADIUS_HEIGHT, static_cast<int32_t>(ResourceType::FLOAT), params, "", "", Container::CurrentIdSafely());
 
-    rectModelNG.SetRadiusValue(Dimension(1.0_vp), Dimension(2.0_vp),
-        radiusXResObj, radiusYResObj, RectModel::TOP_LEFT_RADIUS);
+    rectModelNG.SetRadiusValue(
+        Dimension(1.0_vp), Dimension(2.0_vp), radiusXResObj, radiusYResObj, RectModel::TOP_LEFT_RADIUS);
     pattern->resourceMgr_->ReloadResources();
     EXPECT_EQ(paintProperty->HasTopLeftRadius(), true);
     EXPECT_FLOAT_EQ(paintProperty->GetTopLeftRadiusValue().GetX().ConvertToPx(), TEST_RADIUS_X_DIM.ConvertToPx());
@@ -1029,8 +1029,8 @@ HWTEST_F(RectPatternTddTestNg, SetRadiusValueResObjStaticNotRerenderable001, Tes
     RefPtr<ResourceObject> radiusXResObj;
     RefPtr<ResourceObject> radiusYResObj;
 
-    RectModelNG::SetRadiusValue(AceType::RawPtr(frameNode), Dimension(35.0_vp), Dimension(45.0_vp),
-        radiusXResObj, radiusYResObj, RectModel::TOP_RIGHT_RADIUS);
+    RectModelNG::SetRadiusValue(AceType::RawPtr(frameNode), Dimension(35.0_vp), Dimension(45.0_vp), radiusXResObj,
+        radiusYResObj, RectModel::TOP_RIGHT_RADIUS);
     pattern->resourceMgr_->ReloadResources();
     EXPECT_EQ(paintProperty->HasTopRightRadius(), true);
     EXPECT_FLOAT_EQ(paintProperty->GetTopRightRadiusValue().GetX().ConvertToPx(), Dimension(35.0_vp).ConvertToPx());

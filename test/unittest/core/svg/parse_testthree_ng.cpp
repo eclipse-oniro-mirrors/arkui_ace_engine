@@ -221,7 +221,7 @@ const std::string INHERIT_LABEL =
         "</g>"
     "</svg>";
 
-std::unordered_map<std::string, std::shared_ptr<RSImageFilter>> resultHash;
+SvgFeResultHash resultHash;
 } // namespace
 class ParseTestThreeNg : public testing::Test {
 public:

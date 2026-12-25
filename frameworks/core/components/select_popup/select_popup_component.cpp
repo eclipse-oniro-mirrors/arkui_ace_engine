@@ -16,14 +16,15 @@
 #include "core/components/select_popup/select_popup_component.h"
 
 #include "base/subwindow/subwindow_manager.h"
-#include "core/components/clip/clip_component.h"
+#include "core/components/clip/clip_compatible_modifier_helper.h"
+#include "core/components/tween/tween_compatible_modifier_helper.h"
 #include "core/components/common/properties/shadow_config.h"
 #include "core/components/focus_collaboration/focus_collaboration_component.h"
 #include "core/components/gesture_listener/gesture_listener_component.h"
 #include "core/components/positioned/positioned_component.h"
 #include "core/components/select_popup/render_select_popup.h"
 #include "core/components/select_popup/select_popup_element.h"
-#include "core/components/tween/tween_component.h"
+#include "core/components/tween/tween_compatible_modifier_helper.h"
 
 namespace OHOS::Ace {
 namespace {
@@ -310,11 +311,17 @@ bool SelectPopupComponent::Initialize(const RefPtr<AccessibilityManager>& manage
         AceType::MakeRefPtr<ColumnComponent>(FlexAlign::FLEX_START, FlexAlign::FLEX_START, children);
     RefPtr<ScrollComponent> scroll = AceType::MakeRefPtr<ScrollComponent>(column);
     RefPtr<BoxComponent> innerBox = InitializeInnerBox(scroll);
-    RefPtr<ClipComponent> innerClip = AceType::MakeRefPtr<ClipComponent>(innerBox);
-    innerClip->SetTopLeftRadius(Radius(ROUND_RADIUS_PHONE));
-    innerClip->SetTopRightRadius(Radius(ROUND_RADIUS_PHONE));
-    innerClip->SetBottomLeftRadius(Radius(ROUND_RADIUS_PHONE));
-    innerClip->SetBottomRightRadius(Radius(ROUND_RADIUS_PHONE));
+    RefPtr<Component> innerClip;
+    auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+    if (clipModifier) {
+        innerClip = clipModifier->createClipComponent(innerBox);
+        if (auto accessor = clipModifier->getClipComponentAccessor(innerClip)) {
+            accessor->SetTopLeftRadius(Radius(ROUND_RADIUS_PHONE));
+            accessor->SetTopRightRadius(Radius(ROUND_RADIUS_PHONE));
+            accessor->SetBottomLeftRadius(Radius(ROUND_RADIUS_PHONE));
+            accessor->SetBottomRightRadius(Radius(ROUND_RADIUS_PHONE));
+        }
+    }
     RefPtr<BoxComponent> box = AceType::MakeRefPtr<BoxComponent>();
     box->SetEnableDebugBoundary(true);
     box->SetDeliverMinToChild(false);
@@ -328,11 +335,17 @@ bool SelectPopupComponent::Initialize(const RefPtr<AccessibilityManager>& manage
     }
     box->SetChild(innerBox);
 
-    auto tweenId = TweenComponent::AllocTweenComponentId();
-    RefPtr<TweenComponent> tween = AceType::MakeRefPtr<TweenComponent>(tweenId, tweenId);
-    tween->SetShadow(ShadowConfig::DefaultShadowM);
-    tween->SetIsFirstFrameShow(false);
-    tween->SetAnimationOperation(AnimationOperation::PLAY);
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    if (!tweenModifier) {
+        return false;
+    }
+    auto tweenId = tweenModifier->allocTweenComponentId();
+    RefPtr<Component> tween = tweenModifier->createTweenComponent(tweenId, tweenId);
+    if (auto accessor = tweenModifier->getTweenComponentAccessor(tween)) {
+        accessor->SetShadow(ShadowConfig::DefaultShadowM);
+        accessor->SetIsFirstFrameShow(false);
+        accessor->SetAnimationOperation(AnimationOperation::PLAY);
+    }
 
 #if defined(PREVIEW)
     auto popupNode = manager->CreateAccessibilityNode("select-popup", id, GetSelectPopupId(), -1);
@@ -343,11 +356,15 @@ bool SelectPopupComponent::Initialize(const RefPtr<AccessibilityManager>& manage
     if (isFullScreen_) {
         RefPtr<FocusCollaborationComponent> collaboration = AceType::MakeRefPtr<FocusCollaborationComponent>();
         collaboration->InsertChild(0, box);
-        tween->SetChild(collaboration);
+        if (auto composedTween = AceType::DynamicCast<ComposedComponent>(tween)) {
+            composedTween->SetChild(collaboration);
+        }
         RefPtr<PositionedComponent> positioned = AceType::MakeRefPtr<PositionedComponent>(tween);
         SetChild(positioned);
     } else {
-        tween->SetChild(box);
+        if (auto composedTween = AceType::DynamicCast<ComposedComponent>(tween)) {
+            composedTween->SetChild(box);
+        }
         SetChild(tween);
     }
     return true;

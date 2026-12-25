@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "base/memory/referenced.h"
+#include "base/utils/reentrant_callback.h"
 #include "base/want/want_wrap.h"
 #include "core/common/container.h"
 #include "core/components_ng/event/gesture_event_hub.h"
@@ -120,7 +121,7 @@ protected:
     std::shared_ptr<MMI::PointerEvent> lastPointerEvent_ = nullptr;
     ErrorMsg lastError_;
 
-    std::function<void(int32_t code, const std::string& name, const std::string& message)> onErrorCallback_;
+    ReentrantCallback<void(int32_t, const std::string&, const std::string&)> onErrorCallback_;
     ACE_DISALLOW_COPY_AND_MOVE(PlatformPattern);
 };
 } // namespace OHOS::Ace::NG

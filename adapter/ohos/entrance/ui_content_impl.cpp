@@ -177,6 +177,7 @@
 #include "core/common/text_field_manager_ng.h"
 #include "core/components_ng/pattern/ui_extension/dynamic_component/dynamic_component_manager.h"
 #include "core/components_ng/pattern/ui_extension/dynamic_component/dynamic_pattern.h"
+#include "core/components_ng/manager/handedness/handedness_manager.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_component/ui_extension_pattern.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_config.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_container_handler.h"
@@ -3037,6 +3038,20 @@ UIContentErrorCode UIContentImpl::CommonInitialize(
     // SetView has created the pipeline (AttachView) synchronously; apply the strategy cached
     // from a pre-initialization window call here, before RunPage builds the page content.
     ApplyPendingDpiFollowStrategy();
+    if (hostWindowInfo_.hostWantParams &&
+        hostWindowInfo_.hostWantParams->GetBoolParam("handednessAnchorValid", false)) {
+        auto ngPipeline = AceType::DynamicCast<NG::PipelineContext>(container->GetPipelineContext());
+        auto handednessManager = ngPipeline ? ngPipeline->GetHandednessManager() : nullptr;
+        if (handednessManager) {
+            auto anchorX = static_cast<float>(
+                hostWindowInfo_.hostWantParams->GetDoubleParam("handednessAnchorX", 0.0));
+            auto anchorY = static_cast<float>(
+                hostWindowInfo_.hostWantParams->GetDoubleParam("handednessAnchorY", 0.0));
+            handednessManager->SetLaunchAnchorFromHost(NG::OffsetF(anchorX, anchorY));
+            TAG_LOGI(AceLogTag::ACE_LAYOUT,
+                "Handedness: host_anchor_seed, anchor=(%{public}f, %{public}f)", anchorX, anchorY);
+        }
+    }
     // set focus window id for ui extension after pipeline context created.
     if (focusWindowId != 0) {
         container->SetFocusWindowId(focusWindowId);
@@ -4889,30 +4904,44 @@ void UIContentImpl::SetHostParams(const OHOS::AAFwk::WantParams& params)
     uIExtensionContainerHandler->SetHostParams(hostWindowInfo_.hostWantParams);
 }
 
-void UIContentImpl::UpdateHostWindowInfo(uint32_t hostWindowId)
+void UIContentImpl::UpdateHostWindowInfo(uint32_t hostWindowId, uint32_t focusWindowId)
 {
     TAG_LOGI(AceLogTag::ACE_UIEXTENSIONCOMPONENT,
-        "[%{public}s][%{public}s][%{public}d]: UpdateHostWindowInfo, hostWindowId=%{public}u",
-        bundleName_.c_str(), moduleName_.c_str(), instanceId_, hostWindowId);
+        "[%{public}s][%{public}s][%{public}d]: UpdateHostWindowInfo, hostWindowId=%{public}u, focusWindowId=%{public}u",
+        bundleName_.c_str(), moduleName_.c_str(), instanceId_, hostWindowId, focusWindowId);
     auto container = Platform::AceContainer::GetContainer(instanceId_);
     CHECK_NULL_VOID(container);
     auto taskExecutor = container->GetTaskExecutor();
     CHECK_NULL_VOID(taskExecutor);
     taskExecutor->PostTask(
-        [this, hostWindowId]() {
-            hostWindowInfo_.focusWindowId = hostWindowId;
-            auto realHostWindowId = window_->GetRealParentId();
-            hostWindowInfo_.realHostWindowId = realHostWindowId != 0 ?
-                realHostWindowId : hostWindowInfo_.realHostWindowId;
-            auto container = Platform::AceContainer::GetContainer(instanceId_);
-            CHECK_NULL_VOID(container);
-            container->SetFocusWindowId(hostWindowId);
-            container->SetRealHostWindowId(hostWindowInfo_.realHostWindowId);
-            auto pipeline = container->GetPipelineContext();
-            CHECK_NULL_VOID(pipeline);
-            pipeline->FlushHostWindowInfoChangedCallback(
-                hostWindowInfo_.realHostWindowId, hostWindowInfo_.focusWindowId);
+        [instanceId = instanceId_, hostWindowId, focusWindowId]() {
+            auto uiContent = UIContent::GetUIContent(instanceId);
+            CHECK_NULL_VOID(uiContent);
+            auto uiContentImpl = reinterpret_cast<UIContentImpl*>(uiContent);
+            CHECK_NULL_VOID(uiContentImpl);
+            uiContentImpl->InternalUpdateHostWindowInfo(hostWindowId, focusWindowId);
         }, TaskExecutor::TaskType::UI, "ArkUIUpdateHostWindowInfo");
+}
+
+void UIContentImpl::InternalUpdateHostWindowInfo(uint32_t hostWindowId, uint32_t focusWindowId)
+{
+    if (hostWindowId == hostWindowInfo_.realHostWindowId && focusWindowId == hostWindowInfo_.focusWindowId) {
+        TAG_LOGI(AceLogTag::ACE_UIEXTENSIONCOMPONENT,
+            "[%{public}s][%{public}s][%{public}d]: InternalUpdateHostWindowInfo skipped,"
+            " hostWindowId and focusWindowId not changed",
+            bundleName_.c_str(), moduleName_.c_str(), instanceId_);
+        return;
+    }
+    hostWindowInfo_.realHostWindowId = hostWindowId;
+    hostWindowInfo_.focusWindowId = focusWindowId;
+    auto container = Platform::AceContainer::GetContainer(instanceId_);
+    CHECK_NULL_VOID(container);
+    container->SetFocusWindowId(hostWindowInfo_.focusWindowId);
+    container->SetRealHostWindowId(hostWindowInfo_.realHostWindowId);
+    auto pipeline = container->GetPipelineContext();
+    CHECK_NULL_VOID(pipeline);
+    pipeline->FlushHostWindowInfoChangedCallback(
+        hostWindowInfo_.realHostWindowId, hostWindowInfo_.focusWindowId);
 }
 
 void UIContentImpl::SetUIExtensionDensityFollowHost(OHOS::Rosen::DpiFollowStrategy dpiFollowStrategy)
@@ -6443,21 +6472,14 @@ void UIContentImpl::SetForceSplitConfig(const std::optional<ForceSplitConfig>& s
     CHECK_NULL_VOID(context);
     auto forceSplitMgr = context->GetForceSplitManager();
     CHECK_NULL_VOID(forceSplitMgr);
-    if (forceSplitMgr->HasSetForceSplitConfig()) {
-        TAG_LOGW(AceLogTag::ACE_NAVIGATION, "ForceSplit config can only be setted for once time!");
-        return;
-    }
-    auto navManager = context->GetNavigationManager();
-    CHECK_NULL_VOID(navManager);
     if (!splitConfig.has_value()) {
         TAG_LOGI(AceLogTag::ACE_NAVIGATION, "forceSplit is not supported.");
         context->SetIsArkUIHookEnabled(false);
-        forceSplitMgr->IsForceSplitEnable(false);
         return;
     }
     TAG_LOGI(AceLogTag::ACE_NAVIGATION, "forceSplit is supported.");
-    NG::ForceSplitParam config;
-    if (!NG::ForceSplitUtils::ParseForceSplitParam(splitConfig->isRouter, splitConfig->configJsonStr, config)) {
+    auto param = NG::ForceSplitUtils::BuildForceSplitParam(*splitConfig);
+    if (!param) {
         TAG_LOGE(AceLogTag::ACE_NAVIGATION, "Failed to parse forceSplit config!");
         return;
     }
@@ -6465,40 +6487,9 @@ void UIContentImpl::SetForceSplitConfig(const std::optional<ForceSplitConfig>& s
      * As long as the application supports force split, regardless of whether it is enabled or not,
      * the SetForceSplitEnable interface will be called.
      */
-    forceSplitMgr->SetForceSplitSupported(true);
-    NG::ForceSplitUtils::LogForceSplitParam(splitConfig->isRouter, config);
-    context->SetIsArkUIHookEnabled(config.isArkUIHookEnabled);
-    ApplyForceSplitParams(forceSplitMgr, config, splitConfig->isRouter);
-    if (!(splitConfig->isRouter)) {
-        navManager->SetForceSplitNavigationId(config.navigationId);
-        navManager->SetForceSplitNavigationDepth(config.navigationDepth);
-        // page-level split: no placeholder, keep the right column empty
-        navManager->SetPlaceholderDisabled(config.navigationDisablePlaceholder ||
-            config.enablePageLevelSplit);
-        navManager->SetDividerDisabled(config.navigationDisableDivider);
-    }
-}
-
-void UIContentImpl::ApplyForceSplitParams(
-    const RefPtr<NG::ForceSplitManager>& forceSplitMgr, NG::ForceSplitParam& config, bool isRouter)
-{
-    forceSplitMgr->SetIsRouter(isRouter);
-    forceSplitMgr->SetDialogSupportSplit(config.dialogSupportSplit);
-    forceSplitMgr->SetHomePageName(config.homePage);
-    forceSplitMgr->SetRelatedPageName(config.relatedPage);
-    forceSplitMgr->SetFullScreenPages(std::move(config.fullScreenPages));
-    forceSplitMgr->SetWideSplitRatio(config.wideSplitRatio);
-    forceSplitMgr->SetSquareSplitRatio(config.squareSplitRatio);
-    forceSplitMgr->SetWideSplitIsDraggable(config.wideSplitIsDraggable);
-    forceSplitMgr->SetSquareSplitIsDraggable(config.squareSplitIsDraggable);
-    forceSplitMgr->SetSplitDividerColor(config.splitDividerColorLight,
-        config.splitDividerColorDark);
-    forceSplitMgr->SetBehaviorMode(config.behaviorMode);
-    forceSplitMgr->SetPagePairs(std::move(config.pagePairs));
-    forceSplitMgr->SetTransPages(std::move(config.transPages));
-    forceSplitMgr->SetEnablePageLevelSplit(config.enablePageLevelSplit);
-    forceSplitMgr->SetPageSplitOptions(std::move(config.pageSplitOptions));
-    forceSplitMgr->SetEnableInheritSplitStrategy(config.enableInheritSplitStrategy);
+    NG::ForceSplitUtils::LogForceSplitParam(param->isRouter, *param);
+    context->SetIsArkUIHookEnabled(param->isArkUIHookEnabled);
+    forceSplitMgr->ApplyForceSplitParam(*param);
 }
 
 void UIContentImpl::ProcessDestructCallbacks()
@@ -6703,18 +6694,60 @@ void UIContentImpl::SetTopWindowBoundaryByID(const std::string& stringId)
         TaskExecutor::TaskType::UI, "ArkUISetTopWindowBoundaryByID");
 }
 
+namespace {
+struct UiSessionTarget {
+    RefPtr<TaskExecutor> executor;
+    RefPtr<Container> container;
+
+    // The executor can be shared by several windows. Bind the instance where the UI task actually runs.
+    TaskExecutor::Task Bind(TaskExecutor::Task task, TaskExecutor::Task onUnavailable = {}) const
+    {
+        if (!container) {
+            return task;
+        }
+        return [target = container, task = std::move(task), onUnavailable = std::move(onUnavailable)]() {
+            ContainerScope scope(target->GetInstanceId());
+            auto pipeline = AceType::DynamicCast<NG::PipelineContext>(target->GetPipelineContext());
+            if (!pipeline || pipeline->IsDestroyed()) {
+                if (onUnavailable) {
+                    onUnavailable();
+                }
+                return;
+            }
+            task();
+        };
+    }
+};
+
+std::optional<UiSessionTarget> ResolveUiSessionTarget(const WeakPtr<TaskExecutor>& fallback, int32_t windowId)
+{
+    if (windowId == -1) {
+        return UiSessionTarget { fallback.Upgrade(), nullptr };
+    }
+    auto container = Container::GetByWindowId(static_cast<uint32_t>(windowId));
+    if (!container) {
+        LOGW("UiSession window not found, windowId=%{public}d", windowId);
+        return std::nullopt;
+    }
+    return UiSessionTarget { container->GetTaskExecutor(), container };
+}
+
+} // namespace
+
 void SendCommandCallbackInner(const WeakPtr<TaskExecutor>& taskExecutor)
 {
     auto sendCommandCallback = [weakTaskExecutor = taskExecutor](int32_t value,
-                                 const SecurityAuthInfo& securityAuth) {
+                                 const SecurityAuthInfo& securityAuth, int32_t windowId) {
         KeyEvent keyEvent;
         keyEvent.action = KeyAction::DOWN;
         keyEvent.code = static_cast<KeyCode>(value);
         keyEvent.pressedCodes = { keyEvent.code };
 
-        auto taskExecutor = weakTaskExecutor.Upgrade();
-        CHECK_NULL_VOID(taskExecutor);
-        taskExecutor->PostTask(
+        auto target = ResolveUiSessionTarget(weakTaskExecutor, windowId);
+        if (!target || !target->executor) {
+            return;
+        }
+        target->executor->PostTask(target->Bind(
             [keyEvent, securityAuth]() {
                 auto pipeline = NG::PipelineContext::GetCurrentContextSafely();
                 AceAsyncTraceEnd(0, "SendCommand.Request.Legacy.Global");
@@ -6726,7 +6759,7 @@ void SendCommandCallbackInner(const WeakPtr<TaskExecutor>& taskExecutor)
                     return;
                 }
                 pipeline->OnNonPointerEvent(keyEvent);
-            },
+            }),
             TaskExecutor::TaskType::UI, "UiSessionSendCommandKeyCode");
     };
     UiSessionManager::GetInstance()->SaveSendCommandFunction(sendCommandCallback);
@@ -7046,46 +7079,77 @@ void ExecuteNodeCommandWithResult(int32_t id, const std::string& command,
         : SerializeCommandResult(result));
 }
 
-void PostNodeCommandWithResult(const WeakPtr<TaskExecutor>& weakTaskExecutor, int32_t id,
-    const std::string& command, const UiSessionManager::CommandResultCallback& finishCallback,
-    const SecurityAuthInfo& securityAuth)
+UiSessionManager::CommandResultCallback BindCommandWindow(
+    const UiSessionManager::CommandResultCallback& finishCallback, int32_t windowId)
 {
-    auto taskExecutor = weakTaskExecutor.Upgrade();
-    if (!taskExecutor) {
-        finishCallback(SerializeCommandResult(NG::CommandResult::Error(NG::CommandErrorType::EXECUTE_FAIL)));
+    if (windowId == -1) {
+        auto pipeline = NG::PipelineContext::GetCurrentContextSafely();
+        if (pipeline) {
+            windowId = static_cast<int32_t>(pipeline->GetWindowId());
+        }
+    }
+    return [finishCallback, windowId](const std::string& result) {
+        auto json = JsonUtil::ParseJsonString(result);
+        if (!json || !json->IsObject() || json->Contains("windowId") || !json->Put("windowId", windowId)) {
+            finishCallback(result);
+            return;
+        }
+        finishCallback(json->ToString());
+    };
+}
+
+void ReportMissingCommandWindow(const UiSessionManager::CommandResultCallback& finishCallback, int32_t windowId)
+{
+    BindCommandWindow(finishCallback, windowId)(
+        R"({"result":"FAILED","errorType":"EXECUTE_FAIL","errorMessage":"Window not found"})");
+}
+
+void PostCommandWithResult(const WeakPtr<TaskExecutor>& weakTaskExecutor, int32_t windowId, const char* name,
+    const UiSessionManager::CommandResultCallback& finishCallback, TaskExecutor::Task task,
+    const std::function<std::string()>& defaultError)
+{
+    auto target = ResolveUiSessionTarget(weakTaskExecutor, windowId);
+    if (!target) {
+        ReportMissingCommandWindow(finishCallback, windowId);
         return;
     }
-    bool posted = taskExecutor->PostTask(
-        [id, command, finishCallback, securityAuth]() {
-            ExecuteNodeCommandWithResult(id, command, finishCallback, securityAuth);
-        },
-        TaskExecutor::TaskType::UI, "UiSessionSendCommandPatternWithResult");
-    if (!posted) {
-        finishCallback(SerializeCommandResult(NG::CommandResult::Error(NG::CommandErrorType::EXECUTE_FAIL)));
+    auto onUnavailable = [finishCallback]() { finishCallback("{}"); };
+    if (target->executor && target->executor->PostTask(
+        target->Bind(std::move(task), onUnavailable), TaskExecutor::TaskType::UI, name)) {
+        return;
     }
+    if (windowId == -1) {
+        BindCommandWindow(finishCallback, windowId)(defaultError());
+    } else {
+        onUnavailable();
+    }
+}
+
+void PostNodeCommandWithResult(const WeakPtr<TaskExecutor>& weakTaskExecutor, int32_t id,
+    const std::string& command, const UiSessionManager::CommandResultCallback& finishCallback,
+    const SecurityAuthInfo& securityAuth, int32_t windowId)
+{
+    PostCommandWithResult(weakTaskExecutor, windowId, "UiSessionSendCommandPatternWithResult", finishCallback,
+        [id, command, finishCallback, securityAuth, windowId]() {
+            ExecuteNodeCommandWithResult(id, command, BindCommandWindow(finishCallback, windowId), securityAuth);
+        },
+        []() { return SerializeCommandResult(NG::CommandResult::Error(NG::CommandErrorType::EXECUTE_FAIL)); });
 }
 
 void PostGlobalCommandWithResult(const WeakPtr<TaskExecutor>& weakTaskExecutor,
     const std::string& command, const UiSessionManager::CommandResultCallback& finishCallback, bool isRelaxed,
-    const SecurityAuthInfo& securityAuth)
+    const SecurityAuthInfo& securityAuth, int32_t windowId)
 {
-    auto taskExecutor = weakTaskExecutor.Upgrade();
-    if (!taskExecutor) {
-        finishCallback(GlobalCommandContextError(command));
-        return;
-    }
-    bool posted = taskExecutor->PostTask(
-        [command, finishCallback, isRelaxed, securityAuth]() {
+    PostCommandWithResult(weakTaskExecutor, windowId, "UiSessionSendCommandWithResult", finishCallback,
+        [command, finishCallback, isRelaxed, securityAuth, windowId]() {
+            auto finish = BindCommandWindow(finishCallback, windowId);
             if (isRelaxed) {
-                ExecuteRelaxedCommandWithResult(command, finishCallback, securityAuth);
+                ExecuteRelaxedCommandWithResult(command, finish, securityAuth);
             } else {
-                ExecuteGlobalCommandWithResult(command, finishCallback, securityAuth);
+                ExecuteGlobalCommandWithResult(command, finish, securityAuth);
             }
         },
-        TaskExecutor::TaskType::UI, "UiSessionSendCommandWithResult");
-    if (!posted) {
-        finishCallback(GlobalCommandContextError(command));
-    }
+        [&command]() { return GlobalCommandContextError(command); });
 }
 
 void ResolveUIExtensionPersistentIdOnUI(const WeakPtr<NG::PipelineContext>& weakPipeline, int32_t componentNodeId,
@@ -7126,17 +7190,18 @@ void ResolveUIExtensionPersistentIdOnUI(const WeakPtr<NG::PipelineContext>& weak
 }
 } // namespace
 
+namespace {
 BatchDispatchCallbacks CreateBatchDispatchCallbacks(
-    const RefPtr<TaskExecutor>& taskExecutor, const SecurityAuthInfo& securityAuth)
+    const UiSessionTarget& target, const SecurityAuthInfo& securityAuth)
 {
     BatchDispatchCallbacks callbacks;
-    if (taskExecutor) {
-        callbacks.postTask = [taskExecutor](std::function<void()>&& task) {
-            return taskExecutor->PostTask(
+    if (target.executor) {
+        callbacks.postTask = [target](std::function<void()>&& task) {
+            return target.executor->PostTask(target.Bind(
                 [task = std::move(task)]() {
                     AceAsyncTraceEnd(0, "SendCommand.Request.Legacy.Global");
                     task();
-                },
+                }),
                 TaskExecutor::TaskType::UI, "UiSessionBatchSendCommand");
         };
     }
@@ -7147,19 +7212,19 @@ BatchDispatchCallbacks CreateBatchDispatchCallbacks(
     callbacks.batchDiagnosticSink = LogBatchLevelDiagnostic;
     return callbacks;
 }
+} // namespace
 
 void UIContentImpl::RelaxedCommandCallbackInner(const WeakPtr<TaskExecutor>& taskExecutor)
 {
     auto relaxedCommandCallback = [weakTaskExecutor = taskExecutor](const std::string& command,
-        const SecurityAuthInfo& securityAuth) {
-        auto taskExecutor = weakTaskExecutor.Upgrade();
-        if (UiSessionBatchCommand::Dispatch(command,
-            CreateBatchDispatchCallbacks(taskExecutor, securityAuth))) {
+        const SecurityAuthInfo& securityAuth, int32_t windowId) {
+        auto target = ResolveUiSessionTarget(weakTaskExecutor, windowId);
+        if (!target || UiSessionBatchCommand::Dispatch(command, CreateBatchDispatchCallbacks(*target, securityAuth))) {
             return;
         }
 #ifdef RELAXED_INTERACTION_SUPPORT
-        CHECK_NULL_VOID(taskExecutor);
-        taskExecutor->PostTask(
+        CHECK_NULL_VOID(target->executor);
+        target->executor->PostTask(target->Bind(
             [command, securityAuth]() {
                 auto pipelineContext = NG::PipelineContext::GetCurrentContextSafely();
                 AceAsyncTraceEnd(0, "SendCommand.Request.Legacy.Global");
@@ -7173,7 +7238,7 @@ void UIContentImpl::RelaxedCommandCallbackInner(const WeakPtr<TaskExecutor>& tas
                 // cannot inherit the context of a later SendCommand.
                 NG::UiCommandSecurityGate::SetContext(MakeSecurityContext(securityAuth));
                 pipelineContext->ProcessCommand(command);
-            },
+            }),
             TaskExecutor::TaskType::UI, "UiSessionRelaxedSendCommand");
 #else
         LOGW("SendCommand failed: relaxed interaction is unsupported, commandLength=%{public}zu", command.size());
@@ -7182,8 +7247,8 @@ void UIContentImpl::RelaxedCommandCallbackInner(const WeakPtr<TaskExecutor>& tas
     UiSessionManager::GetInstance()->SaveRelaxedCommandFunction(relaxedCommandCallback);
     auto relaxedCommandWithResult = [weakTaskExecutor = taskExecutor](const std::string& command,
         const UiSessionManager::CommandResultCallback& finishCallback,
-        const SecurityAuthInfo& securityAuth) {
-        PostGlobalCommandWithResult(weakTaskExecutor, command, finishCallback, true, securityAuth);
+        const SecurityAuthInfo& securityAuth, int32_t windowId) {
+        PostGlobalCommandWithResult(weakTaskExecutor, command, finishCallback, true, securityAuth, windowId);
     };
     UiSessionManager::GetInstance()->SaveRelaxedCommandWithResultFunction(std::move(relaxedCommandWithResult));
 }
@@ -7250,55 +7315,62 @@ void UIContentImpl::InitUISessionManagerCallbacks(const WeakPtr<TaskExecutor>& t
     InitUIExtensionPersistentIdQuery();
     InitInspectorWindowSnapshotCallback();
     const int32_t GET_INSPECTOR_TREE_TIMEOUT_TIME = 1500;
-    auto reportCollectionError = [](const char* reason, const char* phase) {
+    auto reportCollectionError = [](const char* reason, const char* phase, int32_t sourceId = -1) {
         std::string result = R"({"result":1,"error":"COLLECTION_FAILED","reason":")";
         result += reason;
         result += R"(","phase":")";
         result += phase;
-        result += R"(","visitedNodes":0})";
+        result += R"(","visitedNodes":0,"windowId":)" + std::to_string(sourceId) + "}";
         UiSessionManager::GetInstance()->ReportInspectorTreeValue(result);
     };
-    // set get inspector tree function for ui session manager
     auto callback = [weakTaskExecutor = taskExecutor, reportCollectionError](
-                         bool onlyNeedVisible, ParamConfig config) {
+                        bool onlyNeedVisible, ParamConfig config, int32_t windowId) {
+        auto target = ResolveUiSessionTarget(weakTaskExecutor, windowId);
+        if (!target) {
+            reportCollectionError("WINDOW_NOT_FOUND", "BEFORE_UI_POST", windowId);
+            return;
+        }
         InspectorTreeUiState::DispatchCollection(
             [&]() {
-                auto taskExecutor = weakTaskExecutor.Upgrade();
-                if (!taskExecutor) {
-                    reportCollectionError("TASK_EXECUTOR_UNAVAILABLE", "BEFORE_UI_POST");
+                if (!target->executor) {
+                    if (windowId == -1) {
+                        reportCollectionError("TASK_EXECUTOR_UNAVAILABLE", "BEFORE_UI_POST");
+                    } else {
+                        UiSessionManager::GetInstance()->ReportInspectorTreeValue("{}");
+                    }
                     return;
                 }
-                auto collectTask = [onlyNeedVisible, config, reportCollectionError]() {
-                    auto pipeline = NG::PipelineContext::GetCurrentContextSafely();
-                    if (!pipeline) {
-                        reportCollectionError("PIPELINE_UNAVAILABLE", "BEFORE_UI_COLLECTION");
+                const auto instanceId = target->container ? target->container->GetInstanceId() : INSTANCE_ID_UNDEFINED;
+                auto collectTask = [onlyNeedVisible, config, reportCollectionError, windowId, instanceId]() {
+                    auto pipeline = windowId == -1 ? NG::PipelineContext::GetCurrentContextSafely()
+                                                   : NG::PipelineContext::GetContextByContainerId(instanceId);
+                    if (!pipeline || pipeline->IsDestroyed()) {
+                        reportCollectionError("PIPELINE_UNAVAILABLE", "BEFORE_UI_COLLECTION", windowId);
                         return;
                     }
                     if (!pipeline->GetTaskExecutor()) {
-                        reportCollectionError("PIPELINE_TASK_EXECUTOR_UNAVAILABLE", "BEFORE_UI_COLLECTION");
+                        reportCollectionError("PIPELINE_TASK_EXECUTOR_UNAVAILABLE", "BEFORE_UI_COLLECTION",
+                            static_cast<int32_t>(pipeline->GetWindowId()));
                         return;
                     }
                     const char* activityError = InspectorTreeUiState::GetActiveError();
                     if (activityError != nullptr) {
-                        reportCollectionError(activityError, "BEFORE_UI_COLLECTION");
+                        reportCollectionError(activityError, "BEFORE_UI_COLLECTION",
+                            static_cast<int32_t>(pipeline->GetWindowId()));
                         return;
                     }
-                    if (onlyNeedVisible) {
-                        pipeline->GetInspectorTree(true, config);
-                    } else {
-                        pipeline->GetInspectorTree(false, config);
-                    }
+                    ContainerScope scope(instanceId, windowId != -1);
+                    pipeline->GetInspectorTree(onlyNeedVisible, config);
                 };
-                if (!taskExecutor->PostSyncTaskTimeout(
-                    collectTask, TaskExecutor::TaskType::UI, GET_INSPECTOR_TREE_TIMEOUT_TIME,
-                    "UiSessionGetInspectorTree")) {
-                    reportCollectionError("POST_UI_TASK_FAILED", "BEFORE_UI_POST");
+                if (!target->executor->PostSyncTaskTimeout(collectTask,
+                    TaskExecutor::TaskType::UI, GET_INSPECTOR_TREE_TIMEOUT_TIME, "UiSessionGetInspectorTree")) {
+                    reportCollectionError("POST_UI_TASK_FAILED", "BEFORE_UI_POST", windowId);
                 }
             },
-            [reportCollectionError](const char* activityError) {
+            [reportCollectionError, windowId](const char* activityError) {
                 TAG_LOGI(AceLogTag::ACE_UIEVENT,
                     "UISessionCollectTree rejected BEFORE_UI_POST reason=%{public}s", activityError);
-                reportCollectionError(activityError, "BEFORE_UI_POST");
+                reportCollectionError(activityError, "BEFORE_UI_POST", windowId);
             });
     };
     UiSessionManager::GetInstance()->SaveInspectorTreeFunction(callback);
@@ -7885,14 +7957,13 @@ UiSessionManager::NotifySendCommandSyncFunction MakeSendCommandSyncCallback(
     const WeakPtr<TaskExecutor>& weakTaskExecutor)
 {
     return [weakTaskExecutor](int32_t id, const std::string& command,
-        const SecurityAuthInfo& securityAuth) {
-        auto taskExecutor = weakTaskExecutor.Upgrade();
-        if (!taskExecutor) {
-            LOGI("Task executor is null");
-            return SEND_COMMAND_SYNC_NO_EXECUTOR;
+        const SecurityAuthInfo& securityAuth, int32_t windowId) {
+        auto target = ResolveUiSessionTarget(weakTaskExecutor, windowId);
+        if (!target || !target->executor) {
+            return windowId == -1 ? SEND_COMMAND_SYNC_NO_EXECUTOR : SEND_COMMAND_SYNC_HANDLE_ERROR;
         }
         int32_t result = SEND_COMMAND_SYNC_HANDLE_ERROR;
-        taskExecutor->PostSyncTask(
+        target->executor->PostSyncTask(target->Bind(
             [id, command, securityAuth, &result]() {
                 auto node = AceType::DynamicCast<NG::FrameNode>(ElementRegister::GetInstance()->GetUINodeById(id));
                 if (!node) {
@@ -7905,7 +7976,7 @@ UiSessionManager::NotifySendCommandSyncFunction MakeSendCommandSyncCallback(
                     return;
                 }
                 result = node->OnRecvCommand(command);
-            },
+            }),
             TaskExecutor::TaskType::UI, "UiSessionSendCommandSyncPattern");
         return result;
     };
@@ -7915,10 +7986,12 @@ UiSessionManager::NotifySendCommandFunction MakeSendCommandCallback(
     const WeakPtr<TaskExecutor>& weakTaskExecutor)
 {
     return [weakTaskExecutor](int32_t id, const std::string& command,
-        const SecurityAuthInfo& securityAuth) {
-        auto taskExecutor = weakTaskExecutor.Upgrade();
-        CHECK_NULL_VOID(taskExecutor);
-        taskExecutor->PostTask(
+        const SecurityAuthInfo& securityAuth, int32_t windowId) {
+        auto target = ResolveUiSessionTarget(weakTaskExecutor, windowId);
+        if (!target || !target->executor) {
+            return;
+        }
+        target->executor->PostTask(target->Bind(
             [id, command, securityAuth]() {
                 AceAsyncTraceEnd(0, "SendCommand.Request.Legacy.Node");
                 auto node = AceType::DynamicCast<NG::FrameNode>(ElementRegister::GetInstance()->GetUINodeById(id));
@@ -7931,7 +8004,7 @@ UiSessionManager::NotifySendCommandFunction MakeSendCommandCallback(
                     return;
                 }
                 node->OnRecvCommand(command);
-            },
+            }),
             TaskExecutor::TaskType::UI, "UiSessionSendCommandPattern");
     };
 }
@@ -7945,14 +8018,14 @@ void UIContentImpl::InitSendCommandFunctionsCallbacks(const WeakPtr<TaskExecutor
     UiSessionManager::GetInstance()->SaveForSendCommandFunction(std::move(sendCommand));
     auto nodeCommandWithResult = [weakTaskExecutor = taskExecutor](int32_t id, const std::string& command,
         const UiSessionManager::CommandResultCallback& finishCallback,
-        const SecurityAuthInfo& securityAuth) {
-        PostNodeCommandWithResult(weakTaskExecutor, id, command, finishCallback, securityAuth);
+        const SecurityAuthInfo& securityAuth, int32_t windowId) {
+        PostNodeCommandWithResult(weakTaskExecutor, id, command, finishCallback, securityAuth, windowId);
     };
     UiSessionManager::GetInstance()->SaveForSendCommandWithResultFunction(std::move(nodeCommandWithResult));
     auto globalCommandWithResult = [weakTaskExecutor = taskExecutor](const std::string& command,
         const UiSessionManager::CommandResultCallback& finishCallback,
-        const SecurityAuthInfo& securityAuth) {
-        PostGlobalCommandWithResult(weakTaskExecutor, command, finishCallback, false, securityAuth);
+        const SecurityAuthInfo& securityAuth, int32_t windowId) {
+        PostGlobalCommandWithResult(weakTaskExecutor, command, finishCallback, false, securityAuth, windowId);
     };
     UiSessionManager::GetInstance()->SaveSendCommandWithResultFunction(std::move(globalCommandWithResult));
 }
@@ -8415,16 +8488,16 @@ int32_t UIContentImpl::HandleWebPageSceneGet(const WeakPtr<TaskExecutor>& weakTa
 void UIContentImpl::SaveTraverseWebForPageSceneCallback(const WeakPtr<TaskExecutor>& taskExecutor)
 {
 #ifdef WEB_SUPPORTED
-    auto&& webPageSceneFunc = [this, weakTaskExecutor = taskExecutor](
+    auto&& webPageSceneFunc = [weakTaskExecutor = taskExecutor](
         UiSessionManager::WebPageSceneOp op, int32_t processId, const std::string& ruleJson,
         bool isGetResult) -> int32_t {
         switch (op) {
             case UiSessionManager::WebPageSceneOp::RegisterRules:
-                return HandleWebPageSceneRegister(weakTaskExecutor, processId, ruleJson);
+                return UIContentImpl::HandleWebPageSceneRegister(weakTaskExecutor, processId, ruleJson);
             case UiSessionManager::WebPageSceneOp::UnregisterRules:
                 return WebPageSceneManager::GetInstance().UnregisterPageSceneRules(processId);
             case UiSessionManager::WebPageSceneOp::GetPageScene:
-                return HandleWebPageSceneGet(weakTaskExecutor, processId, ruleJson, isGetResult);
+                return UIContentImpl::HandleWebPageSceneGet(weakTaskExecutor, processId, ruleJson, isGetResult);
         }
         return PAGE_SCENE_ERR_FAILED;
     };

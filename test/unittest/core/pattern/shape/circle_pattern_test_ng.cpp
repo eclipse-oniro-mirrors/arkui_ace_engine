@@ -26,9 +26,9 @@
 #include "base/memory/referenced.h"
 #include "core/components/common/properties/color.h"
 #include "core/components_ng/base/frame_node.h"
+#include "core/components_ng/base/geometry_node.h"
 #include "core/components_ng/base/ui_node.h"
 #include "core/components_ng/base/view_stack_processor.h"
-#include "core/components_ng/base/geometry_node.h"
 #include "core/components_ng/layout/layout_wrapper_node.h"
 #include "core/components_ng/pattern/shape/circle_model_ng.h"
 #include "core/components_ng/pattern/shape/circle_pattern.h"
@@ -110,7 +110,7 @@ public:
         ASSERT_NE(geometryNode, nullptr);
         LayoutWrapperNode layoutWrapper = LayoutWrapperNode(frameNode, geometryNode, frameNode->GetLayoutProperty());
         auto size = layoutAlgorithm->MeasureContent(layoutProperty->CreateContentConstraint(), &layoutWrapper);
-        EXPECT_TRUE(size.has_value());
+        ASSERT_TRUE(size.has_value());
         auto paintMethod = pattern->CreateNodePaintMethod();
         EXPECT_NE(paintMethod, nullptr);
         frameNode->GetGeometryNode()->SetContentSize(size.value());
@@ -599,7 +599,7 @@ HWTEST_F(CirclePatternTestNg, CirclePaintMethodDefaultConstructor001, TestSize.L
 HWTEST_F(CirclePatternTestNg, CirclePaintMethodGetContentDrawFunction001, TestSize.Level1)
 {
     // Set width larger than height to test the other branch
-    auto width = Dimension(300.0f);  // width > height
+    auto width = Dimension(300.0f); // width > height
     auto height = Dimension(200.0f);
     ShapeAbstractModelNG::SetWidth(AceType::RawPtr(frameNode_), width);
     ShapeAbstractModelNG::SetHeight(AceType::RawPtr(frameNode_), height);
@@ -738,8 +738,7 @@ HWTEST_F(CirclePatternTestNg, CirclePaintMethodGetContentDrawFunction003, TestSi
     auto geometryNode = AceType::MakeRefPtr<GeometryNode>();
     ASSERT_NE(geometryNode, nullptr);
     geometryNode->SetContentSize(SizeF(WIDTH, HEIGHT));
-    auto paintWrapper = AceType::MakeRefPtr<PaintWrapper>(
-        frameNode_->GetRenderContext(), geometryNode, nullptr);
+    auto paintWrapper = AceType::MakeRefPtr<PaintWrapper>(frameNode_->GetRenderContext(), geometryNode, nullptr);
     ASSERT_NE(paintWrapper, nullptr);
 
     auto contentDraw = paintMethod->GetContentDrawFunction(AceType::RawPtr(paintWrapper));
@@ -765,8 +764,7 @@ HWTEST_F(CirclePatternTestNg, CirclePaintMethodGetOverlayModifier003, TestSize.L
     auto geometryNode = AceType::MakeRefPtr<GeometryNode>();
     ASSERT_NE(geometryNode, nullptr);
     geometryNode->SetContentSize(SizeF(WIDTH, HEIGHT));
-    auto paintWrapper = AceType::MakeRefPtr<PaintWrapper>(
-        frameNode_->GetRenderContext(), geometryNode, nullptr);
+    auto paintWrapper = AceType::MakeRefPtr<PaintWrapper>(frameNode_->GetRenderContext(), geometryNode, nullptr);
     ASSERT_NE(paintWrapper, nullptr);
 
     auto modifier = paintMethod->GetOverlayModifier(AceType::RawPtr(paintWrapper));
@@ -794,8 +792,8 @@ HWTEST_F(CirclePatternTestNg, CirclePatternOnModifyDone001, TestSize.Level1)
     auto shapeProperty = frameNode_->GetPaintProperty<ShapePaintProperty>();
     ASSERT_NE(shapeProperty, nullptr);
     EXPECT_TRUE(shapeProperty->HasStrokeMiterLimit());
-    EXPECT_FLOAT_EQ(static_cast<float>(shapeProperty->GetStrokeMiterLimitValue()),
-        ShapePaintProperty::STROKE_MITERLIMIT_DEFAULT);
+    EXPECT_FLOAT_EQ(
+        static_cast<float>(shapeProperty->GetStrokeMiterLimitValue()), ShapePaintProperty::STROKE_MITERLIMIT_DEFAULT);
 }
 
 /**
@@ -819,8 +817,8 @@ HWTEST_F(CirclePatternTestNg, CirclePatternOnModifyDone002, TestSize.Level1)
     auto shapeProperty = frameNode_->GetPaintProperty<ShapePaintProperty>();
     ASSERT_NE(shapeProperty, nullptr);
     EXPECT_TRUE(shapeProperty->HasStrokeMiterLimit());
-    EXPECT_FLOAT_EQ(static_cast<float>(shapeProperty->GetStrokeMiterLimitValue()),
-        ShapePaintProperty::STROKE_MITERLIMIT_MIN);
+    EXPECT_FLOAT_EQ(
+        static_cast<float>(shapeProperty->GetStrokeMiterLimitValue()), ShapePaintProperty::STROKE_MITERLIMIT_MIN);
 }
 
 /**

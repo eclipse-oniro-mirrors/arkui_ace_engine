@@ -1891,4 +1891,33 @@ HWTEST_F(ScrollModelNGTestNg, ScrollModelNGSetAxisResetOffset002, TestSize.Level
     EXPECT_DOUBLE_EQ(pattern->currentOffset_, 0.0);
     EXPECT_DOUBLE_EQ(pattern->lastOffset_, 0.0);
 }
+
+/**
+ * @tc.name: FocusScrollAlignConfig001
+ * @tc.desc: Store, update and reset focus scroll configuration.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollModelNGTestNg, FocusScrollAlignConfig001, TestSize.Level1)
+{
+    auto frameNode = ScrollModelNG::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ScrollPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto* node = AceType::RawPtr(frameNode);
+    EXPECT_FALSE(pattern->GetFocusScrollConfig().has_value());
+
+    ScrollableModelNG::SetFocusScrollAlign(node, ScrollAlign::CENTER, FocusScrollMode::ALWAYS);
+    ASSERT_TRUE(pattern->GetFocusScrollConfig().has_value());
+    EXPECT_EQ(pattern->GetFocusScrollConfig()->align, ScrollAlign::CENTER);
+    EXPECT_EQ(pattern->GetFocusScrollConfig()->mode, FocusScrollMode::ALWAYS);
+
+    ScrollableModelNG::SetFocusScrollAlign(node, ScrollAlign::AUTO, FocusScrollMode::WHEN_NEEDED);
+    ASSERT_TRUE(pattern->GetFocusScrollConfig().has_value());
+    EXPECT_EQ(pattern->GetFocusScrollConfig()->align, ScrollAlign::AUTO);
+    EXPECT_EQ(pattern->GetFocusScrollConfig()->mode, FocusScrollMode::WHEN_NEEDED);
+
+    ScrollableModelNG::ResetFocusScrollAlign(node);
+    EXPECT_FALSE(pattern->GetFocusScrollConfig().has_value());
+}
+
 } // namespace OHOS::Ace::NG

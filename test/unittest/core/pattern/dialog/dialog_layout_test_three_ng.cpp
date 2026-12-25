@@ -22,6 +22,7 @@
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
+#include "core/common/ace_engine.h"
 
 #include "core/common/recorder/event_recorder.h"
 #include "core/components/button/button_theme.h"
@@ -75,6 +76,14 @@ constexpr float ANCHOR_CHILD_HEIGHT = 100.0f;
 constexpr float KEYBOARD_HEIGHT = 600.0f;
 constexpr float KEYBOARD_TOP = ROOT_HEIGHT - KEYBOARD_HEIGHT; // 400.0f
 constexpr double LANDSCAPE_WIDTH_RATIO = 0.75;
+// Expand display sizing mirrors DialogLayoutAlgorithm: the device height prefers the container
+// DisplayInfo height and falls back to the SystemProperties physical height; the ratios multiply
+// into the subwindow dialog max height.
+constexpr int32_t DEVICE_PHYSICAL_HEIGHT = 800;
+constexpr int32_t EXPAND_DISPLAY_INFO_HEIGHT = 1234;
+constexpr double EXPAND_DISPLAY_WINDOW_HEIGHT_RATIO = 0.67;
+constexpr double EXPAND_DISPLAY_DIALOG_HEIGHT_RATIO = 0.9;
+const Dimension SUBWINDOW_EXPAND_DIALOG_WIDTH(400.0, DimensionUnit::VP); // SUBWINDOW_DIALOG_DEFAULT_WIDTH
 const Dimension DIMENSION_RADIUS(10.0, DimensionUnit::PX);
 const Dimension DIMENSION_WIDTH(2.0, DimensionUnit::PX);
 } // namespace
@@ -925,6 +934,216 @@ HWTEST_F(DialogLayoutThreeTestNg, IsGetExpandDisplayValidHeight004, TestSize.Lev
     algo.isModal_ = false;
     algo.isUIExtensionSubWindow_ = false;
     EXPECT_FALSE(algo.IsGetExpandDisplayValidHeight(nullptr));
+}
+
+/**
+ * @tc.name: GetExpandDisplayDeviceHeight001
+ * @tc.desc: Test GetExpandDisplayDeviceHeight prefers the container DisplayInfo height
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogLayoutThreeTestNg, GetExpandDisplayDeviceHeight001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set a physical height and a larger DisplayInfo height.
+     */
+    DialogLayoutAlgorithm algo;
+    SystemProperties::SetDevicePhysicalHeight(DEVICE_PHYSICAL_HEIGHT);
+    auto displayInfo = MockContainer::Current()->GetMockDisplayInfo();
+    ASSERT_NE(displayInfo, nullptr);
+    displayInfo->SetHeight(EXPAND_DISPLAY_INFO_HEIGHT);
+    /**
+     * @tc.expected: the DisplayInfo height wins over the physical height.
+     */
+    EXPECT_FLOAT_EQ(algo.GetExpandDisplayDeviceHeight(), static_cast<float>(EXPAND_DISPLAY_INFO_HEIGHT));
+    displayInfo->SetHeight(0);
+    SystemProperties::SetDevicePhysicalHeight(0);
+}
+
+/**
+ * @tc.name: GetExpandDisplayDeviceHeight002
+ * @tc.desc: Test GetExpandDisplayDeviceHeight falls back when DisplayInfo height is not positive
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogLayoutThreeTestNg, GetExpandDisplayDeviceHeight002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. keep the DisplayInfo height zero, then set it negative.
+     */
+    DialogLayoutAlgorithm algo;
+    SystemProperties::SetDevicePhysicalHeight(DEVICE_PHYSICAL_HEIGHT);
+    auto displayInfo = MockContainer::Current()->GetMockDisplayInfo();
+    ASSERT_NE(displayInfo, nullptr);
+    displayInfo->SetHeight(0);
+    /**
+     * @tc.expected: the physical height is returned for a zero DisplayInfo height.
+     */
+    EXPECT_FLOAT_EQ(algo.GetExpandDisplayDeviceHeight(), static_cast<float>(DEVICE_PHYSICAL_HEIGHT));
+    displayInfo->SetHeight(-1);
+    /**
+     * @tc.expected: the physical height is returned for a negative DisplayInfo height.
+     */
+    EXPECT_FLOAT_EQ(algo.GetExpandDisplayDeviceHeight(), static_cast<float>(DEVICE_PHYSICAL_HEIGHT));
+    displayInfo->SetHeight(0);
+    SystemProperties::SetDevicePhysicalHeight(0);
+}
+
+/**
+ * @tc.name: GetExpandDisplayDeviceHeight003
+ * @tc.desc: Test GetExpandDisplayDeviceHeight falls back when DisplayInfo is null
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogLayoutThreeTestNg, GetExpandDisplayDeviceHeight003, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. detach the DisplayInfo from the mock container.
+     */
+    DialogLayoutAlgorithm algo;
+    SystemProperties::SetDevicePhysicalHeight(DEVICE_PHYSICAL_HEIGHT);
+    auto container = MockContainer::Current();
+    ASSERT_NE(container, nullptr);
+    auto savedDisplayInfo = container->displayInfo_;
+    ASSERT_NE(savedDisplayInfo, nullptr);
+    container->displayInfo_ = nullptr;
+    /**
+     * @tc.expected: the physical height is returned without a DisplayInfo.
+     */
+    EXPECT_FLOAT_EQ(algo.GetExpandDisplayDeviceHeight(), static_cast<float>(DEVICE_PHYSICAL_HEIGHT));
+    container->displayInfo_ = savedDisplayInfo;
+    SystemProperties::SetDevicePhysicalHeight(0);
+}
+
+/**
+ * @tc.name: GetExpandDisplayDeviceHeight004
+ * @tc.desc: Test GetExpandDisplayDeviceHeight falls back when the container is null
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogLayoutThreeTestNg, GetExpandDisplayDeviceHeight004, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. make Container::GetContainer return null.
+     */
+    DialogLayoutAlgorithm algo;
+    SystemProperties::SetDevicePhysicalHeight(DEVICE_PHYSICAL_HEIGHT);
+    MockContainer::SetGetContainerCallback([](int32_t) -> RefPtr<Container> { return nullptr; });
+    /**
+     * @tc.expected: the physical height is returned without a container.
+     */
+    EXPECT_FLOAT_EQ(algo.GetExpandDisplayDeviceHeight(), static_cast<float>(DEVICE_PHYSICAL_HEIGHT));
+    MockContainer::SetGetContainerCallback(nullptr);
+    SystemProperties::SetDevicePhysicalHeight(0);
+}
+
+/**
+ * @tc.name: GetExpandDisplayDeviceHeight005
+ * @tc.desc: Test GetExpandDisplayDeviceHeight falls back when the pipeline context is null
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogLayoutThreeTestNg, GetExpandDisplayDeviceHeight005, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. detach the pipeline context from the mock container.
+     */
+    DialogLayoutAlgorithm algo;
+    SystemProperties::SetDevicePhysicalHeight(DEVICE_PHYSICAL_HEIGHT);
+    auto container = MockContainer::Current();
+    ASSERT_NE(container, nullptr);
+    auto savedPipeline = container->pipelineContext_;
+    ASSERT_NE(savedPipeline, nullptr);
+    container->pipelineContext_ = nullptr;
+    /**
+     * @tc.expected: the physical height is returned without a pipeline context.
+     */
+    EXPECT_FLOAT_EQ(algo.GetExpandDisplayDeviceHeight(), static_cast<float>(DEVICE_PHYSICAL_HEIGHT));
+    container->pipelineContext_ = savedPipeline;
+    SystemProperties::SetDevicePhysicalHeight(0);
+}
+
+/**
+ * @tc.name: ComputeInnerLayoutParamExpandDisplay001
+ * @tc.desc: Test ComputeInnerLayoutParam expand display branch sizes from the DisplayInfo height
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogLayoutThreeTestNg, ComputeInnerLayoutParamExpandDisplay001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. enable the expand display branch with a valid DisplayInfo height.
+     * Keep the platform version below VERSION_TWELVE so ComputeInnerLayoutSizeParam returns
+     * false and ComputeInnerLayoutParam falls through to its legacy sizing branches where
+     * the expand display branch lives.
+     */
+    auto pipeline = PipelineBase::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto savedMinPlatformVersion = pipeline->minPlatformVersion_;
+    pipeline->minPlatformVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN);
+    SystemProperties::SetDevicePhysicalHeight(DEVICE_PHYSICAL_HEIGHT);
+    auto displayInfo = MockContainer::Current()->GetMockDisplayInfo();
+    ASSERT_NE(displayInfo, nullptr);
+    displayInfo->SetHeight(EXPAND_DISPLAY_INFO_HEIGHT);
+    DialogLayoutAlgorithm algo;
+    algo.dialogTheme_ = AceType::MakeRefPtr<DialogTheme>();
+    algo.expandDisplay_ = true;
+    LayoutConstraintF innerLayout;
+    innerLayout.maxSize = SizeF(ROOT_WIDTH, ROOT_HEIGHT);
+    auto prop = AceType::MakeRefPtr<DialogLayoutProperty>();
+    ASSERT_NE(prop, nullptr);
+    algo.ComputeInnerLayoutParam(innerLayout, prop);
+    /**
+     * @tc.expected: the max height is the DisplayInfo height scaled by both expand ratios and
+     * the min/max width is the subwindow dialog default width.
+     */
+    auto expectedWidth = static_cast<float>(SUBWINDOW_EXPAND_DIALOG_WIDTH.ConvertToPx());
+    auto expectedMaxHeight = static_cast<float>(
+        EXPAND_DISPLAY_INFO_HEIGHT * EXPAND_DISPLAY_WINDOW_HEIGHT_RATIO * EXPAND_DISPLAY_DIALOG_HEIGHT_RATIO);
+    EXPECT_FLOAT_EQ(innerLayout.minSize.Width(), expectedWidth);
+    EXPECT_FLOAT_EQ(innerLayout.minSize.Height(), 0.0f);
+    EXPECT_FLOAT_EQ(innerLayout.maxSize.Width(), expectedWidth);
+    EXPECT_FLOAT_EQ(innerLayout.maxSize.Height(), expectedMaxHeight);
+    displayInfo->SetHeight(0);
+    SystemProperties::SetDevicePhysicalHeight(0);
+    pipeline->minPlatformVersion_ = savedMinPlatformVersion;
+}
+
+/**
+ * @tc.name: ComputeInnerLayoutParamExpandDisplay002
+ * @tc.desc: Test ComputeInnerLayoutParam expand display branch falls back to the physical height
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogLayoutThreeTestNg, ComputeInnerLayoutParamExpandDisplay002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. enable the expand display branch with an invalid DisplayInfo height.
+     * Keep the platform version below VERSION_TWELVE so ComputeInnerLayoutSizeParam returns
+     * false and ComputeInnerLayoutParam falls through to its legacy sizing branches where
+     * the expand display branch lives.
+     */
+    auto pipeline = PipelineBase::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto savedMinPlatformVersion = pipeline->minPlatformVersion_;
+    pipeline->minPlatformVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN);
+    SystemProperties::SetDevicePhysicalHeight(DEVICE_PHYSICAL_HEIGHT);
+    auto displayInfo = MockContainer::Current()->GetMockDisplayInfo();
+    ASSERT_NE(displayInfo, nullptr);
+    displayInfo->SetHeight(0);
+    DialogLayoutAlgorithm algo;
+    algo.dialogTheme_ = AceType::MakeRefPtr<DialogTheme>();
+    algo.expandDisplay_ = true;
+    LayoutConstraintF innerLayout;
+    innerLayout.maxSize = SizeF(ROOT_WIDTH, ROOT_HEIGHT);
+    auto prop = AceType::MakeRefPtr<DialogLayoutProperty>();
+    ASSERT_NE(prop, nullptr);
+    algo.ComputeInnerLayoutParam(innerLayout, prop);
+    /**
+     * @tc.expected: the max height is the physical height scaled by both expand ratios.
+     */
+    auto expectedWidth = static_cast<float>(SUBWINDOW_EXPAND_DIALOG_WIDTH.ConvertToPx());
+    auto expectedMaxHeight = static_cast<float>(
+        DEVICE_PHYSICAL_HEIGHT * EXPAND_DISPLAY_WINDOW_HEIGHT_RATIO * EXPAND_DISPLAY_DIALOG_HEIGHT_RATIO);
+    EXPECT_FLOAT_EQ(innerLayout.minSize.Width(), expectedWidth);
+    EXPECT_FLOAT_EQ(innerLayout.minSize.Height(), 0.0f);
+    EXPECT_FLOAT_EQ(innerLayout.maxSize.Width(), expectedWidth);
+    EXPECT_FLOAT_EQ(innerLayout.maxSize.Height(), expectedMaxHeight);
+    SystemProperties::SetDevicePhysicalHeight(0);
+    pipeline->minPlatformVersion_ = savedMinPlatformVersion;
 }
 
 /**
@@ -1879,8 +2098,13 @@ HWTEST_F(DialogLayoutFiveTestNg, ComputeTopLeftPoint003, TestSize.Level1)
     auto [prop, dialogPattern, dialogNode] = CreateDialogProp(dialogTheme_);
     ASSERT_NE(prop, nullptr);
     ASSERT_NE(dialogPattern, nullptr);
+    auto pipeline = MockPipelineContext::GetCurrent();
+    dialogNode->AttachContext(AceType::RawPtr(pipeline), false);
+    AceEngine::Get().AddContainer(pipeline->GetInstanceId(), MockContainer::Current());
+    pipeline->handednessManager_ = AceType::MakeRefPtr<HandednessManager>(WeakPtr(pipeline));
     // Cached anchor avoids the HandednessManager query in unit test environment.
     dialogPattern->MarkHandednessLayoutCaptured();
+    dialogPattern->SetCachedAnchorNodeId(0);
     dialogPattern->SetCachedAnchorPos(OffsetF(300.0f, 200.0f));
     dialogPattern->SetNeedRefreshAnchorPos(false);
     OffsetF topLeftPoint;
@@ -1890,5 +2114,10 @@ HWTEST_F(DialogLayoutFiveTestNg, ComputeTopLeftPoint003, TestSize.Level1)
     // Handedness anchor layout: target = anchor - child / 2, clamped to safe area bounds.
     EXPECT_NEAR(topLeftPoint.GetX(), 300.0f - CHILD_WIDTH / 2.0f, 16.0f);
     EXPECT_NEAR(topLeftPoint.GetY(), 200.0f - ANCHOR_CHILD_HEIGHT / 2.0f, 16.0f);
+    pipeline->SetIsCurrentInForceSplitMode(true);
+    EXPECT_FALSE(algo.ComputeHandednessOffset(SizeF(CHILD_WIDTH, ANCHOR_CHILD_HEIGHT),
+        SizeF(SELF_WIDTH, SELF_HEIGHT), prop, dialogPattern).first);
+    pipeline->SetIsCurrentInForceSplitMode(false);
+    AceEngine::Get().RemoveContainer(pipeline->GetInstanceId());
 }
 } // namespace OHOS::Ace::NG

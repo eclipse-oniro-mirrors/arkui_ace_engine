@@ -83,8 +83,8 @@ Sheet 已完成组件化改造，`bridge/` 目录存在动态模块入口。JSVi
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
 | 窗口子系统 | `frameworks/core/components_ng/pattern/sheet/sheet_presentation_pattern.cpp` | `window_manager` | `interfaces/innerkits/wm/window_manager.h` | 半模态子窗口创建与管理、最小化窗口 |
-| 图形渲染 | `frameworks/core/components_ng/pattern/sheet/sheet_wrapper_paint_method.cpp` | `foundation/graphic/graphic_2d` | `rosen/modules/render_service_base/include/` | RSNode / RSCanvas 绘制半模态背景、圆角、阴影 |
-| 无障碍框架 | `frameworks/core/components_ng/pattern/sheet/sheet_wrapper_accessibility_property.*` | `base/accessibility` | `accessibility:accessibility_common` | 半模态无障碍属性上报和操作响应 |
+| 图形渲染 | `frameworks/core/components_ng/pattern/sheet/sheet_wrapper_paint_method.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/render_service_base/include/` | RSNode / RSCanvas 绘制半模态背景、圆角、阴影|
+| 无障碍框架 | `frameworks/core/components_ng/pattern/sheet/sheet_wrapper_accessibility_property.*` | `<OH_ROOT>/foundation/barrierfree/accessibility` | `accessibility:accessibility_common` | 半模态无障碍属性上报和操作响应 |
 
 ### 测试入口
 
@@ -119,6 +119,37 @@ Sheet 已完成组件化改造，`bridge/` 目录存在动态模块入口。JSVi
 | Content Cover 不显示 | `SheetContentCoverObject` 的全屏覆盖管理 |
 | 关闭回调不触发 | `SheetObject` 的 dismiss 逻辑；`DismissSheetAction` 的回调链 |
 | 无障碍操作无效 | `SheetWrapperAccessibilityProperty`、`SheetMaskAccessibilityProperty` |
+
+## titleBarVibrancy（标题栏振感模糊）
+
+### 定位
+
+`titleBarVibrancyMode` 是 Sheet 标题栏的振感模糊（vibrancy）模式属性，定义于 `SheetStyle`（`sheet_style.h:276`，`std::optional<VibrancyMode> titleBarVibrancyMode`）。当设置为 `VibrancyMode::AUTO` 时，Sheet 标题栏（titleBuilderNode / iconSymbol）应用振感模糊效果；未设置（`has_value() == false`）时不下推，避免未设置时造成性能开销与属性冲突。
+
+### 源码入口
+
+| 关注点 | 稳定路径 | 说明 |
+|--------|----------|------|
+| 属性定义 | `frameworks/core/components_ng/pattern/sheet/sheet_style.h:276` | `std::optional<VibrancyMode> titleBarVibrancyMode`，含 `operator==` 对比与合并逻辑（line 311/372） |
+| 更新入口 | `frameworks/core/components_ng/pattern/sheet/sheet_presentation_pattern.h:890` | `UpdateTitleBarVibrancy(const SheetStyle&)` |
+| 更新实现 | `frameworks/core/components_ng/pattern/sheet/sheet_presentation_pattern.cpp:2042` | `UpdateTitleBarVibrancy` 实现 |
+| 调用点 | `sheet_presentation_pattern.cpp:174/2038` | 创建时（line 174）与 AUTO 模式更新时（line 2038）调用 |
+
+### 属性链路
+
+- **创建时**：`SheetPresentationPattern` 构建标题栏后调用 `UpdateTitleBarVibrancy(sheetStyle)`（line 174）。
+- **AUTO 模式**：当 `titleBarVibrancyMode == VibrancyMode::AUTO`（line 2037）时触发更新。
+- **未设置拦截**：`UpdateTitleBarVibrancy` 内若 `!titleBarVibrancyMode.has_value()`（line 2044）直接返回，不下推 vibrancyMode——避免未设置时对 titleBuilderNode/iconSymbol 造成性能开销与属性冲突。
+- **下推目标**：`ViewAbstract::SetVibrancyMode` 应用于 `titleBuilderNode`（line 2052，跳过 CustomBuilder 的 isTitleBuilder 场景，仅 SheetTitleOptions 生效）与 `iconSymbol`（line 2059）。
+
+### 常见问题定位
+
+| 问题 | 优先查看 |
+|------|----------|
+| 振感模糊不生效 | `UpdateTitleBarVibrancy` 的 `has_value()` 拦截与 `VibrancyMode` 取值 |
+| 性能开销异常 | 是否在未设置时误下推（`has_value()` 拦截是否生效） |
+| 自定义标题栏振感异常 | `isTitleBuilder` 为 true 时跳过 titleBuilderNode 的逻辑（line 2048-2052） |
+| iconSymbol 振感缺失 | line 2059 的 `SetVibrancyMode(iconSymbol)` 调用 |
 
 ## 调试入口
 

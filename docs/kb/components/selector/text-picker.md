@@ -8,7 +8,7 @@
 
 TextPicker 是 ArkUI 的文本选择器组件，用于单列、多列和级联文本项选择。本文档只作为 TextPicker 相关源码、SDK 声明、C API、测试和 Spec 的快速路由；具体行为、默认值、边界处理和兼容性以 SDK 声明、源码实现、测试用例和 Spec 为准。
 
-TextPicker 已完成组件化改造，动态模块名为 `TextPicker` / `TextPickerDialog`，组件模块通过 `arkui.components.arktextpicker` 加载，构建产物对应 `libarkui_textpicker.z.so`。
+TextPicker 已完成组件化改造，动态模块名为 `TextPicker` / `TextPickerDialog`，组件模块通过 `arkui.components.arktextpicker` 加载，构建产物对应 `libarkui_picker.z.so`（与 TimePicker/DatePicker 合并）。
 
 ## 快速路由
 
@@ -65,8 +65,8 @@ TextPicker 已完成组件化改造，声明式组件和动态属性统一进入
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 触觉反馈 | `frameworks/core/components_ng/pattern/text_picker/textpicker_column_pattern.cpp` | `foundation/multimedia/player_framework` | `audio_haptic` | 通过 `PickerAudioHapticFactory` 获取音频触觉控制器 |
-| 触觉适配 | `adapter/ohos/entrance/picker/`、`adapter/ohos/entrance/vibrator/` | `base/sensors/miscdevice` | `vibrator_interface_native` | 平台侧触觉和 vibrator 适配 |
+| 触觉反馈 | `frameworks/core/components_ng/pattern/text_picker/textpicker_column_pattern.cpp` | `<OH_ROOT>/foundation/multimedia/player_framework` | `audio_haptic` | 通过 `PickerAudioHapticFactory` 获取音频触觉控制器|
+| 触觉适配 | `adapter/ohos/entrance/picker/`、`adapter/ohos/entrance/vibrator/` | `<OH_ROOT>/base/sensors/miscdevice` | `vibrator_interface_native` | 平台侧触觉和 vibrator 适配 |
 
 ### 测试入口
 

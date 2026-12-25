@@ -18,7 +18,7 @@
 
 #include "core/components/overlay/overlay_element.h"
 #include "core/components/stage/stage_element.h"
-#include "core/components/tween/tween_element.h"
+#include "core/components/common/properties/tween_option.h"
 #include "core/pipeline/base/sole_child_element.h"
 
 namespace OHOS::Ace {

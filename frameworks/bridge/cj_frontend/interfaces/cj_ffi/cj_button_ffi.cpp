@@ -113,21 +113,17 @@ void FfiOHOSAceFrameworkButtonCreateWithButtonOptions(ButtonOptions buttonOption
 void FfiOHOSAceFrameworkButtonCreateWithLabel(const char* label)
 {
     CreateWithPara params;
-    LOGI("done create params");
     params.label = label;
     params.parseSuccess = true;
     params.optionSetFirst = false;
-    LOGI("done set label");
     auto model = GetButtonModel();
     if (!model) {
         LOGE("GetButtonModel returns null");
         return;
     }
-    LOGI("before create");
     std::list<RefPtr<Component>> children;
     model->CreateWithLabel(params, children);
     model->Create(params, children);
-    LOGI("done create with child");
     ViewAbstractModel::GetInstance()->SetHoverEffect(HoverEffectType::SCALE);
 }
 
@@ -203,7 +199,7 @@ void FfiOHOSAceFrameworkButtonSetBorder(CJBorder params)
     Dimension widthDime(params.width, static_cast<DimensionUnit>(params.widthUnit));
     Dimension radiusDime(params.radius, static_cast<DimensionUnit>(params.radiusUnit));
     if (!Utils::CheckParamsValid(params.style, BORDER_STYLES.size())) {
-        LOGE("invalid value for border style");
+        LOGW("invalid value for border style");
         return;
     }
 
@@ -233,7 +229,7 @@ void FfiOHOSAceFrameworkButtonSetWidth(double width, int32_t unit)
 void FfiOHOSAceFrameworkButtonSetFontStyle(int32_t fontStyle)
 {
     if (!Utils::CheckParamsValid(fontStyle, FONT_STYLES.size())) {
-        LOGE("invalid value for font style");
+        LOGW("invalid value for font style");
         return;
     }
     GetButtonModel()->SetFontStyle(FONT_STYLES[fontStyle]);
@@ -249,7 +245,7 @@ void FfiOHOSAceFrameworkButtonSetFontFamily(const char* fontFamily)
 void FfiOHOSAceFrameworkButtonSetType(int32_t shape)
 {
     if (!Utils::CheckParamsValid(shape, BUTTON_TYPES.size())) {
-        LOGE("invalid value for button type");
+        LOGW("invalid value for button type");
         return;
     }
     GetButtonModel()->SetType(static_cast<int>(BUTTON_TYPES[shape]));

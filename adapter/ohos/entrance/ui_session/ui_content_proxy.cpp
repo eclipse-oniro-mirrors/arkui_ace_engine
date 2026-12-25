@@ -87,7 +87,8 @@ int32_t UIContentServiceProxy::GetUIExtensionPersistentId(int32_t componentNodeI
 }
 
 int32_t UIContentServiceProxy::GetInspectorTree(
-    const std::function<void(std::string, int32_t, bool)>& eventCallback, ParamConfig config, int32_t timeout)
+    const std::function<void(std::string, int32_t, bool)>& eventCallback, ParamConfig config, int32_t timeout,
+    int32_t windowId)
 {
     if (eventCallback == nullptr) {
         LOGW("GetInspectorTree eventCallback is nullptr");
@@ -110,7 +111,7 @@ int32_t UIContentServiceProxy::GetInspectorTree(
     }
 
     GetInspectorTreeConfigImpl configImpl(config);
-    if (!data.WriteParcelable(&configImpl)) {
+    if (!data.WriteParcelable(&configImpl) || !data.WriteInt32(windowId)) {
         LOGW("GetInspectorTree write config failed");
         return FAILED;
     }
@@ -133,7 +134,8 @@ int32_t UIContentServiceProxy::GetInspectorTree(
 }
 
 int32_t UIContentServiceProxy::GetVisibleInspectorTree(
-    const std::function<void(std::string, int32_t, bool)>& eventCallback, ParamConfig config, int32_t timeout)
+    const std::function<void(std::string, int32_t, bool)>& eventCallback, ParamConfig config, int32_t timeout,
+    int32_t windowId)
 {
     if (eventCallback == nullptr) {
         LOGW("GetVisibleInspectorTree eventCallback is nullptr");
@@ -156,7 +158,7 @@ int32_t UIContentServiceProxy::GetVisibleInspectorTree(
     }
 
     GetInspectorTreeConfigImpl configImpl(config);
-    if (!data.WriteParcelable(&configImpl)) {
+    if (!data.WriteParcelable(&configImpl) || !data.WriteInt32(windowId)) {
         LOGW("GetVisibleInspectorTree write config failed");
         return FAILED;
     }
@@ -716,7 +718,8 @@ int32_t UIContentServiceProxy::HighlightSpecifiedContent(int32_t id, const std::
     return NO_ERROR;
 }
 
-int32_t UIContentServiceProxy::SendCommand(int32_t id, const std::string& command, SecurityAuthInfo securityAuth)
+int32_t UIContentServiceProxy::SendCommand(
+    int32_t id, const std::string& command, SecurityAuthInfo securityAuth, int32_t windowId)
 {
     UiSessionCommandRequestTraceBegin("Legacy.Node");
     MessageParcel data;
@@ -727,7 +730,7 @@ int32_t UIContentServiceProxy::SendCommand(int32_t id, const std::string& comman
         return FAILED;
     }
     if (!data.WriteInt32(id) || !data.WriteString(command) || !data.WriteBool(securityAuth.needSecurityAuth) ||
-        !data.WriteUint64(securityAuth.agentTokenId)) {
+        !data.WriteUint64(securityAuth.agentTokenId) || !data.WriteInt32(windowId)) {
         LOGW("SendCommand write data failed");
         return FAILED;
     }
@@ -739,7 +742,8 @@ int32_t UIContentServiceProxy::SendCommand(int32_t id, const std::string& comman
     return NO_ERROR;
 }
 
-int32_t UIContentServiceProxy::SendCommandSync(int32_t id, const std::string& command, SecurityAuthInfo securityAuth)
+int32_t UIContentServiceProxy::SendCommandSync(
+    int32_t id, const std::string& command, SecurityAuthInfo securityAuth, int32_t windowId)
 {
     MessageParcel data;
     MessageParcel reply;
@@ -749,7 +753,7 @@ int32_t UIContentServiceProxy::SendCommandSync(int32_t id, const std::string& co
         return FAILED;
     }
     if (!data.WriteInt32(id) || !data.WriteString(command) || !data.WriteBool(securityAuth.needSecurityAuth) ||
-        !data.WriteUint64(securityAuth.agentTokenId)) {
+        !data.WriteUint64(securityAuth.agentTokenId) || !data.WriteInt32(windowId)) {
         LOGW("SendCommandSync write data failed");
         return FAILED;
     }
@@ -766,7 +770,8 @@ int32_t UIContentServiceProxy::SendCommandSync(int32_t id, const std::string& co
     return result;
 }
 
-int32_t UIContentServiceProxy::SendCommand(const std::string command, SecurityAuthInfo securityAuth)
+int32_t UIContentServiceProxy::SendCommand(
+    const std::string command, SecurityAuthInfo securityAuth, int32_t windowId)
 {
     UiSessionCommandRequestTraceBegin("Legacy.Global");
     MessageParcel data;
@@ -783,7 +788,7 @@ int32_t UIContentServiceProxy::SendCommand(const std::string command, SecurityAu
     }
 
     if (!data.WriteString(command) || !data.WriteBool(securityAuth.needSecurityAuth) ||
-        !data.WriteUint64(securityAuth.agentTokenId)) {
+        !data.WriteUint64(securityAuth.agentTokenId) || !data.WriteInt32(windowId)) {
         LOGW("SendCommand WriteStringVector  failed");
         return FAILED;
     }
@@ -797,19 +802,20 @@ int32_t UIContentServiceProxy::SendCommand(const std::string command, SecurityAu
 
 int32_t UIContentServiceProxy::SendCommand(
     int32_t id, const std::string& command, const SendCommandFinishCallback& finishCallback,
-    SecurityAuthInfo securityAuth)
+    SecurityAuthInfo securityAuth, int32_t windowId)
 {
     UiSessionCommandRequestTraceBegin("Callback.Node");
     return SendCommandWithFinishCallback(
-        SENDCOMMAND_EVENT_WITH_FINISH_CALLBACK, &id, command, finishCallback, securityAuth);
+        SENDCOMMAND_EVENT_WITH_FINISH_CALLBACK, &id, command, finishCallback, securityAuth, windowId);
 }
 
 int32_t UIContentServiceProxy::SendCommand(
-    const std::string command, const SendCommandFinishCallback& finishCallback, SecurityAuthInfo securityAuth)
+    const std::string command, const SendCommandFinishCallback& finishCallback,
+    SecurityAuthInfo securityAuth, int32_t windowId)
 {
     UiSessionCommandRequestTraceBegin("Callback.Global");
     return SendCommandWithFinishCallback(
-        SEND_COMMAND_WITH_FINISH_CALLBACK, nullptr, command, finishCallback, securityAuth);
+        SEND_COMMAND_WITH_FINISH_CALLBACK, nullptr, command, finishCallback, securityAuth, windowId);
 }
 
 // press_key parser bound (MAX_KEY_HOLD_DURATION_MS in relaxed_interaction): hold_ms beyond
@@ -820,7 +826,7 @@ constexpr int32_t SEND_COMMAND_CALLBACK_MARGIN_MS = 500;
 
 int32_t UIContentServiceProxy::SendCommandWithFinishCallback(
     uint32_t code, const int32_t* id, const std::string& command, const SendCommandFinishCallback& finishCallback,
-    const SecurityAuthInfo& securityAuth)
+    const SecurityAuthInfo& securityAuth, int32_t windowId)
 {
     if (finishCallback == nullptr) {
         LOGW("SendCommandWithFinishCallback callback is nullptr");
@@ -848,7 +854,7 @@ int32_t UIContentServiceProxy::SendCommandWithFinishCallback(
         writeSuccess = data.WriteInt32(*id);
     }
     writeSuccess = writeSuccess && data.WriteString(command) && data.WriteBool(securityAuth.needSecurityAuth) &&
-        data.WriteUint64(securityAuth.agentTokenId);
+        data.WriteUint64(securityAuth.agentTokenId) && data.WriteInt32(windowId);
     if (!writeSuccess) {
         LOGW("SendCommandWithFinishCallback write parcel failed");
         report_->UnregisterSendCommandFinishCallback(requestId);

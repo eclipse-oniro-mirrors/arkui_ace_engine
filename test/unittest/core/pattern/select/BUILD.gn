@@ -28,6 +28,9 @@ test_sources = [
   "select_two_test_ng.cpp",
   "select_test_min.cpp",
   "select_test_core.cpp",
+  "select_tdd_coverage_test_ng.cpp",
+  "select_tdd_coverage_test_two_ng.cpp",
+  "select_tdd_coverage_test_three_ng.cpp",
 ]
 
 if (is_host_product) {

@@ -22,6 +22,8 @@
 #include "frameworks/core/components_ng/pattern/scrollable/scrollable_event_hub.h"
 #include "frameworks/core/components_ng/pattern/scrollable/scrollable_model_ng.h"
 
+#include "base/utils/system_properties.h"
+
 using namespace testing;
 using namespace testing::ext;
 
@@ -60,6 +62,20 @@ void ScrollableEventTest::TearDown()
 {
     node_.Reset();
     pattern_.Reset();
+}
+
+/**
+ * @tc.name: ScrollableSystemPropertiesDefault001
+ * @tc.desc: Pin the default value of the switches used by scrollable module.
+ *           Usage: scrollable/scrollable_utils.cpp GetEnableScrollableItemPool,
+ *                  scrollable/scrollable_pattern.cpp GetScrollCoefficients
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollableEventTest, ScrollableSystemPropertiesDefault001, TestSize.Level1)
+{
+    EXPECT_FALSE(SystemProperties::IsWhiteBlockEnabled());
+    EXPECT_FALSE(SystemProperties::GetEnableScrollableItemPool());
+    EXPECT_FLOAT_EQ(SystemProperties::GetScrollCoefficients(), 2.0f);
 }
 
 /**

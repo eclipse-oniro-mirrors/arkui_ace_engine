@@ -362,4 +362,62 @@ HWTEST_F(ToggleStaticTestNg, ToggleStaticTestNg009, TestSize.Level1)
     ASSERT_NE(pattern, nullptr);
 }
 
+// ============================================================
+// CreateFrameNode branch-coverage tests
+// ============================================================
+namespace {
+constexpr int32_t INVALID_TOGGLE_TYPE_VALUE = 99;
+}
+
+/**
+ * @tc.name: ToggleStaticTest_CreateFrameNode_ExistingSameType
+ * @tc.desc: Test CreateFrameNode returns the existing node when a same-type node already exists for the id.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleStaticTestNg, ToggleStaticTest_CreateFrameNode_ExistingSameType, TestSize.Level1)
+{
+    int32_t nodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto first = ToggleModelNG::CreateFrameNode(nodeId, ToggleType::SWITCH, false);
+    ASSERT_NE(first, nullptr);
+    // Calling CreateFrameNode with the same id and type hits the childFrameNode + toggleTypeNotChange branch.
+    auto second = ToggleModelStatic::CreateFrameNode(nodeId, ToggleType::SWITCH);
+    ASSERT_NE(second, nullptr);
+    // The existing node is returned as-is.
+    EXPECT_EQ(AceType::RawPtr(second), AceType::RawPtr(first));
+}
+
+/**
+ * @tc.name: ToggleStaticTest_CreateFrameNode_ExistingDifferentType
+ * @tc.desc: Test CreateFrameNode falls through to rebuild when the existing node type differs.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleStaticTestNg, ToggleStaticTest_CreateFrameNode_ExistingDifferentType, TestSize.Level1)
+{
+    int32_t nodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto first = ToggleModelNG::CreateFrameNode(nodeId, ToggleType::SWITCH, false);
+    ASSERT_NE(first, nullptr);
+    // Existing Switch + requested CHECKBOX: toggleTypeNotChange is false, so it rebuilds as checkbox.
+    auto second = ToggleModelStatic::CreateFrameNode(nodeId, ToggleType::CHECKBOX);
+    ASSERT_NE(second, nullptr);
+    EXPECT_NE(AceType::RawPtr(second), AceType::RawPtr(first));
+    auto checkboxPaint = second->GetPaintProperty<CheckBoxPaintProperty>();
+    EXPECT_NE(checkboxPaint, nullptr);
+}
+
+/**
+ * @tc.name: ToggleStaticTest_CreateFrameNode_DefaultBranch
+ * @tc.desc: Test CreateFrameNode default branch creates a switch node for an unknown toggle type.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleStaticTestNg, ToggleStaticTest_CreateFrameNode_DefaultBranch, TestSize.Level1)
+{
+    int32_t nodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto node = ToggleModelStatic::CreateFrameNode(nodeId, static_cast<ToggleType>(INVALID_TOGGLE_TYPE_VALUE));
+    ASSERT_NE(node, nullptr);
+    EXPECT_EQ(node->GetTag(), V2::TOGGLE_ETS_TAG);
+    // The default branch builds a SwitchPattern-backed node.
+    auto pattern = node->GetPattern<SwitchPattern>();
+    EXPECT_NE(pattern, nullptr);
+}
+
 } // namespace OHOS::Ace::NG

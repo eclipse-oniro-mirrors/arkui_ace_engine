@@ -23,6 +23,7 @@
 #include "core/components/common/properties/blur_style_option.h"
 #include "core/components/common/properties/text_enums.h"
 #include "core/components/common/properties/ui_material.h"
+#include "core/components/tween/tween_compatible_modifier_helper.h"
 
 #include "adapter/ohos/entrance/ace_application_info.h"
 #include "base/geometry/rect.h"
@@ -687,11 +688,20 @@ void SubwindowOhos::ShowPopup(const RefPtr<Component>& newComponent, bool disabl
     ShowWindow();
     auto stack = GetStack();
     CHECK_NULL_VOID(stack);
-    auto popup = AceType::DynamicCast<TweenComponent>(newComponent);
-    CHECK_NULL_VOID(popup);
-    stack->PopPopup(popup->GetId());
+    auto tweenModifier = TweenCompatibleModifierHelper::GetTweenCompatibleModifier();
+    if (tweenModifier == nullptr) {
+        LOGE("ShowPopup failed: tween compatible modifier is null.");
+        return;
+    }
+    if (tweenModifier->getTweenComponentAccessor(newComponent) == nullptr) {
+        LOGE("ShowPopup failed: newComponent is not a tween component.");
+        return;
+    }
+    auto composedPopup = AceType::DynamicCast<ComposedComponent>(newComponent);
+    CHECK_NULL_VOID(composedPopup);
+    stack->PopPopup(composedPopup->GetId());
     stack->PushComponent(newComponent, disableTouchEvent);
-    auto bubble = AceType::DynamicCast<BubbleComponent>(popup->GetChild());
+    auto bubble = AceType::DynamicCast<BubbleComponent>(composedPopup->GetChild());
     if (bubble) {
         bubble->SetWeakStack(WeakClaim(RawPtr(stack)));
     }

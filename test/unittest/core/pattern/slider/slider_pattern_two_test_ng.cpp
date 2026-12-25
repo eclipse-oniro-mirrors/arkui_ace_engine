@@ -2312,6 +2312,9 @@ HWTEST_F(SliderPatternTwoTestNg, SliderPatternTwoTest098, TestSize.Level1)
  */
 HWTEST_F(SliderPatternTwoTestNg, SliderPatternTwoTest099, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Create slider node and set VERTICAL + NONE mode.
+     */
     auto frameNode = FrameNode::GetOrCreateFrameNode(V2::SLIDER_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
         []() { return AceType::MakeRefPtr<SliderPattern>(); });
     ASSERT_NE(frameNode, nullptr);
@@ -2321,6 +2324,10 @@ HWTEST_F(SliderPatternTwoTestNg, SliderPatternTwoTest099, TestSize.Level1)
     ASSERT_NE(sliderLayoutProperty, nullptr);
     sliderLayoutProperty->UpdateSliderMode(SliderModel::SliderMode::NONE);
     sliderLayoutProperty->UpdateDirection(Axis::VERTICAL);
+    /**
+     * @tc.steps: step2. Call UpdateEndsNotShowStepsPosition and check result.
+     * @tc.expected: sliderLayoutProperty is not null.
+     */
     PointF position(0.0f, 0.0f);
     PointF block(FLOAT_TEN, FLOAT_TEN);
     SizeF size(FLOAT_TEN, FLOAT_TEN);

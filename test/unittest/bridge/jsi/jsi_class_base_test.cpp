@@ -19,7 +19,9 @@
 #include <unordered_map>
 
 #include "frameworks/bridge/declarative_frontend/engine/bindings_defines.h"
+#include "frameworks/bridge/declarative_frontend/engine/jsi/jsi_bindings.h"
 #include "frameworks/bridge/declarative_frontend/engine/jsi/jsi_class_base.h"
+#include "test/mock/frameworks/bridge/js_frontend/engine/jsi/mock_ark_js_runtime.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -175,5 +177,419 @@ HWTEST_F(JsiClassBaseTest, JsiClassBaseDeclareImpl002, TestSize.Level1)
 
     EXPECT_EQ(className, "freshClass");
     EXPECT_TRUE(staticFns.empty());
+}
+
+/**
+ * @tc.name: JsiClassBaseUnDeclareImpl001
+ * @tc.desc: Test UnDeclareImpl clears className and all function maps
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsiClassBaseTest, JsiClassBaseUnDeclareImpl001, TestSize.Level1)
+{
+    JsiFunctionMap staticFns;
+    JsiFunctionMap customFns;
+    JsiFunctionMap customGetFns;
+    JsiFunctionMap customSetFns;
+    panda::Global<panda::FunctionRef> classFn;
+    std::string className = "someClass";
+
+    // Insert dummy entries (empty Global handles are safe to clear)
+    staticFns.emplace("staticMethod", panda::Global<panda::FunctionRef>());
+    customFns.emplace("customMethod", panda::Global<panda::FunctionRef>());
+    customGetFns.emplace("getter", panda::Global<panda::FunctionRef>());
+    customSetFns.emplace("setter", panda::Global<panda::FunctionRef>());
+
+    JsiClassBase::UnDeclareImpl(className, staticFns, customFns, customGetFns, customSetFns, classFn);
+
+    EXPECT_TRUE(className.empty());
+    EXPECT_TRUE(staticFns.empty());
+    EXPECT_TRUE(customFns.empty());
+    EXPECT_TRUE(customGetFns.empty());
+    EXPECT_TRUE(customSetFns.empty());
+}
+
+/**
+ * @tc.name: JsiClassBaseUnDeclareImpl002
+ * @tc.desc: Test UnDeclareImpl with already-empty maps (should be safe)
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsiClassBaseTest, JsiClassBaseUnDeclareImpl002, TestSize.Level1)
+{
+    JsiFunctionMap staticFns;
+    JsiFunctionMap customFns;
+    JsiFunctionMap customGetFns;
+    JsiFunctionMap customSetFns;
+    panda::Global<panda::FunctionRef> classFn;
+    std::string className;
+
+    JsiClassBase::UnDeclareImpl(className, staticFns, customFns, customGetFns, customSetFns, classFn);
+
+    EXPECT_TRUE(className.empty());
+    EXPECT_TRUE(staticFns.empty());
+}
+
+/**
+ * @tc.name: JsiClassBaseInheritImpl001
+ * @tc.desc: Test InheritImpl copies base functions without overriding existing ones
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsiClassBaseTest, JsiClassBaseInheritImpl001, TestSize.Level1)
+{
+    JsiFunctionMap baseStaticFns;
+    JsiFunctionMap baseCustomFns;
+    JsiFunctionMap staticFns;
+    JsiFunctionMap customFns;
+
+    // Insert dummy entries (empty Global handles are safe to clear)
+    staticFns.emplace("existingStatic", panda::Global<panda::FunctionRef>());
+    customFns.emplace("existingCustom", panda::Global<panda::FunctionRef>());
+    baseStaticFns.emplace("existingStatic", panda::Global<panda::FunctionRef>());
+    baseStaticFns.emplace("newStatic", panda::Global<panda::FunctionRef>());
+    baseCustomFns.emplace("existingCustom", panda::Global<panda::FunctionRef>());
+    baseCustomFns.emplace("newCustom", panda::Global<panda::FunctionRef>());
+
+    JsiClassBase::InheritImpl(baseStaticFns, baseCustomFns, staticFns, customFns);
+
+    EXPECT_EQ(staticFns.size(), 2); // existingStatic kept, newStatic added
+    EXPECT_EQ(customFns.size(), 2);
+    EXPECT_NE(staticFns.find("newStatic"), staticFns.end());
+    EXPECT_NE(customFns.find("newCustom"), customFns.end());
+}
+
+/**
+ * @tc.name: JsiClassBaseInheritImpl002
+ * @tc.desc: Test InheritImpl with empty base maps (should be safe no-op)
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsiClassBaseTest, JsiClassBaseInheritImpl002, TestSize.Level1)
+{
+    JsiFunctionMap baseStaticFns;
+    JsiFunctionMap baseCustomFns;
+    JsiFunctionMap staticFns;
+    JsiFunctionMap customFns;
+
+    JsiClassBase::InheritImpl(baseStaticFns, baseCustomFns, staticFns, customFns);
+
+    EXPECT_TRUE(staticFns.empty());
+    EXPECT_TRUE(customFns.empty());
+}
+
+namespace {
+struct JSFunctionBindingDummy {
+    void TestMethod() {}
+};
+
+void TestStaticFunction() {}
+} // namespace
+
+class IFunctionBindingTest : public testing::Test {
+public:
+    static void SetUpTestSuite() {}
+    static void TearDownTestSuite() {}
+    void SetUp() override {}
+    void TearDown() override {}
+};
+
+/**
+ * @tc.name: IFunctionBindingClassName001
+ * @tc.desc: Test SetClassName and ClassName roundtrip on a member function binding
+ * @tc.type: FUNC
+ */
+HWTEST_F(IFunctionBindingTest, IFunctionBindingClassName001, TestSize.Level1)
+{
+    // Bindings self-register into a thread-local registry that owns them; do not delete.
+    auto* binding = new FunctionBinding<JSFunctionBindingDummy, void>(
+        "TestMethod", MethodOptions::NONE, &JSFunctionBindingDummy::TestMethod);
+    binding->SetClassName("DummyClass");
+    EXPECT_STREQ(binding->ClassName(), "DummyClass");
+    EXPECT_STREQ(binding->Name(), "TestMethod");
+}
+
+/**
+ * @tc.name: IFunctionBindingClassName002
+ * @tc.desc: Test ClassName returns empty string before SetClassName
+ * @tc.type: FUNC
+ */
+HWTEST_F(IFunctionBindingTest, IFunctionBindingClassName002, TestSize.Level1)
+{
+    auto* binding = new FunctionBinding<JSFunctionBindingDummy, void>(
+        "TestMethod", MethodOptions::NONE, &JSFunctionBindingDummy::TestMethod);
+    EXPECT_STREQ(binding->ClassName(), "");
+}
+
+/**
+ * @tc.name: IFunctionBindingClassName003
+ * @tc.desc: Test SetClassName and ClassName on a static function binding
+ * @tc.type: FUNC
+ */
+HWTEST_F(IFunctionBindingTest, IFunctionBindingClassName003, TestSize.Level1)
+{
+    auto* binding = new StaticFunctionBinding<void>("TestStatic", MethodOptions::NONE, &TestStaticFunction);
+    binding->SetClassName("DummyClass");
+    EXPECT_STREQ(binding->ClassName(), "DummyClass");
+}
+
+namespace OHOS::Ace::Framework {
+namespace {
+struct CtorCallRecord {
+    bool called = false;
+    void* data = nullptr;
+};
+
+CtorCallRecord g_ctorCall;
+
+panda::Local<panda::JSValueRef> NoopCallback(panda::JsiRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    return panda::Local<panda::JSValueRef>(panda::JSValueRef::Undefined(vm));
+}
+
+panda::Local<panda::JSValueRef> CtorFlagCallback(panda::JsiRuntimeCallInfo* runtimeCallInfo)
+{
+    g_ctorCall.called = true;
+    g_ctorCall.data = runtimeCallInfo->GetData();
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    return panda::Local<panda::JSValueRef>(panda::JSValueRef::Undefined(vm));
+}
+
+panda::Local<panda::JSValueRef> GetProperty(EcmaVM* vm, const panda::Local<panda::JSValueRef>& owner,
+    const char* key)
+{
+    return panda::Local<panda::ObjectRef>(owner)->Get(vm, panda::StringRef::NewFromUtf8(vm, key));
+}
+} // namespace
+} // namespace OHOS::Ace::Framework
+
+class JsiClassBaseImplTest : public testing::Test {
+public:
+    void SetUp() override
+    {
+        panda::RuntimeOption option;
+        option.SetLogLevel(panda::RuntimeOption::LOG_LEVEL::ERROR);
+        vm_ = panda::JSNApi::CreateJSVM(option);
+        ASSERT_NE(vm_, nullptr);
+        SetMockEcmaVm(vm_);
+        g_ctorCall = CtorCallRecord();
+    }
+
+    void TearDown() override
+    {
+        SetMockEcmaVm(nullptr);
+        if (vm_ != nullptr) {
+            panda::JSNApi::DestroyJSVM(vm_);
+            vm_ = nullptr;
+        }
+    }
+
+protected:
+    EcmaVM* vm_ = nullptr;
+};
+
+/**
+ * @tc.name: JsiClassBaseAddMethodImpl001
+ * @tc.desc: Test AddMethodImpl stores native function bindings in the custom function map
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsiClassBaseImplTest, JsiClassBaseAddMethodImpl001, TestSize.Level1)
+{
+    panda::LocalScope scope(vm_);
+    JsiFunctionMap customFns;
+    JsiClassBase::AddMethodImpl("memberMethod", NoopCallback, nullptr, customFns);
+    static int dummyData = 0;
+    JsiClassBase::AddMethodImpl("memberMethodWithData", NoopCallback, &dummyData, customFns);
+    ASSERT_EQ(customFns.size(), 2);
+    EXPECT_TRUE(customFns.find("memberMethod")->second.ToLocal()->IsFunction(vm_));
+    EXPECT_TRUE(customFns.find("memberMethodWithData")->second.ToLocal()->IsFunction(vm_));
+}
+
+/**
+ * @tc.name: JsiClassBaseAddStaticMethodImpl001
+ * @tc.desc: Test AddStaticMethodImpl stores native function bindings in the static function map
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsiClassBaseImplTest, JsiClassBaseAddStaticMethodImpl001, TestSize.Level1)
+{
+    panda::LocalScope scope(vm_);
+    JsiFunctionMap staticFns;
+    JsiClassBase::AddStaticMethodImpl("staticMethod", NoopCallback, nullptr, staticFns);
+    ASSERT_EQ(staticFns.size(), 1);
+    EXPECT_TRUE(staticFns.find("staticMethod")->second.ToLocal()->IsFunction(vm_));
+}
+
+/**
+ * @tc.name: JsiClassBaseAddGetterSetterImpl001
+ * @tc.desc: Test AddGetterSetterImpl stores getter and setter bindings in both maps
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsiClassBaseImplTest, JsiClassBaseAddGetterSetterImpl001, TestSize.Level1)
+{
+    panda::LocalScope scope(vm_);
+    JsiFunctionMap customGetFns;
+    JsiFunctionMap customSetFns;
+    JsiClassBase::AddGetterSetterImpl("prop", NoopCallback, nullptr, NoopCallback, nullptr,
+        customGetFns, customSetFns);
+    ASSERT_EQ(customGetFns.size(), 1);
+    ASSERT_EQ(customSetFns.size(), 1);
+    EXPECT_TRUE(customGetFns.find("prop")->second.ToLocal()->IsFunction(vm_));
+    EXPECT_TRUE(customSetFns.find("prop")->second.ToLocal()->IsFunction(vm_));
+}
+
+/**
+ * @tc.name: JsiClassBaseBindWithCtorImpl001
+ * @tc.desc: Test BindWithCtorImpl installs class function with methods and forwards ctor data
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsiClassBaseImplTest, JsiClassBaseBindWithCtorImpl001, TestSize.Level1)
+{
+    panda::LocalScope scope(vm_);
+    JsiFunctionMap staticFns;
+    JsiFunctionMap customFns;
+    JsiFunctionMap customGetFns;
+    JsiFunctionMap customSetFns;
+    staticFns.emplace("staticMethod",
+        panda::Global<panda::FunctionRef>(vm_, panda::FunctionRef::New(vm_, NoopCallback)));
+    customFns.emplace("memberMethod",
+        panda::Global<panda::FunctionRef>(vm_, panda::FunctionRef::New(vm_, NoopCallback)));
+    customGetFns.emplace("prop",
+        panda::Global<panda::FunctionRef>(vm_, panda::FunctionRef::New(vm_, NoopCallback)));
+    customSetFns.emplace("prop",
+        panda::Global<panda::FunctionRef>(vm_, panda::FunctionRef::New(vm_, NoopCallback)));
+
+    JsiClassConstructorBinding ctorBinding;
+    panda::Global<panda::FunctionRef> classFn;
+    auto target = panda::ObjectRef::New(vm_);
+    JsiClassBase::BindWithCtorImpl(target, "TestClass", "TestClass", CtorFlagCallback,
+        static_cast<void*>(&ctorBinding), staticFns, customFns, customGetFns, customSetFns, classFn);
+
+    auto bound = target->Get(vm_, panda::StringRef::NewFromUtf8(vm_, "TestClass"));
+    ASSERT_TRUE(bound->IsFunction(vm_));
+    EXPECT_TRUE(GetProperty(vm_, bound, "staticMethod")->IsFunction(vm_));
+    auto prototype = panda::Local<panda::ObjectRef>(
+        panda::Local<panda::FunctionRef>(bound)->GetFunctionPrototype(vm_));
+    EXPECT_TRUE(prototype->Get(vm_, panda::StringRef::NewFromUtf8(vm_, "memberMethod"))->IsFunction(vm_));
+    EXPECT_TRUE(prototype->Get(vm_, panda::StringRef::NewFromUtf8(vm_, "constructor"))->IsFunction(vm_));
+
+    auto instance = JsiClassBase::NewInstanceImpl(classFn);
+    EXPECT_FALSE(instance.IsEmpty());
+    EXPECT_TRUE(g_ctorCall.called);
+    EXPECT_EQ(g_ctorCall.data, static_cast<void*>(&ctorBinding));
+}
+
+/**
+ * @tc.name: JsiClassBaseStaticConstantImpl001
+ * @tc.desc: Test StaticConstantImpl sets a string constant property on the class function
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsiClassBaseImplTest, JsiClassBaseStaticConstantImpl001, TestSize.Level1)
+{
+    panda::LocalScope scope(vm_);
+    panda::Global<panda::FunctionRef> classFn(vm_,
+        panda::FunctionRef::NewClassFunction(vm_, NoopCallback, nullptr, nullptr));
+    JsiClassBase::StaticConstantImpl("CONST_NAME", "constValue", classFn);
+    auto value = GetProperty(vm_, classFn.ToLocal(), "CONST_NAME");
+    ASSERT_TRUE(value->IsString(vm_));
+    EXPECT_EQ(value->ToString(vm_)->ToString(vm_), "constValue");
+}
+
+/**
+ * @tc.name: JsiClassBaseInheritAndBindImpl001
+ * @tc.desc: Test InheritAndBindImpl binds fully when only the base class exists on the target
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsiClassBaseImplTest, JsiClassBaseInheritAndBindImpl001, TestSize.Level1)
+{
+    panda::LocalScope scope(vm_);
+    auto target = panda::ObjectRef::New(vm_);
+    auto baseFn = panda::FunctionRef::New(vm_, NoopCallback);
+    target->Set(vm_, panda::StringRef::NewFromUtf8(vm_, "BaseClass"),
+        panda::Local<panda::JSValueRef>(baseFn));
+
+    JsiFunctionMap customFns;
+    customFns.emplace("memberMethod",
+        panda::Global<panda::FunctionRef>(vm_, panda::FunctionRef::New(vm_, NoopCallback)));
+
+    JsiFunctionMap staticFns;
+    JsiFunctionMap customGetFns;
+    JsiFunctionMap customSetFns;
+    JsiClassConstructorBinding ctorBinding;
+    panda::Global<panda::FunctionRef> classFn;
+    JsiClassBase::InheritAndBindImpl(target, "TestClass", "TestClass", "BaseClass", CtorFlagCallback,
+        ctorBinding, nullptr, nullptr, nullptr, staticFns, customFns, customGetFns, customSetFns, classFn);
+
+    auto bound = target->Get(vm_, panda::StringRef::NewFromUtf8(vm_, "TestClass"));
+    ASSERT_TRUE(bound->IsFunction(vm_));
+    auto prototype = panda::Local<panda::ObjectRef>(
+        panda::Local<panda::FunctionRef>(bound)->GetFunctionPrototype(vm_));
+    EXPECT_TRUE(prototype->Get(vm_, panda::StringRef::NewFromUtf8(vm_, "memberMethod"))->IsFunction(vm_));
+
+    auto instance = JsiClassBase::NewInstanceImpl(classFn);
+    EXPECT_FALSE(instance.IsEmpty());
+    EXPECT_TRUE(g_ctorCall.called);
+    EXPECT_EQ(g_ctorCall.data, static_cast<void*>(&ctorBinding));
+}
+
+/**
+ * @tc.name: JsiClassBaseInheritAndBindImpl002
+ * @tc.desc: Test InheritAndBindImpl full path binds class function with prototype chain
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsiClassBaseImplTest, JsiClassBaseInheritAndBindImpl002, TestSize.Level1)
+{
+    panda::LocalScope scope(vm_);
+    auto target = panda::ObjectRef::New(vm_);
+    auto derived = panda::FunctionRef::New(vm_, NoopCallback);
+    target->Set(vm_, panda::StringRef::NewFromUtf8(vm_, "TestClass"),
+        panda::Local<panda::JSValueRef>(derived));
+    auto baseFn = panda::FunctionRef::New(vm_, NoopCallback);
+    target->Set(vm_, panda::StringRef::NewFromUtf8(vm_, "BaseClass"),
+        panda::Local<panda::JSValueRef>(baseFn));
+
+    JsiFunctionMap staticFns;
+    JsiFunctionMap customFns;
+    JsiFunctionMap customGetFns;
+    JsiFunctionMap customSetFns;
+    staticFns.emplace("staticMethod",
+        panda::Global<panda::FunctionRef>(vm_, panda::FunctionRef::New(vm_, NoopCallback)));
+    customFns.emplace("memberMethod",
+        panda::Global<panda::FunctionRef>(vm_, panda::FunctionRef::New(vm_, NoopCallback)));
+    customGetFns.emplace("prop",
+        panda::Global<panda::FunctionRef>(vm_, panda::FunctionRef::New(vm_, NoopCallback)));
+    customSetFns.emplace("prop",
+        panda::Global<panda::FunctionRef>(vm_, panda::FunctionRef::New(vm_, NoopCallback)));
+
+    JsiClassConstructorBinding ctorBinding;
+    panda::Global<panda::FunctionRef> classFn;
+    JsiClassBase::InheritAndBindImpl(target, "TestClass", "TestClass", "BaseClass", CtorFlagCallback,
+        ctorBinding, nullptr, nullptr, nullptr, staticFns, customFns, customGetFns, customSetFns, classFn);
+
+    auto bound = target->Get(vm_, panda::StringRef::NewFromUtf8(vm_, "TestClass"));
+    ASSERT_TRUE(bound->IsFunction(vm_));
+    EXPECT_TRUE(GetProperty(vm_, bound, "staticMethod")->IsFunction(vm_));
+    auto prototype = panda::Local<panda::ObjectRef>(
+        panda::Local<panda::FunctionRef>(bound)->GetFunctionPrototype(vm_));
+    EXPECT_TRUE(prototype->Get(vm_, panda::StringRef::NewFromUtf8(vm_, "memberMethod"))->IsFunction(vm_));
+    EXPECT_TRUE(prototype->Get(vm_, panda::StringRef::NewFromUtf8(vm_, "constructor"))->IsFunction(vm_));
+
+    auto instance = JsiClassBase::NewInstanceImpl(classFn);
+    EXPECT_FALSE(instance.IsEmpty());
+    EXPECT_TRUE(g_ctorCall.called);
+    EXPECT_EQ(g_ctorCall.data, static_cast<void*>(&ctorBinding));
+}
+
+/**
+ * @tc.name: JsiClassBaseNewInstanceImpl001
+ * @tc.desc: Test NewInstanceImpl invokes the class constructor with ctor data
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsiClassBaseImplTest, JsiClassBaseNewInstanceImpl001, TestSize.Level1)
+{
+    panda::LocalScope scope(vm_);
+    static int ctorData = 0;
+    panda::Global<panda::FunctionRef> classFn(vm_,
+        panda::FunctionRef::NewClassFunction(vm_, CtorFlagCallback, nullptr, &ctorData));
+    auto instance = JsiClassBase::NewInstanceImpl(classFn);
+    EXPECT_TRUE(g_ctorCall.called);
+    EXPECT_EQ(g_ctorCall.data, static_cast<void*>(&ctorData));
+    EXPECT_FALSE(instance.IsEmpty());
 }
 

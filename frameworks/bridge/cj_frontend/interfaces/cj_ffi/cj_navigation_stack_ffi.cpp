@@ -46,7 +46,7 @@ void CJNavigationStack::SetDataSourceObj(int64_t dataSourceObjId)
 {
     auto newObj = OHOS::FFI::FFIData::GetData<CJNavPathStack>(dataSourceObjId);
     if (newObj == nullptr) {
-        LOGE("Navigation create error, Cannot get CJNavPathStack by id: %{public}" PRId64, dataSourceObjId);
+        LOGW("Navigation create error, Cannot get CJNavPathStack by id: %{public}" PRId64, dataSourceObjId);
         return;
     }
     UpdateOnStateChangedCallback(dataSourceObj_, nullptr);
@@ -229,7 +229,7 @@ bool CJNavigationStack::CreateNodeByIndex(
     NG::ScopedViewStackProcessor scopedViewStackProcessor;
     int32_t errorCode = LoadDestination(name, param, customNode, targetNode, desNode);
     if (errorCode != ERROR_CODE_NO_ERROR || !desNode) {
-        TAG_LOGE(AceLogTag::ACE_NAVIGATION, "can't find target destination by index, create empty node");
+        TAG_LOGW(AceLogTag::ACE_NAVIGATION, "can't find target destination by index, create empty node");
         targetNode = AceType::DynamicCast<NG::UINode>(NavDestinationModel::GetInstance()->CreateEmpty());
         if (!GetNavDestinationNodeInUINode(targetNode, desNode) || !desNode) {
             return false;
@@ -273,7 +273,7 @@ bool CJNavigationStack::GetNavDestinationNodeInUINode(
     while (node) {
         if (node->GetTag() == "JsView") {
             customNode = AceType::DynamicCast<NG::CustomNode>(node);
-            TAG_LOGI(AceLogTag::ACE_NAVIGATION, "render current custom node: %{public}s",
+            TAG_LOGD(AceLogTag::ACE_NAVIGATION, "render current custom node: %{public}s",
                 customNode->GetCustomTag().c_str());
             // record parent navigationNode before customNode is rendered in case of navDestinationNode
             auto navigationNode = GetNavigationNode();
@@ -294,7 +294,7 @@ bool CJNavigationStack::GetNavDestinationNodeInUINode(
             return false;
         }
         if (children.size() != 1) {
-            TAG_LOGI(AceLogTag::ACE_NAVIGATION, "router map is invalid, child size is not one: %{public}zu",
+            TAG_LOGW(AceLogTag::ACE_NAVIGATION, "router map is invalid, child size is not one: %{public}zu",
                 children.size());
         }
         node = children.front();

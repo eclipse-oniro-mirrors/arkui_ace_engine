@@ -59,16 +59,13 @@ NG::GaugeModelNG* GetGaugeModel()
 extern "C" {
 VectorColorStops FFICJCreateVectorColorStop(int64_t size)
 {
-    LOGI("Create ColorStop Vector");
     return new std::vector<ColorStop>(size);
 }
 
 void FFICJVectorColorStopSetElement(VectorColorStops vec, int64_t index, ColorStop colorStop)
 {
-    LOGI("ColorStop Vector Set Element");
     auto actualVec = reinterpret_cast<std::vector<ColorStop>*>(vec);
     (*actualVec)[index] = colorStop;
-    LOGI("ColorStop Vector Set Element Success");
 }
 
 void FFICJVectorColorStopDelete(VectorColorStops vec)
@@ -79,17 +76,14 @@ void FFICJVectorColorStopDelete(VectorColorStops vec)
 
 VecLinearGradientHandle FFICJCreateVectorGaugeLinearGradient(int64_t size)
 {
-    LOGI("Create VectorGaugeLinearGradient Vector");
     return new std::vector<VectorColorStops>(size);
 }
 
 void FFICJVectorGaugeLinearGradientSetElement(
     VecLinearGradientHandle vec, int64_t index, VectorColorStops vectorColorStops)
 {
-    LOGI("VectorGaugeLinearGradient Vector Set Element");
     auto actualVec = reinterpret_cast<std::vector<VectorColorStops>*>(vec);
     (*actualVec)[index] = vectorColorStops;
-    LOGI("VectorGaugeLinearGradient Vector Set Element Success");
 }
 
 void FFICJVectorGaugeLinearGradientDelete(VecLinearGradientHandle vec)
@@ -168,7 +162,7 @@ void FfiOHOSAceFrameworkGaugeSetColors(VectorUInt32Ptr gaugeColors, VectorFloat3
     const auto& vecColor = *reinterpret_cast<std::vector<uint32_t>*>(gaugeColors);
     const auto& vecWeight = *reinterpret_cast<std::vector<float>*>(gaugeWeights);
     if (vecColor.size() != vecWeight.size()) {
-        LOGE("gauge colors not match weights");
+        LOGW("gauge colors not match weights");
         return;
     }
     std::vector<Color> colors;
@@ -186,7 +180,7 @@ void FfiOHOSAceFrameworkGaugeSetColorsV2(VectorUInt32Ptr gaugeColors, VectorFloa
     const auto& vecColor = *reinterpret_cast<std::vector<uint32_t>*>(gaugeColors);
     const auto& vecWeight = *reinterpret_cast<std::vector<float>*>(gaugeWeights);
     if (vecColor.size() != vecWeight.size()) {
-        LOGE("gauge colors not match weights");
+        LOGW("gauge colors not match weights");
         return;
     }
     if (vecColor.size() <= 0) {
@@ -222,7 +216,7 @@ void FfiOHOSAceFrameworkGaugeSetLinearGradientColors(VecLinearGradientHandle lin
     auto vecLinearGradients = *reinterpret_cast<std::vector<VectorColorStops>*>(linearGradients);
     auto vecWeight = *reinterpret_cast<std::vector<float>*>(weight);
     if (vecLinearGradients.size() != vecWeight.size()) {
-        LOGE("gauge colors not match weights");
+        LOGW("gauge colors not match weights");
         return;
     }
     if (vecLinearGradients.size() <= 0) {

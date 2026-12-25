@@ -28,6 +28,8 @@ test_sources = [
   "slider_pattern_one_test_ng.cpp",
   "slider_pattern_test_ng.cpp",
   "slider_pattern_two_test_ng.cpp",
+  "slider_pattern_coverage_test_ng.cpp",
+  "slider_model_ng_coverage_test_ng.cpp",
   "slider_test_ng.cpp",
   "slider_test_core.cpp",
 ]

@@ -56,14 +56,14 @@ NodeContainer **尚未进行组件化改造**，属性解析为多路径架构�
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|-----------|------------------------------|------|
-| 纹理导出（embed node surface sharing） | `node_container_pattern.cpp`（`HandleTextureExport` / `SetExportTextureInfoIfNeeded`）、`rosen_render_context.*` | `foundation/graphic/graphic_2d` | `rosen/.../RSSurfaceNode::SetTextureExport`、`RSTextureExport` | 子节点 `IsNeedExportTexture` 时经 `surfaceId_` 键入 ElementRegister，Rosen 做 surface sharing，供 accessibility 跨 surface 遍历 |
+| 纹理导出（embed node surface sharing） | `node_container_pattern.cpp`（`HandleTextureExport` / `SetExportTextureInfoIfNeeded`）、`rosen_render_context.*` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/.../RSSurfaceNode::SetTextureExport`、`RSTextureExport` | 子节点 `IsNeedExportTexture` 时经 `surfaceId_` 键入 ElementRegister，Rosen 做 surface sharing，供 accessibility 跨 surface 遍历 |
 
 ### 测试入口
 
 | 类型 | 稳定路径 | 用途 |
 |------|----------|------|
 | UT | `test/unittest/core/pattern/node_container/` | Pattern RemakeNode / AddBaseNode / 守卫、Layout、rebuild/Clean、NodeAdapter |
-| XTS | `test/xts` | dynamic/static 端到端 makeNode |
+| XTS | `<OH_ROOT>/test/xts` | dynamic/static 端到端 makeNode |
 | Spec 功能域 | `specs/05-ui-components/16-custom-placeholder-components/01-node-container/` | 设计与验收契约 |
 | Spec 总索引 | `specs/index.md` | `05-16-01` 功能域注册入口 |
 

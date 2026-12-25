@@ -39,6 +39,7 @@
 #include "core/components/list/list_theme.h"
 #include "core/components_ng/base/inspector_filter.h"
 #include "core/components_ng/manager/content_change_manager/content_change_manager.h"
+#include "core/components_ng/manager/focus/focus_manager.h"
 #include "core/components_ng/manager/scroll_placeholder/scroll_placeholder_manager.h"
 #include "core/components_ng/manager/scroll_placeholder/scroll_placeholder_node_clone.h"
 #include "core/components_ng/manager/scroll_placeholder/scroll_placeholder_shell_node.h"
@@ -98,6 +99,14 @@ constexpr Dimension DEFAULT_EDIT_MODE_CHECK_BOX_HOT_ZONE_WIDTH = 36.0_vp;
 #ifdef SUPPORT_DIGITAL_CROWN
 constexpr const char* HAPTIC_STRENGTH1 = "watchhaptic.feedback.crown.strength3";
 #endif
+
+void TraceFocusScrollRecovery(const RefPtr<FrameNode>& host, int32_t index, int32_t indexInGroup)
+{
+    if (host && SystemProperties::GetLayoutTraceEnabled()) {
+        ACE_SCOPED_TRACE("Configured focus scroll recovery:list:%d item:%d groupItem:%d",
+            host->GetId(), index, indexInGroup);
+    }
+}
 
 bool GetNodeRangeInParent(
     const RefPtr<FrameNode>& parentFrameNode, const RefPtr<FrameNode>& targetFrameNode, const MoveOffsetParam& param,
@@ -2943,6 +2952,355 @@ ScrollOffsetAbility ListPattern::GetScrollOffsetAbility(bool isAccessibility)
     };
 }
 
+namespace {
+bool IsActiveVisibleOnMainTree(const RefPtr<FrameNode>& node)
+{
+    return node && node->IsActive() && node->IsVisible() && node->IsOnMainTree();
+}
+
+bool IsHeaderOrFooterFocusTarget(const RefPtr<FrameNode>& target, const ListItemGroupPattern& group)
+{
+    const auto header = group.GetHeader();
+    const auto footer = group.GetFooter();
+    const auto host = group.GetHost();
+    for (RefPtr<UINode> node = target; node && node != host; node = node->GetParent()) {
+        if (node == header || node == footer) {
+            return true;
+        }
+    }
+    return false;
+}
+
+RefPtr<FrameNode> FindFocusItemGroup(const FrameNode& list, const RefPtr<FrameNode>& target)
+{
+    auto child = target;
+    for (auto parent = child->GetParentFrameNode(); parent; parent = parent->GetParentFrameNode()) {
+        if (AceType::RawPtr(parent) == &list) {
+            // When the Group itself draws focus, its rectangle already includes both ends.
+            return child != target && child->GetTag() == V2::LIST_ITEM_GROUP_ETS_TAG ? child : nullptr;
+        }
+        child = parent;
+    }
+    return nullptr;
+}
+
+RefPtr<ListItemGroupPattern> GetVisibleFocusItemGroup(const ListPattern& list, const RefPtr<FrameNode>& target)
+{
+    auto host = list.GetHost();
+    CHECK_NULL_RETURN(host && target, nullptr);
+    auto groupNode = FindFocusItemGroup(*host, target);
+    CHECK_NULL_RETURN(IsActiveVisibleOnMainTree(groupNode), nullptr);
+    auto group = groupNode->GetPattern<ListItemGroupPattern>();
+    CHECK_NULL_RETURN(group, nullptr);
+    const auto& positions = list.GetItemPosition();
+    const auto position = positions.find(group->GetIndexInList());
+    if (position == positions.end() || !position->second.isGroup || position->second.id != groupNode->GetId()) {
+        return nullptr;
+    }
+    return group;
+}
+
+struct FocusStickyGroup {
+    RefPtr<ListItemGroupPattern> group;
+    V2::StickyStyle style;
+};
+
+std::optional<FocusStickyGroup> GetFocusStickyGroup(const ListPattern& list, const RefPtr<FrameNode>& target)
+{
+    const auto property = list.GetLayoutProperty<ListLayoutProperty>();
+    CHECK_NULL_RETURN(property, std::nullopt);
+    const auto sticky = property->GetStickyStyle().value_or(V2::StickyStyle::NONE);
+    if (sticky == V2::StickyStyle::NONE) {
+        return std::nullopt;
+    }
+    auto group = GetVisibleFocusItemGroup(list, target);
+    if (!group || IsHeaderOrFooterFocusTarget(target, *group)) {
+        return std::nullopt;
+    }
+    return FocusStickyGroup { std::move(group), sticky };
+}
+
+struct FocusRange {
+    float start = 0.0f;
+    float end = 0.0f;
+
+    float Length() const
+    {
+        return std::max(end - start, 0.0f);
+    }
+
+    bool Contains(float point) const
+    {
+        return GreatOrEqual(end, start) && GreatOrEqual(point, start) && LessOrEqual(point, end);
+    }
+
+    FocusRange Shifted(float offset) const
+    {
+        return { start + offset, end + offset };
+    }
+};
+
+struct FocusStickyAlignmentInfo {
+    // Physical main-axis intervals relative to the List content origin.
+    FocusRange target;
+    FocusRange currentSafeViewport;
+    FocusRange normalStickyViewport;
+    FocusRange normalStickySafeViewport;
+};
+
+std::optional<FocusRange> GetNormalStickyRange(const ListItemGroupPattern& group, bool header,
+    const FocusScrollGeometry& geometry, Axis axis, FocusRange& currentRange)
+{
+    if (!group.GetStickyOffset(header)) {
+        return std::nullopt;
+    }
+    // Resolving a custom header or footer can render it and change the layout record.
+    const auto node = AceType::DynamicCast<FrameNode>(header ? group.GetHeaderNode() : group.GetFooterNode());
+    const auto& stickyOffset = group.GetStickyOffset(header);
+    if (!stickyOffset || !IsActiveVisibleOnMainTree(node) || stickyOffset->nodeId != node->GetId() ||
+        !node->GetRenderContext() || !std::isfinite(stickyOffset->normalOffset)) {
+        return std::nullopt;
+    }
+    const auto start = GetMainAxisOffset(node->GetTransformRelativeOffset(), axis) - geometry.viewportStartInWindow;
+    const auto end = start + node->GetPaintRectWithTransform().GetSize().MainSize(axis);
+    if (!std::isfinite(start) || !std::isfinite(end) || !GreatNotEqual(end, start)) {
+        return std::nullopt;
+    }
+    currentRange = { start, end };
+    const auto normalRange = currentRange.Shifted(stickyOffset->normalOffset);
+    return std::isfinite(normalRange.start) && std::isfinite(normalRange.end) ?
+        std::optional<FocusRange>(normalRange) : std::nullopt;
+}
+
+FocusRange IntersectFocusRanges(FocusRange first, FocusRange second)
+{
+    return { std::max(first.start, second.start), std::min(first.end, second.end) };
+}
+
+std::optional<FocusRange> GetBaseFocusViewport(const FocusScrollGeometry& geometry, const MoveOffsetParam& param,
+    bool reverse, ScrollAlign align)
+{
+    if (!std::isfinite(param.contentStartOffset) || !std::isfinite(param.contentEndOffset)) {
+        return std::nullopt;
+    }
+    const double margin = param.noNeedMargin ? 0.0 : geometry.focusMargin;
+    const double startInset = std::max(margin, static_cast<double>(param.contentStartOffset));
+    const double endInset = std::max(margin, static_cast<double>(param.contentEndOffset));
+    // Match fixed alignment's logical safe interval before intersecting it with sticky bands.
+    if (align != ScrollAlign::AUTO && LessOrEqual(geometry.viewportLength - endInset, startInset)) {
+        return std::nullopt;
+    }
+    return FocusRange { static_cast<float>(reverse ? endInset : startInset),
+        static_cast<float>(geometry.viewportLength - (reverse ? startInset : endInset)) };
+}
+
+std::optional<FocusStickyAlignmentInfo> GetFocusStickyAlignmentInfo(const FocusStickyGroup& stickyGroup,
+    const FocusScrollGeometry& geometry, Axis axis, bool reverse, FocusRange baseSafeViewport)
+{
+    FocusRange currentViewport { 0.0f, geometry.viewportLength };
+    auto normalStickyViewport = currentViewport;
+    bool hasStickyRange = false;
+    for (const bool header : { true, false }) {
+        if (stickyGroup.style != V2::StickyStyle::BOTH &&
+            stickyGroup.style != (header ? V2::StickyStyle::HEADER : V2::StickyStyle::FOOTER)) {
+            continue;
+        }
+        FocusRange currentRange;
+        const auto normalRange = GetNormalStickyRange(*stickyGroup.group, header, geometry, axis, currentRange);
+        if (!normalRange) {
+            continue;
+        }
+        hasStickyRange = true;
+        const bool inViewport = GreatNotEqual(currentRange.end, 0.0f) &&
+            LessNotEqual(currentRange.start, geometry.viewportLength);
+        const bool atPhysicalStart = header != reverse;
+        if (atPhysicalStart) {
+            normalStickyViewport.start = std::max(normalStickyViewport.start, normalRange->end);
+            if (inViewport) {
+                currentViewport.start = std::max(currentViewport.start, currentRange.end);
+            }
+        } else {
+            normalStickyViewport.end = std::min(normalStickyViewport.end, normalRange->start);
+            if (inViewport) {
+                currentViewport.end = std::min(currentViewport.end, currentRange.start);
+            }
+        }
+    }
+    if (!hasStickyRange) {
+        return std::nullopt;
+    }
+
+    const FocusRange target { geometry.targetStartInViewport, geometry.targetStartInViewport + geometry.targetLength };
+    return FocusStickyAlignmentInfo { target, IntersectFocusRanges(baseSafeViewport, currentViewport),
+        normalStickyViewport, IntersectFocusRanges(baseSafeViewport, normalStickyViewport) };
+}
+
+struct FocusAlignmentOffsets {
+    // Physical displacements for the two logical alignment choices.
+    float startAlignmentOffset;
+    float endAlignmentOffset;
+};
+
+std::optional<FocusAlignmentOffsets> GetFocusStickyOffsets(const FocusStickyAlignmentInfo& info, bool reverse)
+{
+    const auto offsetToViewportStart = info.normalStickySafeViewport.start - info.target.start;
+    const auto offsetToViewportEnd = info.normalStickySafeViewport.end - info.target.end;
+    if (!std::isfinite(offsetToViewportStart) || !std::isfinite(offsetToViewportEnd)) {
+        return std::nullopt;
+    }
+    return reverse ? FocusAlignmentOffsets { offsetToViewportEnd, offsetToViewportStart }
+                   : FocusAlignmentOffsets { offsetToViewportStart, offsetToViewportEnd };
+}
+
+bool IsFocusRangeFullyExposed(FocusRange target, FocusRange viewport)
+{
+    return viewport.Contains(target.start) && viewport.Contains(target.end);
+}
+
+std::optional<float> GetStickyCenterOffsetWhenNeeded(const FocusScrollGeometry& geometry,
+    const FocusMoveOffsetParam& param, const FocusStickyAlignmentInfo& info)
+{
+    const auto& visible = info.currentSafeViewport;
+    if (GreatNotEqual(visible.end, visible.start) &&
+        (IsFocusRangeFullyExposed(info.target, visible) || IsFocusRangeFullyExposed(visible, info.target))) {
+        return 0.0f;
+    }
+    // Sticky content only affects visibility. Center in the whole List without a second visibility check.
+    auto center = param;
+    center.mode = FocusScrollMode::ALWAYS;
+    return ScrollableUtils::GetFocusMoveOffset(geometry, center);
+}
+
+float GetExposedFocusScore(FocusRange target, FocusRange viewport)
+{
+    // A zero-length target is exposed when its point touches or lies within the visible interval.
+    return NearZero(target.Length()) ? (viewport.Contains(target.start) ? 1.0f : 0.0f) :
+        IntersectFocusRanges(target, viewport).Length();
+}
+
+float ClampFocusOffsetToKnownListBounds(const ListPattern& list, float currentDelta, float offset, bool reverse)
+{
+    const auto logicalOffset = reverse ? -offset : offset;
+    const auto overflow = list.GetOutBoundaryOffset(currentDelta - logicalOffset);
+    const float clipped = Positive(logicalOffset) ?
+        std::max(0.0f, logicalOffset - static_cast<float>(overflow.start)) :
+        std::min(0.0f, logicalOffset + static_cast<float>(overflow.end));
+    return reverse ? -clipped : clipped;
+}
+
+int32_t CompareFocusExposure(float firstOffset, float secondOffset, FocusRange target,
+    FocusRange safeViewport, FocusRange viewport)
+{
+    for (const auto& range : { safeViewport, viewport }) {
+        const auto first = GetExposedFocusScore(target.Shifted(firstOffset), range);
+        const auto second = GetExposedFocusScore(target.Shifted(secondOffset), range);
+        if (!NearEqual(first, second)) {
+            return GreatNotEqual(first, second) ? 1 : -1;
+        }
+    }
+    return 0;
+}
+
+void TraceFocusStickyViewport(const FrameNode& target, const ListItemGroupPattern& group, ScrollAlign align,
+    const FocusStickyAlignmentInfo& info)
+{
+    ACE_LAYOUT_SCOPED_TRACE("Configured focus scroll group:target:%d groupIndex:%d align:%d "
+        "currentSafePx:[%f,%f] normalSafePx:[%f,%f] normalViewportPx:[%f,%f]",
+        target.GetId(), group.GetIndexInList(), static_cast<int32_t>(align),
+        info.currentSafeViewport.start, info.currentSafeViewport.end, info.normalStickySafeViewport.start,
+        info.normalStickySafeViewport.end, info.normalStickyViewport.start, info.normalStickyViewport.end);
+}
+
+float SelectAutoFocusOffset(const ListPattern& list, float currentDelta, const FocusStickyAlignmentInfo& info,
+    const FocusAlignmentOffsets& offsets, bool reverse)
+{
+    const auto start = ClampFocusOffsetToKnownListBounds(list, currentDelta, offsets.startAlignmentOffset, reverse);
+    const auto end = ClampFocusOffsetToKnownListBounds(list, currentDelta, offsets.endAlignmentOffset, reverse);
+    const auto comparison =
+        CompareFocusExposure(end, start, info.target, info.normalStickySafeViewport, info.normalStickyViewport);
+    const bool preferEnd = comparison > 0 || (comparison == 0 && LessNotEqual(std::abs(end), std::abs(start)));
+    const auto bestOffset = preferEnd ? end : start;
+    // The current position is the improvement baseline, not a third alignment candidate.
+    const auto improvement =
+        CompareFocusExposure(bestOffset, 0.0f, info.target, info.normalStickySafeViewport, info.normalStickyViewport);
+    const auto selectedOffset = improvement > 0 ? bestOffset : 0.0f;
+    // These offsets use physical coordinates. The layer trace shows the request after applying IsReverse().
+    // START/END with WHEN_NEEDED can use this comparison and still request their specified offset.
+    ACE_LAYOUT_SCOPED_TRACE("Configured focus scroll group:candidates startReachablePhysicalOffsetPx:%f "
+        "endReachablePhysicalOffsetPx:%f autoCandidatePhysicalOffsetPx:%f", start, end, selectedOffset);
+    return selectedOffset;
+}
+} // namespace
+
+std::optional<float> ListPattern::GetFocusMoveOffset(
+    const RefPtr<FrameNode>& target, const FocusMoveOffsetParam& param) const
+{
+    const auto geometry = ScrollableUtils::GetFocusScrollGeometry(GetHost(), target, param.axis);
+    CHECK_NULL_RETURN(geometry, std::nullopt);
+    const bool centerWhenNeeded = param.align == ScrollAlign::CENTER && param.mode == FocusScrollMode::WHEN_NEEDED;
+    if (!centerWhenNeeded && param.align != ScrollAlign::START && param.align != ScrollAlign::END) {
+        return ScrollableUtils::GetFocusMoveOffset(*geometry, param);
+    }
+    const auto stickyGroup = GetFocusStickyGroup(*this, target);
+    if (!stickyGroup) {
+        return ScrollableUtils::GetFocusMoveOffset(*geometry, param);
+    }
+    const MoveOffsetParam insets {
+        .contentStartOffset = param.contentStartOffset, .contentEndOffset = param.contentEndOffset
+    };
+    const auto baseViewport = GetBaseFocusViewport(*geometry, insets, param.isReverse, param.align);
+    CHECK_NULL_RETURN(baseViewport, std::nullopt);
+    const auto info = GetFocusStickyAlignmentInfo(*stickyGroup, *geometry, param.axis, param.isReverse, *baseViewport);
+    if (!info) {
+        return ScrollableUtils::GetFocusMoveOffset(*geometry, param);
+    }
+    if (centerWhenNeeded) {
+        TraceFocusStickyViewport(*target, *stickyGroup->group, param.align, *info);
+        return GetStickyCenterOffsetWhenNeeded(*geometry, param, *info);
+    }
+    if (param.mode == FocusScrollMode::WHEN_NEEDED &&
+        IsFocusRangeFullyExposed(info->target, info->currentSafeViewport)) {
+        TraceFocusStickyViewport(*target, *stickyGroup->group, param.align, *info);
+        return 0.0f;
+    }
+    const auto offsets = GetFocusStickyOffsets(*info, param.isReverse);
+    CHECK_NULL_RETURN(offsets, std::nullopt);
+    ACE_LAYOUT_SCOPED_TRACE("Configured focus scroll group:target:%d groupIndex:%d align:%d "
+        "currentSafePx:[%f,%f] normalSafePx:[%f,%f] normalViewportPx:[%f,%f] "
+        "startPhysicalOffsetPx:%f endPhysicalOffsetPx:%f",
+        target->GetId(), stickyGroup->group->GetIndexInList(), static_cast<int32_t>(param.align),
+        info->currentSafeViewport.start, info->currentSafeViewport.end, info->normalStickySafeViewport.start,
+        info->normalStickySafeViewport.end, info->normalStickyViewport.start, info->normalStickyViewport.end,
+        offsets->startAlignmentOffset, offsets->endAlignmentOffset);
+    if (param.mode == FocusScrollMode::WHEN_NEEDED &&
+        NearZero(SelectAutoFocusOffset(*this, currentDelta_, *info, *offsets, param.isReverse))) {
+        return 0.0f;
+    }
+    return param.align == ScrollAlign::START ? offsets->startAlignmentOffset : offsets->endAlignmentOffset;
+}
+
+std::optional<float> ListPattern::TryGetFocusAutoScrollOffset(
+    const RefPtr<FrameNode>& target, const MoveOffsetParam& param) const
+{
+    const auto stickyGroup = GetFocusStickyGroup(*this, target);
+    CHECK_NULL_RETURN(stickyGroup, std::nullopt);
+    const auto axis = GetAxis();
+    const auto geometry = ScrollableUtils::GetFocusScrollGeometry(GetHost(), target, axis);
+    CHECK_NULL_RETURN(geometry, std::nullopt);
+    const bool reverse = IsReverse();
+    const auto baseViewport = GetBaseFocusViewport(*geometry, param, reverse, ScrollAlign::AUTO);
+    CHECK_NULL_RETURN(baseViewport, std::nullopt);
+    const auto info = GetFocusStickyAlignmentInfo(*stickyGroup, *geometry, axis, reverse, *baseViewport);
+    CHECK_NULL_RETURN(info, std::nullopt);
+    TraceFocusStickyViewport(*target, *stickyGroup->group, ScrollAlign::AUTO, *info);
+    if (IsFocusRangeFullyExposed(info->target, info->currentSafeViewport)) {
+        return 0.0f;
+    }
+    const auto offsets = GetFocusStickyOffsets(*info, reverse);
+    CHECK_NULL_RETURN(offsets, std::nullopt);
+    return SelectAutoFocusOffset(*this, currentDelta_, *info, *offsets, reverse);
+}
+
 std::function<bool(int32_t)> ListPattern::GetScrollIndexAbility()
 {
     return [wp = WeakClaim(this)](int32_t index) -> bool {
@@ -4360,7 +4718,7 @@ float ListPattern::UpdateTotalOffset(const RefPtr<ListLayoutAlgorithm>& listLayo
     return currentOffset_ - prevOffset - preparationCorrection;
 }
 
-void ListPattern::CheckAndUpdateAnimateTo(float relativeOffset, float prevOffset)
+void ListPattern::CheckAndUpdateAnimateTo(float relativeOffset, double prevOffset)
 {
     if (const auto* request = GetFastScrollRequest()) {
         if (Positive(request->viewportSize)) {
@@ -4382,7 +4740,7 @@ void ListPattern::CheckAndUpdateAnimateTo(float relativeOffset, float prevOffset
         target.align, targetPos);
     targetPos += currentOffset_;
     const float epsilon = 0.1f;
-    if (!NearEqual(relativeOffset + prevOffset, currentOffset_, epsilon) ||
+    if (!NearEqual(relativeOffset + static_cast<float>(prevOffset), currentOffset_, epsilon) ||
         !NearEqual(target.targetOffset, targetPos, epsilon)) {
         target.targetOffset = targetPos;
         if (NearEqual(currentOffset_, targetPos)) {
@@ -6707,6 +7065,41 @@ bool ListPattern::UpdateStartIndex(int32_t index, int32_t indexInGroup)
     auto pipeline = host->GetContext();
     CHECK_NULL_RETURN(pipeline, false);
     pipeline->FlushUITasks();
+    const bool canRecordRecovery = CanRecordFocusRecovery(*host, index, indexInGroup);
+    const bool handled = RestoreItemFocusAfterLayout(host, index, indexInGroup);
+    if (canRecordRecovery && GetFocusScrollConfig()) {
+        if (auto manager = pipeline->GetFocusManager()) {
+            manager->RecordFocusScrollRecovery(host);
+            TraceFocusScrollRecovery(host, index, indexInGroup);
+        }
+    }
+    return handled;
+}
+
+bool ListPattern::CanRecordFocusRecovery(FrameNode& host, int32_t index, int32_t indexInGroup)
+{
+    if (!GetFocusScrollConfig() || host.GetTag() != V2::LIST_ETS_TAG) {
+        return false;
+    }
+    const auto axis = GetAxis();
+    if ((axis != Axis::VERTICAL && axis != Axis::HORIZONTAL) || jumpIndex_ || !IsInViewport(index) ||
+        !itemPosition_.count(index)) {
+        return false;
+    }
+    if (axis != Axis::HORIZONTAL || indexInGroup < 0) {
+        return GetIsInViewInGroup(index, indexInGroup);
+    }
+    // An empty Group and one displaying only item 0 both report [0, 0]. Use the laid-out items
+    // instead of comparing a horizontal footer's width with the Group's height.
+    auto wrapper = host.GetChildByIndex(index + itemStartIndex_);
+    auto groupNode = wrapper ? wrapper->GetHostNode() : nullptr;
+    auto group = groupNode ? groupNode->GetPattern<ListItemGroupPattern>() : nullptr;
+    return group && group->GetItemPosition().count(indexInGroup) != 0;
+}
+
+bool ListPattern::RestoreItemFocusAfterLayout(
+    const RefPtr<FrameNode>& host, int32_t index, int32_t indexInGroup)
+{
     RequestFocusForItem(index, focusGroupIndex_.has_value() && indexInGroup >= 0 ? indexInGroup : -1);
     if (!focusIndex_.has_value() || focusIndex_.value() < 0) {
         return false;
@@ -6945,6 +7338,7 @@ void ListPattern::ScrollToFocusNodeIndex(int32_t index)
         indexInGroup = focusGroupIndex_.value_or(-1);
     }
 
+    bool canRecordRecovery = false;
     StopAnimate();
     if (!IsInViewport(index) || !GetIsInViewInGroup(index, indexInGroup)) {
         auto host = GetHost();
@@ -6965,9 +7359,20 @@ void ListPattern::ScrollToFocusNodeIndex(int32_t index)
         auto pipeline = host->GetContext();
         if (pipeline) {
             pipeline->FlushUITasks();
+            canRecordRecovery = CanRecordFocusRecovery(*host, index, indexInGroup);
         }
     }
     RequestFocusForItem(index, indexInGroup);
+    if (!canRecordRecovery || !GetFocusScrollConfig()) {
+        return;
+    }
+    auto pipeline = GetContext();
+    CHECK_NULL_VOID(pipeline);
+    auto manager = pipeline->GetFocusManager();
+    CHECK_NULL_VOID(manager);
+    auto host = GetHost();
+    manager->RecordFocusScrollRecovery(host);
+    TraceFocusScrollRecovery(host, index, indexInGroup);
 }
 
 void ListPattern::UpdateGroupFocusIndexForDataChange(int32_t groupIndexInList, int32_t indexInGroup, int32_t count)

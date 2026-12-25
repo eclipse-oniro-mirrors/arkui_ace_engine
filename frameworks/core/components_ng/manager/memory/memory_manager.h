@@ -42,6 +42,9 @@ public:
     void Reset();
 
     void RebuildImageByPage(const RefPtr<FrameNode>& node);
+    void RebuildImageByPageForPurgable(const RefPtr<FrameNode>& node);
+    void RecycleImageByPageForPurgable(const RefPtr<FrameNode>& node);
+    void OnWindowPurgableChange(bool pin, const RefPtr<FrameNode>& node);
     void PostMemRecycleTask();
 
     bool RegisterNavDestinationHiddenChange(const RefPtr<FrameNode>& imageNode,
@@ -56,9 +59,11 @@ public:
 private:
     void RebuildImage(const RefPtr<UINode>& node);
     void RecycleImage(const RefPtr<UINode>& node, int& recycleNum);
+    void TraverseImageAndDynamicComponent(const RefPtr<UINode>& node, int& recycleNum);
+    void HandleDynamicComponentNode(const RefPtr<FrameNode>& node, bool pin);
 
     void TrimMemRecycle();
-    void RecycleImageByPage(const RefPtr<FrameNode>& node);
+    void RecycleImageByPage(const RefPtr<FrameNode>& node, bool isPurgable = false);
 
     std::list<WeakPtr<FrameNode>> pageNodes_;
     bool isTrimMemWork_ = false;

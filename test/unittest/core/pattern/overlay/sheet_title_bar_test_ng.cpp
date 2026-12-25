@@ -1170,6 +1170,9 @@ HWTEST_F(SheetTitleBarTestNg, GetTitleBlurNestedScrollOffset001, TestSize.Level1
  */
 HWTEST_F(SheetTitleBarTestNg, UnRegisterTitleBlurNestedScroll001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. create sheetNode and pattern.
+     */
     auto sheetNode = CreateSheetNodeWithPattern();
     auto pattern = sheetNode->GetPattern<SheetPresentationPattern>();
     ASSERT_NE(pattern, nullptr);
@@ -1185,6 +1188,9 @@ HWTEST_F(SheetTitleBarTestNg, UnRegisterTitleBlurNestedScroll001, TestSize.Level
  */
 HWTEST_F(SheetTitleBarTestNg, ResetTitleBarEffectNode001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. create sheetNode and pattern.
+     */
     auto sheetNode = CreateSheetNodeWithPattern();
     auto pattern = sheetNode->GetPattern<SheetPresentationPattern>();
     ASSERT_NE(pattern, nullptr);

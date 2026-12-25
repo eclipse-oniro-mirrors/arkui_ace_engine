@@ -569,6 +569,16 @@ UiSessionManagerOhos::ReportObjects UiSessionManagerOhos::TakePendingReportObjec
     return reportObjects;
 }
 
+std::string UiSessionManagerOhos::AddReportWindowId(const std::string& data, int32_t windowId)
+{
+    auto json = InspectorJsonUtil::ParseJsonString(data);
+    if (!json || !json->IsObject() || json->Contains("windowId") || !json->Put("windowId", windowId)) {
+        return data;
+    }
+    auto result = json->ToString();
+    return result.empty() ? data : result;
+}
+
 void UiSessionManagerOhos::ReportClickEvent(const std::string& data)
 {
     for (const auto& pair : GetReportObjects()) {
@@ -813,13 +823,14 @@ int32_t UiSessionManagerOhos::SaveReportProxy(sptr<IRemoteObject> reportProxy, i
             ErasePendingPageSceneRulesLocked(processId);
             pageSceneRuleRegistered_.store(splitPageSceneRegistration_.has_value() ||
                 !searchPageSceneRuleSets_.empty() || HasRegisteredPageSceneRuleLocked(PAGE_SCENE_TEXT_EDITOR_SCENE));
-            if (responseObserverFunction_.clearProcess) {
-                responseObserverFunction_.clearProcess(processId);
-            }
+        }
+        auto responseObserverFunction = GetPageSceneResponseObserverFunction();
+        if (responseObserverFunction.clearProcess) {
+            responseObserverFunction.clearProcess(processId);
         }
         // Refresh the global toggle from the surviving registrations after this process was cleaned.
-        if (responseObserverFunction_.setActive && responseObserverFunction_.hasRegisteredRules) {
-            responseObserverFunction_.setActive(responseObserverFunction_.hasRegisteredRules());
+        if (responseObserverFunction.setActive && responseObserverFunction.hasRegisteredRules) {
+            responseObserverFunction.setActive(responseObserverFunction.hasRegisteredRules());
         }
         for (const auto& removal : pageSceneRemovals) {
             TriggerPageSceneDetect(processId, removal, false);
@@ -946,18 +957,19 @@ int32_t UiSessionManagerOhos::RegisterLegacyPageSceneRules(
 
 int32_t UiSessionManagerOhos::RegisterResponsePageSceneRules(int32_t processId, const std::string& ruleJson)
 {
-    if (!responseObserverFunction_.registerRuleSet) {
+    auto responseObserverFunction = GetPageSceneResponseObserverFunction();
+    if (!responseObserverFunction.registerRuleSet) {
         LOGW("RegisterPageSceneRules response observer is null, process id:%{public}d", processId);
         return NOT_CONNECTED;
     }
-    int32_t observerRet = responseObserverFunction_.registerRuleSet(processId, ruleJson);
+    int32_t observerRet = responseObserverFunction.registerRuleSet(processId, ruleJson);
     if (observerRet != NO_ERROR) {
         LOGW("RegisterPageSceneRules invalid response rule json, process id:%{public}d", processId);
         return observerRet;
     }
     SaveProcessId("pageScene", processId);
-    if (responseObserverFunction_.setActive) {
-        responseObserverFunction_.setActive(true);
+    if (responseObserverFunction.setActive) {
+        responseObserverFunction.setActive(true);
     }
     return NO_ERROR;
 }
@@ -1188,8 +1200,9 @@ int32_t UiSessionManagerOhos::UnregisterPageSceneRules(int32_t processId, const 
         return UnregisterSplitPageSceneRules(processId, ruleSetId);
     }
     // RESPONSE ruleSets live in the NG manager; the adapter mirrors TEXT_EDITOR/search only.
-    int32_t responseRet = responseObserverFunction_.unregisterRuleSet
-        ? responseObserverFunction_.unregisterRuleSet(processId, ruleSetId) : NO_ERROR;
+    auto responseObserverFunction = GetPageSceneResponseObserverFunction();
+    int32_t responseRet = responseObserverFunction.unregisterRuleSet
+        ? responseObserverFunction.unregisterRuleSet(processId, ruleSetId) : NO_ERROR;
     bool isSearchRuleSet = false;
     bool isLegacyRuleSet = false;
     bool hasSearchRules = false;
@@ -1211,8 +1224,8 @@ int32_t UiSessionManagerOhos::UnregisterPageSceneRules(int32_t processId, const 
         return PARAM_INVALID;
     }
     // Refresh the toggle from surviving RESPONSE registrations after this unregister.
-    if (responseObserverFunction_.setActive && responseObserverFunction_.hasRegisteredRules) {
-        responseObserverFunction_.setActive(responseObserverFunction_.hasRegisteredRules());
+    if (responseObserverFunction.setActive && responseObserverFunction.hasRegisteredRules) {
+        responseObserverFunction.setActive(responseObserverFunction.hasRegisteredRules());
     }
     // Web side: unregister rules via callback (decoupled from singleton)
     WebPageSceneFunction webPageSceneFunc;
@@ -1433,14 +1446,18 @@ int32_t UiSessionManagerOhos::GetPageScene(int32_t processId, const std::string&
 bool UiSessionManagerOhos::GetPageSceneRulesRegistered()
 {
     // RESPONSE rules live in the NG manager; keep the detect pipeline active for them too.
-    return pageSceneRuleRegistered_.load() ||
-        (responseObserverFunction_.hasRegisteredRules && responseObserverFunction_.hasRegisteredRules());
+    if (pageSceneRuleRegistered_.load()) {
+        return true;
+    }
+    auto responseObserverFunction = GetPageSceneResponseObserverFunction();
+    return responseObserverFunction.hasRegisteredRules && responseObserverFunction.hasRegisteredRules();
 }
 
 std::vector<std::pair<int32_t, std::string>> UiSessionManagerOhos::GetActivePageSceneRuleJsons()
 {
-    if (responseObserverFunction_.getActiveRuleJsons) {
-        return responseObserverFunction_.getActiveRuleJsons();
+    auto responseObserverFunction = GetPageSceneResponseObserverFunction();
+    if (responseObserverFunction.getActiveRuleJsons) {
+        return responseObserverFunction.getActiveRuleJsons();
     }
     return {};
 }
@@ -1601,8 +1618,9 @@ void UiSessionManagerOhos::FlushPageSceneNodeChanged()
         TriggerPageSceneDetect(pid, ruleJson, false);
     }
     // Stable point reached; consume settled RESPONSE operations once even with no TEXT_EDITOR rules.
-    if (responseObserverFunction_.onContentStable) {
-        responseObserverFunction_.onContentStable();
+    auto responseObserverFunction = GetPageSceneResponseObserverFunction();
+    if (responseObserverFunction.onContentStable) {
+        responseObserverFunction.onContentStable();
     }
 }
 
@@ -1619,7 +1637,14 @@ void UiSessionManagerOhos::SavePageSceneDetectFunction(PageSceneDetectFunction&&
 
 void UiSessionManagerOhos::SavePageSceneResponseObserverFunction(PageSceneResponseObserverFunction&& function)
 {
+    std::lock_guard<std::mutex> lock(responseObserverFunctionMutex_);
     responseObserverFunction_ = std::move(function);
+}
+
+UiSessionManager::PageSceneResponseObserverFunction UiSessionManagerOhos::GetPageSceneResponseObserverFunction()
+{
+    std::lock_guard<std::mutex> lock(responseObserverFunctionMutex_);
+    return responseObserverFunction_;
 }
 
 void UiSessionManagerOhos::ErasePendingPageSceneRulesLocked(int32_t processId)
@@ -2016,7 +2041,7 @@ bool UiSessionManagerOhos::GetSelectTextEventRegistered()
     return selectTextEventRegistered_.load();
 }
 
-void UiSessionManagerOhos::GetInspectorTree(ParamConfig config)
+void UiSessionManagerOhos::GetInspectorTree(ParamConfig config, int32_t windowId)
 {
     InspectorFunction inspectorFunction;
     {
@@ -2024,11 +2049,13 @@ void UiSessionManagerOhos::GetInspectorTree(ParamConfig config)
         inspectorFunction = inspectorFunction_;
     }
     if (inspectorFunction) {
-        inspectorFunction(false, config);
+        inspectorFunction(false, config, windowId);
+    } else {
+        ReportInspectorTreeValue("{}");
     }
 }
 
-void UiSessionManagerOhos::GetVisibleInspectorTree(ParamConfig config)
+void UiSessionManagerOhos::GetVisibleInspectorTree(ParamConfig config, int32_t windowId)
 {
     InspectorFunction inspectorFunction;
     {
@@ -2036,7 +2063,9 @@ void UiSessionManagerOhos::GetVisibleInspectorTree(ParamConfig config)
         inspectorFunction = inspectorFunction_;
     }
     if (inspectorFunction) {
-        inspectorFunction(true, config);
+        inspectorFunction(true, config, windowId);
+    } else {
+        ReportInspectorTreeValue("{}");
     }
 }
 
@@ -2083,7 +2112,7 @@ void UiSessionManagerOhos::NotifyAllWebPattern(bool isRegister)
 }
 
 void UiSessionManagerOhos::NotifySendCommandPattern(
-    int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth)
+    int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth, int32_t windowId)
 {
     NotifySendCommandFunction notifySendCommandFunction;
     {
@@ -2091,12 +2120,12 @@ void UiSessionManagerOhos::NotifySendCommandPattern(
         notifySendCommandFunction = notifySendCommandFunction_;
     }
     if (notifySendCommandFunction) {
-        notifySendCommandFunction(id, command, securityAuth);
+        notifySendCommandFunction(id, command, securityAuth, windowId);
     }
 }
 
 void UiSessionManagerOhos::NotifySendCommandPatternWithResult(int32_t id, const std::string& command,
-    const CommandResultCallback& finishCallback, const SecurityAuthInfo& securityAuth)
+    const CommandResultCallback& finishCallback, const SecurityAuthInfo& securityAuth, int32_t windowId)
 {
     NotifySendCommandWithResultFunction notifyFunction;
     {
@@ -2104,16 +2133,17 @@ void UiSessionManagerOhos::NotifySendCommandPatternWithResult(int32_t id, const 
         notifyFunction = notifySendCommandWithResultFunction_;
     }
     if (notifyFunction) {
-        notifyFunction(id, command, finishCallback, securityAuth);
+        notifyFunction(id, command, finishCallback, securityAuth, windowId);
         return;
     }
     if (finishCallback) {
-        finishCallback(R"({"result":"FAILED","errorType":"EXECUTE_FAIL","errorMessage":""})");
+        finishCallback(AddReportWindowId(
+            R"({"result":"FAILED","errorType":"EXECUTE_FAIL","errorMessage":""})", windowId));
     }
 }
 
 int32_t UiSessionManagerOhos::NotifySendCommandSyncPattern(
-    int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth)
+    int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth, int32_t windowId)
 {
     NotifySendCommandSyncFunction notifySendCommandSyncFunction;
     {
@@ -2123,7 +2153,7 @@ int32_t UiSessionManagerOhos::NotifySendCommandSyncPattern(
     if (!notifySendCommandSyncFunction) {
         return 11; // 11 is the error code for no callback
     }
-    return notifySendCommandSyncFunction(id, command, securityAuth);
+    return notifySendCommandSyncFunction(id, command, securityAuth, windowId);
 }
 
 void UiSessionManagerOhos::SaveRegisterForWebFunction(NotifyAllWebFunction&& function)
@@ -2809,7 +2839,8 @@ void UiSessionManagerOhos::SendPixelMap(const std::vector<std::pair<int32_t, std
     }
 }
 
-void UiSessionManagerOhos::SendCommand(const std::string& command, const SecurityAuthInfo& securityAuth)
+void UiSessionManagerOhos::SendCommand(
+    const std::string& command, const SecurityAuthInfo& securityAuth, int32_t windowId)
 {
     auto json = InspectorJsonUtil::ParseJsonString(command);
     if (!json || json->IsNull()) {
@@ -2832,23 +2863,26 @@ void UiSessionManagerOhos::SendCommand(const std::string& command, const Securit
         // Keycode injection targets the focused node; run the security gate against
         // it when the caller requested security auth (see the keycode callback).
         int32_t cmdNumber = value->GetInt();
-        sendCommandFunction(cmdNumber, securityAuth);
-    } else if (relaxedCommandFunction) {
-        relaxedCommandFunction(command, securityAuth);
-    } else {
-        LOGW("SendCommand failed");
+        sendCommandFunction(cmdNumber, securityAuth, windowId);
+        return;
     }
+    if (relaxedCommandFunction) {
+        relaxedCommandFunction(command, securityAuth, windowId);
+        return;
+    }
+    LOGW("SendCommand failed");
 }
 
 void UiSessionManagerOhos::SendCommandWithResult(const std::string& command,
-    const CommandResultCallback& finishCallback, const SecurityAuthInfo& securityAuth)
+    const CommandResultCallback& finishCallback, const SecurityAuthInfo& securityAuth, int32_t windowId)
 {
     if (!finishCallback) {
         return;
     }
     auto json = InspectorJsonUtil::ParseJsonString(command);
     if (!json || !json->IsObject()) {
-        finishCallback(R"({"result":"FAILED","errorType":"INVALID_PARAM","errorMessage":""})");
+        finishCallback(AddReportWindowId(
+            R"({"result":"FAILED","errorType":"INVALID_PARAM","errorMessage":""})", windowId));
         return;
     }
     auto value = json->GetValue("cmd");
@@ -2862,12 +2896,13 @@ void UiSessionManagerOhos::SendCommandWithResult(const std::string& command,
         }
     }
     if (sendFunction) {
-        sendFunction(command, finishCallback, securityAuth);
+        sendFunction(command, finishCallback, securityAuth, windowId);
         return;
     }
-    finishCallback(IsPcGlobalCommand(command)
+    const auto error = IsPcGlobalCommand(command)
         ? R"({"result":"FAILED","errorType":"CONTEXT_UNAVAILABLE","errorMessage":"UI context is unavailable"})"
-        : R"({"result":"FAILED","errorType":"EXECUTE_FAIL","errorMessage":""})");
+        : R"({"result":"FAILED","errorType":"EXECUTE_FAIL","errorMessage":""})";
+    finishCallback(AddReportWindowId(error, windowId));
 }
 
 void UiSessionManagerOhos::SaveSendCommandFunction(SendCommandFunction&& function)

@@ -28,9 +28,9 @@ int32_t UIContentServiceStubImpl::GetUIExtensionPersistentId(int32_t componentNo
 
 int32_t UIContentServiceStubImpl::GetInspectorTree(
     const std::function<void(std::string, int32_t, bool)>& eventCallback, ParamConfig config,
-    [[maybe_unused]] int32_t timeout)
+    [[maybe_unused]] int32_t timeout, int32_t windowId)
 {
-    UiSessionManager::GetInstance()->GetInspectorTree(config);
+    UiSessionManager::GetInstance()->GetInspectorTree(config, windowId);
     return NO_ERROR;
 }
 
@@ -89,41 +89,46 @@ int32_t UIContentServiceStubImpl::RegisterSelectTextEventCallback(const EventCal
     return NO_ERROR;
 }
 
-int32_t UIContentServiceStubImpl::SendCommand(int32_t id, const std::string& command, SecurityAuthInfo securityAuth)
+int32_t UIContentServiceStubImpl::SendCommand(
+    int32_t id, const std::string& command, SecurityAuthInfo securityAuth, int32_t windowId)
 {
-    UiSessionManager::GetInstance()->NotifySendCommandPattern(id, command, securityAuth);
+    UiSessionManager::GetInstance()->NotifySendCommandPattern(id, command, securityAuth, windowId);
     return NO_ERROR;
 }
 
-int32_t UIContentServiceStubImpl::SendCommandSync(int32_t id, const std::string& command, SecurityAuthInfo securityAuth)
+int32_t UIContentServiceStubImpl::SendCommandSync(
+    int32_t id, const std::string& command, SecurityAuthInfo securityAuth, int32_t windowId)
 {
-    return UiSessionManager::GetInstance()->NotifySendCommandSyncPattern(id, command, securityAuth);
+    return UiSessionManager::GetInstance()->NotifySendCommandSyncPattern(id, command, securityAuth, windowId);
 }
 
-int32_t UIContentServiceStubImpl::SendCommand(const std::string command, SecurityAuthInfo securityAuth)
+int32_t UIContentServiceStubImpl::SendCommand(
+    const std::string command, SecurityAuthInfo securityAuth, int32_t windowId)
 {
-    UiSessionManager::GetInstance()->SendCommand(command, securityAuth);
+    UiSessionManager::GetInstance()->SendCommand(command, securityAuth, windowId);
     return NO_ERROR;
 }
 
 int32_t UIContentServiceStubImpl::SendCommand(
     int32_t id, const std::string& command, const SendCommandFinishCallback& finishCallback,
-    SecurityAuthInfo securityAuth)
+    SecurityAuthInfo securityAuth, int32_t windowId)
 {
     if (!finishCallback) {
         return PARAM_INVALID;
     }
-    UiSessionManager::GetInstance()->NotifySendCommandPatternWithResult(id, command, finishCallback, securityAuth);
+    UiSessionManager::GetInstance()->NotifySendCommandPatternWithResult(
+        id, command, finishCallback, securityAuth, windowId);
     return NO_ERROR;
 }
 
 int32_t UIContentServiceStubImpl::SendCommand(
-    const std::string command, const SendCommandFinishCallback& finishCallback, SecurityAuthInfo securityAuth)
+    const std::string command, const SendCommandFinishCallback& finishCallback,
+    SecurityAuthInfo securityAuth, int32_t windowId)
 {
     if (!finishCallback) {
         return PARAM_INVALID;
     }
-    UiSessionManager::GetInstance()->SendCommandWithResult(command, finishCallback, securityAuth);
+    UiSessionManager::GetInstance()->SendCommandWithResult(command, finishCallback, securityAuth, windowId);
     return NO_ERROR;
 }
 
@@ -296,9 +301,9 @@ int32_t UIContentServiceStubImpl::GetCurrentPageName(const EventCallback& eventC
 
 int32_t UIContentServiceStubImpl::GetVisibleInspectorTree(
     const std::function<void(std::string, int32_t, bool)>& eventCallback, ParamConfig config,
-    [[maybe_unused]] int32_t timeout)
+    [[maybe_unused]] int32_t timeout, int32_t windowId)
 {
-    UiSessionManager::GetInstance()->GetVisibleInspectorTree(config);
+    UiSessionManager::GetInstance()->GetVisibleInspectorTree(config, windowId);
     return NO_ERROR;
 }
 

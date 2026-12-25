@@ -27,6 +27,7 @@
 #include "core/interfaces/native/utility/error_message_macros.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "interfaces/native/ui_event_injection.h"
+#include "ui_schema_version.h"
 
 namespace OHOS::Ace::NG {
 namespace {
@@ -55,9 +56,11 @@ bool ValidateCommand(const std::string& command, std::string& type)
     if (!json || !json->IsValid() || !json->IsObject() || json->Contains(FALLBACK_CMD_KEY)) {
         return false;
     }
-    auto version = json->GetValue("schemaVersion");
+    if (GetSchemaVersionState(json) != SchemaVersionState::VALID) {
+        return false;
+    }
     auto cmd = json->GetValue(CMD_KEY);
-    if (!version || !version->IsNumber() || version->GetDouble() != 1.0 || !cmd || !cmd->IsObject()) {
+    if (!cmd || !cmd->IsObject()) {
         return false;
     }
     type = cmd->GetString(TYPE_KEY);

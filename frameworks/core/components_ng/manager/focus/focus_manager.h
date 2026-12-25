@@ -249,13 +249,7 @@ public:
         requestFocusResult_ = ERROR_CODE_NO_ERROR;
     }
 
-    void SetLastFocusStateNode(const RefPtr<FocusHub>& node)
-    {
-        lastFocusStateNode_ = AceType::WeakClaim(AceType::RawPtr(node));
-        if (isNeedTriggerScroll_.has_value()) {
-            isNeedTriggerScroll_ = true;
-        }
-    }
+    void SetLastFocusStateNode(const RefPtr<FocusHub>& node, bool hasConfiguredAncestor = false);
     RefPtr<FocusHub> GetLastFocusStateNode() const
     {
         return lastFocusStateNode_.Upgrade();
@@ -269,6 +263,27 @@ public:
     bool GetNeedTriggerScroll() const
     {
         return isNeedTriggerScroll_.value_or(false);
+    }
+
+    void ClearPendingPaintFocusScroll()
+    {
+        pendingPaintFocusScroll_ = false;
+    }
+
+    void RecordFocusScrollRecovery(const RefPtr<FrameNode>& container);
+
+    // True means this request has been consumed. Callers must leave any new request pending.
+    bool TryFlushConfiguredFocusScroll();
+
+    void ClearPendingConfiguredFocusScroll()
+    {
+        ClearPendingPaintFocusScroll();
+        pendingFocusScrollRecovery_.reset();
+    }
+
+    bool HasPendingConfiguredFocusScroll() const
+    {
+        return pendingPaintFocusScroll_ || pendingFocusScrollRecovery_.has_value();
     }
 
     void SetIsAutoFocusTransfer(bool isAutoFocusTransfer)
@@ -380,6 +395,8 @@ private:
      * In the SetLastFocusStateNode method, this variable will not be set to true until it has value.
      */
     std::optional<bool> isNeedTriggerScroll_ = false;
+    bool pendingPaintFocusScroll_ = false;
+    std::optional<WeakPtr<FrameNode>> pendingFocusScrollRecovery_;
     FocusHubScopeMap focusHubScopeMap_;
 
     DECLARE_FOCUS_CALLBACK_MANAGER(FocusActiveChangeCallback, FocusActiveChangeCallback, focusActiveChangeCallbacks,

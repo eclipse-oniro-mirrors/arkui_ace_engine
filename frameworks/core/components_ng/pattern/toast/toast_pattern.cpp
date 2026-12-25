@@ -240,7 +240,8 @@ void ToastPattern::InitWrapperRect(LayoutWrapper* layoutWrapper, const RefPtr<To
     // width, so a Toast could overlap the side cutouts. Offsetting the rect
     // origin by safeAreaLeft and shrinking the width by both side insets keeps
     // the Toast inside the safe region. wrapperFullWidth_/Height preserve the
-    // unshrunken dimensions for center-alignment clamping in GetOffsetX/InitOffsetY.
+    // unshrunken dimensions; Width is consumed by GetOffsetX center-clamping,
+    // while InitOffsetY centers inside the shrunk safe region directly.
     float safeAreaLeft = safeAreaInsets.left_.Length();
     float safeAreaRight = safeAreaInsets.right_.Length();
     Alignment alignment = toastProp->GetToastAlignmentValue(Alignment::BOTTOM_CENTER);
@@ -624,15 +625,6 @@ Dimension ToastPattern::InitOffsetY(const RefPtr<LayoutWrapper>& layoutWrapper, 
         } else if (alignment == Alignment::CENTER_LEFT || alignment == Alignment::CENTER ||
                    alignment == Alignment::CENTER_RIGHT) {
             offsetY = Dimension((rootHeight - textHeight) / 2.0f);
-            // Vertical center clamping: same rationale as GetOffsetX horizontal
-            // clamping — re-center against the full height then clamp into the
-            // vertical safe region.
-            float safeTop = wrapperRect_.Top();
-            float safeBottom = safeTop + rootHeight;
-            float fullHeight = GreatNotEqual(wrapperFullHeight_, 0.0f) ? wrapperFullHeight_ : rootHeight;
-            float centered = (fullHeight - static_cast<float>(textHeight)) / 2.0f;
-            float maxTop = std::max(safeTop, safeBottom - static_cast<float>(textHeight));
-            offsetY = Dimension(std::clamp(centered, safeTop, maxTop) - safeTop);
         } else {
             offsetY = Dimension(rootHeight - textHeight);
         }

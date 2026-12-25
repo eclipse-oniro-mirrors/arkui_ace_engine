@@ -44,17 +44,14 @@ constexpr float MAX_ANGLE = MAX_LIMIT;
 extern "C" {
 VectorParticleOptionsHandle FFICJCreateVectorParticleOptions(int64_t size)
 {
-    LOGI("Create ParticleOptions Vector");
     return new std::vector<ParticleOptions>(size);
 }
 
 void FFICJVectorParticleOptionsSetElement(
     VectorParticleOptionsHandle vec, int64_t index, ParticleOptions particleOptions)
 {
-    LOGI("ParticleOptions Vector Set Element");
     auto actualVec = reinterpret_cast<std::vector<ParticleOptions>*>(vec);
     (*actualVec)[index] = particleOptions;
-    LOGI("ParticleOptions Vector Set Element Success");
 }
 
 void FFICJVectorParticleOptionsDelete(VectorParticleOptionsHandle vec)
@@ -65,17 +62,14 @@ void FFICJVectorParticleOptionsDelete(VectorParticleOptionsHandle vec)
 
 VectorParticlePropertyAnimationHandle FFICJCreateVectorParticlePropertyAnimation(int64_t size)
 {
-    LOGI("Create ParticlePropertyAnimation Vector");
     return new std::vector<ParticlePropertyAnimation>(size);
 }
 
 void FFICJVectorParticlePropertyAnimationSetElement(
     VectorParticlePropertyAnimationHandle vec, int64_t index, ParticlePropertyAnimation particlePropertyAnimation)
 {
-    LOGI("ParticlePropertyAnimation Vector Set Element");
     auto actualVec = reinterpret_cast<std::vector<ParticlePropertyAnimation>*>(vec);
     (*actualVec)[index] = particlePropertyAnimation;
-    LOGI("ParticlePropertyAnimation Vector Set Element Success");
 }
 
 void FFICJVectorParticlePropertyAnimationDelete(VectorParticlePropertyAnimationHandle vec)
@@ -354,17 +348,14 @@ void FfiOHOSAceFrameworkParticleCreate(VectorParticleOptionsHandle particles)
 
 VectorNativeDisturbanceFieldOptionsHandle FFICJCreateVectorNativeDisturbanceFieldOptions(int64_t size)
 {
-    LOGI("Create NativeDisturbanceFieldOptions Vector");
     return new std::vector<NativeDisturbanceFieldOptions>(size);
 }
 
 void FFICJVectorNativeDisturbanceFieldOptionsSetElement(VectorNativeDisturbanceFieldOptionsHandle vec,
     int64_t index, NativeDisturbanceFieldOptions options)
 {
-    LOGI("NativeDisturbanceFieldOptions Vector Set Element");
     auto actualVec = reinterpret_cast<std::vector<NativeDisturbanceFieldOptions>*>(vec);
     (*actualVec)[index] = options;
-    LOGI("NativeDisturbanceFieldOptions Vector Set Element Success");
 }
 
 void FFICJVectorNativeDisturbanceFieldOptionsDelete(VectorNativeDisturbanceFieldOptionsHandle vec)
@@ -396,17 +387,14 @@ void FfiOHOSAceFrameworkDataPanelSetDisturbanceFields(VectorNativeDisturbanceFie
 
 VectorNativeEmitterPropertyHandle FFICJCreateVectorNativeEmitterProperty(int64_t size)
 {
-    LOGI("Create NativeEmitterProperty Vector");
     return new std::vector<NativeEmitterProperty>(size);
 }
 
 void FFICJVectorNativeEmitterPropertySetElement(VectorNativeEmitterPropertyHandle vec,
     int64_t index, NativeEmitterProperty value)
 {
-    LOGI("NativeEmitterProperty Vector Set Element");
     auto actualVec = reinterpret_cast<std::vector<NativeEmitterProperty>*>(vec);
     (*actualVec)[index] = value;
-    LOGI("NativeEmitterProperty Vector Set Element Success");
 }
 
 void FFICJVectorNativeEmitterPropertyDelete(VectorNativeEmitterPropertyHandle vec)

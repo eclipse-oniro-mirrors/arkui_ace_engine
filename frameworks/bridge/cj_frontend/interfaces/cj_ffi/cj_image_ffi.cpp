@@ -76,7 +76,7 @@ void FfiOHOSAceFrameworkImageCreateWithPixelMap(int64_t id)
     std::string moduleName;
     auto instance = OHOS::FFI::FFIData::GetData<OHOS::Media::PixelMapImpl>(id);
     if (!instance) {
-        LOGE("[PixelMap] instance not exist %{public}" PRId64, id);
+        LOGW("[PixelMap] instance not exist %{public}" PRId64, id);
         return;
     }
     std::shared_ptr<OHOS::Media::PixelMap> pixelMap = instance->GetRealPixelMap();
@@ -95,7 +95,7 @@ void FfiOHOSAceFrameworkImageCreateWithPixelMap(int64_t id)
 void FfiOHOSAceFrameworkImageCreateWithContent(int32_t imageContent)
 {
     if (imageContent != 0) {
-        LOGE("invalid value for image content");
+        LOGW("invalid value for image content");
         return;
     }
 
@@ -114,7 +114,7 @@ void FfiOHOSAceFrameworkImageSetAltWithPixelMap(int64_t pixelMapId)
 #ifndef __NON_OHOS__
     auto instance = OHOS::FFI::FFIData::GetData<OHOS::Media::PixelMapImpl>(pixelMapId);
     if (!instance) {
-        LOGE("[PixelMap] instance not exist %{public}" PRId64, pixelMapId);
+        LOGW("[PixelMap] instance not exist %{public}" PRId64, pixelMapId);
         return;
     }
     std::shared_ptr<OHOS::Media::PixelMap> pixelMap = instance->GetRealPixelMap();
@@ -145,7 +145,7 @@ void FfiOHOSAceFrameworkImageSetObjectFit(int32_t objectFit)
 void FfiOHOSAceFrameworkImageSetObjectRepeat(int32_t objectRepeat)
 {
     if (!OHOS::Ace::Framework::Utils::CheckParamsValid(objectRepeat, OBJECT_REPEATS.size())) {
-        LOGE("invalid value for image repeat");
+        LOGW("invalid value for image repeat");
         return;
     }
     ImageModel::GetInstance()->SetImageRepeat(OBJECT_REPEATS[objectRepeat]);
@@ -154,7 +154,7 @@ void FfiOHOSAceFrameworkImageSetObjectRepeat(int32_t objectRepeat)
 void FfiOHOSAceFrameworkImageSetInterpolation(int32_t interpolation)
 {
     if (!OHOS::Ace::Framework::Utils::CheckParamsValid(interpolation, IMAGE_INTERPOLATIONS.size())) {
-        LOGE("invalid value for image interpolation");
+        LOGW("invalid value for image interpolation");
         return;
     }
     ImageModel::GetInstance()->SetImageInterpolation(IMAGE_INTERPOLATIONS[interpolation]);
@@ -163,7 +163,7 @@ void FfiOHOSAceFrameworkImageSetInterpolation(int32_t interpolation)
 void FfiOHOSAceFrameworkImageSetRenderMode(int32_t renderMode)
 {
     if (!OHOS::Ace::Framework::Utils::CheckParamsValid(renderMode, IMAGE_RENDER_MODES.size())) {
-        LOGE("invalid value for image render mode");
+        LOGW("invalid value for image render mode");
         return;
     }
     ImageModel::GetInstance()->SetImageRenderMode(IMAGE_RENDER_MODES[renderMode]);
@@ -225,7 +225,7 @@ void FfiOHOSAceFrameworkImageSetColorFilter(void* vectorHandle)
 void FfiOHOSAceFrameworkImageDynamicRangeMode(int32_t value)
 {
     if (!OHOS::Ace::Framework::Utils::CheckParamsValid(value, IMAGE_DYNAMICRANGE_MODES.size())) {
-        LOGE("invalid value for image dynamic rangeMode");
+        LOGW("invalid value for image dynamic rangeMode");
         return;
     }
     ImageModel::GetInstance()->SetDynamicRangeMode(IMAGE_DYNAMICRANGE_MODES[value]);
@@ -234,7 +234,7 @@ void FfiOHOSAceFrameworkImageDynamicRangeMode(int32_t value)
 void FfiOHOSAceFrameworkImageCopyOption(int32_t value)
 {
     if (!OHOS::Ace::Framework::Utils::CheckParamsValid(value, IMAGE_COPY_OPTIONS.size())) {
-        LOGE("invalid value for image copy option");
+        LOGW("invalid value for image copy option");
         return;
     }
     ImageModel::GetInstance()->SetCopyOption(IMAGE_COPY_OPTIONS[value]);

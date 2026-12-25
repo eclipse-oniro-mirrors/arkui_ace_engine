@@ -73,6 +73,8 @@ class Scrollable;
 class ScrollableController;
 class ScrollablePaintMethod;
 class ScrollBar;
+struct FocusMoveOffsetParam;
+struct MoveOffsetParam;
 struct ScrollBarProperty;
 class ScrollBarOverlayModifier;
 class ScrollBarProxy;
@@ -144,6 +146,11 @@ struct ScrollToIndexTarget {
     float viewportSize = 0.0f;
     FastScrollMode fastScrollMode = FastScrollMode::NONE;
     bool skipPending = false;
+};
+
+struct FocusScrollConfig {
+    ScrollAlign align;
+    FocusScrollMode mode;
 };
 
 class ACE_FORCE_EXPORT ScrollablePattern : public NestableScrollContainer, public virtual StatusBarClickListener {
@@ -1118,6 +1125,30 @@ public:
         return isAllowKeyboard_;
     }
 
+    static RefPtr<ScrollablePattern> GetFocusScrollPattern(const FrameNode* node);
+    void SetFocusScrollAlign(ScrollAlign align, FocusScrollMode mode);
+
+    // START, CENTER and END: no value means no move. Never fall back to AUTO for these alignments.
+    virtual std::optional<float> GetFocusMoveOffset(
+        const RefPtr<FrameNode>& target, const FocusMoveOffsetParam& param) const;
+
+    // AUTO: no value delegates to the native reveal algorithm. Zero keeps this layer in place.
+    virtual std::optional<float> TryGetFocusAutoScrollOffset(
+        const RefPtr<FrameNode>& target, const MoveOffsetParam& param) const
+    {
+        return std::nullopt;
+    }
+
+    void ResetFocusScrollAlign()
+    {
+        focusScrollConfig_.reset();
+    }
+
+    const std::optional<FocusScrollConfig>& GetFocusScrollConfig() const
+    {
+        return focusScrollConfig_;
+    }
+
     void GetRepeatCountInfo(
         RefPtr<UINode> node, int32_t& repeatDifference, int32_t& firstRepeatCount, int32_t& totalChildCount);
 
@@ -1610,6 +1641,8 @@ private:
     // Record the distance to skip during back to top animation
     // Mark whether the skip distance has been applied
     std::optional<float> backToTopSkipDistance_;
+
+    std::optional<FocusScrollConfig> focusScrollConfig_;
 };
 } // namespace OHOS::Ace::NG
 

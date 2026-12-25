@@ -46,6 +46,7 @@
 #include "core/components_ng/pattern/ui_extension/ui_extension_component/ui_extension_proxy.h"
 #include "core/components_ng/token_theme/token_theme_storage.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_layout_algorithm.h"
+#include "core/components_ng/pattern/ui_extension/ui_extension_utils.h"
 #include "core/components_ng/pattern/window_scene/scene/window_pattern.h"
 #include "core/components_ng/property/accessibility_property.h"
 #include "core/components_ng/render/adapter/rosen_render_context.h"
@@ -798,7 +799,8 @@ void SecurityUIExtensionPattern::FireSyncCallbacks()
 {
     PLATFORM_LOGI("The size of sync callbacks = %{public}zu.", onSyncOnCallbackList_.size());
     ContainerScope scope(instanceId_);
-    for (const auto& callback : onSyncOnCallbackList_) {
+    auto callbacks = onSyncOnCallbackList_;
+    for (const auto& callback : callbacks) {
         if (callback) {
             callback(MakeRefPtr<SecurityUIExtensionProxy>(sessionWrapper_, Claim(this)));
         }
@@ -815,7 +817,8 @@ void SecurityUIExtensionPattern::FireAsyncCallbacks()
 {
     PLATFORM_LOGI("The size of async callbacks = %{public}zu.", onSyncOnCallbackList_.size());
     ContainerScope scope(instanceId_);
-    for (const auto& callback : onAsyncOnCallbackList_) {
+    auto callbacks = onAsyncOnCallbackList_;
+    for (const auto& callback : callbacks) {
         if (callback) {
             callback(MakeRefPtr<SecurityUIExtensionProxy>(sessionWrapper_, Claim(this)));
         }
@@ -848,18 +851,15 @@ DpiFollowStrategy SecurityUIExtensionPattern::GetEffectiveDpiFollowStrategy()
 {
     ContainerScope scope(instanceId_);
     auto context = PipelineBase::GetCurrentContext();
-    DpiFollowStrategy fallbackDpiFollowStrategy =
-        (context && context->GetUIExtensionDensityFollowHost() == DpiFollowStrategy::FOLLOW_HOST_DPI_ALL)
-            ? DpiFollowStrategy::FOLLOW_HOST_DPI_ALL
-            : DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI;
-    // Developer-configured strategy takes precedence (even when it is the default value,
-    // i.e. an explicit opt-out); when not configured at all, honor the host strategy only
-    // when it is FOLLOW_HOST_DPI_ALL, otherwise FOLLOW_UI_EXTENSION_ABILITY_DPI.
-    DpiFollowStrategy effectiveStrategy = isDpiFollowStrategySet_ ? dpiFollowStrategy_ : fallbackDpiFollowStrategy;
+    DpiFollowStrategy hostDpiFollowStrategy =
+        context ? context->GetUIExtensionDensityFollowHost() : DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI;
+    DpiFollowStrategy effectiveStrategy =
+        ResolveEffectiveDpiFollowStrategy(isDpiFollowStrategySet_, dpiFollowStrategy_, hostDpiFollowStrategy);
     UIEXT_LOGI("GetEffectiveDpiFollowStrategy: dpiFollowStrategy=%{public}d, isDpiFollowStrategySet=%{public}d, "
                "fallbackDpiFollowStrategy=%{public}d, effective=%{public}d, instanceId=%{public}d.",
         static_cast<int32_t>(dpiFollowStrategy_), isDpiFollowStrategySet_,
-        static_cast<int32_t>(fallbackDpiFollowStrategy), static_cast<int32_t>(effectiveStrategy), instanceId_);
+        static_cast<int32_t>(GetFallbackDpiFollowStrategy(hostDpiFollowStrategy)),
+        static_cast<int32_t>(effectiveStrategy), instanceId_);
     return effectiveStrategy;
 }
 
@@ -979,16 +979,8 @@ int64_t SecurityUIExtensionPattern::WrapExtensionAbilityId(
     return uiExtensionId_ * extensionOffset + abilityId;
 }
 
-void SecurityUIExtensionPattern::DumpInfo()
+void SecurityUIExtensionPattern::DumpDpiFollowInfo()
 {
-    UIEXT_LOGI("Dump SecurityUEC Info In String Format");
-    DumpLog::GetInstance().AddDesc(std::string("UecType: ").append("SecurityUIExtensionComponent"));
-    DumpLog::GetInstance().AddDesc(std::string("persistentId: ").append(std::to_string(GetSessionId())));
-    std::string eventProxyStr = "[]";
-    if (platformEventProxy_) {
-        eventProxyStr = platformEventProxy_->GetCurEventProxyToString();
-    }
-    DumpLog::GetInstance().AddDesc(std::string("eventProxy: ").append(eventProxyStr));
     ContainerScope dpiScope(instanceId_);
     auto dpiContext = PipelineBase::GetCurrentContext();
     DumpLog::GetInstance().AddDesc(std::string("dpiFollowStrategy: ")
@@ -999,6 +991,32 @@ void SecurityUIExtensionPattern::DumpInfo()
         .append(std::to_string(dpiContext ? static_cast<int32_t>(dpiContext->GetUIExtensionDensityFollowHost()) : -1)));
     DumpLog::GetInstance().AddDesc(std::string("dpiFollowStrategyEffective: ")
         .append(std::to_string(static_cast<int32_t>(GetEffectiveDpiFollowStrategy()))));
+}
+
+void SecurityUIExtensionPattern::DumpDpiFollowInfo(std::unique_ptr<JsonValue>& json)
+{
+    CHECK_NULL_VOID(json);
+    ContainerScope dpiScope(instanceId_);
+    auto dpiContext = PipelineBase::GetCurrentContext();
+    json->Put("dpiFollowStrategy: ", std::to_string(static_cast<int32_t>(dpiFollowStrategy_)).c_str());
+    json->Put("isDpiFollowStrategySet: ", std::to_string(isDpiFollowStrategySet_).c_str());
+    json->Put("uiExtensionDpiFollowHost: ",
+        std::to_string(dpiContext ? static_cast<int32_t>(dpiContext->GetUIExtensionDensityFollowHost()) : -1).c_str());
+    json->Put("dpiFollowStrategyEffective: ",
+        std::to_string(static_cast<int32_t>(GetEffectiveDpiFollowStrategy())).c_str());
+}
+
+void SecurityUIExtensionPattern::DumpInfo()
+{
+    UIEXT_LOGI("Dump SecurityUEC Info In String Format");
+    DumpLog::GetInstance().AddDesc(std::string("UecType: ").append("SecurityUIExtensionComponent"));
+    DumpLog::GetInstance().AddDesc(std::string("persistentId: ").append(std::to_string(GetSessionId())));
+    std::string eventProxyStr = "[]";
+    if (platformEventProxy_) {
+        eventProxyStr = platformEventProxy_->GetCurEventProxyToString();
+    }
+    DumpLog::GetInstance().AddDesc(std::string("eventProxy: ").append(eventProxyStr));
+    DumpDpiFollowInfo();
     DumpLog::GetInstance().AddDesc(std::string("brandColorStr: ").append(brandColorStr_)
         .append(", lastSentBrandColorStr: ").append(lastSentBrandColorStr_).append(", isUeaConnecting: ")
         .append(std::to_string(isUeaConnecting_)));
@@ -1015,14 +1033,7 @@ void SecurityUIExtensionPattern::DumpInfo(std::unique_ptr<JsonValue>& json)
         eventProxyStr = platformEventProxy_->GetCurEventProxyToString();
     }
     json->Put("eventProxy: ", eventProxyStr.c_str());
-    ContainerScope dpiScope(instanceId_);
-    auto dpiContext = PipelineBase::GetCurrentContext();
-    json->Put("dpiFollowStrategy: ", std::to_string(static_cast<int32_t>(dpiFollowStrategy_)).c_str());
-    json->Put("isDpiFollowStrategySet: ", std::to_string(isDpiFollowStrategySet_).c_str());
-    json->Put("uiExtensionDpiFollowHost: ",
-        std::to_string(dpiContext ? static_cast<int32_t>(dpiContext->GetUIExtensionDensityFollowHost()) : -1).c_str());
-    json->Put("dpiFollowStrategyEffective: ",
-        std::to_string(static_cast<int32_t>(GetEffectiveDpiFollowStrategy())).c_str());
+    DumpDpiFollowInfo(json);
     json->Put("brandColorStr: ", brandColorStr_.c_str());
     json->Put("lastSentBrandColorStr: ", lastSentBrandColorStr_.c_str());
     json->Put("isUeaConnecting: ", std::to_string(isUeaConnecting_).c_str());

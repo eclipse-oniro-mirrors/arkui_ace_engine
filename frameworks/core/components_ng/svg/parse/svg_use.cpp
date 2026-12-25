@@ -47,6 +47,23 @@ void SvgUse::OnInitStyle()
     useOffsetY_ = useAttr_.y.Value();
 }
 
+bool SvgUse::TrySpendExpandBudget(
+    const RefPtr<SvgContext>& svgContext, const RefPtr<SvgNode>& refSvgNode, const char* entry) const
+{
+    // uint64_t(1) + : keep the whole sum in uint64 so a near-UINT32_MAX subtree
+    // cost cannot wrap before the budget comparison.
+    if (svgContext->TrySpendUseExpandCost(uint64_t(1) + refSvgNode->GetSubtreeDrawCost())) {
+        return true;
+    }
+    if (!expandBudgetWarned_) {
+        expandBudgetWarned_ = true;
+        TAG_LOGW(AceLogTag::ACE_IMAGE,
+            "%{public}s use expand cost exceeded, truncate fan-out, href=%{public}s", entry,
+            attributes_.href.c_str());
+    }
+    return false;
+}
+
 RefPtr<SvgNode> SvgUse::Create()
 {
     return AceType::MakeRefPtr<SvgUse>();
@@ -84,6 +101,11 @@ RSRecordingPath SvgUse::AsPath(const Size& viewPort) const
     HrefResolveGuard guard(svgContext, attributes_.href);
     auto refSvgNode = svgContext->GetSvgNodeById(attributes_.href);
     CHECK_NULL_RETURN(refSvgNode, RSRecordingPath());
+
+    // Same fan-out bypass as OnDraw, different entry.
+    if (!TrySpendExpandBudget(svgContext, refSvgNode, "SvgUse::AsPath(Size)")) {
+        return RSRecordingPath();
+    }
 
     AttributeScope scope(refSvgNode);
     refSvgNode->InheritAttr(attributes_);
@@ -126,6 +148,11 @@ RSRecordingPath SvgUse::AsPath(const SvgLengthScaleRule& lengthRule)
     auto refSvgNode = svgContext->GetSvgNodeById(attributes_.href);
     CHECK_NULL_RETURN(refSvgNode, RSRecordingPath());
 
+    // See AsPath(Size): same budget gate for the clip-path entry.
+    if (!TrySpendExpandBudget(svgContext, refSvgNode, "SvgUse::AsPath(lengthRule)")) {
+        return RSRecordingPath();
+    }
+
     AttributeScope scope(refSvgNode);
     refSvgNode->InheritAttr(attributes_);
     auto result = refSvgNode->AsPath(lengthRule);
@@ -159,6 +186,9 @@ void SvgUse::OnDraw(RSCanvas& canvas, const Size& layout, const std::optional<Co
     HrefResolveGuard guard(svgContext, attributes_.href);
     auto refSvgNode = svgContext->GetSvgNodeById(attributes_.href);
     CHECK_NULL_VOID(refSvgNode);
+    if (!TrySpendExpandBudget(svgContext, refSvgNode, "SvgUse::OnDraw(Size)")) {
+        return;
+    }
     auto useX = useAttr_.x.Value();
     if (useAttr_.x.Unit() == DimensionUnit::PERCENT) {
         useX = useX * layout.Width();
@@ -214,9 +244,12 @@ void SvgUse::OnDraw(RSCanvas& canvas, const SvgLengthScaleRule& lengthRule)
     // Create New coordinate system
     SvgCoordinateSystemContext useContext(lengthRule.GetContainerRect(), lengthRule.GetViewPort());
     auto useRule = useContext.BuildScaleRule(SvgLengthScaleUnit::USER_SPACE_ON_USE);
-    useRule.SetUseFillColor(lengthRule.UseFillColor());
     auto refSvgNode = svgContext->GetSvgNodeById(attributes_.href);
     CHECK_NULL_VOID(refSvgNode);
+    if (!TrySpendExpandBudget(svgContext, refSvgNode, "SvgUse::OnDraw(lengthRule)")) {
+        return;
+    }
+    useRule.SetUseFillColor(lengthRule.UseFillColor());
     auto useX = GetRegionPosition(useAttr_.x, useRule, SvgLengthType::HORIZONTAL);
     auto useY = GetRegionPosition(useAttr_.y, useRule, SvgLengthType::VERTICAL);
     if (!NearEqual(useX, 0.0) || !NearEqual(useY, 0.0)) {
@@ -285,14 +318,13 @@ bool SvgUse::ParseAndSetSpecializedAttr(const std::string& name, const std::stri
 
 SvgUse::AttributeScope::AttributeScope(const RefPtr<SvgNode>& node) : node_(node)
 {
-    auto nodeAttr = node->GetBaseAttributes();
-    attributes_ = nodeAttr;
+    attributes_ = node->TakeInheritSnapshot();
 }
 
 SvgUse::AttributeScope::~AttributeScope()
 {
     auto node = node_.Upgrade();
     CHECK_NULL_VOID(node);
-    node->SetBaseAttributes(attributes_);
+    node->RestoreInheritSnapshot(attributes_);
 }
 } // namespace OHOS::Ace::NG

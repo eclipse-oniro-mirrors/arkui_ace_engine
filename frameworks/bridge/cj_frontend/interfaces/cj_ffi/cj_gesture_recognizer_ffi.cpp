@@ -180,7 +180,7 @@ ExternalString FfiOHOSAceFrameworkGestureRecognizerGetTag(int64_t id)
 {
     auto gestureRecognizer = FFIData::GetData<CJGestureRecognizer>(id);
     if (gestureRecognizer == nullptr) {
-        LOGE("FfiOHOSAceFrameworkGestureRecognizerGetTag: invalid id");
+        LOGW("FfiOHOSAceFrameworkGestureRecognizerGetTag: invalid id");
         return {};
     }
     auto tag = gestureRecognizer->GetTag();
@@ -191,7 +191,7 @@ int32_t FfiOHOSAceFrameworkGestureRecognizerGetType(int64_t id)
 {
     auto gestureRecognizer = FFIData::GetData<CJGestureRecognizer>(id);
     if (gestureRecognizer == nullptr) {
-        LOGE("FfiOHOSAceFrameworkGestureRecognizerGetType: invalid id");
+        LOGW("FfiOHOSAceFrameworkGestureRecognizerGetType: invalid id");
         return FFI_ERROR_CODE;
     }
     return gestureRecognizer->GetType();
@@ -201,7 +201,7 @@ bool FfiOHOSAceFrameworkGestureRecognizerIsBuiltIn(int64_t id)
 {
     auto gestureRecognizer = FFIData::GetData<CJGestureRecognizer>(id);
     if (gestureRecognizer == nullptr) {
-        LOGE("FfiOHOSAceFrameworkGestureRecognizerIsBuiltIn: invalid id");
+        LOGW("FfiOHOSAceFrameworkGestureRecognizerIsBuiltIn: invalid id");
         return false;
     }
     return gestureRecognizer->IsBuiltIn();
@@ -211,7 +211,7 @@ bool FfiOHOSAceFrameworkGestureRecognizerIsEnabled(int64_t id)
 {
     auto gestureRecognizer = FFIData::GetData<CJGestureRecognizer>(id);
     if (gestureRecognizer == nullptr) {
-        LOGE("FfiOHOSAceFrameworkGestureRecognizerIsEnabled: invalid id");
+        LOGW("FfiOHOSAceFrameworkGestureRecognizerIsEnabled: invalid id");
         return false;
     }
     return gestureRecognizer->IsEnabled();
@@ -221,7 +221,7 @@ bool FfiOHOSAceFrameworkGestureRecognizerIsValid(int64_t id)
 {
     auto gestureRecognizer = FFIData::GetData<CJGestureRecognizer>(id);
     if (gestureRecognizer == nullptr) {
-        LOGE("FfiOHOSAceFrameworkGestureRecognizerIsValid: invalid id");
+        LOGW("FfiOHOSAceFrameworkGestureRecognizerIsValid: invalid id");
         return false;
     }
     return gestureRecognizer->IsValid();
@@ -231,7 +231,7 @@ void FfiOHOSAceFrameworkGestureRecognizerSetEnabled(int64_t id, bool enabled)
 {
     auto gestureRecognizer = FFIData::GetData<CJGestureRecognizer>(id);
     if (gestureRecognizer == nullptr) {
-        LOGE("FfiOHOSAceFrameworkGestureRecognizerSetEnabled: invalid id");
+        LOGW("FfiOHOSAceFrameworkGestureRecognizerSetEnabled: invalid id");
         return;
     }
     gestureRecognizer->SetEnabled(enabled);
@@ -241,7 +241,7 @@ int32_t FfiOHOSAceFrameworkGestureRecognizerGetState(int64_t id)
 {
     auto gestureRecognizer = FFIData::GetData<CJGestureRecognizer>(id);
     if (gestureRecognizer == nullptr) {
-        LOGE("FfiOHOSAceFrameworkGestureRecognizerGestState: invalid id");
+        LOGW("FfiOHOSAceFrameworkGestureRecognizerGestState: invalid id");
         return FFI_ERROR_CODE;
     }
     auto state = gestureRecognizer->GetRefereeState();
@@ -252,12 +252,12 @@ int64_t FfiOHOSAceFrameworkGestureRecognizerGetEventTargetInfo(int64_t id)
 {
     auto gestureRecognizer = FFIData::GetData<CJGestureRecognizer>(id);
     if (gestureRecognizer == nullptr) {
-        LOGE("FfiOHOSAceFrameworkGestureRecognizerGetEventTargetInfo: invalid id");
+        LOGW("FfiOHOSAceFrameworkGestureRecognizerGetEventTargetInfo: invalid id");
         return FFI_ERROR_CODE;
     }
     auto eventTargetInfo = gestureRecognizer->GetEventTargetInfo();
     if (eventTargetInfo == nullptr) {
-        LOGE("FfiOHOSAceFrameworkGestureRecognizerGetEventTargetInfo: invalid eventTargetInfo");
+        LOGW("FfiOHOSAceFrameworkGestureRecognizerGetEventTargetInfo: invalid eventTargetInfo");
         return FFI_ERROR_CODE;
     }
     return eventTargetInfo->GetID();
@@ -267,7 +267,7 @@ ExternalString FfiOHOSAceFrameworkEventTargetInfoGetId(int64_t id)
 {
     auto eventTargetInfo = FFIData::GetData<CJEventTargetInfo>(id);
     if (eventTargetInfo == nullptr) {
-        LOGE("FfiOHOSAceFrameworkEventTargetInfoGetId: invalid id");
+        LOGW("FfiOHOSAceFrameworkEventTargetInfoGetId: invalid id");
         return {};
     }
     auto targetId = eventTargetInfo->GetId();
@@ -278,7 +278,7 @@ int32_t FfiOHOSAceFrameworkEventTargetInfoGetType(int64_t id)
 {
     auto eventTargetInfo = FFIData::GetData<CJEventTargetInfo>(id);
     if (eventTargetInfo == nullptr) {
-        LOGE("FfiOHOSAceFrameworkEventTargetInfoGetType: invalid id");
+        LOGW("FfiOHOSAceFrameworkEventTargetInfoGetType: invalid id");
         return FFI_ERROR_CODE;
     }
     auto type = eventTargetInfo->GetType();
@@ -289,7 +289,7 @@ int64_t FfiOHOSAceFrameworkPanRecognizerGetPanGestureOptions(int64_t id)
 {
     auto panRecognizer = FFIData::GetData<CJPanRecognizer>(id);
     if (panRecognizer == nullptr) {
-        LOGE("FfiOHOSAceFrameworkPanRecognizerGetPanGestureOptions: invalid id");
+        LOGW("FfiOHOSAceFrameworkPanRecognizerGetPanGestureOptions: invalid id");
         return FFI_ERROR_CODE;
     }
     auto panGestureOptions = panRecognizer->GetPanGestureOptions();
@@ -304,7 +304,7 @@ bool FfiOHOSAceFrameworkScrollableTargetInfoIsBegin(int64_t id)
 {
     auto scrollableTargetInfo = FFIData::GetData<CJScrollableTargetInfo>(id);
     if (scrollableTargetInfo == nullptr) {
-        LOGE("FfiOHOSAceFrameworkScrollableTargetInfoIsBegin: invalid id");
+        LOGW("FfiOHOSAceFrameworkScrollableTargetInfoIsBegin: invalid id");
         return false;
     }
     return scrollableTargetInfo->IsBegin();
@@ -314,7 +314,7 @@ bool FfiOHOSAceFrameworkScrollableTargetInfoIsEnd(int64_t id)
 {
     auto scrollableTargetInfo = FFIData::GetData<CJScrollableTargetInfo>(id);
     if (scrollableTargetInfo == nullptr) {
-        LOGE("FfiOHOSAceFrameworkScrollableTargetInfoIsEnd: invalid id");
+        LOGW("FfiOHOSAceFrameworkScrollableTargetInfoIsEnd: invalid id");
         return false;
     }
     return scrollableTargetInfo->IsEnd();

@@ -1,7 +1,7 @@
 // xxx.ets
 // 属性字符串示例：MutableStyledString内容编辑接口总览。
 // MutableStyledString继承自StyledString，除设置样式外还支持动态编辑文本内容，
-// 常用接口包括：insertString（插入文本）、replaceString（替换文本）、deleteString（删除文本）、
+// 常用接口包括：insertString（插入文本）、replaceString（替换文本）、removeString（删除文本）、
 // insertStyledString（插入属性字符串）、appendStyledString（拼接属性字符串）、
 // replaceStyledString（用属性字符串替换内容）、subStyledString（截取子串）、
 // clearStyles（清除样式）、getStyles（查询样式）、getString（获取文本内容）等。
@@ -90,11 +90,11 @@ struct struct_02_TextSample_11_styledStringContentEdit {
               this.mutableStyledString.replaceString(0, 2, '开源');
               this.refreshInfo();
             })
-          Button('deleteString删除')
+          Button('removeString删除')
             .margin(5)
             .onClick(() => {
               if (this.mutableStyledString.length > 6) {
-                this.mutableStyledString.deleteString(this.mutableStyledString.length - 6, 6);
+                this.mutableStyledString.removeString(this.mutableStyledString.length - 6, 6);
               }
               this.refreshInfo();
             })

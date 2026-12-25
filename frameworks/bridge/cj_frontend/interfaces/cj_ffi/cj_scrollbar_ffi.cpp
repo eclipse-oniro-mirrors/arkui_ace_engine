@@ -31,16 +31,16 @@ extern "C" {
 void FfiOHOSAceFrameworkScrollBarCreate(int64_t scrollerID, int32_t direction, int32_t state)
 {
     if (!Utils::CheckParamsValid(direction, AXIS.size())) {
-        LOGE("invalid value for DisplayMode");
+        LOGW("invalid value for DisplayMode");
         return;
     }
     if (!Utils::CheckParamsValid(state, DISPLAY_MODE.size())) {
-        LOGE("invalid value for DisplayMode");
+        LOGW("invalid value for DisplayMode");
         return;
     }
     auto scroller = FFIData::GetData<NativeNGScroller>(scrollerID);
     if (scroller == nullptr) {
-        LOGE("invalid id to create Scroller");
+        LOGW("invalid id to create Scroller");
         return;
     }
     auto scrollBarProxy = AceType::DynamicCast<NG::ScrollBarProxy>(scroller->GetScrollBarProxy());

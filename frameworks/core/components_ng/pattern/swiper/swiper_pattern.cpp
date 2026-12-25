@@ -3853,7 +3853,7 @@ void SwiperPattern::UpdateOverlongForceStopPageRate(float forceStopPageRate)
 void SwiperPattern::HandleTouchDown(const TouchLocationInfo& locationInfo, bool isFakeDragging)
 {
     ACE_SCOPED_TRACE("Swiper HandleTouchDown");
-    TAG_LOGI(AceLogTag::ACE_SWIPER, "Swiper HandleTouchDown id: %{public}d", swiperId_);
+    TAG_LOGI(AceLogTag::ACE_SWIPER, "TDown: %{public}d", swiperId_);
     if (isArrowTouched_) {
         return;
     }
@@ -3910,7 +3910,7 @@ void SwiperPattern::HandleTouchDown(const TouchLocationInfo& locationInfo, bool 
 void SwiperPattern::HandleTouchUp()
 {
     ACE_SCOPED_TRACE("Swiper HandleTouchUp");
-    TAG_LOGI(AceLogTag::ACE_SWIPER, "Swiper HandleTouchUp id: %{public}d", swiperId_);
+    TAG_LOGI(AceLogTag::ACE_SWIPER, "TUp: %{public}d", swiperId_);
     isTouchDown_ = false;
     isTouchDownOnOverlong_ = false;
     auto firstItemInfoInVisibleArea = GetFirstItemInfoInVisibleArea();
@@ -8011,7 +8011,7 @@ void SwiperPattern::UpdateNodeRate()
     auto iter = frameRateRange_.find(SwiperDynamicSyncSceneType::GESTURE);
     if (iter != frameRateRange_.end() && iter->second->IsValid()) {
         auto expectedRate = iter->second->preferred_;
-        TAG_LOGI(AceLogTag::ACE_SWIPER, "Expected gesture frame rate is: %{public}d", expectedRate);
+        TAG_LOGD(AceLogTag::ACE_SWIPER, "Expected gesture frame rate is: %{public}d", expectedRate);
         frameRateManager->UpdateNodeRate(nodeId, expectedRate);
     }
 }

@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 #include "js_plugin_util.h"
-#include "json/json.h"
 #include "core/common/ace_engine.h"
 #include "core/common/container.h"
 

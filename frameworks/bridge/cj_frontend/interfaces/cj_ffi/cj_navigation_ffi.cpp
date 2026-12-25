@@ -52,8 +52,6 @@ void ParseToolbarItems(const std::vector<NavigationItem>& items, std::vector<NG:
         }
         auto actionFunc = items[i].action;
         auto onItemClick = [func = std::move(actionFunc)]() { func(); };
-        LOGD("ParseToolbarItems text: %{public}s, icon: %{public}s", toolBarItem.text->c_str(),
-            toolBarItem.icon->c_str());
         toolBarItem.action = onItemClick;
         toolBarItem.status = static_cast<NG::NavToolbarItemStatus>(items[i].status);
         if (!items[i].activeIcon.empty()) {
@@ -74,7 +72,6 @@ void ParseMenuItem(const std::vector<NavigationItem>& items, std::vector<NG::Bar
         toolBarItem.isEnabled = items[i].isEnable;
         auto actionFunc = items[i].action;
         auto onItemClick = [func = std::move(actionFunc)]() { func(); };
-        LOGD("ParseMenuItem text: %{public}s, icon: %{public}s", toolBarItem.text->c_str(), toolBarItem.icon->c_str());
         toolBarItem.action = onItemClick;
         barItems.push_back(toolBarItem);
     }
@@ -431,7 +428,7 @@ void FfiOHOSAceFrameworkNavigationSetBackButtonIconWithPixelMap(int64_t id)
     NG::ImageOption imageOption;
     auto instance = OHOS::FFI::FFIData::GetData<OHOS::Media::PixelMapImpl>(id);
     if (!instance) {
-        LOGE("[PixelMap] instance not exist %{public}" PRId64, id);
+        LOGW("[PixelMap] instance not exist %{public}" PRId64, id);
         return;
     }
     std::shared_ptr<OHOS::Media::PixelMap> pixelMapPtr = instance->GetRealPixelMap();

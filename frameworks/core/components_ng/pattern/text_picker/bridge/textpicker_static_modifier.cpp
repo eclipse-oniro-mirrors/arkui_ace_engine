@@ -359,13 +359,13 @@ TextPickerOptions ConvertOptions(FrameNode* frameNode, const Ark_TextPickerOptio
 void ProcessCascadeSelected(const std::vector<OHOS::Ace::NG::TextCascadePickerOptions>& options, uint32_t index,
     std::vector<uint32_t>& selectedValues)
 {
-    if (static_cast<int32_t>(index) > static_cast<int32_t>(selectedValues.size()) - 1) {
+    if (index >= selectedValues.size()) {
         selectedValues.emplace_back(0);
     }
     if (selectedValues[index] >= options.size()) {
         selectedValues[index] = 0;
     }
-    if (static_cast<int32_t>(selectedValues[index]) <= static_cast<int32_t>(options.size()) - 1 &&
+    if (selectedValues[index] < options.size() &&
         options[selectedValues[index]].children.size() > 0) {
         ProcessCascadeSelected(options[selectedValues[index]].children, index + 1, selectedValues);
     }
@@ -407,10 +407,10 @@ void SetMultiRange(FrameNode* frameNode, const Opt_Union_I32_Array_I32* value)
         TextPickerModelStatic::SetHasSelectAttr(frameNode, true);
         ProcessCascadeSelected(options, 0, indexes);
         uint32_t maxCount = TextPickerModelStatic::GetMaxCount(frameNode);
-        auto indexesSize = static_cast<int32_t>(indexes.size());
-        if (LessNotEqual(indexesSize, maxCount)) {
-            auto diff = maxCount - static_cast<uint32_t>(indexesSize);
-            for (uint32_t i = 0; i < diff; i++) {
+        auto indexesSize = indexes.size();
+        if (indexesSize < static_cast<size_t>(maxCount)) {
+            auto diff = static_cast<size_t>(maxCount) - indexesSize;
+            for (size_t i = 0; i < diff; i++) {
                 indexes.emplace_back(0);
             }
         }

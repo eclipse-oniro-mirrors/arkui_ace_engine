@@ -8,7 +8,7 @@
 
 DatePicker 是 ArkUI 的日期选择器组件，用于日期范围、选中日期、农历开关、文本样式和选择事件等场景。本文档只作为 DatePicker 相关源码、SDK 声明、C API、测试和 Spec 的快速路由；具体行为、默认值、边界处理和兼容性以 SDK 声明、源码实现、测试用例和 Spec 为准。
 
-DatePicker 已完成组件化改造，动态模块名为 `DatePicker` / `DatePickerDialog`，组件模块通过 `arkui.components.arkdatepicker` 加载，构建产物对应 `libarkui_datepicker.z.so`。
+DatePicker 已完成组件化改造，动态模块名为 `DatePicker` / `DatePickerDialog`，组件模块通过 `arkui.components.arkdatepicker` 加载，构建产物对应 `libarkui_picker.z.so`（与 TimePicker/TextPicker 合并）。
 
 ## 快速路由
 
@@ -68,8 +68,8 @@ DatePicker 已完成组件化改造，Bridge 和动态属性路径统一到 `pat
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 触觉反馈 | `frameworks/core/components_ng/pattern/date_picker/datepicker_column_pattern.cpp` | `foundation/multimedia/player_framework` | `audio_haptic` | 通过 `PickerAudioHapticFactory` 获取音频触觉控制器 |
-| 触觉适配 | `adapter/ohos/entrance/picker/`、`adapter/ohos/entrance/vibrator/` | `base/sensors/miscdevice` | `vibrator_interface_native` | 平台侧触觉和 vibrator 适配 |
+| 触觉反馈 | `frameworks/core/components_ng/pattern/date_picker/datepicker_column_pattern.cpp` | `<OH_ROOT>/foundation/multimedia/player_framework` | `audio_haptic` | 通过 `PickerAudioHapticFactory` 获取音频触觉控制器|
+| 触觉适配 | `adapter/ohos/entrance/picker/`、`adapter/ohos/entrance/vibrator/` | `<OH_ROOT>/base/sensors/miscdevice` | `vibrator_interface_native` | 平台侧触觉和 vibrator 适配 |
 
 ### 测试入口
 

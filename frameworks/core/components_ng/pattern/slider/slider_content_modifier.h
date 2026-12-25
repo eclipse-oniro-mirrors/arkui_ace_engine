@@ -373,6 +373,12 @@ public:
     {
         materialNodePositionCallback_ = std::move(callback);
     }
+
+    using LightIntensityCallback = std::function<void(bool isSelect)>;
+    void SetLightIntensityCallback(LightIntensityCallback&& callback)
+    {
+        lightIntensityCallback_ = std::move(callback);
+    }
     
     void SetBlockScale(float scale)
     {
@@ -493,6 +499,7 @@ private:
     bool mousePressedFlag_ = false;
     
     MaterialNodePositionCallback materialNodePositionCallback_;
+    LightIntensityCallback lightIntensityCallback_;
     bool isEnlarge_ = false;
     float scaleValue_ = 1.0f;
     bool reverse_ = false;

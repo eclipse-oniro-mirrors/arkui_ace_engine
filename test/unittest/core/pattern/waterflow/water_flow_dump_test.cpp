@@ -15,7 +15,11 @@
 
 #include "water_flow_test_ng.h"
 
+#include "base/json/json_util.h"
+#include "core/components_ng/pattern/linear_layout/linear_layout_pattern.h"
+#include "core/components_ng/pattern/scrollable/header_footer_utils.h"
 #include "frameworks/core/components_ng/pattern/waterflow/water_flow_sections.h"
+#include "interfaces/inner_api/ui_session/param_config.h"
 
 namespace OHOS::Ace::NG {
 namespace {
@@ -106,8 +110,14 @@ HWTEST_F(WaterFlowDumpTest, DumpAdvanceInfo_TopDown, TestSize.Level1)
     EXPECT_NE(result.find("endIndex:"), std::string::npos);
     EXPECT_NE(result.find("jumpIndex:"), std::string::npos);
     EXPECT_NE(result.find("Mode:TOP_DOWN"), std::string::npos);
-    // Should NOT contain footerHeight (that's SLIDING_WINDOW only)
-    EXPECT_EQ(result.find("footerHeight:"), std::string::npos);
+    EXPECT_NE(result.find("header:false"), std::string::npos);
+    EXPECT_NE(result.find("footer:false"), std::string::npos);
+    EXPECT_NE(result.find("footerType:none"), std::string::npos);
+    EXPECT_NE(result.find("headerHeight:"), std::string::npos);
+    EXPECT_NE(result.find("footerHeight:"), std::string::npos);
+    EXPECT_NE(result.find("edgeFooterHeight:"), std::string::npos);
+    EXPECT_NE(result.find("sticky:StickyStyle.None"), std::string::npos);
+    EXPECT_NE(result.find("nextStickyHeaderGap:null"), std::string::npos);
 }
 
 /**
@@ -208,6 +218,86 @@ HWTEST_F(WaterFlowDumpTest, DumpAdvanceInfo_WithFooter, TestSize.Level1)
     std::string result = GetDumpResult();
 
     EXPECT_NE(result.find("footer:true"), std::string::npos);
+    EXPECT_NE(result.find("footerType:legacy"), std::string::npos);
+    EXPECT_EQ(result.find("footerType:edge"), std::string::npos);
+    EXPECT_NE(result.find("footerIndex:0"), std::string::npos);
+    EXPECT_NE(result.find("edgeFooterHeight:" + std::to_string(0.0f)), std::string::npos);
+    EXPECT_NE(result.find("header:false"), std::string::npos);
+    EXPECT_NE(result.find("sticky:StickyStyle.None"), std::string::npos);
+
+    ParamConfig config;
+    config.dumpMode = TreeDumpMode::PUBLIC_TREE;
+    config.visualProperties = true;
+    config.functionalProperties = true;
+    auto json = JsonUtil::Create(true);
+    pattern_->DumpAdvanceInfo(json, config);
+    EXPECT_TRUE(json->GetBool("footer"));
+    EXPECT_EQ(json->GetString("footerType"), "legacy");
+    EXPECT_TRUE(json->Contains("footerIndex"));
+    EXPECT_EQ(json->GetInt("footerIndex"), 0);
+    EXPECT_DOUBLE_EQ(json->GetDouble("edgeFooterHeight"), 0.0);
+}
+
+/**
+ * @tc.name: DumpAdvanceInfo_HeaderFooterSticky
+ * @tc.desc: Header, footer, sticky style and the sticky handoff gap are visible in text and public JSON dumps.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowDumpTest, DumpAdvanceInfo_HeaderFooterSticky, TestSize.Level1)
+{
+    WaterFlowModelNG model = CreateWaterFlow();
+    model.SetColumnsTemplate("1fr 1fr");
+    CreateWaterFlowItems();
+    CreateDone();
+
+    auto header = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    auto footer = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    pattern_->SetSticky(StickyStyle::HEADER);
+    pattern_->SetEdge(true, header, pattern_->BeginEdgeUpdate(true));
+    pattern_->SetEdge(false, footer, pattern_->BeginEdgeUpdate(false));
+    pattern_->layoutInfo_->headerHeight_ = 50.0f;
+    pattern_->layoutInfo_->edgeFooterHeight_ = 40.0f;
+    pattern_->layoutInfo_->footerHeight_ = 40.0f;
+    pattern_->edgeState_.nextStickyHeaderGap = 12.0f;
+
+    DumpLog::GetInstance().description_.clear();
+    pattern_->DumpAdvanceInfo();
+    std::string result = GetDumpResult();
+
+    EXPECT_NE(result.find("header:true"), std::string::npos);
+    EXPECT_NE(result.find("footer:true"), std::string::npos);
+    EXPECT_NE(result.find("footerType:edge"), std::string::npos);
+    EXPECT_EQ(result.find("footerType:legacy"), std::string::npos);
+    EXPECT_NE(pattern_->layoutInfo_->footerIndex_, 0);
+    EXPECT_NE(result.find("footerIndex:" + std::to_string(pattern_->layoutInfo_->footerIndex_)), std::string::npos);
+    EXPECT_NE(result.find("headerHeight:" + std::to_string(50.0f)), std::string::npos);
+    EXPECT_NE(result.find("edgeFooterHeight:" + std::to_string(40.0f)), std::string::npos);
+    EXPECT_NE(result.find("sticky:StickyStyle.Header"), std::string::npos);
+    EXPECT_EQ(result.find("sticky:StickyStyle.None"), std::string::npos);
+    EXPECT_NE(result.find("nextStickyHeaderGap:" + std::to_string(12.0f)), std::string::npos);
+
+    ParamConfig config;
+    config.dumpMode = TreeDumpMode::PUBLIC_TREE;
+    config.visualProperties = true;
+    config.functionalProperties = true;
+    auto json = JsonUtil::Create(true);
+    pattern_->DumpAdvanceInfo(json, config);
+    EXPECT_TRUE(json->GetBool("header"));
+    EXPECT_TRUE(json->GetBool("footer"));
+    EXPECT_EQ(json->GetString("footerType"), "edge");
+    EXPECT_NE(json->GetInt("footerIndex"), 0);
+    EXPECT_EQ(json->GetString("sticky"), "StickyStyle.Header");
+    EXPECT_DOUBLE_EQ(json->GetDouble("headerHeight"), 50.0);
+    EXPECT_DOUBLE_EQ(json->GetDouble("edgeFooterHeight"), 40.0);
+    EXPECT_DOUBLE_EQ(json->GetDouble("footerHeight"), 40.0);
+    EXPECT_DOUBLE_EQ(json->GetDouble("nextStickyHeaderGap"), 12.0);
+
+    pattern_->SetSticky(StickyStyle::BOTH);
+    json = JsonUtil::Create(true);
+    pattern_->DumpAdvanceInfo(json, config);
+    EXPECT_EQ(json->GetString("sticky"), "StickyStyle.Header | StickyStyle.Footer");
 }
 
 /**

@@ -17,6 +17,7 @@
 
 #include "base/utils/utils.h"
 #include "interfaces/native/native_error_message_macros.h"
+#include "interfaces/native/node/config_manager.h"
 #include "interfaces/native/node/node_extened.h"
 #include "interfaces/native/node/node_model.h"
 #include "interfaces/native/node/span_style_native_impl.h"
@@ -28,6 +29,7 @@ extern "C" {
 
 ArkUI_StyledString_Descriptor* OH_ArkUI_StyledString_Descriptor_Create()
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_Create");
     CHECK_NULL_RETURN(OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), nullptr);
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
     CHECK_NULL_RETURN(styledStringAPI, nullptr);
@@ -37,6 +39,7 @@ ArkUI_StyledString_Descriptor* OH_ArkUI_StyledString_Descriptor_Create()
 ArkUI_StyledString_Descriptor* OH_ArkUI_StyledString_Descriptor_CreateWithString(
     const char* value, const OH_ArkUI_SpanStyle** styles, int32_t length)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_CreateWithString");
     CHECK_NULL_RETURN(OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), nullptr);
     CHECK_NULL_RETURN(value && styles && length > 0, nullptr);
     std::vector<ArkUISpanStyle> originalStyles;
@@ -52,6 +55,7 @@ ArkUI_StyledString_Descriptor* OH_ArkUI_StyledString_Descriptor_CreateWithString
 ArkUI_StyledString_Descriptor* OH_ArkUI_StyledString_Descriptor_CreateWithImageAttachment(
     const OH_ArkUI_ImageAttachment* value)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_CreateWithImageAttachment");
     CHECK_NULL_RETURN(OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), nullptr);
     CHECK_NULL_RETURN(value, nullptr);
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
@@ -62,6 +66,7 @@ ArkUI_StyledString_Descriptor* OH_ArkUI_StyledString_Descriptor_CreateWithImageA
 
 ArkUI_StyledString_Descriptor* OH_ArkUI_StyledString_Descriptor_CreateWithCustomSpan(const OH_ArkUI_CustomSpan* value)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_CreateWithCustomSpan");
     CHECK_NULL_RETURN(OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), nullptr);
     CHECK_NULL_RETURN(value, nullptr);
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
@@ -72,6 +77,7 @@ ArkUI_StyledString_Descriptor* OH_ArkUI_StyledString_Descriptor_CreateWithCustom
 
 void OH_ArkUI_StyledString_Descriptor_Destroy(ArkUI_StyledString_Descriptor* descriptor)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_Destroy");
     CHECK_NULL_VOID(OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl());
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
     CHECK_NULL_VOID(styledStringAPI);
@@ -81,6 +87,7 @@ void OH_ArkUI_StyledString_Descriptor_Destroy(ArkUI_StyledString_Descriptor* des
 int32_t OH_ArkUI_UnmarshallStyledStringDescriptor(
     uint8_t* buffer, size_t bufferSize, ArkUI_StyledString_Descriptor* descriptor)
 {
+    CHECK_UI_THREAD("OH_ArkUI_UnmarshallStyledStringDescriptor");
     CHECK_NULL_RETURN_WITH_MESSAGE(OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(),
         ARKUI_ERROR_CODE_PARAM_INVALID, __FUNCTION__, "Node model not initialized");
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
@@ -95,6 +102,7 @@ int32_t OH_ArkUI_UnmarshallStyledStringDescriptor(
 int32_t OH_ArkUI_MarshallStyledStringDescriptor(
     uint8_t* buffer, size_t bufferSize, ArkUI_StyledString_Descriptor* descriptor, size_t* resultSize)
 {
+    CHECK_UI_THREAD("OH_ArkUI_MarshallStyledStringDescriptor");
     CHECK_NULL_RETURN_WITH_MESSAGE(OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(),
         ARKUI_ERROR_CODE_PARAM_INVALID, __FUNCTION__, "Node model not initialized");
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
@@ -108,6 +116,7 @@ int32_t OH_ArkUI_MarshallStyledStringDescriptor(
 
 const char* OH_ArkUI_ConvertToHtml(ArkUI_StyledString_Descriptor* descriptor)
 {
+    CHECK_UI_THREAD("OH_ArkUI_ConvertToHtml");
     CHECK_NULL_RETURN(OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), "");
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
     CHECK_NULL_RETURN(styledStringAPI, "");
@@ -117,6 +126,7 @@ const char* OH_ArkUI_ConvertToHtml(ArkUI_StyledString_Descriptor* descriptor)
 ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_GetLength(
     const ArkUI_StyledString_Descriptor* descriptor, int32_t* length)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_GetLength");
     CHECK_NULL_RETURN(
         OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), ARKUI_ERROR_CODE_PARAM_INVALID);
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
@@ -127,6 +137,7 @@ ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_GetLength(
 ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_GetString(
     const ArkUI_StyledString_Descriptor* descriptor, char* buffer, int32_t bufferSize, int32_t* writeLength)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_GetString");
     CHECK_NULL_RETURN(
         OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), ARKUI_ERROR_CODE_PARAM_INVALID);
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
@@ -137,6 +148,7 @@ ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_GetString(
 ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_IsEqual(const ArkUI_StyledString_Descriptor* firstDescriptor,
     const ArkUI_StyledString_Descriptor* secondDescriptor, bool* isEqual)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_IsEqual");
     CHECK_NULL_RETURN(
         OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), ARKUI_ERROR_CODE_PARAM_INVALID);
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
@@ -147,6 +159,7 @@ ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_IsEqual(const ArkUI_StyledStrin
 ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_SubStyledString(const ArkUI_StyledString_Descriptor* descriptor,
     ArkUI_StyledString_Descriptor* subDescriptor, uint32_t start, uint32_t length)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_SubStyledString");
     CHECK_NULL_RETURN(
         OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), ARKUI_ERROR_CODE_PARAM_INVALID);
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
@@ -159,6 +172,7 @@ ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_GetStyles(const ArkUI_StyledStr
     uint32_t start, uint32_t length, OH_ArkUI_StyledStringKey styledKey, OH_ArkUI_SpanStyle** styles,
     uint32_t stylesSize, uint32_t* writeLength)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_GetStyles");
     CHECK_NULL_RETURN(
         OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), ARKUI_ERROR_CODE_PARAM_INVALID);
     CHECK_NULL_RETURN(descriptor && styles && stylesSize >= 0 && writeLength, ARKUI_ERROR_CODE_PARAM_INVALID);
@@ -183,6 +197,7 @@ ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_GetStyles(const ArkUI_StyledStr
 // fromHtml
 ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_FromHtml(ArkUI_StyledString_Descriptor* descriptor, const char* html)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_FromHtml");
     CHECK_NULL_RETURN(
         OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), ARKUI_ERROR_CODE_PARAM_INVALID);
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
@@ -194,6 +209,7 @@ ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_FromHtml(ArkUI_StyledString_Des
 ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_ReplaceString(
     ArkUI_StyledString_Descriptor* descriptor, uint32_t start, uint32_t length, const char* string)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_ReplaceString");
     CHECK_NULL_RETURN(
         OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), ARKUI_ERROR_CODE_PARAM_INVALID);
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
@@ -205,6 +221,7 @@ ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_ReplaceString(
 ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_InsertString(
     ArkUI_StyledString_Descriptor* descriptor, uint32_t start, const char* string)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_InsertString");
     CHECK_NULL_RETURN(
         OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), ARKUI_ERROR_CODE_PARAM_INVALID);
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
@@ -216,6 +233,7 @@ ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_InsertString(
 ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_RemoveString(
     ArkUI_StyledString_Descriptor* descriptor, uint32_t start, uint32_t length)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_RemoveString");
     CHECK_NULL_RETURN(
         OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), ARKUI_ERROR_CODE_PARAM_INVALID);
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
@@ -227,6 +245,7 @@ ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_RemoveString(
 ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_ReplaceStyle(
     ArkUI_StyledString_Descriptor* descriptor, const OH_ArkUI_SpanStyle* spanStyle)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_ReplaceStyle");
     CHECK_NULL_RETURN(
         OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), ARKUI_ERROR_CODE_PARAM_INVALID);
     auto originSpanStyle = OHOS::Ace::SpanStyleModel::ConvertToOriginSpanStyle(spanStyle);
@@ -239,6 +258,7 @@ ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_ReplaceStyle(
 ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_SetStyle(
     ArkUI_StyledString_Descriptor* descriptor, const OH_ArkUI_SpanStyle* spanStyle)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_SetStyle");
     CHECK_NULL_RETURN(
         OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), ARKUI_ERROR_CODE_PARAM_INVALID);
     auto originSpanStyle = OHOS::Ace::SpanStyleModel::ConvertToOriginSpanStyle(spanStyle);
@@ -251,6 +271,7 @@ ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_SetStyle(
 ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_RemoveStyle(
     ArkUI_StyledString_Descriptor* descriptor, uint32_t start, uint32_t length, OH_ArkUI_StyledStringKey styledKey)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_RemoveStyle");
     CHECK_NULL_RETURN(
         OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), ARKUI_ERROR_CODE_PARAM_INVALID);
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
@@ -261,6 +282,7 @@ ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_RemoveStyle(
 // clearStyles
 ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_ClearStyles(ArkUI_StyledString_Descriptor* descriptor)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_ClearStyles");
     CHECK_NULL_RETURN(
         OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), ARKUI_ERROR_CODE_PARAM_INVALID);
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
@@ -272,6 +294,7 @@ ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_ClearStyles(ArkUI_StyledString_
 ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_ReplaceStyledString(ArkUI_StyledString_Descriptor* descriptor,
     uint32_t start, uint32_t length, const ArkUI_StyledString_Descriptor* other)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_ReplaceStyledString");
     CHECK_NULL_RETURN(
         OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), ARKUI_ERROR_CODE_PARAM_INVALID);
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
@@ -283,6 +306,7 @@ ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_ReplaceStyledString(ArkUI_Style
 ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_InsertStyledString(
     ArkUI_StyledString_Descriptor* descriptor, uint32_t start, const ArkUI_StyledString_Descriptor* other)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_InsertStyledString");
     CHECK_NULL_RETURN(
         OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), ARKUI_ERROR_CODE_PARAM_INVALID);
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
@@ -294,6 +318,7 @@ ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_InsertStyledString(
 ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_AppendStyledString(
     ArkUI_StyledString_Descriptor* descriptor, const ArkUI_StyledString_Descriptor* other)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_AppendStyledString");
     CHECK_NULL_RETURN(
         OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), ARKUI_ERROR_CODE_PARAM_INVALID);
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
@@ -303,6 +328,7 @@ ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_AppendStyledString(
 
 ArkUI_ErrorCode OH_ArkUI_StyledString_Descriptor_InvalidateCustomSpan(const ArkUI_StyledString_Descriptor* descriptor)
 {
+    CHECK_UI_THREAD("OH_ArkUI_StyledString_Descriptor_InvalidateCustomSpan");
     CHECK_NULL_RETURN(
         OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(), ARKUI_ERROR_CODE_PARAM_INVALID);
     auto* styledStringAPI = OHOS::Ace::NodeModel::GetFullImpl()->getStyledStringAPI();
@@ -323,6 +349,7 @@ ArkUI_ErrorCode OH_ArkUI_TextEditorChangeEvent_GetRangeBefore(
 ArkUI_ErrorCode OH_ArkUI_TextEditorChangeEvent_GetReplacementStyledString(
     const OH_ArkUI_TextEditorChangeEvent* event, ArkUI_StyledString_Descriptor* descriptor)
 {
+    CHECK_UI_THREAD("OH_ArkUI_TextEditorChangeEvent_GetReplacementStyledString");
     CHECK_NULL_RETURN(event && descriptor, ArkUI_ErrorCode::ARKUI_ERROR_CODE_PARAM_INVALID);
     CHECK_NULL_RETURN(OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(),
         ArkUI_ErrorCode::ARKUI_ERROR_CODE_PARAM_INVALID);
@@ -336,6 +363,7 @@ ArkUI_ErrorCode OH_ArkUI_TextEditorChangeEvent_GetReplacementStyledString(
 ArkUI_ErrorCode OH_ArkUI_TextEditorChangeEvent_GetPreviewStyledString(
     const OH_ArkUI_TextEditorChangeEvent* event, ArkUI_StyledString_Descriptor* descriptor)
 {
+    CHECK_UI_THREAD("OH_ArkUI_TextEditorChangeEvent_GetPreviewStyledString");
     CHECK_NULL_RETURN(event && descriptor, ArkUI_ErrorCode::ARKUI_ERROR_CODE_PARAM_INVALID);
     CHECK_NULL_RETURN(OHOS::Ace::NodeModel::GetFullImpl() || OHOS::Ace::NodeModel::InitialFullImpl(),
         ArkUI_ErrorCode::ARKUI_ERROR_CODE_PARAM_INVALID);

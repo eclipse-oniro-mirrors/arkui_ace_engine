@@ -51,7 +51,7 @@ V1 核心逻辑是所有 V1 装饰器（`@State`/`@Prop`/`@Link`/`@Provide`/`@Co
 
 ### API 入口
 
-V1 装饰器的 SDK 声明位于 `interface/sdk-js` 仓（不在本仓），按装饰器名检索：
+V1 装饰器的 SDK 声明位于 `<OH_ROOT>/interface/sdk-js` 仓（不在本仓），按装饰器名检索：
 
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|

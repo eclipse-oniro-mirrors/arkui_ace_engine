@@ -1850,4 +1850,64 @@ HWTEST_F(WebCommandActionTest, BuildAutoFillActionInfo_InvalidNodeId_0100, TestS
 #endif
 }
 
+/**
+ * @tc.name: NWebCommandActionImplCallbackContract_0100
+ * @tc.desc: OnCommandResult forwards the NWeb result once, raises the completed flag and
+ *           SetCallback re-arms a reused action.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebCommandActionTest, NWebCommandActionImplCallbackContract_0100, TestSize.Level1)
+{
+    auto commandAction = std::make_shared<NWebCommandActionImpl>("click", "/html/body/div", 500, "mid", 10);
+    ASSERT_NE(commandAction, nullptr);
+    EXPECT_EQ(commandAction->GetEventType(), "click");
+    EXPECT_EQ(commandAction->GetXPath(), "/html/body/div");
+    EXPECT_EQ(commandAction->GetDuration(), 500);
+    EXPECT_EQ(commandAction->GetAlign(), "mid");
+    EXPECT_EQ(commandAction->GetOffset(), 10);
+    ASSERT_NE(commandAction->GetCompletedFlag(), nullptr);
+    EXPECT_FALSE(commandAction->GetCompletedFlag()->load());
+
+    int32_t callCount = 0;
+    std::string lastResult;
+    commandAction->SetCallback([&callCount, &lastResult](const std::string& result) {
+        ++callCount;
+        lastResult = result;
+    });
+    commandAction->OnCommandResult("first");
+    EXPECT_EQ(callCount, 1);
+    EXPECT_EQ(lastResult, "first");
+    EXPECT_TRUE(commandAction->GetCompletedFlag()->load());
+
+    // A duplicated NWeb result must not reach the caller twice.
+    commandAction->OnCommandResult("second");
+    EXPECT_EQ(callCount, 1);
+    EXPECT_EQ(lastResult, "first");
+
+    // Re-arming through SetCallback clears the completion state for a reused action.
+    commandAction->SetCallback([&callCount, &lastResult](const std::string& result) {
+        ++callCount;
+        lastResult = result;
+    });
+    commandAction->OnCommandResult("third");
+    EXPECT_EQ(callCount, 2);
+    EXPECT_EQ(lastResult, "third");
+}
+
+/**
+ * @tc.name: NWebCommandActionImplWithoutCallback_0100
+ * @tc.desc: OnCommandResult stays safe when no callback was installed and still raises the flag.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebCommandActionTest, NWebCommandActionImplWithoutCallback_0100, TestSize.Level1)
+{
+    auto commandAction = std::make_shared<NWebCommandActionImpl>("scroll", "/html/body", 100, "top", 0);
+    ASSERT_NE(commandAction, nullptr);
+    commandAction->OnCommandResult(R"({"code":10,"message":"command completed","data":{}})");
+    ASSERT_NE(commandAction->GetCompletedFlag(), nullptr);
+    EXPECT_TRUE(commandAction->GetCompletedFlag()->load());
+    EXPECT_EQ(commandAction->GetEventType(), "scroll");
+    EXPECT_EQ(commandAction->GetOffset(), 0);
+}
+
 } // namespace OHOS::Ace::NG

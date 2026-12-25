@@ -55,9 +55,7 @@ class RSSyncTransactionHandler;
 } // namespace OHOS::Rosen
 
 namespace OHOS::Ace::NG {
-class ForceSplitManager;
 class PageSceneRuleManager;
-struct ForceSplitParam;
 } // namespace OHOS::Ace::NG
 
 namespace OHOS::Ace {
@@ -110,7 +108,7 @@ public:
     void SetUIContentType(UIContentType uIContentType) override;
     void SetHostParams(const OHOS::AAFwk::WantParams& params) override;
     void SetUIExtensionDensityFollowHost(OHOS::Rosen::DpiFollowStrategy dpiFollowStrategy) override;
-    void UpdateHostWindowInfo(uint32_t hostWindowId) override;
+    void UpdateHostWindowInfo(uint32_t hostWindowId, uint32_t focusWindowId) override;
     void UpdateFontScale(const std::shared_ptr<OHOS::AppExecFwk::Configuration>& config);
     static int32_t GetUIContentWindowID(int32_t instanceId);
     static bool IsBrandColorValid(const std::string& brandColorStr);
@@ -151,10 +149,10 @@ public:
     void UpdateTitleInTargetPos(bool isShow, int32_t height) override;
     void NotifyRotationAnimationEnd() override;
     void RegisterExeAppAIFunction(const WeakPtr<TaskExecutor>& taskExecutor);
-    bool PostTraverseWebTask(const WeakPtr<TaskExecutor>& weakTaskExecutor, std::function<void()>&& task);
-    int32_t HandleWebPageSceneRegister(const WeakPtr<TaskExecutor>& weakTaskExecutor, int32_t processId,
+    static bool PostTraverseWebTask(const WeakPtr<TaskExecutor>& weakTaskExecutor, std::function<void()>&& task);
+    static int32_t HandleWebPageSceneRegister(const WeakPtr<TaskExecutor>& weakTaskExecutor, int32_t processId,
         const std::string& ruleJson);
-    int32_t HandleWebPageSceneGet(const WeakPtr<TaskExecutor>& weakTaskExecutor, int32_t processId,
+    static int32_t HandleWebPageSceneGet(const WeakPtr<TaskExecutor>& weakTaskExecutor, int32_t processId,
         const std::string& ruleJson, bool isGetResult);
     void SaveTraverseWebForPageSceneCallback(const WeakPtr<TaskExecutor>& taskExecutor);
     void SaveGetStateMgmtInfoFunction(const WeakPtr<TaskExecutor>& taskExecutor);
@@ -636,8 +634,6 @@ protected:
     VMType vmType_ = VMType::NORMAL;
 
 private:
-    static void ApplyForceSplitParams(
-        const RefPtr<NG::ForceSplitManager>& forceSplitMgr, NG::ForceSplitParam& config, bool isRouter);
     void ProcessWindowSizeLayoutBreakPointChange(double density);
     void ApplyFloatNavigationAvoidArea(bool enable);
     void InitBrandColor();
@@ -647,6 +643,7 @@ private:
         const std::optional<NG::BrandColorStrategy>& colorStrategy);
     static void HandleBrandColorChanged(
         const std::weak_ptr<OHOS::AbilityRuntime::Context>& weakContext, int32_t instanceId);
+    void InternalUpdateHostWindowInfo(uint32_t hostWindowId, uint32_t focusWindowId);
 };
 
 } // namespace OHOS::Ace

@@ -78,7 +78,7 @@ Select 已完成组件化改造，JSView 文件不存在，Bridge 和动态属�
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 无障碍框架 | `frameworks/core/components_ng/pattern/select/select_accessibility_property.*` | `base/accessibility` | `accessibility:accessibility_common` | Select 无障碍属性上报和操作响应 |
+| 无障碍框架 | `frameworks/core/components_ng/pattern/select/select_accessibility_property.*` | `<OH_ROOT>/foundation/barrierfree/accessibility` | `accessibility:accessibility_common` | Select 无障碍属性上报和操作响应|
 
 ### 测试入口
 

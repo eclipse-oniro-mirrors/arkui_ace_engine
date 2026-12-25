@@ -113,6 +113,8 @@ public:
 
 private:
     void MeasureFixedMode(LayoutWrapper* layoutWrapper, SizeF frameSize);
+    void MeasureFixedItems(LayoutWrapper* layoutWrapper, const LayoutConstraintF& childLayoutConstraint,
+        float allocatedWidth, int32_t squeezeIndex);
     void MeasureScrollableMode(LayoutWrapper* layoutWrapper, SizeF frameSize);
     // Adaptive bottom floating bar: measure items at natural width (no selfIdealSize width),
     // then collapse the bar width to the sum of item widths (capped by maxWidthPx); updates frameSize.

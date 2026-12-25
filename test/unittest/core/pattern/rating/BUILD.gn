@@ -19,6 +19,9 @@ ace_unittest("rating_test_ng") {
   sources = [
     "rating_content_modifier_test_ng.cpp",
     "rating_content_modifier_test_two_ng.cpp",
+    "rating_modifier_coverage_test_ng.cpp",
+    "rating_model_ng_coverage_test_ng.cpp",
+    "rating_pattern_coverage_test_ng.cpp",
     "rating_test_ng.cpp",
     "rating_test_two_ng.cpp",
     "rating_test_three_ng.cpp",

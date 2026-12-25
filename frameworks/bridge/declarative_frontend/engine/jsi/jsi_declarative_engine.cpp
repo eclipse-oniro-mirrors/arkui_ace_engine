@@ -50,6 +50,7 @@
 #include "base/i18n/localization.h"
 #include "base/log/ace_trace.h"
 #include "base/log/event_report.h"
+#include "bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_application_shortcut_bridge.h"
 #include "bridge/declarative_frontend/engine/jsi/nativeModule/ui_context_helper.h"
 #include "core/common/ace_application_info.h"
 #include "core/common/ace_view.h"
@@ -99,6 +100,10 @@ extern const char _binary_jsMockSystemPlugin_abc_start[];
 extern const char _binary_jsMockSystemPlugin_abc_end[];
 extern const char _binary_arkComponentMock_abc_start[];
 extern const char _binary_arkComponentMock_abc_end[];
+#endif
+#if defined(ARKUI_WEARABLE)
+extern const char _binary_arkWearableComponentMock_abc_start[];
+extern const char _binary_arkWearableComponentMock_abc_end[];
 #endif
 extern const char _binary_stateMgmt_abc_start[];
 #if !defined(IOS_PLATFORM)
@@ -317,6 +322,29 @@ inline bool PreloadArkComponentMock(const shared_ptr<JsRuntime>& runtime)
         _binary_arkComponentMock_abc_end - _binary_arkComponentMock_abc_start, str);
 }
 #endif
+
+#if defined(ARKUI_WEARABLE)
+inline bool PreloadArkWearableComponentMock(const shared_ptr<JsRuntime>& runtime)
+{
+    std::string str("arkui_binary_arkWearableComponentMock_abc_loadFile");
+    return runtime->EvaluateJsCode((uint8_t*)_binary_arkWearableComponentMock_abc_start,
+        _binary_arkWearableComponentMock_abc_end - _binary_arkWearableComponentMock_abc_start, str);
+}
+#endif
+
+inline bool PreloadComponentMocks(const shared_ptr<JsRuntime>& runtime, bool includePreview = true)
+{
+#ifdef PREVIEW
+    if (includePreview) {
+        PreloadArkComponentMock(runtime);
+    }
+#endif
+#ifdef ARKUI_WEARABLE
+    return PreloadArkWearableComponentMock(runtime);
+#else
+    return true;
+#endif
+}
 
 bool PreloadConsole(const shared_ptr<JsRuntime>& runtime, const shared_ptr<JsValue>& global)
 {
@@ -580,6 +608,43 @@ bool JsiDeclarativeEngineInstance::InitJsEnv(bool debuggerMode,
     return true;
 }
 
+void JsiDeclarativeEngineInstance::InitDynamicModuleForSharedRuntime()
+{
+    auto container = Container::Current();
+    if (!container || !container->IsDynamicRender() || isDynamicModulePreloaded_) {
+        return;
+    }
+    LOGD("init ace module for dynamic component");
+    auto vm = std::static_pointer_cast<ArkJSRuntime>(runtime_)->GetEcmaVm();
+    LocalScope scope(vm);
+    RegisterStringCacheTable(vm, MAX_STRING_CACHE_SIZE);
+    // preload js views
+    JsRegisterViews(JSNApi::GetGlobalObject(vm));
+
+    shared_ptr<JsValue> global = runtime_->GetGlobal();
+
+    PreloadConsole(runtime_, global);
+    PreloadAceConsole(runtime_, global);
+    PreloadAceTrace(runtime_, global);
+
+    // preload getContext
+    JsiContextModule::GetInstance()->InitContextModule(runtime_, global);
+
+    PreloadPerfutil(runtime_, global);
+    PreloadExports(runtime_, global);
+    PreloadRequireNative(runtime_, global);
+    PreloadStateManagement(runtime_);
+    PreloadUIContent(runtime_);
+    PreloadArkCommon(runtime_);
+    PreloadArkComponent(runtime_);
+    if (!PreloadComponentMocks(runtime_, false)) {
+        LOGE("Failed to preload arkWearableComponentMock");
+        return;
+    }
+    PreloadArkDynamicComponent(runtime_);
+    isDynamicModulePreloaded_ = true;
+}
+
 void JsiDeclarativeEngineInstance::InitJsObject()
 {
     CHECK_RUN_ON(JS);
@@ -594,6 +659,8 @@ void JsiDeclarativeEngineInstance::InitJsObject()
         InitGroupJsBridge();
         if (!isModulePreloaded_ || !usingSharedRuntime_ || isUnique_) { // ArtTsCard
             InitConsoleModule();
+            // A failed Wearable mock preload is logged inside InitAceModule and only skips the
+            // dynamic component preload; the remaining global objects stay initialized.
             InitAceModule();
             InitJsExportsUtilObject();
             InitJsNativeModuleObject();
@@ -601,34 +668,7 @@ void JsiDeclarativeEngineInstance::InitJsObject()
             InitJsContextModuleObject();
         }
     } else {
-        auto container = Container::Current();
-        if (container && container->IsDynamicRender() && !isDynamicModulePreloaded_) {
-            isDynamicModulePreloaded_ = true;
-            LOGD("init ace module for dynamic component");
-            auto vm = std::static_pointer_cast<ArkJSRuntime>(runtime_)->GetEcmaVm();
-            LocalScope scope(vm);
-            RegisterStringCacheTable(vm, MAX_STRING_CACHE_SIZE);
-            // preload js views
-            JsRegisterViews(JSNApi::GetGlobalObject(vm));
-
-            shared_ptr<JsValue> global = runtime_->GetGlobal();
-
-            PreloadConsole(runtime_, global);
-            PreloadAceConsole(runtime_, global);
-            PreloadAceTrace(runtime_, global);
-
-            // preload getContext
-            JsiContextModule::GetInstance()->InitContextModule(runtime_, global);
-
-            PreloadPerfutil(runtime_, global);
-            PreloadExports(runtime_, global);
-            PreloadRequireNative(runtime_, global);
-            PreloadStateManagement(runtime_);
-            PreloadUIContent(runtime_);
-            PreloadArkCommon(runtime_);
-            PreloadArkComponent(runtime_);
-            PreloadArkDynamicComponent(runtime_);
-        }
+        InitDynamicModuleForSharedRuntime();
     }
 
     if (usingSharedRuntime_) {
@@ -655,10 +695,12 @@ void JsiDeclarativeEngineInstance::InitAceModule()
         PreloadJsEnums(runtime_);
         PreloadArkCommon(runtime_);
         PreloadArkComponent(runtime_);
-#ifdef PREVIEW
-        PreloadArkComponentMock(runtime_);
-#endif
-        PreloadArkDynamicComponent(runtime_);
+        if (!PreloadComponentMocks(runtime_)) {
+            // Only the dynamic component preload is skipped; the remaining preloads continue.
+            LOGE("Failed to preload arkWearableComponentMock");
+        } else {
+            PreloadArkDynamicComponent(runtime_);
+        }
         PreloadUIContent(runtime_);
     }
 #if defined(PREVIEW)
@@ -815,9 +857,12 @@ void JsiDeclarativeEngineInstance::PreloadAceModule(void* runtime)
         return;
     }
 
-#ifdef PREVIEW
-    PreloadArkComponentMock(arkRuntime);
-#endif
+    if (!PreloadComponentMocks(arkRuntime)) {
+        LOGE("Failed to preload arkWearableComponentMock");
+        std::unique_lock<std::shared_mutex> lock(globalRuntimeMutex_);
+        globalRuntime_ = nullptr;
+        return;
+    }
 
     // preload ark declarative component
     bool arkDeclarativeComponentResult = PreloadArkDynamicComponent(arkRuntime);
@@ -841,100 +886,105 @@ void JsiDeclarativeEngineInstance::PreloadAceModule(void* runtime)
 }
 
 #ifdef ENABLE_PRELOAD_DYNAMIC_MODULE
+namespace {
+constexpr std::pair<const char*, const char*> PRELOAD_DYNAMIC_MODULES[] = {
+    { "Bubble", "" },
+    { "Dialog", "" },
+    { "Sheet", "" },
+    { "Badge", "arkui.components.arkbadge" },
+    { "Button", "arkui.components.arkbutton" },
+#ifndef ARKUI_WEARABLE
+    { "CalendarPicker", "arkui.components.arkcalendarpicker" },
+    { "CalendarPickerDialog", "arkui.components.arkcalendarpicker" },
+#endif
+    { "Checkbox", "arkui.components.arkcheckbox" },
+    { "CheckboxGroup", "arkui.components.arkcheckboxgroup" },
+    { "ColumnSplit", "arkui.components.arkcolumnsplit" },
+    { "Counter", "arkui.components.arkcounter" },
+    { "DataPanel", "arkui.components.arkdatapanel" },
+    { "FlowItem", "arkui.components.arkflowitem" },
+#ifndef ARKUI_WEARABLE
+    { "FolderStack", "arkui.components.arkfolderstack" },
+#endif
+    { "Gauge", "arkui.components.arkgauge" },
+    { "Grid", "arkui.components.arkgrid" },
+    { "GridItem", "arkui.components.arkgriditem" },
+    { "GridContainer", "arkui.components.arkgridcontainer" },
+    { "Hyperlink", "arkui.components.arkhyperlink" },
+    { "ImageSpan", "arkui.components.arkimagespan" },
+    { "Indexer", "arkui.components.arkalphabetindexer" },
+    { "Marquee", "arkui.components.arkmarquee" },
+    { "Menu", "arkui.components.arkmenu" },
+    { "MenuItem", "arkui.components.arkmenuitem" },
+    { "MenuItemGroup", "arkui.components.arkmenuitemgroup" },
+    { "PatternLock", "arkui.components.arkpatternlock" },
+    { "QRCode", "arkui.components.arkqrcode" },
+    { "Radio", "arkui.components.arkradio" },
+    { "Rating", "arkui.components.arkrating" },
+    { "Richeditor", "arkui.components.arkricheditor" },
+    { "SymbolSpan", "arkui.components.arksymbolspan" },
+    { "Refresh", "arkui.components.arkrefresh" },
+    { "RowSplit", "arkui.components.arkrowsplit" },
+    { "Search", "arkui.components.arksearch" },
+    { "Sidebar", "arkui.components.arksidebarcontainer" },
+    { "Slider", "arkui.components.arkslider" },
+    { "LoadingProgress", "arkui.components.arkloadingprogress" },
+    { "Stepper", "arkui.components.arkstepper" },
+    { "StepperItem", "arkui.components.arkstepperitem" },
+    { "SymbolGlyph", "arkui.components.arksymbolglyph" },
+    { "TextArea", "arkui.components.arktextarea" },
+    { "TextClock", "arkui.components.arktextclock" },
+    { "TextInput", "arkui.components.arktextinput" },
+    { "TimePicker", "arkui.components.arktimepicker" },
+    { "TimePickerDialog", "arkui.components.arktimepicker" },
+    { "Video", "arkui.components.arkvideo" },
+    { "Toggle", "arkui.components.arktoggle" },
+    { "ToolBarItem", "arkui.components.arktoolbaritem" },
+    { "WaterFlow", "arkui.components.arkwaterflow" },
+    { "LazyColumnLayout", "arkui.components.arklazycolumnlayout" },
+    { "LazyVGridLayout", "arkui.components.arklazygridlayout" },
+    { "LazyVWaterFlowLayout", "arkui.components.arklazywaterflowlayout" },
+    { "Swiper", "arkui.components.arkswiper" },
+    { "IndicatorComponent", "arkui.components.arkindicatorcomponent" },
+    { "Tabs", "arkui.components.arktabs" },
+    { "TabContent", "arkui.components.arktabcontent" },
+    { "CommonShape", "arkui.components.arkcommonshape" },
+    { "Circle", "arkui.components.arkcircle" },
+    { "Ellipse", "arkui.components.arkellipse" },
+    { "Line", "arkui.components.arkline" },
+    { "Polyline", "arkui.components.arkpolyline" },
+    { "Polygon", "arkui.components.arkpolygon" },
+    { "Path", "arkui.components.arkpath" },
+    { "Rect", "arkui.components.arkrect" },
+    { "Shape", "arkui.components.arkshape" },
+    { "ImageAnimator", "arkui.components.arkimageanimator" },
+    { "DatePicker", "arkui.components.arkdatepicker" },
+    { "DatePickerDialog", "arkui.components.arkdatepicker" },
+    { "TextPicker", "arkui.components.arktextpicker" },
+    { "TextPickerDialog", "arkui.components.arktextpicker" },
+    { "Progress", "arkui.components.arkprogress" },
+    { "TextTimer", "arkui.components.arktexttimer" },
+    { "Select", "arkui.components.arkselect" },
+    { "Navigator", "arkui.components.arknavigator" },
+    { "Panel", "arkui.components.arkpanel" },
+    { "Canvas", "arkui.components.arkcanvas" },
+    { "Divider", "arkui.components.arkdivider" },
+    { "RelativeContainer", "arkui.components.arkrelativecontainer" },
+    { "Blank", "arkui.components.arkblank" },
+    { "GridRow", "arkui.components.arkgridrow" },
+    { "GridCol", "arkui.components.arkgridcol" },
+    { "XComponent", "arkui.components.arkxcomponent" },
+};
+} // namespace
+
 void JsiDeclarativeEngineInstance::PreLoadDynamicModule(const shared_ptr<JsRuntime>& runtime)
 {
-    static const std::vector<std::pair<std::string, std::string>> componentToAbcName = {
-        { "Bubble", "" },
-        { "Dialog", "" },
-        { "Sheet", "" },
-        { "Badge", "arkui.components.arkbadge" },
-        { "Button", "arkui.components.arkbutton" },
-        { "CalendarPicker", "arkui.components.arkcalendarpicker" },
-        { "CalendarPickerDialog", "arkui.components.arkcalendarpicker" },
-        { "Checkbox", "arkui.components.arkcheckbox" },
-        { "CheckboxGroup", "arkui.components.arkcheckboxgroup" },
-        { "ColumnSplit", "arkui.components.arkcolumnsplit" },
-        { "Counter", "arkui.components.arkcounter" },
-        { "DataPanel", "arkui.components.arkdatapanel" },
-        { "FlowItem", "arkui.components.arkflowitem" },
-#ifndef ARKUI_WEARABLE
-        { "FolderStack", "arkui.components.arkfolderstack" },
-#endif
-        { "Gauge", "arkui.components.arkgauge" },
-        { "Grid", "arkui.components.arkgrid" },
-        { "GridItem", "arkui.components.arkgriditem" },
-        { "GridContainer", "arkui.components.arkgridcontainer" },
-        { "Hyperlink", "arkui.components.arkhyperlink" },
-        { "ImageSpan", "arkui.components.arkimagespan" },
-        { "Indexer", "arkui.components.arkalphabetindexer" },
-        { "Marquee", "arkui.components.arkmarquee" },
-        { "Menu", "arkui.components.arkmenu" },
-        { "MenuItem", "arkui.components.arkmenuitem" },
-        { "MenuItemGroup", "arkui.components.arkmenuitemgroup" },
-        { "PatternLock", "arkui.components.arkpatternlock" },
-        { "QRCode", "arkui.components.arkqrcode" },
-        { "Radio", "arkui.components.arkradio" },
-        { "Rating", "arkui.components.arkrating" },
-        { "Richeditor", "arkui.components.arkricheditor" },
-        { "SymbolSpan", "arkui.components.arksymbolspan" },
-        { "Refresh", "arkui.components.arkrefresh" },
-        { "RowSplit", "arkui.components.arkrowsplit" },
-        { "Search", "arkui.components.arksearch" },
-        { "Sidebar", "arkui.components.arksidebarcontainer" },
-        { "Slider", "arkui.components.arkslider" },
-        { "LoadingProgress", "arkui.components.arkloadingprogress" },
-        { "Stepper", "arkui.components.arkstepper" },
-        { "StepperItem", "arkui.components.arkstepperitem" },
-        { "SymbolGlyph", "arkui.components.arksymbolglyph" },
-        { "TextArea", "arkui.components.arktextarea" },
-        { "TextClock", "arkui.components.arktextclock" },
-        { "TextInput", "arkui.components.arktextinput" },
-        { "TimePicker", "arkui.components.arktimepicker" },
-        { "TimePickerDialog", "arkui.components.arktimepicker" },
-        { "Video", "arkui.components.arkvideo" },
-        { "Toggle", "arkui.components.arktoggle" },
-        { "ToolBarItem", "arkui.components.arktoolbaritem" },
-        { "WaterFlow", "arkui.components.arkwaterflow" },
-        { "LazyColumnLayout", "arkui.components.arklazycolumnlayout" },
-        { "LazyVGridLayout", "arkui.components.arklazygridlayout" },
-        { "LazyVWaterFlowLayout", "arkui.components.arklazywaterflowlayout" },
-        { "Swiper", "arkui.components.arkswiper" },
-        { "IndicatorComponent", "arkui.components.arkindicatorcomponent" },
-        { "Tabs", "arkui.components.arktabs" },
-        { "TabContent", "arkui.components.arktabcontent" },
-        { "CommonShape", "arkui.components.arkcommonshape" },
-        { "Circle", "arkui.components.arkcircle" },
-        { "Ellipse", "arkui.components.arkellipse" },
-        { "Line", "arkui.components.arkline" },
-        { "Polyline", "arkui.components.arkpolyline" },
-        { "Polygon", "arkui.components.arkpolygon" },
-        { "Path", "arkui.components.arkpath" },
-        { "Rect", "arkui.components.arkrect" },
-        { "Shape", "arkui.components.arkshape" },
-        { "ImageAnimator", "arkui.components.arkimageanimator" },
-        { "DatePicker", "arkui.components.arkdatepicker" },
-        { "DatePickerDialog", "arkui.components.arkdatepicker" },
-        { "TextPicker", "arkui.components.arktextpicker" },
-        { "TextPickerDialog", "arkui.components.arktextpicker" },
-        { "Progress", "arkui.components.arkprogress" },
-        { "TextTimer", "arkui.components.arktexttimer" },
-        { "Select", "arkui.components.arkselect" },
-        { "Navigator", "arkui.components.arknavigator" },
-        { "Panel", "arkui.components.arkpanel" },
-        { "Canvas", "arkui.components.arkcanvas" },
-        { "Divider", "arkui.components.arkdivider" },
-        { "RelativeContainer", "arkui.components.arkrelativecontainer" },
-        { "Blank", "arkui.components.arkblank" },
-        { "GridRow", "arkui.components.arkgridrow" },
-        { "GridCol", "arkui.components.arkgridcol" },
-        { "XComponent", "arkui.components.arkxcomponent" },
-    };
     shared_ptr<JsValue> global = runtime->GetGlobal();
     shared_ptr<JsValue> func = global->GetProperty(runtime, "__ArkUI_PreloadDynamicModule__");
     if (!func || !func->IsFunction(runtime)) {
         return;
     }
-    for (const auto& pair : componentToAbcName) {
+    for (const auto& pair : PRELOAD_DYNAMIC_MODULES) {
         std::vector<shared_ptr<JsValue>> argv = { runtime->NewString(pair.first),
             runtime->NewString(pair.second) };
         func->Call(runtime, global, argv, argv.size());
@@ -1017,6 +1067,13 @@ void JsiDeclarativeEngineInstance::PreloadAceModuleForCustomRuntime(void* runtim
     // preload ark component
     bool arkComponentResult = PreloadArkComponent(arkRuntime);
     if (!arkComponentResult) {
+        std::unique_lock<std::shared_mutex> lock(globalRuntimeMutex_);
+        globalRuntime_ = nullptr;
+        return;
+    }
+
+    if (!PreloadComponentMocks(arkRuntime, false)) {
+        LOGE("Failed to preload arkWearableComponentMock");
         std::unique_lock<std::shared_mutex> lock(globalRuntimeMutex_);
         globalRuntime_ = nullptr;
         return;
@@ -1684,6 +1741,9 @@ void JsiDeclarativeEngine::Destroy()
     }
 
     if (!runtime_ && nativeEngine_ != nullptr) {
+        // Releasing the registrations of this VM before it is destroyed prevents the
+        // application shortcut callbacks from being invoked against a dangling VM.
+        NG::ApplicationShortcutBridge::CleanupForVM(nativeEngine_->GetEcmaVm());
 #if !defined(PREVIEW)
         nativeEngine_->CancelCheckUVLoop();
 #endif

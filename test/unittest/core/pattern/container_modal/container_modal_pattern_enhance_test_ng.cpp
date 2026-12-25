@@ -2104,4 +2104,95 @@ HWTEST_F(ContainerModalPatternEnhanceTestNg, OnWindowForceUnfocused_WhenFocused,
     containerModalPatternEnhance->OnWindowForceUnfocused();
     EXPECT_TRUE(containerModalPatternEnhance->isHoveredMenu_);
 }
+
+/**
+ * @tc.name: UpdateTitleInTargetPos_FloatingWindowSupported
+ * @tc.desc: Test UpdateTitleInTargetPos shows floating title when window is in floating mode
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerModalPatternEnhanceTestNg, UpdateTitleInTargetPos_FloatingWindowSupported, TestSize.Level1)
+{
+    auto containerModalNode =
+        FrameNode::CreateFrameNode("ContainerModal", 1, AceType::MakeRefPtr<ContainerModalPatternEnhance>());
+    auto column =
+        FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG, 2, AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    auto floatingTitleRow =
+        FrameNode::CreateFrameNode(V2::ROW_ETS_TAG, 3, AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    auto controlButtonsRow =
+        FrameNode::CreateFrameNode(V2::ROW_ETS_TAG, 4, AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    containerModalNode->AddChild(column);
+    containerModalNode->AddChild(floatingTitleRow);
+    containerModalNode->AddChild(controlButtonsRow);
+ 
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    containerModalNode->AttachContext(AceType::RawPtr(pipeline));
+    auto containerPattern = containerModalNode->GetPattern<ContainerModalPatternEnhance>();
+    ASSERT_NE(containerPattern, nullptr);
+    // Floating window is a supported window mode, a hidden floating title can be shown.
+    containerPattern->windowMode_ = WindowMode::WINDOW_MODE_FLOATING;
+ 
+    auto floatingLayoutProperty = floatingTitleRow->GetLayoutProperty();
+    auto controlButtonsLayoutProperty = controlButtonsRow->GetLayoutProperty();
+    ASSERT_NE(floatingLayoutProperty, nullptr);
+    ASSERT_NE(controlButtonsLayoutProperty, nullptr);
+    floatingLayoutProperty->UpdateVisibility(VisibleType::GONE);
+    controlButtonsLayoutProperty->UpdateVisibility(VisibleType::GONE);
+ 
+    containerPattern->UpdateTitleInTargetPos(true, 100);
+    EXPECT_FALSE(containerPattern->isFloatingTitleHiding_);
+    EXPECT_EQ(containerPattern->floatingTitleAnimationToken_, 1);
+    EXPECT_EQ(floatingLayoutProperty->GetVisibilityValue(VisibleType::GONE), VisibleType::VISIBLE);
+    EXPECT_EQ(controlButtonsLayoutProperty->GetVisibilityValue(VisibleType::GONE), VisibleType::VISIBLE);
+}
+
+/**
+ * @tc.name: OnContainerModalEvent_FloatingWindowForwardsFloatingTitleNode
+ * @tc.desc: Test OnContainerModalEvent forwards event to floating title node in floating mode
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerModalPatternEnhanceTestNg, OnContainerModalEvent_FloatingWindowForwardsFloatingTitleNode,
+    TestSize.Level1)
+{
+    auto containerModalNode =
+        FrameNode::CreateFrameNode("ContainerModal", 1, AceType::MakeRefPtr<ContainerModalPatternEnhance>());
+    auto column =
+        FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG, 2, AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    auto customTitleRow =
+        FrameNode::CreateFrameNode(V2::ROW_ETS_TAG, 3, AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    auto titleWrapper =
+        FrameNode::CreateFrameNode(V2::ROW_ETS_TAG, 4, AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    titleWrapper->AddChild(CustomTitleNode::CreateCustomTitleNode(-1, ""));
+    customTitleRow->AddChild(titleWrapper);
+    column->AddChild(customTitleRow);
+    containerModalNode->AddChild(column);
+    auto floatingTitleRow =
+        FrameNode::CreateFrameNode(V2::ROW_ETS_TAG, 7, AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    auto floatingWrapper =
+        FrameNode::CreateFrameNode(V2::ROW_ETS_TAG, 8, AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    auto floatingTitleNode = CustomTitleNode::CreateCustomTitleNode(-1, "");
+    floatingWrapper->AddChild(floatingTitleNode);
+    floatingTitleRow->AddChild(floatingWrapper);
+    containerModalNode->AddChild(floatingTitleRow);
+    auto controlButtonsRow =
+        FrameNode::CreateFrameNode(V2::ROW_ETS_TAG, 9, AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    controlButtonsRow->AddChild(CustomTitleNode::CreateCustomTitleNode(-1, ""));
+    containerModalNode->AddChild(controlButtonsRow);
+ 
+    std::string receivedEvent;
+    std::string receivedParam;
+    auto callback = [&receivedEvent, &receivedParam](const std::string& eventName, const std::string& param) {
+        receivedEvent = eventName;
+        receivedParam = param;
+    };
+    floatingTitleNode->SetCustomCallback(callback);
+ 
+    auto containerPattern = containerModalNode->GetPattern<ContainerModalPatternEnhance>();
+    ASSERT_NE(containerPattern, nullptr);
+    containerPattern->windowMode_ = WindowMode::WINDOW_MODE_FLOATING;
+    containerPattern->OnContainerModalEvent("scb_back_visibility", "true");
+    EXPECT_EQ(receivedEvent, "scb_back_visibility");
+    EXPECT_EQ(receivedParam, "true");
+}
+
 } // namespace OHOS::Ace::NG

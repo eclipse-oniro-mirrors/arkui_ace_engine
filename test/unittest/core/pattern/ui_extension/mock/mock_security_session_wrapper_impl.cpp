@@ -289,7 +289,7 @@ bool SecuritySessionWrapperImpl::SendBusinessData(
 
 void SecuritySessionWrapperImpl::ReDispatchWantParams() {}
 
-void SecuritySessionWrapperImpl::UpdateExtensionParent(uint32_t newHostWindowId, uint32_t windowSceneId) {}
+void SecuritySessionWrapperImpl::UpdateExtensionParent(uint32_t newHostWindowId) {}
 void SecuritySessionWrapperImpl::NotifyExtensionParentChanged() {}
 void SecuritySessionWrapperImpl::UpdateWindowSceneId() {}
 

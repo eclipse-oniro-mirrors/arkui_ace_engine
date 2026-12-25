@@ -11074,6 +11074,25 @@ void WebDelegate::UpdateEnableImageAnalyzer(bool enable)
         TaskExecutor::TaskType::PLATFORM, "ArkUIWebUpdateEnableImageAnalyzer");
 }
 
+void WebDelegate::SetSmartEdgeState(bool state)
+{
+    auto context = context_.Upgrade();
+    if (!context) {
+        return;
+    }
+    context->GetTaskExecutor()->PostTask(
+        [weak = WeakClaim(this), state]() {
+            auto delegate = weak.Upgrade();
+            if (delegate && delegate->nweb_) {
+                auto preference = delegate->nweb_->GetPreference();
+                if (preference) {
+                    preference->SetSmartEdgeState(state);
+                }
+            }
+        },
+        TaskExecutor::TaskType::PLATFORM, "ArkUIWebSetSmartEdgeState");
+}
+
 void WebDelegate::SetEnableAutoFill(bool isEnabled)
 {
     auto context = context_.Upgrade();

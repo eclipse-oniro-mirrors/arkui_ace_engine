@@ -22,6 +22,10 @@
 #include "core/components_ng/base/frame_node.h"
 #include "core/common/force_split/force_split_constants.h"
 
+namespace OHOS::Ace {
+struct ForceSplitConfig;
+} // namespace OHOS::Ace
+
 namespace OHOS::Ace::NG {
 
 class PipelineContext;
@@ -37,6 +41,8 @@ struct ForceSplitParam {
     bool dialogSupportSplit = true;
     bool wideSplitIsDraggable = false;
     bool squareSplitIsDraggable = false;
+    float lastWideDragRatio = 0.5f;
+    float lastSquareDragRatio = 0.5f;
     std::optional<std::string> navigationId;
     std::optional<int32_t> navigationDepth;
     std::unordered_set<std::string> fullScreenPages;
@@ -44,6 +50,7 @@ struct ForceSplitParam {
     std::optional<float> squareSplitRatio;
     std::optional<Color> splitDividerColorLight;
     std::optional<Color> splitDividerColorDark;
+    bool isRouter = false;
     ForceSplitBehaviorMode behaviorMode = ForceSplitBehaviorMode::NAVIGATION;
     // For ForceSplitBehaviorMode::NAVIGATION, from -> to
     std::unordered_map<std::string, std::unordered_set<std::string>> pagePairs;
@@ -66,6 +73,7 @@ public:
     static bool IsHomePageNavBar(const RefPtr<NavBarNode>& navBar);
     static RefPtr<FrameNode> CreatePlaceHolderNode();
     static bool ParseForceSplitParam(bool isRouter, const std::string& configJsonStr, ForceSplitParam& config);
+    static std::optional<ForceSplitParam> BuildForceSplitParam(const ForceSplitConfig& config);
     static void LogForceSplitParam(bool isRouter, const ForceSplitParam& config);
 private:
     static bool ParseHomePageAndRelatedPageConfig(const std::unique_ptr<JsonValue>& configJson,

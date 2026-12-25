@@ -37,5 +37,7 @@ group("core_components_unittest") {
     ":grid_system_manager_test",
     ":os_content_test",
     ":ui_material_theme_test_ng",
+    "clip:clip_compatible_modifier_test_ng",
+    "tween:tween_compatible_modifier_test_ng",
   ]
 }

@@ -16,6 +16,7 @@
 #include "core/components/dialog_modal/render_dialog_modal.h"
 
 #include "base/log/event_report.h"
+#include "core/components/clip/clip_compatible_modifier_helper.h"
 #include "core/components/stage/stage_element.h"
 
 namespace OHOS::Ace {
@@ -102,7 +103,8 @@ void RenderDialogModal::AnimateTo(double pageHeight, bool reverse)
     }
     controller_->ClearInterpolators();
     controller_->ClearAllListeners();
-    auto clip = GetRenderClip();
+    auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+    auto clip = clipModifier ? clipModifier->getRenderClipAccessor(GetRenderClip()) : nullptr;
     if (!clip) {
         LOGE("AnimateTo failed. render clip is null.");
         EventReport::SendRenderException(RenderExcepType::CLIP_ERR);
@@ -188,7 +190,9 @@ bool RenderDialogModal::CanRouterPage() const
 
 void RenderDialogModal::PerformClip()
 {
-    auto clip = GetRenderClip();
+    auto clipRender = GetRenderClip();
+    auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+    auto clip = clipModifier ? clipModifier->getRenderClipAccessor(clipRender) : nullptr;
     if (!clip) {
         LOGE("Perform build failed. render clip is null");
         EventReport::SendRenderException(RenderExcepType::CLIP_ERR);
@@ -208,12 +212,12 @@ void RenderDialogModal::PerformClip()
         }
         pageHeight = GetTopPageLayoutSize().Height();
     }
-    clip->SetOffsetY(clip->GetLayoutSize().Height() - pageHeight);
+    clip->SetOffsetY(clipRender->GetLayoutSize().Height() - pageHeight);
     clip->SetHeight(pageHeight);
-    clip->MarkNeedRender();
+    clipRender->MarkNeedRender();
 }
 
-RefPtr<RenderClip> RenderDialogModal::GetRenderClip() const
+RefPtr<RenderNode> RenderDialogModal::GetRenderClip() const
 {
     auto transform = GetFirstChild();
     if (!transform) {
@@ -230,7 +234,7 @@ RefPtr<RenderClip> RenderDialogModal::GetRenderClip() const
         LOGE("Get Clip Render failed. box is null.");
         return nullptr;
     }
-    return AceType::DynamicCast<RenderClip>(box->GetFirstChild());
+    return box->GetFirstChild();
 }
 
 void RenderDialogModal::MovePage(double delta)
@@ -240,13 +244,15 @@ void RenderDialogModal::MovePage(double delta)
         LOGE("Move failed, context is null");
         return;
     }
-    auto clip = GetRenderClip();
+    auto clipRender = GetRenderClip();
+    auto clipModifier = ClipCompatibleModifierHelper::GetClipCompatibleModifier();
+    auto clip = clipModifier ? clipModifier->getRenderClipAccessor(clipRender) : nullptr;
     if (!clip) {
         LOGE("Move failed, clip is null");
         return;
     }
-    double newHeight = clip->GetGlobalOffset().GetY() + clip->GetPaintRect().Height() - delta;
-    context->MovePage(Offset(clip->GetPaintRect().Width(), newHeight), delta);
+    double newHeight = clipRender->GetGlobalOffset().GetY() + clipRender->GetPaintRect().Height() - delta;
+    context->MovePage(Offset(clipRender->GetPaintRect().Width(), newHeight), delta);
 }
 
 } // namespace OHOS::Ace

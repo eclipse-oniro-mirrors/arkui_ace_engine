@@ -16,6 +16,9 @@ import("//foundation/arkui/ace_engine/test/unittest/ace_unittest.gni")
 test_sources = [
   "select_overlay_content_modifier_test_ng.cpp",
   "select_overlay_layout_algorithm_test_tdd.cpp",
+  "select_overlay_menu_battery_test.cpp",
+  "select_overlay_layout_pattern_battery_test.cpp",
+  "select_overlay_magnifier_battery_test.cpp",
   "select_overlay_magnifier_velocity_tdd.cpp",
   "select_overlay_node_test_tdd.cpp",
   "select_overlay_paint_method_test_ng.cpp",

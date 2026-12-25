@@ -75,6 +75,7 @@
 #include "base/log/ace_trace.h"
 #include "base/log/ace_tracker.h"
 #include "base/log/dump_log.h"
+#include "base/log/dump_perf.h"
 #include "base/log/event_report.h"
 #include "base/memory/ace_type.h"
 #include "base/mousestyle/mouse_style.h"
@@ -1419,6 +1420,7 @@ void PipelineContext::FlushVsync(uint64_t nanoTimestamp, uint64_t frameCount, in
     if (hasRunningAnimation || window_->HasUIRunningAnimation()) {
         RequestFrame();
     }
+    TryFlushFocusScrollBeforeSubmit();
     window_->FlushModifier();
     FlushFrameRate();
     FlushDragWindowVisibleCallback();
@@ -2012,9 +2014,27 @@ void PipelineContext::FlushFocusView()
     }
 }
 
+void PipelineContext::TryFlushFocusScrollBeforeSubmit()
+{
+    if (!focusManager_ || !focusManager_->HasPendingConfiguredFocusScroll()) {
+        return;
+    }
+    if (isFormRender_) {
+        auto container = Container::Current();
+        if (!container || !container->IsDynamicRender()) {
+            focusManager_->ClearPendingConfiguredFocusScroll();
+            return;
+        }
+    }
+    focusManager_->TryFlushConfiguredFocusScroll();
+}
+
 void PipelineContext::FlushFocusScroll()
 {
     CHECK_NULL_VOID(focusManager_);
+    if (focusManager_->TryFlushConfiguredFocusScroll()) {
+        return;
+    }
     if (!focusManager_->GetNeedTriggerScroll()) {
         return;
     }
@@ -4744,12 +4764,41 @@ bool PipelineContext::OnDumpInfo(const std::vector<std::string>& params) const
             return false;
         }
         LOGI("start collect simplify dump info");
+        auto& dumpPerf = GetDumpSimplifyPerf();
+        dumpPerf.Reset();
+        auto dumpStartTime = GetSysTimestamp();
         if (params.size() >= 3 && params[1] == "-compname") {
             rootNode_->DumpTreeByComponentName(params[2]);
         } else {
             rootNode_->DumpTree(0);
         }
+        auto treeEndTime = GetSysTimestamp();
         DumpLog::GetInstance().OutPutByCompress();
+        auto dumpEndTime = GetSysTimestamp();
+        auto treeCost = treeEndTime - dumpStartTime;
+        auto totalCost = dumpEndTime - dumpStartTime;
+        auto compressCost = dumpEndTime - treeEndTime;
+        auto otherTreeCost = treeCost - dumpPerf.jsCostNs - dumpPerf.parseCostNs;
+        std::string topNodes;
+        for (const auto& node : dumpPerf.slowNodes) {
+            if (node.nodeId < 0) {
+                continue;
+            }
+            if (!topNodes.empty()) {
+                topNodes += ",";
+            }
+            topNodes += std::to_string(node.nodeId) + ":" +
+                std::to_string(node.jsCostNs / ONE_MS_IN_NS) + "ms:" + std::to_string(node.stateCount);
+        }
+        LOGI("ArkUIDumpSimplifyPerf totalMs=%{public}.3f treeMs=%{public}.3f compressMs=%{public}.3f "
+            "jsMs=%{public}.3f parseMs=%{public}.3f otherTreeMs=%{public}.3f "
+            "nodes=%{public}" PRIu64 " maxDepth=%{public}d customNodes=%{public}" PRIu64
+            " states=%{public}" PRIu64 " rawBytes=%{public}zu zipBytes=%{public}zu top=%{public}s",
+            static_cast<double>(totalCost) / ONE_MS_IN_NS, static_cast<double>(treeCost) / ONE_MS_IN_NS,
+            static_cast<double>(compressCost) / ONE_MS_IN_NS, static_cast<double>(dumpPerf.jsCostNs) / ONE_MS_IN_NS,
+            static_cast<double>(dumpPerf.parseCostNs) / ONE_MS_IN_NS,
+            static_cast<double>(otherTreeCost) / ONE_MS_IN_NS, dumpPerf.nodeCount, dumpPerf.maxDepth,
+            dumpPerf.customNodeCount, dumpPerf.stateCount, dumpPerf.rawBytes, dumpPerf.zipBytes, topNodes.c_str());
         LOGI("end collect simplify dump info");
     } else if (params[0] == "-allInfo") {
         auto root = JsonUtil::CreateSharedPtrJson(true);
@@ -6066,6 +6115,9 @@ void PipelineContext::WindowFocus(bool isFocus)
         TAG_LOGI(AceLogTag::ACE_FOCUS, "Window: %{public}d lost focus.", windowId_);
         RestoreDefault(0, MouseStyleChangeReason::WINDOW_LOST_FOCUS_RESET_MOUSESTYLE);
         RootLostFocus(BlurReason::WINDOW_BLUR);
+        if (eventManager_) {
+            eventManager_->ClearRelaxedRealKeys();
+        }
         NotifyPopupDismiss();
         if (isRightMouseMappingActive_ && onRightMouseMappingCancel_) {
             onRightMouseMappingCancel_();
@@ -8073,7 +8125,12 @@ void PipelineContext::SetInspectorWindowSnapshotCallback(
 
 void PipelineContext::GetInspectorTree(bool onlyNeedVisible, const ParamConfig& config)
 {
-    CHECK_NULL_VOID(taskExecutor_);
+    if (!taskExecutor_) {
+#ifndef CROSS_PLATFORM
+        UiSessionManager::GetInstance()->ReportInspectorTreeValue("{}");
+#endif
+        return;
+    }
     std::function<bool()> inputChecker = []() { return InputManager::HasPendingInputEvent(); };
     InspectorTreeInputGuard inputGuard(config.inputCheckInterval, std::move(inputChecker));
     bool interrupted = inputGuard.IsInterrupted();
@@ -8112,20 +8169,27 @@ void PipelineContext::GetInspectorTree(bool onlyNeedVisible, const ParamConfig& 
             root = context.FinalizeResult(std::move(root));
         }
         if ((!root && !interrupted) || errors.HasError()) {
-            TAG_LOGE(AceLogTag::ACE_UIEVENT, "GetInspectorTree finalize failed, no result callback");
+            TAG_LOGE(AceLogTag::ACE_UIEVENT, "GetInspectorTree finalize failed");
+#ifndef CROSS_PLATFORM
+            UiSessionManager::GetInstance()->ReportInspectorTreeValue("{}");
+#endif
             return;
         }
     }
     interrupted = inputGuard.CheckNow();
     const auto visitedNodes = inputGuard.GetVisitedNodes();
-    auto cb = [root = std::move(root), interrupted, visitedNodes]() {
+    const auto windowId = static_cast<int32_t>(GetWindowId());
+    auto cb = [root = std::move(root), interrupted, visitedNodes, windowId]() {
         if (interrupted) {
+#ifndef CROSS_PLATFORM
+            JsonWriteErrorScope errors;
             auto res = JsonUtil::Create(true);
             res->Put("result", 1);
             res->Put("error", "INPUT_INTERRUPTED");
             res->Put("visitedNodes", static_cast<double>(visitedNodes));
-#ifndef CROSS_PLATFORM
-            UiSessionManager::GetInstance()->ReportInspectorTreeValue(res->ToString());
+            res->Put("windowId", windowId);
+            auto result = errors.HasError() ? std::string {} : res->ToString();
+            UiSessionManager::GetInstance()->ReportInspectorTreeValue(result.empty() ? "{}" : result);
 #endif
             return;
         }
@@ -8134,15 +8198,22 @@ void PipelineContext::GetInspectorTree(bool onlyNeedVisible, const ParamConfig& 
         char* data = nullptr;
         size_t size = 0;
         if (WriteJsonBounded(*root, false, MAX_REPORT_BYTES, &data, &size) != JsonWriteResult::SUCCESS) {
-            TAG_LOGE(AceLogTag::ACE_UIEVENT, "GetInspectorTree serialize failed, no result callback");
+            TAG_LOGE(AceLogTag::ACE_UIEVENT, "GetInspectorTree serialize failed");
+#ifndef CROSS_PLATFORM
+            UiSessionManager::GetInstance()->ReportInspectorTreeValue("{}");
+#endif
             return;
         }
         auto res = JsonUtil::Create(true);
         res->Put("0", data);
+        res->Put("windowId", windowId);
         std::free(data);
         if (errors.HasError() ||
             WriteJsonBounded(*res, false, MAX_REPORT_BYTES, &data, &size) != JsonWriteResult::SUCCESS) {
-            TAG_LOGE(AceLogTag::ACE_UIEVENT, "GetInspectorTree wrap result failed, no result callback");
+            TAG_LOGE(AceLogTag::ACE_UIEVENT, "GetInspectorTree wrap result failed");
+#ifndef CROSS_PLATFORM
+            UiSessionManager::GetInstance()->ReportInspectorTreeValue("{}");
+#endif
             return;
         }
         std::string result(data, size);
@@ -8156,7 +8227,7 @@ void PipelineContext::GetInspectorTree(bool onlyNeedVisible, const ParamConfig& 
 #ifndef CROSS_PLATFORM
         UiSessionManager::GetInstance()->ReportInspectorTreeValue(
             R"({"result":1,"error":"COLLECTION_FAILED","reason":"BACKGROUND_POST_FAILED",)"
-            R"("phase":"AFTER_UI_COLLECTION","visitedNodes":0})");
+            R"("phase":"AFTER_UI_COLLECTION","visitedNodes":0,"windowId":)" + std::to_string(windowId) + "}");
 #endif
     }
 }
@@ -9123,6 +9194,10 @@ void PipelineContext::FlushAsyncLoadTask()
     // backstop). Existing queue semantics are untouched.
     GetAsyncLoadScheduler()->OnVsyncFlush(GetSysTimestamp());
     auto asyncLoadTasks = std::move(asyncLoadTasks_);
+    if (asyncLoadTasks.empty()) {
+        return; // no forced build this frame: no trace, nothing to run
+    }
+    ACE_SCOPED_TRACE("PipelineContext::FlushAsyncLoadTask [%zu]", asyncLoadTasks.size());
     for (auto& task : asyncLoadTasks) {
         task();
     }

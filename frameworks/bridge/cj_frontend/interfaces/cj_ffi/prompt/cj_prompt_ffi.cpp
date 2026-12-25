@@ -75,7 +75,7 @@ RefPtr<OHOS::Ace::CJFrontendAbstract> CheckFrontendLegality(int32_t size, CButto
         return nullptr;
     }
     if (size < 0 || buttonsInfo == nullptr) {
-        LOGE("Invalid buttons info");
+        LOGW("Invalid buttons info");
         return nullptr;
     }
     return frontend;
@@ -86,7 +86,7 @@ std::vector<ButtonInfo> CreateButtonInfoVector(CButtonInfo* buttonsInfo, int32_t
     std::vector<ButtonInfo> buttons;
     if (size > numMax) {
         size = numMax;
-        LOGE("Supports 1 - %{public}d buttons", numMax);
+        LOGW("Supports 1 - %{public}d buttons", numMax);
     }
     for (int i = 0; i < size; ++i) {
         auto curInfo = buttonsInfo + i;
@@ -203,7 +203,6 @@ int32_t CalculateToastAlignment(int32_t alignment, const std::string& bottom)
 void ShowDialogInner(DialogProperties& dialogProperties, std::function<void(int32_t, int32_t)>&& callback,
     const std::set<std::string>& callbacks)
 {
-    LOGI("Dialog IsCurrentUseNewPipeline.");
     auto context = NG::PipelineContext::GetCurrentContext();
     CHECK_NULL_VOID(context);
     dialogProperties.onCancel = [callback, taskExecutor = context->GetTaskExecutor()] {
@@ -215,7 +214,6 @@ void ShowDialogInner(DialogProperties& dialogProperties, std::function<void(int3
     auto task = [dialogProperties](const RefPtr<NG::OverlayManager>& overlayManager) {
         CHECK_NULL_VOID(overlayManager);
         RefPtr<NG::FrameNode> dialog;
-        LOGI("Begin to show dialog ");
         if (dialogProperties.isShowInSubWindow) {
             dialog = SubwindowManager::GetInstance()->ShowDialogNG(dialogProperties, nullptr);
             CHECK_NULL_VOID(dialog);
@@ -547,7 +545,7 @@ void* FfiPromptMallocButtons(int64_t size)
 
     CButtonInfo* pButton = static_cast<CButtonInfo*>(malloc(sizeof(CButtonInfo) * size));
     if (pButton == nullptr) {
-        printf("Fail to malloc pButton.");
+        LOGE("Fail to malloc pButton.");
         return nullptr;
     }
     return pButton;
@@ -651,7 +649,6 @@ void FfiPromptCloseCustomDialog(int32_t id)
 
     auto task = [id](const RefPtr<NG::OverlayManager>& overlayManager) {
         CHECK_NULL_VOID(overlayManager);
-        LOGI("begin to close custom dialog.");
         overlayManager->CloseCustomDialog(id);
         SubwindowManager::GetInstance()->CloseCustomDialogNG(id);
     };
@@ -681,10 +678,8 @@ void FfiPromptOpenCustomDialogWithOption(NativeCustomDialogOptions options, void
         LOGW("not support old pipeline");
         return;
     }
-    LOGI("Dialog IsCurrentUseNewPipeline.");
     auto task = [dialogProperties, callbackFunc](const RefPtr<NG::OverlayManager>& overlayManager) mutable {
         CHECK_NULL_VOID(overlayManager);
-        LOGI("Begin to open custom dialog ");
         if (dialogProperties.isShowInSubWindow) {
             SubwindowManager::GetInstance()->OpenCustomDialogNG(dialogProperties, std::move(callbackFunc));
             if (dialogProperties.isModal) {

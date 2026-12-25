@@ -16,7 +16,6 @@ import(
 
 build_component("tween") {
   sources = [
-    "tween_component.cpp",
-    "tween_element.cpp",
+    "tween_compatible_modifier_helper.cpp",
   ]
 }

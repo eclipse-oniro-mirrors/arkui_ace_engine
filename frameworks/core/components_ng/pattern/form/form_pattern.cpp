@@ -782,6 +782,35 @@ void FormPattern::ReleaseRenderer()
     formManagerBridge_->ReleaseRenderer();
 }
 
+void FormPattern::ScheduleSurfaceReassert(uint32_t seq)
+{
+    // Heal multi-mount preemption churn; opted-in hosts only.
+    if (!enableSnapshotOnDetach_) {
+        return;
+    }
+    // Re-add after the cross-process churn settles, so a late writer cannot keep the node.
+    constexpr uint32_t SURFACE_REASSERT_DELAY_MS = 300;
+    formTaskExecutor_->PostDelayedUITask(
+        [weak = WeakClaim(this), seq] {
+            auto form = weak.Upgrade();
+            CHECK_NULL_VOID(form);
+            // Only the latest holder may re-assert its parent.
+            if (form->surfaceEventSeq_.load() != seq || form->isFrsNodeDetached_ || form->isSnapshot_) {
+                return;
+            }
+            auto host = form->GetHost();
+            CHECK_NULL_VOID(host);
+            auto renderContext = host->GetRenderContext();
+            CHECK_NULL_VOID(renderContext);
+            TAG_LOGI(AceLogTag::ACE_FORM, "reassert surface parent");
+            // Remove first: AddChild is a no-op if this host still records the node as its child.
+            renderContext->RemoveChild(form->externalRenderContext_);
+            renderContext->AddChild(form->externalRenderContext_, 0);
+            form->RequestRender();
+        },
+        SURFACE_REASSERT_DELAY_MS, "ArkUIFormReassertSurfaceParent");
+}
+
 void FormPattern::OnRebuildFrame()
 {
     // Skip while snapshotting or detached: re-adding the stale context would steal the surface back.
@@ -1833,6 +1862,9 @@ void FormPattern::ProcDeleteImageNode(const AAFwk::Want& want)
     } else if (want.GetBoolParam(OHOS::AppExecFwk::Constants::FORM_IS_STATIC_FORM_UPDATE_SIZE, false)) {
         DelayRemoveFormChildNode(FormChildNodeType::FORM_STATIC_IMAGE_NODE,
             DELAY_TIME_FOR_RM_IMG_WHEN_UPDATING_SIZE);
+    } else if (enableSnapshotOnDetach_) {
+        // The snapshot feature owns the image: a warm surface return drops it in the same frame.
+        RemoveFormChildNode(FormChildNodeType::FORM_STATIC_IMAGE_NODE);
     } else {
         DelayRemoveFormChildNode(FormChildNodeType::FORM_STATIC_IMAGE_NODE);
     }
@@ -2714,12 +2746,15 @@ void FormPattern::InitAddUninstallAndSurfaceNodeCallback(int32_t instanceID)
             const std::shared_ptr<Rosen::RSSurfaceNode>& node, const AAFwk::Want& want) {
             auto pattern = weak.Upgrade();
             CHECK_NULL_VOID(pattern);
+            // Stamp at arrival so the delayed reassert can detect superseded events.
+            uint32_t seq = pattern->surfaceEventSeq_.fetch_add(1) + 1;
             pattern->formTaskExecutor_->PostUITask(
-                [weak, instanceID, node, want] {
+                [weak, instanceID, node, want, seq] {
                     ContainerScope scope(instanceID);
                     auto form = weak.Upgrade();
                     CHECK_NULL_VOID(form);
                     form->FireFormSurfaceNodeCallback(node, want);
+                    form->ScheduleSurfaceReassert(seq);
                 },
                 "ArkUIFormFireSurfaceNodeCallback");
         });
@@ -2747,7 +2782,14 @@ void FormPattern::InitAddFormSurfaceChangeAndDetachCallback(int32_t instanceID)
     formManagerBridge_->AddFormSurfaceDetachCallback([weak = WeakClaim(this), instanceID]() {
         auto formPattern = weak.Upgrade();
         CHECK_NULL_VOID(formPattern);
-        formPattern->FireFormSurfaceDetachCallback();
+        formPattern->formTaskExecutor_->PostUITask(
+            [weak, instanceID] {
+                ContainerScope scope(instanceID);
+                auto form = weak.Upgrade();
+                CHECK_NULL_VOID(form);
+                form->FireFormSurfaceDetachCallback();
+            },
+            "ArkUIFormFireSurfaceDetach");
     });
 
     formManagerBridge_->AddActionEventHandle([weak = WeakClaim(this), instanceID](const std::string& action) {

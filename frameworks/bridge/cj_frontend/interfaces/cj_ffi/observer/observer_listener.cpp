@@ -25,18 +25,16 @@ namespace Rosen {
 
 CJObserverListener::CJObserverListener()
 {
-    LOGI("Constructor execution");
 }
 
 CJObserverListener::~CJObserverListener()
 {
-    LOGI("Destructor execution");
 }
 
 void CJObserverListener::AddCallback(const std::string& type, int64_t callbackObject)
 {
     std::lock_guard<std::mutex> lock(mtx_);
-    LOGI("CJObserverListener::AddCallback is called with type %{public}s", type.c_str());
+    LOGD("CJObserverListener::AddCallback is called with type %{public}s", type.c_str());
     auto callback = CJLambda::Create(reinterpret_cast<void (*)(void*)>(callbackObject));
     cjCallBack_[type][callbackObject] = callback;
 }
@@ -44,10 +42,10 @@ void CJObserverListener::AddCallback(const std::string& type, int64_t callbackOb
 void CJObserverListener::RemoveAllCallback(const std::string& type)
 {
     std::lock_guard<std::mutex> lock(mtx_);
-    LOGI("CJObserverListener::RemoveAllCallback is called with type %{public}s", type.c_str());
+    LOGD("CJObserverListener::RemoveAllCallback is called with type %{public}s", type.c_str());
     auto it = cjCallBack_.find(type);
     if (it == cjCallBack_.end()) {
-        LOGE("CJObserverListener::RemoveAllCallback no callback to remove");
+        LOGD("CJObserverListener::RemoveAllCallback no callback to remove");
         return;
     }
     cjCallBack_.erase(it);
@@ -56,10 +54,10 @@ void CJObserverListener::RemoveAllCallback(const std::string& type)
 void CJObserverListener::RemoveCallback(const std::string& type, int64_t callbackObject)
 {
     std::lock_guard<std::mutex> lock(mtx_);
-    LOGI("CJObserverListener::RemoveCallback is called with type %{public}s", type.c_str());
+    LOGD("CJObserverListener::RemoveCallback is called with type %{public}s", type.c_str());
     auto it = cjCallBack_.find(type);
     if (it == cjCallBack_.end()) {
-        LOGE("CJObserverListener::RemoveCallback no callback to remove");
+        LOGD("CJObserverListener::RemoveCallback no callback to remove");
         return;
     }
     auto& callbacks = it->second;
@@ -70,17 +68,17 @@ void CJObserverListener::RemoveCallback(const std::string& type, int64_t callbac
             iter++;
         }
     }
-    LOGI("CJObserverListener::RemoveCallback success, cjCallBack_ size %{public}u!",
+    LOGD("CJObserverListener::RemoveCallback success, cjCallBack_ size %{public}u!",
         static_cast<uint32_t>(callbacks.size()));
 }
 
 void CJObserverListener::CallCJMethod(const std::string& methodName, void* argv)
 {
     if (methodName.empty()) {
-        LOGE("Empty method name str, call method failed");
+        LOGW("Empty method name str, call method failed");
         return;
     }
-    LOGI("CallCJMethod methodName = %{public}s", methodName.c_str());
+    LOGD("CallCJMethod methodName = %{public}s", methodName.c_str());
     std::vector<std::function<void(void*)>> callbacks;
     {
         std::lock_guard<std::mutex> lock(mtx_);
@@ -102,15 +100,12 @@ void CJObserverListener::CallCJMethod(const std::string& methodName, void* argv)
 void CJObserverListener::OnScrollEventStateChange(
     const std::string& id, int32_t uniqueId, Ace::NG::ScrollEventType eventType, float offset, Ace::Axis axis)
 {
-    LOGI("CJObserverListener::OnScrollEventStateChange is called");
     {
         std::lock_guard<std::mutex> lock(mtx_);
         if (cjCallBack_.empty()) {
-            LOGI("CJObserverListener::OnScrollEventStateChange not register!");
             return;
         }
         if (cjCallBack_.find(EVENT_SCROLL) == cjCallBack_.end()) {
-            LOGE("CJObserverListener::OnScrollEventStateChange not this event!");
             return;
         }
     }
@@ -128,15 +123,12 @@ void CJObserverListener::OnScrollEventStateChange(
 
 void CJObserverListener::OnTabContentUpdateStateChange(const Ace::NG::TabContentInfo& tabContentInfo)
 {
-    LOGI("CJObserverListener::OnTabContentUpdateStateChange is called");
     {
         std::lock_guard<std::mutex> lock(mtx_);
         if (cjCallBack_.empty()) {
-            LOGI("CJObserverListener::OnTabContentUpdateStateChange not register!");
             return;
         }
         if (cjCallBack_.find(EVENT_TAB_CONTENT_UPDATE) == cjCallBack_.end()) {
-            LOGE("CJObserverListener::OnTabContentUpdateStateChange not this event!");
             return;
         }
     }

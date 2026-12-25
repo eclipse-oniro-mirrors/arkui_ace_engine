@@ -988,6 +988,7 @@ private:
     void InitializeTask(std::shared_ptr<TaskWrapper> taskWrapper = nullptr);
     void InitializeUIEventTracker();
     void InitWindowCallback();
+    RefPtr<PipelineBase> ExchangePipelineContext(RefPtr<PipelineBase> context);
 
     void AttachView(std::shared_ptr<Window> window, const RefPtr<AceView>& view, double density, float width,
         float height, uint32_t windowId, UIEnvCallback callback = nullptr);

@@ -39,6 +39,7 @@ static std::vector<uint8_t> g_serializeWebStateResult;
 static bool g_restoreWebStateResult = false;
 static bool g_deferCommandAction = false;
 static std::shared_ptr<NWeb::NWebCommandAction> g_pendingCommandAction;
+static int32_t g_commandActionResult = -1;
 // Recording for WebDelegate::GetElementInfoForSecurityHitTest so tests can verify the values the
 // WebPattern passed to the delegate. Empty/not-recorded by default.
 static bool g_securityHitTestInfoRecorded = false;
@@ -1540,6 +1541,16 @@ void ResetMockRestoreWebState()
 {
     g_restoreWebStateResult = false;
 }
+// Test-only record of WebDelegate::SendPipEvent calls (see mock_web_delegate.h).
+static std::vector<std::vector<int>> g_sentPipEvents;
+const std::vector<std::vector<int>>& GetSentPipEvents()
+{
+    return g_sentPipEvents;
+}
+void ResetSentPipEvents()
+{
+    g_sentPipEvents.clear();
+}
 void ResetMockSecurityHitTestInfo()
 {
     g_securityHitTestInfoRecorded = false;
@@ -1618,12 +1629,16 @@ int WebDelegate::SendCommandActionToNWeb(const std::shared_ptr<NWebCommandAction
         g_pendingCommandAction = simulatedAction;
         return static_cast<int32_t>(WebCommandResult::SUCCESS);
     }
-    return -1;
+    return g_commandActionResult;
 }
 void SetMockCommandActionDeferred(bool deferred)
 {
     g_deferCommandAction = deferred;
     g_pendingCommandAction.reset();
+}
+void SetMockCommandActionResult(int32_t result)
+{
+    g_commandActionResult = result;
 }
 void CompleteMockCommandAction(const std::string& result)
 {
@@ -1729,7 +1744,10 @@ void WebDelegate::OnPip(int status, int delegate_id,
 void WebDelegate::SetPipNativeWindow(int delegate_id,
     int child_id, int frame_routing_id, void* window) {}
 void WebDelegate::SendPipEvent(int delegate_id,
-    int child_id, int frame_routing_id, int event) {}
+    int child_id, int frame_routing_id, int event)
+{
+    g_sentPipEvents.push_back({delegate_id, child_id, frame_routing_id, event});
+}
 
 void WebDelegate::UpdateSingleHandleVisible(bool isVisible) {}
 bool WebDelegate::ShowMagnifier() { return false; }
@@ -1756,6 +1774,7 @@ void WebDelegate::SetFlingSpeedLimit(float speedLimit) {}
 void WebDelegate::SetEnableAutoFill(bool isEnabled) {}
 void WebDelegate::SetEnableDrag(bool isEnabled) {}
 void WebDelegate::UpdateWebMediaNetworkProxyEnabled(bool isEnabled) {}
+void WebDelegate::SetSmartEdgeState(bool state) {}
 void WebDelegate::OnStatusBarClick() {}
 bool WebDelegate::IsQuickMenuShow() { return false; }
 void WebDelegate::WebScrollStopFling() {}

@@ -37,6 +37,7 @@
 #include <sys/time.h>
 #include <thread>
 #include <unistd.h>
+#include <utility>
 
 #include "ipc_skeleton.h"
 #include "iremote_object.h"
@@ -634,6 +635,33 @@ void AppendJsonEscaped(std::string& output, const std::string& value)
     }
 }
 
+constexpr char WINDOW_ID_DUMP_OPTION_PREFIX[] = "-w:";
+// Optional routing argument "-w:<windowId>" for the window-scoped IUiContentService methods:
+// strips the token from params and fills windowId (-1 keeps the original routing).
+// Returns false on a malformed value so callers can reject the dump request.
+bool ParseWindowIdOption(std::vector<std::string>& params, int32_t& windowId)
+{
+    windowId = -1;
+    for (auto iter = params.begin(); iter != params.end(); ++iter) {
+        if (iter->rfind(WINDOW_ID_DUMP_OPTION_PREFIX, 0) != 0) {
+            continue;
+        }
+        const std::string value = iter->substr(std::strlen(WINDOW_ID_DUMP_OPTION_PREFIX));
+        char* end = nullptr;
+        errno = 0;
+        const long parsed = std::strtol(value.c_str(), &end, 10);
+        if (value.empty() || end == value.c_str() || *end != '\0' || errno == ERANGE ||
+            parsed < std::numeric_limits<int32_t>::min() || parsed > std::numeric_limits<int32_t>::max()) {
+            LOGW("[UiSa] invalid windowId option: %{public}s", iter->c_str());
+            return false;
+        }
+        windowId = static_cast<int32_t>(parsed);
+        params.erase(iter);
+        return true;
+    }
+    return true;
+}
+
 std::string BuildBatchSetTextCommand(const std::vector<std::string>& params)
 {
     std::string command = R"({"cmd":"batch","commands":{)";
@@ -727,17 +755,10 @@ bool UiSaService::EnsureConnected(const sptr<IUiContentService>& service)
     return result == NO_ERROR || service->IsConnect();
 }
 
-// If the current window ID is not in the corresponding map, clear the original map and insert it again. Otherwise,
-// return.
-sptr<Ace::IUiContentService> UiSaService::getArkUIService(int32_t windowId)
+namespace {
+sptr<IRemoteObject> QueryUIContentRemoteObject(int32_t windowId)
 {
-    std::unique_lock<std::mutex> lock(uiContentRemoteObjMapMtx_);
     sptr<IRemoteObject> tmpRemoteObj = nullptr;
-    sptr<Ace::IUiContentService> service = nullptr;
-    if (uiContentRemoteObjMap_.find(windowId) != uiContentRemoteObjMap_.end()) {
-        service = uiContentRemoteObjMap_[windowId].second;
-        return service;
-    }
     auto ret = OHOS::Rosen::WindowManager::GetInstance(DEFAULT_APP_USER_ID).GetUIContentRemoteObj(
         windowId, tmpRemoteObj);
     LOGI("through uiSa, get UIContentRemoteObj. ret=%{public}u", static_cast<uint32_t>(ret));
@@ -747,25 +768,74 @@ sptr<Ace::IUiContentService> UiSaService::getArkUIService(int32_t windowId)
         LOGW("through uiSa, tempRemoteObj is null, try root UIContent. ret=%{public}u",
             static_cast<uint32_t>(rootRet));
     }
+    return tmpRemoteObj;
+}
+} // namespace
+
+// If the current window ID is not in the corresponding map, clear the original map and insert it again. Otherwise,
+// return.
+sptr<Ace::IUiContentService> UiSaService::getArkUIService(int32_t windowId)
+{
+    {
+        std::lock_guard<std::mutex> lock(uiContentRemoteObjMapMtx_);
+        auto iter = uiContentRemoteObjMap_.find(windowId);
+        if (iter != uiContentRemoteObjMap_.end()) {
+            return iter->second.second;
+        }
+    }
+    // WMS queries are synchronous binder calls and must stay outside the cache lock.
+    sptr<IRemoteObject> tmpRemoteObj = QueryUIContentRemoteObject(windowId);
     if (tmpRemoteObj == nullptr) {
         LOGW("through uiSa, UIContent remoteObj is null");
         return nullptr;
     }
-    // add death callback
-    auto uiContentProxyRecipient = new UiContentProxyRecipient([windowId, this]() {
-        std::unique_lock<std::mutex> lock(uiContentRemoteObjMapMtx_);
-        LOGW("through uiSa, agent window dead, windowId:%{public}d", windowId);
-        this->uiContentRemoteObjMap_.erase(windowId);
-    });
-    // In this sample SA, tmpRemoteObj refers to the application-side UiContentStub.
-    // Listen for remote application death through this proxy and remove the local cached service.
-    tmpRemoteObj->AddDeathRecipient(uiContentProxyRecipient);
-    service = iface_cast<Ace::IUiContentService>(tmpRemoteObj);
+    auto service = iface_cast<Ace::IUiContentService>(tmpRemoteObj);
     if (service == nullptr) {
         LOGW("through uiSa, cast to IUiContentService failed.");
         return nullptr;
     }
-    uiContentRemoteObjMap_[windowId] = std::make_pair(tmpRemoteObj, service);
+
+    wptr<IRemoteObject> weakRemote = tmpRemoteObj;
+    auto uiContentProxyRecipient = new UiContentProxyRecipient([this, windowId, weakRemote]() {
+        HandleUIContentRemoteDied(windowId, weakRemote);
+    });
+    // In this sample SA, tmpRemoteObj refers to the application-side UiContentStub.
+    // Listen for remote application death through this proxy and remove the local cached service.
+    if (!tmpRemoteObj->AddDeathRecipient(uiContentProxyRecipient)) {
+        LOGW("through uiSa, add death recipient failed, windowId:%{public}d", windowId);
+        return nullptr;
+    }
+    return InsertUIContentServiceCache(windowId, tmpRemoteObj, service, uiContentProxyRecipient);
+}
+
+void UiSaService::HandleUIContentRemoteDied(int32_t windowId, const wptr<IRemoteObject>& weakRemote)
+{
+    // Only the death of the exact cached remote may evict the entry; a delayed notification for an
+    // old remote must not drop a newer remote cached for a reused id.
+    std::lock_guard<std::mutex> lock(uiContentRemoteObjMapMtx_);
+    auto iter = uiContentRemoteObjMap_.find(windowId);
+    auto remote = weakRemote.promote();
+    if (iter == uiContentRemoteObjMap_.end() || remote == nullptr ||
+        iter->second.first.GetRefPtr() != remote.GetRefPtr()) {
+        LOGW("through uiSa, stale window death ignored, windowId:%{public}d", windowId);
+        return;
+    }
+    LOGW("through uiSa, agent window dead, windowId:%{public}d", windowId);
+    uiContentRemoteObjMap_.erase(iter);
+}
+
+sptr<Ace::IUiContentService> UiSaService::InsertUIContentServiceCache(int32_t windowId,
+    const sptr<IRemoteObject>& remoteObject, const sptr<Ace::IUiContentService>& service,
+    UiContentProxyRecipient* recipient)
+{
+    // WMS queried without the lock, so another thread may have cached this window meanwhile.
+    std::lock_guard<std::mutex> lock(uiContentRemoteObjMapMtx_);
+    auto iter = uiContentRemoteObjMap_.find(windowId);
+    if (iter != uiContentRemoteObjMap_.end()) {
+        remoteObject->RemoveDeathRecipient(recipient);
+        return iter->second.second;
+    }
+    uiContentRemoteObjMap_[windowId] = std::make_pair(remoteObject, service);
     return service;
 }
 
@@ -887,27 +957,33 @@ void UiSaService::HandleInspectorTree(
     sptr<IUiContentService> service, const std::vector<std::string>& params, bool visible)
 {
     CHECK_NULL_VOID(service);
+    std::vector<std::string> mutableParams = params;
+    int32_t windowId = -1;
+    if (!ParseWindowIdOption(mutableParams, windowId)) {
+        return;
+    }
+    const std::vector<std::string>& strippedParams = mutableParams;
     ParamConfig config;
     int32_t timeout = DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS;
     bool toFile = false;
     std::string caseId = "manual";
     // Preserve the historical Visible positional form.
-    if (params.size() >= SIMPLIFYTREE_WITH_PARAMCONFIG && params[1].rfind("--", 0) != 0) {
-        config.interactionInfo = params[GET_VISIBLE_INTERACTION_INFO_INDEX] == "true";
-        config.accessibilityInfo = params[GET_VISIBLE_ACCESSIBILITY_INFO_INDEX] == "true";
-        config.cacheNodes = params[GET_VISIBLE_CACHE_NODES_INDEX] == "true";
-        config.withWeb = params[GET_VISIBLE_WITH_WEB_INDEX] == "true";
-        config.withUIExtension = params[GET_VISIBLE_WITH_UI_EXTENSION_INDEX] == "true";
-        if (params.size() >= SIMPLIFYTREE_WITH_EXTENDED_PARAMCONFIG) {
-            config.rectCulling = params[GET_VISIBLE_RECT_CULLING_INDEX] == "true";
-            config.minOpacity = ParseMinOpacityParam(params[GET_VISIBLE_MIN_OPACITY_INDEX]);
+    if (strippedParams.size() >= SIMPLIFYTREE_WITH_PARAMCONFIG && strippedParams[1].rfind("--", 0) != 0) {
+        config.interactionInfo = strippedParams[GET_VISIBLE_INTERACTION_INFO_INDEX] == "true";
+        config.accessibilityInfo = strippedParams[GET_VISIBLE_ACCESSIBILITY_INFO_INDEX] == "true";
+        config.cacheNodes = strippedParams[GET_VISIBLE_CACHE_NODES_INDEX] == "true";
+        config.withWeb = strippedParams[GET_VISIBLE_WITH_WEB_INDEX] == "true";
+        config.withUIExtension = strippedParams[GET_VISIBLE_WITH_UI_EXTENSION_INDEX] == "true";
+        if (strippedParams.size() >= SIMPLIFYTREE_WITH_EXTENDED_PARAMCONFIG) {
+            config.rectCulling = strippedParams[GET_VISIBLE_RECT_CULLING_INDEX] == "true";
+            config.minOpacity = ParseMinOpacityParam(strippedParams[GET_VISIBLE_MIN_OPACITY_INDEX]);
         }
-        if (params.size() > GET_VISIBLE_INPUT_CHECK_INTERVAL_INDEX &&
-            params[GET_VISIBLE_INPUT_CHECK_INTERVAL_INDEX].rfind("--", 0) != 0) {
+        if (strippedParams.size() > GET_VISIBLE_INPUT_CHECK_INTERVAL_INDEX &&
+            strippedParams[GET_VISIBLE_INPUT_CHECK_INTERVAL_INDEX].rfind("--", 0) != 0) {
             char* end = nullptr;
             errno = 0;
-            const auto parsed = std::strtol(params[GET_VISIBLE_INPUT_CHECK_INTERVAL_INDEX].c_str(), &end, 10);
-            if (errno || end == params[GET_VISIBLE_INPUT_CHECK_INTERVAL_INDEX].c_str() || *end || parsed <= 0 ||
+            const auto parsed = std::strtol(strippedParams[GET_VISIBLE_INPUT_CHECK_INTERVAL_INDEX].c_str(), &end, 10);
+            if (errno || end == strippedParams[GET_VISIBLE_INPUT_CHECK_INTERVAL_INDEX].c_str() || *end || parsed <= 0 ||
                 parsed > static_cast<long>(UINT32_MAX)) {
                 LOGW("[InspectorTree] invalid input check interval");
                 return;
@@ -921,21 +997,21 @@ void UiSaService::HandleInspectorTree(
         { "--withUIExtension", &config.withUIExtension }, { "--rectCulling", &config.rectCulling },
         { "--withResponseRegion", &config.withResponseRegion }, { "--withCustomContent", &config.withCustomContent }
     };
-    for (size_t i = 1; i < params.size(); ++i) {
-        if (params[i] == "-tofile") {
+    for (size_t i = 1; i < strippedParams.size(); ++i) {
+        if (strippedParams[i] == "-tofile") {
             toFile = true;
             continue;
         }
-        if (params[i].rfind("--", 0) != 0) {
+        if (strippedParams[i].rfind("--", 0) != 0) {
             continue;
         }
-        auto separator = params[i].find('=');
-        auto key = params[i].substr(0, separator);
+        auto separator = strippedParams[i].find('=');
+        auto key = strippedParams[i].substr(0, separator);
         std::string value;
         if (separator != std::string::npos) {
-            value = params[i].substr(separator + 1);
-        } else if (i + 1 < params.size()) {
-            value = params[++i];
+            value = strippedParams[i].substr(separator + 1);
+        } else if (i + 1 < strippedParams.size()) {
+            value = strippedParams[++i];
         } else {
             LOGW("[InspectorTree] missing option value");
             return;
@@ -1006,10 +1082,11 @@ void UiSaService::HandleInspectorTree(
         caseId.c_str(), api.c_str(), config.interactionInfo, config.accessibilityInfo, config.cacheNodes,
         config.withWeb, config.withUIExtension, config.rectCulling, config.minOpacity,
         config.withResponseRegion, config.withCustomContent, config.inputCheckInterval, timeout);
-    const auto result = visible ? service->GetVisibleInspectorTree(callback, config, timeout) :
-        service->GetInspectorTree(callback, config, timeout);
-    LOGI("[InspectorTree] caseId=%{public}s api=%{public}s returnCode=%{public}d startMs=%{public}" PRId64,
-        caseId.c_str(), api.c_str(), result, static_cast<int64_t>(start));
+    const auto result = visible ? service->GetVisibleInspectorTree(callback, config, timeout, windowId) :
+        service->GetInspectorTree(callback, config, timeout, windowId);
+    LOGI("[InspectorTree] caseId=%{public}s api=%{public}s returnCode=%{public}d windowId=%{public}d "
+         "startMs=%{public}" PRId64,
+        caseId.c_str(), api.c_str(), result, windowId, static_cast<int64_t>(start));
 }
 
 void UiSaService::HandleGetCurrentPageName(sptr<IUiContentService> service, std::vector<std::string> params)
@@ -1080,6 +1157,10 @@ SecurityAuthInfo ParseTrailingSecurityAuth(std::vector<std::string>& params)
 
 void UiSaService::HandleSendCommand(sptr<IUiContentService> service, std::vector<std::string> params)
 {
+    int32_t windowId = -1;
+    if (!ParseWindowIdOption(params, windowId)) {
+        return;
+    }
     SecurityAuthInfo securityAuth = ParseTrailingSecurityAuth(params);
     if (params.size() == SEND_COMMAND_WITH_NODEID) {
         int32_t id = std::atoi(params[1].c_str());
@@ -1094,14 +1175,15 @@ void UiSaService::HandleSendCommand(sptr<IUiContentService> service, std::vector
             LOGI("[SendCommand] commandFromFile preview=%{private}s, length=%{public}zu",
                 commandFromFile.substr(0, SEND_COMMAND_LOG_PREVIEW_LENGTH).c_str(),
                 commandFromFile.length());
-            service->SendCommand(id, commandFromFile, securityAuth);
+            service->SendCommand(id, commandFromFile, securityAuth, windowId);
             return;
         }
-        service->SendCommand(id, command, securityAuth);
+        service->SendCommand(id, command, securityAuth, windowId);
     } else if (params.size() == SEND_COMMAND_WITHOUT_NODEID) {
         std::string command = params[1];
-        service->SendCommand(command, securityAuth);
+        service->SendCommand(command, securityAuth, windowId);
     }
+    LOGI("[SendCommand] windowId=%{public}d", windowId);
 }
 
 void UiSaService::HandleSendBatchSetText(sptr<IUiContentService> service, std::vector<std::string> params)
@@ -1120,6 +1202,10 @@ void UiSaService::HandleSendBatchSetText(sptr<IUiContentService> service, std::v
 void UiSaService::HandleSendCommandWithFinishCallback(
     sptr<IUiContentService> service, std::vector<std::string> params)
 {
+    int32_t windowId = -1;
+    if (!ParseWindowIdOption(params, windowId)) {
+        return;
+    }
     SecurityAuthInfo securityAuth = ParseTrailingSecurityAuth(params);
     if ((params.size() != SEND_COMMAND_WITH_NODEID && params.size() != SEND_COMMAND_WITHOUT_NODEID) ||
         !EnsureConnected(service)) {
@@ -1141,11 +1227,12 @@ void UiSaService::HandleSendCommandWithFinishCallback(
         }
     }
     int32_t result = params.size() == SEND_COMMAND_WITH_NODEID
-        ? service->SendCommand(std::atoi(params[1].c_str()), command, finishCallback, securityAuth)
-        : service->SendCommand(command, finishCallback, securityAuth);
-    LOGI("[SendCommandWithFinishCallback] request result=%{public}d, needSecurityAuth=%{public}d, "
-         "agentTokenId=%{public}llu",
-        result, securityAuth.needSecurityAuth, static_cast<unsigned long long>(securityAuth.agentTokenId));
+        ? service->SendCommand(std::atoi(params[1].c_str()), command, finishCallback, securityAuth, windowId)
+        : service->SendCommand(command, finishCallback, securityAuth, windowId);
+    LOGI("[SendCommandWithFinishCallback] request result=%{public}d, windowId=%{public}d, "
+         "needSecurityAuth=%{public}d, agentTokenId=%{public}llu",
+        result, windowId, securityAuth.needSecurityAuth,
+        static_cast<unsigned long long>(securityAuth.agentTokenId));
 }
 
 void UiSaService::HandleSendBatchSetTextWithFinishCallback(
@@ -1185,13 +1272,19 @@ void UiSaService::HandleGetUIExtensionPersistentId(sptr<IUiContentService> servi
 
 void UiSaService::HandleSendCommandSync(sptr<IUiContentService> service, std::vector<std::string> params)
 {
+    int32_t windowId = -1;
+    if (!ParseWindowIdOption(params, windowId)) {
+        return;
+    }
     SecurityAuthInfo securityAuth = ParseTrailingSecurityAuth(params);
     CHECK_EQUAL_VOID(params.size() == SEND_COMMAND_WITH_NODEID, false);
     int32_t id = std::atoi(params[1].c_str());
     std::string command = params[2];
-    int32_t result = service->SendCommandSync(id, command, securityAuth);
-    LOGI("[SendCommandSync] result = %{public}d, needSecurityAuth=%{public}d, agentTokenId=%{public}llu",
-        result, securityAuth.needSecurityAuth, static_cast<unsigned long long>(securityAuth.agentTokenId));
+    int32_t result = service->SendCommandSync(id, command, securityAuth, windowId);
+    LOGI("[SendCommandSync] result = %{public}d, windowId=%{public}d, needSecurityAuth=%{public}d, "
+         "agentTokenId=%{public}llu",
+        result, windowId, securityAuth.needSecurityAuth,
+        static_cast<unsigned long long>(securityAuth.agentTokenId));
 }
 
 void UiSaService::HandleRegisterContentChangeCallback(sptr<IUiContentService> service, std::vector<std::string> params)
@@ -1708,6 +1801,36 @@ void UiSaService::HandleGetSpecifiedContentOffsets(
     }
 }
 
+static void AppendHighlightTargets(const std::string& targets, std::vector<std::string>& nodeIds)
+{
+    std::string item;
+    std::istringstream targetStream(targets);
+    while (std::getline(targetStream, item, ',')) {
+        if (!item.empty()) {
+            nodeIds.push_back(item);
+        }
+    }
+}
+
+static void ParseHighlightJsonParams(const std::string& payload, std::string& content,
+    std::string& configs, std::vector<std::string>& nodeIds)
+{
+    auto json = InspectorJsonUtil::ParseJsonString(payload);
+    if (!json || !json->IsObject()) {
+        // Invalid JSON payload is not rejected here: SA is a forwarding layer,
+        // the renderer-owned type=1 check (invalid highlight parameters) must
+        // stay reachable.
+        content.clear();
+        return;
+    }
+    content = json->GetString("content");
+    configs = json->GetString("configs");
+    auto targets = json->GetValue("nodeIds");
+    if (targets && targets->IsString()) {
+        AppendHighlightTargets(targets->GetString(), nodeIds);
+    }
+}
+
 void UiSaService::HandleHighlightSpecifiedContent(
     sptr<IUiContentService> service, std::vector<std::string> params)
 {
@@ -1718,34 +1841,14 @@ void UiSaService::HandleHighlightSpecifiedContent(
         std::string configs;
         if (!content.empty() && content.front() == '{') {
             // JSON form (single token): {"content":"text","nodeIds":"1,2","configs":"..."}
-            auto json = InspectorJsonUtil::ParseJsonString(content);
-            if (!json || !json->IsObject()) {
-                LOGW("[HighlightSpecifiedContent] invalid json payload, id=%{public}d", id);
-                return;
-            }
-            content = json->GetString("content");
-            configs = json->GetString("configs");
-            auto targets = json->GetValue("nodeIds");
-            if (targets && targets->IsString()) {
-                std::string item;
-                std::istringstream targetStream(targets->GetString());
-                while (std::getline(targetStream, item, ',')) {
-                    if (!item.empty()) {
-                        nodeIds.push_back(item);
-                    }
-                }
-            }
+            std::string parsedContent;
+            ParseHighlightJsonParams(content, parsedContent, configs, nodeIds);
+            content = std::move(parsedContent);
         } else if (params.size() >= HIGHLIGHT_SPECIFIED_CONTENT_PARAMS + 1) {
             // Optional third argument: comma-separated highlight targets. Numeric
             // items are DOM node ids resolved by WebPattern; anything else is used
             // as a raw XPath.
-            std::string item;
-            std::istringstream targetStream(params[3]);
-            while (std::getline(targetStream, item, ',')) {
-                if (!item.empty()) {
-                    nodeIds.push_back(item);
-                }
-            }
+            AppendHighlightTargets(params[3], nodeIds);
         }
         // Empty content is not rejected here: SA is a forwarding layer, the
         // renderer-owned type=1 check (invalid highlight parameters) must stay

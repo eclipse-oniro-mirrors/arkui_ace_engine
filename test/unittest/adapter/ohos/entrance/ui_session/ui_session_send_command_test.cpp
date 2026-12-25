@@ -1056,5 +1056,191 @@ TEST(CommandResultTest, WebCommandResultWithoutDetailsGetsDefaultCode)
     assertDefaultCode(NG::CommandErrorType::INVALID_PARAM, "INVALID_PARAM", 110);
     assertDefaultCode(NG::CommandErrorType::EXECUTE_FAIL, "EXECUTE_FAIL", 11);
 }
+
+/**
+ * @tc.name: WebCommandErrorJsonCarriesWebFamilyCodeAndMessage
+ * @tc.desc: Test that the web command error json carries the web family code and message.
+ * @tc.type: FUNC
+ */
+TEST(CommandResultTest, WebCommandErrorJsonCarriesWebFamilyCodeAndMessage)
+{
+    struct ErrorCase {
+        NG::CommandErrorType type;
+        const char* errorType;
+        int expectedCode;
+    };
+    const ErrorCase cases[] = {
+        { NG::CommandErrorType::NODE_NOT_FOUND, "NODE_NOT_FOUND", 131 },
+        { NG::CommandErrorType::INVALID_COMMAND, "INVALID_COMMAND", 112 },
+        { NG::CommandErrorType::INVALID_PARAM, "INVALID_PARAM", 110 },
+        { NG::CommandErrorType::EXECUTE_FAIL, "EXECUTE_FAIL", 11 },
+    };
+    for (const auto& item : cases) {
+        auto json = SerializeWebCommandErrorJson(NG::CommandResult::Error(item.type, "dispatch failed"));
+        auto root = cJSON_Parse(json.c_str());
+        ASSERT_NE(root, nullptr);
+        auto result = cJSON_GetObjectItemCaseSensitive(root, "result");
+        auto errorType = cJSON_GetObjectItemCaseSensitive(root, "errorType");
+        auto code = cJSON_GetObjectItemCaseSensitive(root, "code");
+        auto message = cJSON_GetObjectItemCaseSensitive(root, "message");
+        auto data = cJSON_GetObjectItemCaseSensitive(root, "data");
+        ASSERT_NE(result, nullptr);
+        ASSERT_NE(errorType, nullptr);
+        ASSERT_NE(code, nullptr);
+        ASSERT_NE(message, nullptr);
+        ASSERT_NE(data, nullptr);
+        EXPECT_STREQ(result->valuestring, "FAILED");
+        EXPECT_STREQ(errorType->valuestring, item.errorType);
+        EXPECT_EQ(code->valueint, item.expectedCode);
+        EXPECT_STREQ(message->valuestring, "dispatch failed");
+        EXPECT_EQ(data->type, cJSON_Object);
+        cJSON_Delete(root);
+    }
+}
+
+/**
+ * @tc.name: WebCommandErrorJsonFallsBackToExecuteFailCode
+ * @tc.desc: Test that the web command error json falls back to the execute fail code.
+ * @tc.type: FUNC
+ */
+TEST(CommandResultTest, WebCommandErrorJsonFallsBackToExecuteFailCode)
+{
+    auto json = SerializeWebCommandErrorJson(NG::CommandResult::Error(NG::CommandErrorType::SECURITY_DENIED));
+    auto root = cJSON_Parse(json.c_str());
+    ASSERT_NE(root, nullptr);
+    auto result = cJSON_GetObjectItemCaseSensitive(root, "result");
+    auto code = cJSON_GetObjectItemCaseSensitive(root, "code");
+    auto message = cJSON_GetObjectItemCaseSensitive(root, "message");
+    ASSERT_NE(result, nullptr);
+    ASSERT_NE(code, nullptr);
+    ASSERT_NE(message, nullptr);
+    EXPECT_STREQ(result->valuestring, "FAILED");
+    EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(root, "errorType")->valuestring, "SECURITY_DENIED");
+    EXPECT_EQ(code->valueint, 11);
+    EXPECT_STREQ(message->valuestring, "");
+    cJSON_Delete(root);
+}
+
+/**
+ * @tc.name: WebCommandSuccessJsonMessageFollowsCmdField
+ * @tc.desc: Test that the web command success json message follows the cmd field.
+ * @tc.type: FUNC
+ */
+TEST(CommandResultTest, WebCommandSuccessJsonMessageFollowsCmdField)
+{
+    struct SuccessCase {
+        const char* command;
+        const char* message;
+    };
+    const SuccessCase cases[] = {
+        { R"({"cmd":"click"})", "click completed" },
+        { R"({"cmd":""})", "command completed" },
+        { R"({"cmd":123})", "command completed" },
+        { R"({})", "command completed" },
+        { "not-a-json", "command completed" },
+    };
+    for (const auto& item : cases) {
+        auto json = SerializeWebCommandSuccessJson(item.command);
+        auto root = cJSON_Parse(json.c_str());
+        ASSERT_NE(root, nullptr);
+        auto result = cJSON_GetObjectItemCaseSensitive(root, "result");
+        auto code = cJSON_GetObjectItemCaseSensitive(root, "code");
+        auto message = cJSON_GetObjectItemCaseSensitive(root, "message");
+        ASSERT_NE(result, nullptr);
+        ASSERT_NE(code, nullptr);
+        ASSERT_NE(message, nullptr);
+        EXPECT_STREQ(result->valuestring, "SUCCESS");
+        EXPECT_EQ(code->valueint, 10);
+        EXPECT_STREQ(message->valuestring, item.message);
+        EXPECT_EQ(cJSON_GetObjectItemCaseSensitive(root, "errorType"), nullptr);
+        cJSON_Delete(root);
+    }
+}
+
+/**
+ * @tc.name: SerializeCommandResultWithoutObjectDetailsFallsBackToFailedCode
+ * @tc.desc: Test that serializing a command result without object details falls back to the failed code.
+ * @tc.type: FUNC
+ */
+TEST(CommandResultTest, SerializeCommandResultWithoutObjectDetailsFallsBackToFailedCode)
+{
+    const char* detailsList[] = { "[1,2]", "\"text\"", "123", "not-a-json", "{}" };
+    for (const char* details : detailsList) {
+        auto result = NG::CommandResult::Error(NG::CommandErrorType::NODE_NOT_FOUND, "node gone");
+        auto json = SerializeCommandResult(result, details);
+        auto root = cJSON_Parse(json.c_str());
+        ASSERT_NE(root, nullptr);
+        EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(root, "result")->valuestring, "FAILED");
+        EXPECT_EQ(cJSON_GetObjectItemCaseSensitive(root, "code")->valueint, 11);
+        EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(root, "message")->valuestring,
+            "Invalid NWeb command result.");
+        EXPECT_EQ(cJSON_GetObjectItemCaseSensitive(root, "data")->type, cJSON_Object);
+        EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(root, "errorMessage")->valuestring, "node gone");
+        cJSON_Delete(root);
+    }
+}
+
+/**
+ * @tc.name: SerializeCommandResultWithIncompleteDetailsFallsBackToFailedCode
+ * @tc.desc: Test that serializing a command result with incomplete details falls back to the failed code.
+ * @tc.type: FUNC
+ */
+TEST(CommandResultTest, SerializeCommandResultWithIncompleteDetailsFallsBackToFailedCode)
+{
+    const char* detailsList[] = {
+        R"({"code":10})",
+        R"({"code":10,"message":"done"})",
+        R"({"message":"done","data":{}})",
+        R"({"code":"10","message":"done","data":{}})",
+        R"({"code":10,"message":1,"data":{}})",
+        R"({"code":10,"message":"done","data":[]})",
+    };
+    for (const char* details : detailsList) {
+        auto result = NG::CommandResult::Error(NG::CommandErrorType::EXECUTE_FAIL, "command failed");
+        auto json = SerializeCommandResult(result, details);
+        auto root = cJSON_Parse(json.c_str());
+        ASSERT_NE(root, nullptr);
+        EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(root, "result")->valuestring, "FAILED");
+        EXPECT_EQ(cJSON_GetObjectItemCaseSensitive(root, "code")->valueint, 11);
+        EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(root, "message")->valuestring,
+            "Invalid NWeb command result.");
+        EXPECT_EQ(cJSON_GetObjectItemCaseSensitive(root, "data")->type, cJSON_Object);
+        EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(root, "errorMessage")->valuestring, "command failed");
+        cJSON_Delete(root);
+    }
+}
+
+/**
+ * @tc.name: SerializeCommandResultMergesValidNWebDetails
+ * @tc.desc: Test that serializing a command result merges valid NWeb details.
+ * @tc.type: FUNC
+ */
+TEST(CommandResultTest, SerializeCommandResultMergesValidNWebDetails)
+{
+    const char* details = R"({"code":131,"message":"Element not found by XPath.","data":{"XPath":"/html/body"}})";
+    auto failure = SerializeCommandResult(
+        NG::CommandResult::Error(NG::CommandErrorType::NODE_NOT_FOUND, "node gone"), details);
+    auto failureRoot = cJSON_Parse(failure.c_str());
+    ASSERT_NE(failureRoot, nullptr);
+    auto failureData = cJSON_GetObjectItemCaseSensitive(failureRoot, "data");
+    ASSERT_NE(failureData, nullptr);
+    EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(failureRoot, "result")->valuestring, "FAILED");
+    EXPECT_EQ(cJSON_GetObjectItemCaseSensitive(failureRoot, "code")->valueint, 131);
+    EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(failureRoot, "message")->valuestring,
+        "Element not found by XPath.");
+    EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(failureData, "XPath")->valuestring, "/html/body");
+    EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(failureRoot, "errorMessage")->valuestring, "node gone");
+    cJSON_Delete(failureRoot);
+
+    auto success = SerializeCommandResult(NG::CommandResult::Success(), details);
+    auto successRoot = cJSON_Parse(success.c_str());
+    ASSERT_NE(successRoot, nullptr);
+    EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(successRoot, "result")->valuestring, "SUCCESS");
+    EXPECT_EQ(cJSON_GetObjectItemCaseSensitive(successRoot, "code")->valueint, 131);
+    EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(successRoot, "message")->valuestring,
+        "Element not found by XPath.");
+    EXPECT_EQ(cJSON_GetObjectItemCaseSensitive(successRoot, "errorType"), nullptr);
+    cJSON_Delete(successRoot);
+}
 } // namespace
 } // namespace OHOS::Ace

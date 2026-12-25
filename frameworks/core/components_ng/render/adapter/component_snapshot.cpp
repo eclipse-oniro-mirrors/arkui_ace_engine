@@ -542,7 +542,7 @@ void ComponentSnapshot::CreateWithCleanup(
     node->SetActive();
     std::string imageIds = "";
     ProcessImageNode(node, imageIds);
-    TAG_LOGI(AceLogTag::ACE_COMPONENT_SNAPSHOT,
+    TAG_LOGD(AceLogTag::ACE_COMPONENT_SNAPSHOT,
         "Process off screen Node finished, root size = %{public}s Id=%{public}d Tag=%{public}s "
         "enableInspector=%{public}d imageIds=%{public}s",
         node->GetGeometryNode()->GetFrameSize().ToString().c_str(), node->GetId(), node->GetTag().c_str(),
@@ -564,7 +564,7 @@ void ComponentSnapshot::CreateWithCleanup(
     if (flag) {
         executor->PostTask(
             [node]() {
-                TAG_LOGI(AceLogTag::ACE_COMPONENT_SNAPSHOT, "Flush UI tasks with flag");
+                TAG_LOGD(AceLogTag::ACE_COMPONENT_SNAPSHOT, "Flush UI tasks with flag");
                 auto pipeline = node->GetContext();
                 CHECK_NULL_VOID(pipeline);
                 auto rsUIContext = GetRSUIContext(AceType::Claim(pipeline));
@@ -632,7 +632,7 @@ void ComponentSnapshot::BuilerTask(JsCallback&& callback, const RefPtr<FrameNode
         return;
     }
     auto rsRenderInterface = rsNode->GetRSUIContext()->GetRSRenderInterface();
-    TAG_LOGI(AceLogTag::ACE_COMPONENT_SNAPSHOT,
+    TAG_LOGD(AceLogTag::ACE_COMPONENT_SNAPSHOT,
         "Begin to take surfaceCapture for ui, rootId=" SEC_PLD(%{public}d) " depth=%{public}d param=%{public}s "
         "dfxInfo=%{public}s size=%{public}s, regionMode=%{public}d",
         SEC_PARAM(node->GetId()), node->GetDepth(), param.ToString().c_str(), dfxInfo.ToString().c_str(),
@@ -949,29 +949,37 @@ void ComponentSnapshot::GetWithRange(const NodeIdentity& startID, const NodeIden
     }
 }
 
-std::vector<std::pair<uint64_t, std::shared_ptr<Media::PixelMap>>> ComponentSnapshot::GetSoloNode(
-    const RefPtr<FrameNode>& node)
+ComponentSnapshot::SoloNodeSnapshotResult ComponentSnapshot::GetSoloNode(
+    const RefPtr<FrameNode>& node, uint64_t stopNodeId)
 {
-    std::pair<uint64_t, std::shared_ptr<Media::PixelMap>> result(ERROR_CODE_INTERNAL_ERROR, nullptr);
-    std::vector<std::pair<uint64_t, std::shared_ptr<Media::PixelMap>>> results;
-    results.push_back(result);
+    SoloNodeSnapshotResult result;
     if (!node) {
         TAG_LOGW(AceLogTag::ACE_COMPONENT_SNAPSHOT, "GetSoloNode Internal error! node is nullptr");
-        return results;
+        result.errorCode = static_cast<int32_t>(Rosen::CaptureError::CAPTURE_NO_NODE);
+        return result;
     }
     auto rsNode = GetRsNode(node);
     if (!rsNode || !rsNode->GetRSUIContext()) {
         TAG_LOGW(AceLogTag::ACE_COMPONENT_SNAPSHOT,
             "Can't get RsNode! rootId=" SEC_PLD(%{public}d) " depth=%{public}d rootNode=%{public}s",
             SEC_PARAM(node->GetId()), node->GetDepth(), node->GetTag().c_str());
-        return results;
+        result.errorCode = static_cast<int32_t>(Rosen::CaptureError::CAPTURE_NO_NODE);
+        return result;
     }
     ACE_SCOPED_TRACE("ComponentSnapshot::GetSoloNode_Id=%d_RsId=%" PRIu64 "", node->GetId(), rsNode->GetId());
     TAG_LOGI(AceLogTag::ACE_COMPONENT_SNAPSHOT,
         "Begin to get solo node snapshot, rootId=" SEC_PLD(%{public}d) " depth=%{public}d size=%{public}s",
         SEC_PARAM(node->GetId()), node->GetDepth(), node->GetGeometryNode()->GetFrameSize().ToString().c_str());
     auto rsRenderInterface = rsNode->GetRSUIContext()->GetRSRenderInterface();
-    auto pixelMaps = rsRenderInterface->TakeSurfaceCaptureSoloNodeList(rsNode);
-    return pixelMaps;
+    auto rsResult = rsRenderInterface->TakeSurfaceCaptureSoloNodeList(rsNode, stopNodeId);
+    result.pixelMapIdPairVector = std::move(rsResult.pixelMapIdPairVector);
+    result.errorCode = static_cast<int32_t>(rsResult.errorCode);
+    result.stopNodeId = rsResult.stopNodeId;
+    if (rsResult.errorCode != Rosen::CaptureError::CAPTURE_OK) {
+        TAG_LOGW(AceLogTag::ACE_COMPONENT_SNAPSHOT,
+            "GetSoloNode stopped early, stopNodeId=%{public}" PRIu64 " errorCode=%{public}d",
+            result.stopNodeId, result.errorCode);
+    }
+    return result;
 }
 } // namespace OHOS::Ace::NG

@@ -1110,6 +1110,25 @@ let TabsSidebarDisplayStyle;
   TabsSidebarDisplayStyle[TabsSidebarDisplayStyle.DISPLACE = 1] = 'DISPLACE';
 })(TabsSidebarDisplayStyle || (TabsSidebarDisplayStyle = {}));
 
+let TabsMiniBarStyle;
+(function (TabsMiniBarStyle) {
+  TabsMiniBarStyle[TabsMiniBarStyle.COLLAPSE = 0] = 'COLLAPSE';
+  TabsMiniBarStyle[TabsMiniBarStyle.EXPAND = 1] = 'EXPAND';
+})(TabsMiniBarStyle || (TabsMiniBarStyle = {}));
+
+let TabsMiniBarLayoutMode;
+(function (TabsMiniBarLayoutMode) {
+  TabsMiniBarLayoutMode[TabsMiniBarLayoutMode.HORIZONTAL = 0] = 'HORIZONTAL';
+  TabsMiniBarLayoutMode[TabsMiniBarLayoutMode.VERTICAL = 1] = 'VERTICAL';
+})(TabsMiniBarLayoutMode || (TabsMiniBarLayoutMode = {}));
+
+let TabsMiniBarChangeMode;
+(function (TabsMiniBarChangeMode) {
+  TabsMiniBarChangeMode[TabsMiniBarChangeMode.NORMAL = 0] = 'NORMAL';
+  TabsMiniBarChangeMode[TabsMiniBarChangeMode.USER_CLICK = 1] = 'USER_CLICK';
+  TabsMiniBarChangeMode[TabsMiniBarChangeMode.APP_TRIGGER = 2] = 'APP_TRIGGER';
+})(TabsMiniBarChangeMode || (TabsMiniBarChangeMode = {}));
+
 let TabBarDisplayMode;
 (function (TabBarDisplayMode) {
   TabBarDisplayMode[TabBarDisplayMode.BOTTOM_TABBAR = 0] = 'BOTTOM_TABBAR';
@@ -4529,6 +4548,12 @@ let FastScrollMode;
   FastScrollMode[FastScrollMode.SKIP_MEASURE = 1] = 'SKIP_MEASURE';
   FastScrollMode[FastScrollMode.SKIP_CREATE_AND_MEASURE = 2] = 'SKIP_CREATE_AND_MEASURE';
 })(FastScrollMode || (FastScrollMode = {}));
+
+let FocusScrollMode;
+(function (FocusScrollMode) {
+  FocusScrollMode[FocusScrollMode.WHEN_NEEDED = 0] = 'WHEN_NEEDED';
+  FocusScrollMode[FocusScrollMode.ALWAYS = 1] = 'ALWAYS';
+})(FocusScrollMode || (FocusScrollMode = {}));
 
 let SafeAreaType;
 (function (SafeAreaType) {

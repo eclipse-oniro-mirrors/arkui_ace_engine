@@ -15,6 +15,7 @@
 
 #include "gtest/gtest.h"
 #include "include/core/SkCanvas.h"
+#include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 #include "test/mock/frameworks/core/rosen/mock_canvas.h"
 
 #include "base/geometry/dimension.h"
@@ -24,7 +25,6 @@
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/base/geometry_node.h"
 #include "core/components_ng/base/view_stack_processor.h"
-#include "core/components_ng/property/layout_constraint.h"
 #include "core/components_ng/layout/layout_property.h"
 #include "core/components_ng/layout/layout_wrapper_node.h"
 #include "core/components_ng/pattern/shape/polygon_model_ng.h"
@@ -34,8 +34,8 @@
 #include "core/components_ng/pattern/shape/shape_layout_algorithm.h"
 #include "core/components_ng/pattern/shape/shape_model_ng.h"
 #include "core/components_ng/pattern/shape/shape_paint_property.h"
+#include "core/components_ng/property/layout_constraint.h"
 #include "core/components_ng/render/paint_wrapper.h"
-#include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -118,7 +118,7 @@ public:
         ASSERT_NE(geometryNode, nullptr);
         LayoutWrapperNode layoutWrapper = LayoutWrapperNode(frameNode, geometryNode, frameNode->GetLayoutProperty());
         auto size = layoutAlgorithm->MeasureContent(layoutProperty->CreateContentConstraint(), &layoutWrapper);
-        EXPECT_TRUE(size.has_value());
+        ASSERT_TRUE(size.has_value());
         auto paintMethod = pattern->CreateNodePaintMethod();
         EXPECT_NE(paintMethod, nullptr);
         frameNode->GetGeometryNode()->SetContentSize(size.value());

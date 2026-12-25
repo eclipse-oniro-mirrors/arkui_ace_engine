@@ -13,11 +13,12 @@
  * limitations under the License.
  */
 
+#ifndef ACE_HOST_PRODUCT
+// Keep the private/protected access hack for device builds; host builds use -fno-access-control instead.
 #define private public
 #define protected public
-
+#endif
 #include <memory>
-#include "core/accessibility/accessibility_manager.h"
 
 #include "gtest/gtest.h"
 #include "include/core/SkCanvas.h"
@@ -30,15 +31,16 @@
 #include "base/geometry/ng/size_t.h"
 #include "base/memory/ace_type.h"
 #include "base/memory/referenced.h"
+#include "core/accessibility/accessibility_manager.h"
 #include "core/common/container.h"
+#include "core/common/resource/pattern_resource_manager.h"
 #include "core/common/resource/resource_object.h"
 #include "core/common/resource/resource_parse_utils.h"
-#include "core/common/resource/pattern_resource_manager.h"
 #include "core/components/common/properties/color.h"
 #include "core/components_ng/base/frame_node.h"
+#include "core/components_ng/base/geometry_node.h"
 #include "core/components_ng/base/ui_node.h"
 #include "core/components_ng/base/view_stack_processor.h"
-#include "core/components_ng/base/geometry_node.h"
 #include "core/components_ng/layout/layout_wrapper_node.h"
 #include "core/components_ng/pattern/shape/line_model_ng.h"
 #include "core/components_ng/pattern/shape/line_paint_property.h"
@@ -120,7 +122,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_StartPointWithFrameNode, TestSize.Lev
     auto paintProperty = frameNode->GetPaintProperty<LinePaintProperty>();
     ASSERT_NE(paintProperty, nullptr);
 
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     LineModelNG::StartPoint(AceType::RawPtr(frameNode), point);
 
     EXPECT_TRUE(paintProperty->HasStartPoint());
@@ -140,7 +142,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_EndPointWithFrameNode, TestSize.Level
     auto paintProperty = frameNode->GetPaintProperty<LinePaintProperty>();
     ASSERT_NE(paintProperty, nullptr);
 
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     LineModelNG::EndPoint(AceType::RawPtr(frameNode), point);
 
     EXPECT_TRUE(paintProperty->HasEndPoint());
@@ -165,7 +167,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_StartPointResObj_NonStatic_ConfigChan
     auto initialSize = pattern->resourceMgr_->resMap_.size();
 
     g_isConfigChangePerform = false;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray;
     LineModelNG().StartPoint(point, resObjArray);
 
@@ -190,7 +192,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_EndPointResObj_NonStatic_ConfigChange
     auto initialSize = pattern->resourceMgr_->resMap_.size();
 
     g_isConfigChangePerform = false;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray;
     LineModelNG().EndPoint(point, resObjArray);
 
@@ -215,7 +217,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_StartPointResObj_Static_ConfigChangeP
     auto initialSize = pattern->resourceMgr_->resMap_.size();
 
     g_isConfigChangePerform = false;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray;
     LineModelNG::StartPoint(AceType::RawPtr(frameNode), point, resObjArray);
 
@@ -236,7 +238,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_StartPointResObj_Static_NullFrameNode
     ASSERT_NE(paintProperty, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray;
     LineModelNG::StartPoint(nullptr, point, resObjArray);
 
@@ -261,7 +263,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_EndPointResObj_Static_ConfigChangePer
     auto initialSize = pattern->resourceMgr_->resMap_.size();
 
     g_isConfigChangePerform = false;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray;
     LineModelNG::EndPoint(AceType::RawPtr(frameNode), point, resObjArray);
 
@@ -282,7 +284,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_EndPointResObj_Static_NullFrameNode, 
     ASSERT_NE(paintProperty, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray;
     LineModelNG::EndPoint(nullptr, point, resObjArray);
 
@@ -306,7 +308,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_StartPointResObj_WrongSize, TestSize.
     ASSERT_NE(paintProperty, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { CreateInvalidResObj() };
     LineModelNG::StartPoint(AceType::RawPtr(frameNode), point, resObjArray);
     pattern->resourceMgr_->ReloadResources();
@@ -331,7 +333,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_StartPointResObj_BothInvalid, TestSiz
     ASSERT_NE(paintProperty, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { CreateInvalidResObj(), CreateInvalidResObj() };
     LineModelNG::StartPoint(AceType::RawPtr(frameNode), point, resObjArray);
     pattern->resourceMgr_->ReloadResources();
@@ -358,7 +360,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_StartPointResObj_FirstNullSecondInval
     ASSERT_NE(paintProperty, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { nullptr, CreateInvalidResObj() };
     LineModelNG::StartPoint(AceType::RawPtr(frameNode), point, resObjArray);
     pattern->resourceMgr_->ReloadResources();
@@ -385,7 +387,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_StartPointResObj_SecondNullFirstInval
     ASSERT_NE(paintProperty, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { CreateInvalidResObj(), nullptr };
     LineModelNG::StartPoint(AceType::RawPtr(frameNode), point, resObjArray);
     pattern->resourceMgr_->ReloadResources();
@@ -413,7 +415,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_StartPointResObj_FirstNullSecondValid
     ASSERT_NE(paintProperty, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { nullptr, CreateValidResObj(ID_START_Y) };
     LineModelNG::StartPoint(AceType::RawPtr(frameNode), point, resObjArray);
     pattern->resourceMgr_->ReloadResources();
@@ -441,7 +443,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_StartPointResObj_SecondNullFirstValid
     ASSERT_NE(paintProperty, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { CreateValidResObj(ID_START_X), nullptr };
     LineModelNG::StartPoint(AceType::RawPtr(frameNode), point, resObjArray);
     pattern->resourceMgr_->ReloadResources();
@@ -470,7 +472,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_StartPointResObj_BothValid, TestSize.
     ASSERT_NE(paintProperty, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { CreateValidResObj(ID_START_X), CreateValidResObj(ID_START_Y) };
     LineModelNG::StartPoint(AceType::RawPtr(frameNode), point, resObjArray);
     pattern->resourceMgr_->ReloadResources();
@@ -500,7 +502,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_StartPointResObj_RerenderableFalse, T
     ASSERT_NE(paintProperty, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { CreateValidResObj(ID_START_X), CreateValidResObj(ID_START_Y) };
     LineModelNG::StartPoint(AceType::RawPtr(frameNode), point, resObjArray);
     pattern->resourceMgr_->ReloadResources();
@@ -527,7 +529,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_EndPointResObj_WrongSize, TestSize.Le
     ASSERT_NE(paintProperty, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { CreateInvalidResObj() };
     LineModelNG::EndPoint(AceType::RawPtr(frameNode), point, resObjArray);
     pattern->resourceMgr_->ReloadResources();
@@ -552,7 +554,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_EndPointResObj_BothInvalid, TestSize.
     ASSERT_NE(paintProperty, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { CreateInvalidResObj(), CreateInvalidResObj() };
     LineModelNG::EndPoint(AceType::RawPtr(frameNode), point, resObjArray);
     pattern->resourceMgr_->ReloadResources();
@@ -579,7 +581,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_EndPointResObj_FirstNullSecondInvalid
     ASSERT_NE(paintProperty, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { nullptr, CreateInvalidResObj() };
     LineModelNG::EndPoint(AceType::RawPtr(frameNode), point, resObjArray);
     pattern->resourceMgr_->ReloadResources();
@@ -606,7 +608,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_EndPointResObj_SecondNullFirstInvalid
     ASSERT_NE(paintProperty, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { CreateInvalidResObj(), nullptr };
     LineModelNG::EndPoint(AceType::RawPtr(frameNode), point, resObjArray);
     pattern->resourceMgr_->ReloadResources();
@@ -634,7 +636,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_EndPointResObj_FirstNullSecondValid, 
     ASSERT_NE(paintProperty, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { nullptr, CreateValidResObj(ID_END_Y) };
     LineModelNG::EndPoint(AceType::RawPtr(frameNode), point, resObjArray);
     pattern->resourceMgr_->ReloadResources();
@@ -662,7 +664,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_EndPointResObj_SecondNullFirstValid, 
     ASSERT_NE(paintProperty, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { CreateValidResObj(ID_END_X), nullptr };
     LineModelNG::EndPoint(AceType::RawPtr(frameNode), point, resObjArray);
     pattern->resourceMgr_->ReloadResources();
@@ -691,7 +693,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_EndPointResObj_BothValid, TestSize.Le
     ASSERT_NE(paintProperty, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { CreateValidResObj(ID_END_X), CreateValidResObj(ID_END_Y) };
     LineModelNG::EndPoint(AceType::RawPtr(frameNode), point, resObjArray);
     pattern->resourceMgr_->ReloadResources();
@@ -721,7 +723,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_EndPointResObj_RerenderableFalse, Tes
     ASSERT_NE(paintProperty, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { CreateValidResObj(ID_END_X), CreateValidResObj(ID_END_Y) };
     LineModelNG::EndPoint(AceType::RawPtr(frameNode), point, resObjArray);
     pattern->resourceMgr_->ReloadResources();
@@ -751,7 +753,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_StartPointResObj_NonStatic_ConfigChan
     auto initialSize = pattern->resourceMgr_->resMap_.size();
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { CreateValidResObj(ID_START_X), CreateValidResObj(ID_START_Y) };
     LineModelNG().StartPoint(point, resObjArray);
 
@@ -785,7 +787,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_EndPointResObj_NonStatic_ConfigChange
     auto initialSize = pattern->resourceMgr_->resMap_.size();
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { CreateValidResObj(ID_END_X), CreateValidResObj(ID_END_Y) };
     LineModelNG().EndPoint(point, resObjArray);
 
@@ -813,7 +815,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_StartPointResObj_Static_NullPattern, 
     ASSERT_NE(nonShapeNode, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { CreateInvalidResObj(), CreateInvalidResObj() };
 
     LineModelNG::StartPoint(AceType::RawPtr(nonShapeNode), point, resObjArray);
@@ -836,7 +838,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_EndPointResObj_Static_NullPattern, Te
     ASSERT_NE(nonShapeNode, nullptr);
 
     g_isConfigChangePerform = true;
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     std::vector<RefPtr<ResourceObject>> resObjArray = { CreateInvalidResObj(), CreateInvalidResObj() };
 
     LineModelNG::EndPoint(AceType::RawPtr(nonShapeNode), point, resObjArray);
@@ -869,9 +871,9 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_StartPointResObj_WeakExpired, TestSiz
         ASSERT_NE(pattern, nullptr);
 
         g_isConfigChangePerform = true;
-        ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
-        std::vector<RefPtr<ResourceObject>> resObjArray = {
-            CreateValidResObj(ID_START_X), CreateValidResObj(ID_START_Y) };
+        ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
+        std::vector<RefPtr<ResourceObject>> resObjArray = { CreateValidResObj(ID_START_X),
+            CreateValidResObj(ID_START_Y) };
         LineModelNG::StartPoint(AceType::RawPtr(scopedNode), point, resObjArray);
 
         savedResourceMgr = pattern->resourceMgr_;
@@ -912,9 +914,8 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_EndPointResObj_WeakExpired, TestSize.
         ASSERT_NE(pattern, nullptr);
 
         g_isConfigChangePerform = true;
-        ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
-        std::vector<RefPtr<ResourceObject>> resObjArray = {
-            CreateValidResObj(ID_END_X), CreateValidResObj(ID_END_Y) };
+        ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
+        std::vector<RefPtr<ResourceObject>> resObjArray = { CreateValidResObj(ID_END_X), CreateValidResObj(ID_END_Y) };
         LineModelNG::EndPoint(AceType::RawPtr(scopedNode), point, resObjArray);
 
         savedResourceMgr = pattern->resourceMgr_;
@@ -960,7 +961,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_StartPointNonStatic, TestSize.Level1)
     auto paintProperty = frameNode->GetPaintProperty<LinePaintProperty>();
     ASSERT_NE(paintProperty, nullptr);
 
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     LineModelNG().StartPoint(point);
 
     EXPECT_TRUE(paintProperty->HasStartPoint());
@@ -981,7 +982,7 @@ HWTEST_F(LinePatternTddTestNg, LineModelNG_EndPointNonStatic, TestSize.Level1)
     auto paintProperty = frameNode->GetPaintProperty<LinePaintProperty>();
     ASSERT_NE(paintProperty, nullptr);
 
-    ShapePoint point{Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y)};
+    ShapePoint point { Dimension(ORIGINAL_POINT_X), Dimension(ORIGINAL_POINT_Y) };
     LineModelNG().EndPoint(point);
 
     EXPECT_TRUE(paintProperty->HasEndPoint());

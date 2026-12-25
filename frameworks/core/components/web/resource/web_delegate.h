@@ -1802,6 +1802,7 @@ public:
     void SetVisibility(bool isVisible);
     void RecordBlanklessFrameSize(uint32_t width, uint32_t height);
     bool IsBlanklessFrameValid() const;
+    void SetSmartEdgeState(bool state);
     void SetEnableAutoFill(bool isEnabled);
     void SetEnableDrag(bool isEnabled);
     void RemoveSnapshotFrameNodeIfNeeded();

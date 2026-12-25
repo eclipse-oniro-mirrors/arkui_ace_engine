@@ -21,6 +21,7 @@ using namespace testing::ext;
 namespace OHOS::Ace::NG {
 constexpr float GESTURE_EVENT_PROPERTY_DEFAULT_VALUE = 0.0;
 constexpr float GESTURE_EVENT_PROPERTY_VALUE = 10.0;
+constexpr int32_t AXIS_EVENT_ID = 22;
 class PinchRecognizerTestNg : public GesturesCommonTestNg {
 public:
     static void SetUpTestSuite();
@@ -2459,5 +2460,33 @@ HWTEST_F(PinchRecognizerTestNg, PinchRecognizerTriggerGestureJudgeCallbackDispos
     pinchRecognizer->gestureInfo_ = nullptr;
     auto result = pinchRecognizer->TriggerGestureJudgeCallback();
     EXPECT_EQ(result, GestureJudgeResult::CONTINUE);
+}
+
+/**
+ * @tc.name: PinchRecognizerGetGestureEventInfoPointerId001
+ * @tc.desc: Test PinchRecognizer GetGestureEventInfo sets pointerId for TOUCH and AXIS
+ * @tc.type: FUNC
+ */
+HWTEST_F(PinchRecognizerTestNg, PinchRecognizerGetGestureEventInfoPointerId001, TestSize.Level1)
+{
+    RefPtr<PinchRecognizer> pinchRecognizerPtr =
+        AceType::MakeRefPtr<PinchRecognizer>(SINGLE_FINGER_NUMBER, PINCH_GESTURE_DISTANCE);
+    auto frameNode = FrameNode::CreateFrameNode("myButton", 100, AceType::MakeRefPtr<Pattern>());
+    pinchRecognizerPtr->AttachFrameNode(frameNode);
+
+    TouchEvent touchEvent;
+    touchEvent.id = TEST_EVENT_ID;
+    pinchRecognizerPtr->lastTouchEvent_ = touchEvent;
+    pinchRecognizerPtr->inputEventType_ = InputEventType::TOUCH_SCREEN;
+    GestureEvent info;
+    pinchRecognizerPtr->GetGestureEventInfo(info);
+    EXPECT_EQ(info.GetPointerId(), TEST_EVENT_ID);
+
+    AxisEvent axisEvent;
+    axisEvent.id = AXIS_EVENT_ID;
+    pinchRecognizerPtr->lastAxisEvent_ = axisEvent;
+    pinchRecognizerPtr->inputEventType_ = InputEventType::AXIS;
+    pinchRecognizerPtr->GetGestureEventInfo(info);
+    EXPECT_EQ(info.GetPointerId(), AXIS_EVENT_ID);
 }
 } // namespace OHOS::Ace::NG

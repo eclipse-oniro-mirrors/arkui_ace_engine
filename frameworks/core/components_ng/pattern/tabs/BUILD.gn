@@ -22,6 +22,7 @@ build_component_ng("tabs_pattern_ng") {
   ]
 
   sources = [
+    "mini_bar_handler.cpp",
     "tab_bar_accessibility_property.cpp",
     "tab_bar_layout_algorithm.cpp",
     "tab_bar_layout_property.cpp",

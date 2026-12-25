@@ -52,7 +52,7 @@ void SvgFilter::OnAsPaint()
     std::shared_ptr<RSImageFilter> imageFilter = nullptr;
     SvgColorInterpolationType currentColor = SvgColorInterpolationType::SRGB;
 
-    std::unordered_map<std::string, std::shared_ptr<RSImageFilter>> resultHash;
+    SvgFeResultHash resultHash;
 
     Rect filterEffectsRegion = GetEffectFilterArea();
     Rect effectFilterArea = {
@@ -106,7 +106,7 @@ void SvgFilter::OnFilterEffect(RSCanvas& canvas, const SvgCoordinateSystemContex
         measuredHeight
     };
     std::shared_ptr<RSImageFilter> imageFilter = nullptr;
-    std::unordered_map<std::string, std::shared_ptr<RSImageFilter>> resultHash;
+    SvgFeResultHash resultHash;
     auto primitiveRule = svgCoordinateSystemContext.BuildScaleRule(filterAttr_.primitiveUnits);
     SvgFilterContext filterContext(effectFilterArea, filterRule, primitiveRule);
     for (const auto& item : children_) {

@@ -54,7 +54,7 @@ void FfiOHOSAceFrameworkDividerSetVertical(bool isVertical)
 void FfiOHOSAceFrameworkDividerSetLineCap(int32_t style)
 {
     if (!Utils::CheckParamsValid(style, LINECAP.size())) {
-        LOGE("invalid value for image repeat");
+        LOGW("invalid value for image repeat");
         return;
     }
 

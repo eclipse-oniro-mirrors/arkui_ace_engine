@@ -1670,9 +1670,7 @@ RefPtr<FrameNode> PageRouterManager::CreateDynamicPage(int32_t pageId, const Rou
     }
     ACE_SCOPED_TRACE("PageRouterManager::CreateDynamicPage");
     CHECK_RUN_ON(JS);
-    TAG_LOGI(AceLogTag::ACE_ROUTER, "Page router manager is creating dynamic page[%{public}d]: url: %{public}s ohmUrl: "
-        "%{public}s, recoverable: %{public}s, namedRouter: %{public}s", pageId, target.url.c_str(),
-        ohmUrl.c_str(), (target.recoverable ? "yes" : "no"), (target.isNamedRouterMode ? "yes" : "no"));
+    TAG_LOGI(AceLogTag::ACE_ROUTER, "CreateDynamicPage[%{public}d]: url: %{public}s", pageId, target.url.c_str());
     auto entryPageInfo = AceType::MakeRefPtr<EntryPageInfo>(
         pageId, target.url, target.path, target.params, target.recoverable, target.isNamedRouterMode);
     auto pagePattern = ViewAdvancedRegister::GetInstance()->CreatePagePattern(entryPageInfo);
@@ -1775,9 +1773,7 @@ RefPtr<FrameNode> PageRouterManager::CreatePage(int32_t pageId, const RouterPage
 {
     ACE_SCOPED_TRACE("PageRouterManager::CreatePage");
     CHECK_RUN_ON(JS);
-    TAG_LOGI(AceLogTag::ACE_ROUTER, "Page router manager is creating page[%{public}d]: url: %{public}s path: "
-        "%{public}s, recoverable: %{public}s, namedRouter: %{public}s", pageId, target.url.c_str(),
-        target.path.c_str(), (target.recoverable ? "yes" : "no"), (target.isNamedRouterMode ? "yes" : "no"));
+    TAG_LOGI(AceLogTag::ACE_ROUTER, "CreatePage[%{public}d]: url: %{public}s", pageId, target.url.c_str());
     auto entryPageInfo = AceType::MakeRefPtr<EntryPageInfo>(
         pageId, target.url, target.path, target.params, target.recoverable, target.isNamedRouterMode);
     auto pagePattern = ViewAdvancedRegister::GetInstance()->CreatePagePattern(entryPageInfo);

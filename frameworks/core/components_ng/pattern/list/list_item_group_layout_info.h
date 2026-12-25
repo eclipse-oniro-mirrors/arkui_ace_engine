@@ -35,6 +35,12 @@ struct ListItemGroupInfo {
     bool isPressed = false;
 };
 
+// Physical main-axis shift from the laid-out position to the normal sticky position.
+struct ListItemGroupStickyOffset {
+    int32_t nodeId;
+    float normalOffset;
+};
+
 struct ListItemGroupCacheParam {
     bool forward = true;
     bool backward = false;

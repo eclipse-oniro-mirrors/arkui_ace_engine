@@ -22,7 +22,7 @@
 namespace OHOS::Ace::NG {
 namespace {
 
-FrameNode* GetFrameNode(ArkUINodeHandle node)
+static FrameNode* GetFrameNode(ArkUINodeHandle node)
 {
     if (node) {
         return reinterpret_cast<FrameNode*>(node);

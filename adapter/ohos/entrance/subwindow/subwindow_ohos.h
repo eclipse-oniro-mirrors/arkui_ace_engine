@@ -33,7 +33,7 @@
 #include "core/common/js_message_dispatcher.h"
 #include "core/components/select_popup/select_popup_component.h"
 #include "core/components/stack/stack_element.h"
-#include "core/components/tween/tween_component.h"
+
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/pattern/overlay/overlay_manager.h"
 #include "core/pipeline/pipeline_base.h"

@@ -69,7 +69,7 @@ int32_t SystemProperties::bootVendorDdrSize_ = 12;
 double SystemProperties::resolution_ = 0.0;
 constexpr float defaultAnimationScale = 1.0f;
 bool SystemProperties::extSurfaceEnabled_ = false;
-uint32_t SystemProperties::dumpFrameCount_ = 0;
+uint32_t SystemProperties::dumpFrameCount_ = 10;
 bool SystemProperties::debugEnabled_ = false;
 bool SystemProperties::eventBenchMarkEnabled_ = false;
 DebugFlags SystemProperties::debugFlags_ = 0;
@@ -78,32 +78,32 @@ bool SystemProperties::layoutDetectEnabled_ = false;
 int32_t SystemProperties::deviceWidth_ = 720;
 int32_t SystemProperties::deviceHeight_ = 1280;
 bool SystemProperties::debugOffsetLogEnabled_ = false;
-bool SystemProperties::downloadByNetworkEnabled_ = false;
+bool SystemProperties::downloadByNetworkEnabled_ = true;
 bool SystemProperties::recycleImageEnabled_ = false;
 bool SystemProperties::navigationImageRecycleEnabled_ = false;
 bool SystemProperties::tabsImageRecycleEnabled_ = false;
 bool SystemProperties::imageReleaseManageObjectEnabled_ = true;
-bool SystemProperties::svgCacheSkipEnabled_ = false;
+bool SystemProperties::svgCacheSkipEnabled_ = true;
 int32_t SystemProperties::devicePhysicalWidth_ = 0;
 int32_t SystemProperties::devicePhysicalHeight_ = 0;
 bool SystemProperties::enableScrollableItemPool_ = false;
 bool SystemProperties::navigationBlurEnabled_ = false;
 std::optional<bool> SystemProperties::arkUIHookEnabled_;
-bool SystemProperties::cacheNavigationNodeEnable_ = false;
+bool SystemProperties::cacheNavigationNodeEnable_ = true;
 bool SystemProperties::gridCacheEnabled_ = true;
-bool SystemProperties::gridIrregularLayoutEnable_ = true;
+bool SystemProperties::gridIrregularLayoutEnable_ = false;
 bool SystemProperties::smartLayoutEnabled_ = true;
 bool SystemProperties::sideBarContainerBlurEnable_ = false;
-bool SystemProperties::smartGestureEnabled_ = false;
+bool SystemProperties::smartGestureEnabled_ = true;
 std::atomic<bool> SystemProperties::stateManagerEnable_(false);
 std::atomic<bool> SystemProperties::acePerformanceMonitorEnable_(false);
 std::atomic<bool> SystemProperties::focusCanBeActive_(true);
-bool SystemProperties::aceCommercialLogEnable_ = false;
+bool SystemProperties::aceCommercialLogEnable_ = true;
 std::atomic<bool> SystemProperties::debugBoundaryEnabled_(false);
 bool SystemProperties::gestureDebugBoundaryEnabled_ = false;
 bool SystemProperties::developerModeOn_ = false;
 bool SystemProperties::faultInjectEnabled_ = false;
-bool SystemProperties::imageFileCacheConvertAstc_ = true;
+bool SystemProperties::imageFileCacheConvertAstc_ = false;
 bool SystemProperties::imageFrameworkEnable_ = true;
 bool SystemProperties::debugAutoUIEnabled_ = false;
 float SystemProperties::dragStartDampingRatio_ = 0.2f;
@@ -112,11 +112,11 @@ int32_t SystemProperties::velocityTrackerPointNumber_ = 20;
 bool SystemProperties::isVelocityWithinTimeWindow_ = true;
 bool SystemProperties::isVelocityWithoutUpPoint_ = true;
 float SystemProperties::pageCount_ = 0.0f;
-std::pair<float, float> SystemProperties::brightUpPercent_ = {};
-int32_t SystemProperties::imageFileCacheConvertAstcThreshold_ = 3;
+std::pair<float, float> SystemProperties::brightUpPercent_ = { 0.10f, 0.05f };
+int32_t SystemProperties::imageFileCacheConvertAstcThreshold_ = 2;
 bool SystemProperties::taskPriorityAdjustmentEnable_ = false;
 int32_t SystemProperties::dragDropFrameworkStatus_ = 0;
-bool SystemProperties::multiInstanceEnabled_ = false;
+bool SystemProperties::multiInstanceEnabled_ = true;
 bool SystemProperties::pageTransitionFrzEnabled_ = false;
 bool SystemProperties::forcibleLandscapeEnabled_ = false;
 bool SystemProperties::softPagetransition_ = false;
@@ -126,7 +126,7 @@ bool SystemProperties::debugThreadSafeNodeEnable_ = false;
 bool SystemProperties::prebuildInMultiFrameEnabled_ = false;
 bool SystemProperties::autoResizeEnabled_ = false;
 std::once_flag SystemProperties::getSysPropertiesFlag_;
-uint32_t SystemProperties::canvasDebugMode_ = 1;
+uint32_t SystemProperties::canvasDebugMode_ = 0;
 
 bool g_segmentedWaterflow = true;
 bool g_isNeedSymbol = true;
@@ -139,7 +139,7 @@ HeightLayoutBreakPoint SystemProperties::heightLayoutBreakpoints_ = HeightLayout
 bool SystemProperties::isPCMode_ = false;
 bool SystemProperties::isAutoFillSupport_ = false;
 bool SystemProperties::isOpenYuvDecode_ = false;
-int32_t SystemProperties::previewStatus_ = 0;
+int32_t SystemProperties::previewStatus_ = -1;
 bool SystemProperties::isDeviceAccess_ = false;
 std::atomic<bool> SystemProperties::unZipHap_(true);
 float SystemProperties::fontScale_ = 1.0f;
@@ -431,17 +431,17 @@ bool SystemProperties::IsWhiteBlockEnabled()
 
 bool SystemProperties::IsWhiteBlockIdleChange()
 {
-    return true;
+    return false;
 }
 
 int32_t SystemProperties::GetWhiteBlockIndexValue()
 {
-    return 1;
+    return 0;
 }
 
 int32_t SystemProperties::GetWhiteBlockCacheCountValue()
 {
-    return 1;
+    return 0;
 }
 
 int32_t SystemProperties::GetPreviewStatus()
@@ -456,7 +456,7 @@ bool SystemProperties::GetCompatibleInputTransEnabled()
 
 float SystemProperties::GetScrollCoefficients()
 {
-    return 3.0f;
+    return 2.0f;
 }
 
 bool SystemProperties::GetTransformEnabled()

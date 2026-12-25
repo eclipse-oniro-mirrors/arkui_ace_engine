@@ -452,6 +452,7 @@ void SwipeRecognizer::GetGestureEventInfo(GestureEvent& info)
     info.SetSpeed(resultSpeed_);
     info.SetSourceDevice(deviceType_);
     info.SetDeviceId(deviceId_);
+    info.SetPointerId(inputEventType_ == InputEventType::AXIS ? lastAxisEvent_.id : lastTouchEvent_.id);
     info.SetTarget(GetEventTarget().value_or(EventTarget()));
     info.SetForce(lastTouchEvent_.force);
     if (lastTouchEvent_.tiltX.has_value()) {

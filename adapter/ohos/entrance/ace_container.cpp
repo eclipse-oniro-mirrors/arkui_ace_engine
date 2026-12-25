@@ -626,6 +626,14 @@ bool AceContainer::MaybeRelease()
     }
 }
 
+RefPtr<PipelineBase> AceContainer::ExchangePipelineContext(RefPtr<PipelineBase> context)
+{
+    // Match GetPipelineContext(). Construct the new pipeline and release the old one outside the lock.
+    std::lock_guard<std::mutex> lock(pipelineMutex_);
+    context.Swap(pipelineContext_);
+    return context;
+}
+
 void AceContainer::Destroy()
 {
     LOGI("AceContainer Destroy begin");
@@ -637,13 +645,8 @@ void AceContainer::Destroy()
     RemoveWatchSystemParameter();
     RemoveUISessionCallbacks();
     ReleaseResourceAdapter();
-    if (pipelineContext_ && taskExecutor_) {
+    if (auto context = taskExecutor_ ? ExchangePipelineContext(nullptr) : nullptr) {
         // 1. Destroy Pipeline on UI thread.
-        RefPtr<PipelineBase> context;
-        {
-            std::lock_guard<std::mutex> lock(pipelineMutex_);
-            context.Swap(pipelineContext_);
-        }
         auto uiTask = [context]() { context->Destroy(); };
         if (GetSettings().usePlatformAsUIThread) {
             uiTask();
@@ -1378,7 +1381,7 @@ void AceContainer::InitForceSplitManager()
         mgr->SetAppIconId(appInfo->iconId);
         return;
     }
-    TAG_LOGW(AceLogTag::ACE_ROUTER, "failed to get app iconId");
+    TAG_LOGD(AceLogTag::ACE_ROUTER, "failed to get app iconId");
 }
 
 void AceContainer::InitializeCallback()
@@ -2964,8 +2967,8 @@ void AceContainer::AttachView(std::shared_ptr<Window> window, const RefPtr<AceVi
     auto uiTranslateManager = std::make_shared<UiTranslateManagerImpl>(taskExecutor_);
 #ifndef NG_BUILD
     if (useNewPipeline_) {
-        pipelineContext_ = AceType::MakeRefPtr<NG::PipelineContext>(
-            window, taskExecutor_, assetManager_, resRegister_, frontend_, instanceId);
+        ExchangePipelineContext(AceType::MakeRefPtr<NG::PipelineContext>(
+            window, taskExecutor_, assetManager_, resRegister_, frontend_, instanceId));
         pipelineContext_->SetTextFieldManager(AceType::MakeRefPtr<NG::TextFieldManagerNG>());
         auto pipeline = AceType::DynamicCast<NG::PipelineContext>(pipelineContext_);
         UiSessionManager::GetInstance()->SaveTranslateManager(uiTranslateManager, instanceId_);
@@ -2976,13 +2979,13 @@ void AceContainer::AttachView(std::shared_ptr<Window> window, const RefPtr<AceVi
         }
     } else {
         LOGI("Create old pipeline.");
-        pipelineContext_ = AceType::MakeRefPtr<PipelineContext>(
-            window, taskExecutor_, assetManager_, resRegister_, frontend_, instanceId);
+        ExchangePipelineContext(AceType::MakeRefPtr<PipelineContext>(
+            window, taskExecutor_, assetManager_, resRegister_, frontend_, instanceId));
         pipelineContext_->SetTextFieldManager(AceType::MakeRefPtr<TextFieldManager>());
     }
 #else
-    pipelineContext_ = AceType::MakeRefPtr<NG::PipelineContext>(
-        window, taskExecutor_, assetManager_, resRegister_, frontend_, instanceId);
+    ExchangePipelineContext(AceType::MakeRefPtr<NG::PipelineContext>(
+        window, taskExecutor_, assetManager_, resRegister_, frontend_, instanceId));
     pipelineContext_->SetTextFieldManager(AceType::MakeRefPtr<NG::TextFieldManagerNG>());
     auto pipeline = AceType::DynamicCast<NG::PipelineContext>(pipelineContext_);
     UiSessionManager::GetInstance()->SaveTranslateManager(uiTranslateManager, instanceId_);
@@ -3381,8 +3384,9 @@ bool AceContainer::IsLauncherContainer()
 
 bool AceContainer::IsTransparentBg() const
 {
-    CHECK_NULL_RETURN(pipelineContext_, true);
-    Color bgColor = pipelineContext_->GetAppBgColor();
+    auto pipelineContext = GetPipelineContext();
+    CHECK_NULL_RETURN(pipelineContext, true);
+    Color bgColor = pipelineContext->GetAppBgColor();
     std::string bgOpacity = bgColor.ColorToString().substr(0, 3);
     std::string transparentOpacity = "#00";
     return bgColor == Color::TRANSPARENT || bgOpacity == transparentOpacity;
@@ -3682,8 +3686,9 @@ std::shared_ptr<OHOS::AbilityRuntime::Context> AceContainer::GetAbilityContextBy
 
 void AceContainer::CheckAndSetFontFamily()
 {
-    CHECK_NULL_VOID(pipelineContext_);
-    auto fontManager = pipelineContext_->GetFontManager();
+    auto pipelineContext = GetPipelineContext();
+    CHECK_NULL_VOID(pipelineContext);
+    auto fontManager = pipelineContext->GetFontManager();
     CHECK_NULL_VOID(fontManager);
     if (fontManager->IsUseAppCustomFont()) {
         return;
@@ -3722,20 +3727,20 @@ void AceContainer::SetFontScaleAndWeightScale(int32_t instanceId)
 void AceContainer::SetFontScaleAndWeightScale(
     const ParsedConfig& parsedConfig, ConfigurationChange& configurationChange)
 {
+    auto pipelineContext = GetPipelineContext();
+    CHECK_NULL_VOID(pipelineContext);
     if (!parsedConfig.fontScale.empty()) {
         TAG_LOGD(AceLogTag::ACE_FONT, "parsedConfig fontScale: %{public}s", parsedConfig.fontScale.c_str());
-        CHECK_NULL_VOID(pipelineContext_);
         float fontSizeScale = StringUtils::StringToFloat(parsedConfig.fontScale);
-        if (fontSizeScale != pipelineContext_->GetFontScale()) {
+        if (fontSizeScale != pipelineContext->GetFontScale()) {
             SetFontScale(instanceId_, fontSizeScale);
             configurationChange.fontScaleUpdate = true;
         }
     }
     if (!parsedConfig.fontWeightScale.empty()) {
         TAG_LOGD(AceLogTag::ACE_FONT, "parsedConfig fontWeightScale: %{public}s", parsedConfig.fontWeightScale.c_str());
-        CHECK_NULL_VOID(pipelineContext_);
         float fontWeightScale = StringUtils::StringToFloat(parsedConfig.fontWeightScale);
-        if (fontWeightScale != pipelineContext_->GetFontWeightScale()) {
+        if (fontWeightScale != pipelineContext->GetFontWeightScale()) {
             SetFontWeightScale(instanceId_, fontWeightScale);
             configurationChange.fontWeightScaleUpdate = true;
         }
@@ -3845,8 +3850,9 @@ void AceContainer::BuildResConfig(
         resConfig.SetLanguage(parsedConfig.languageTag);
     }
     if (!parsedConfig.fontFamily.empty()) {
-        CHECK_NULL_VOID(pipelineContext_);
-        auto fontManager = pipelineContext_->GetFontManager();
+        auto pipelineContext = GetPipelineContext();
+        CHECK_NULL_VOID(pipelineContext);
+        auto fontManager = pipelineContext->GetFontManager();
         CHECK_NULL_VOID(fontManager);
         configurationChange.fontUpdate = true;
         fontManager->SetAppCustomFont(parsedConfig.fontFamily);
@@ -3892,20 +3898,21 @@ void AceContainer::UpdateColorMode(uint32_t colorMode,
     const ParsedConfig& parsedConfig, const std::string& configuration)
 {
     ACE_SCOPED_TRACE("AceContainer::UpdateColorMode %u", colorMode);
-    CHECK_NULL_VOID(pipelineContext_);
+    auto pipelineContext = GetPipelineContext();
+    CHECK_NULL_VOID(pipelineContext);
     if (SystemProperties::ConfigChangePerform()) {
-        pipelineContext_->ClearImageCache();
+        pipelineContext->ClearImageCache();
         NG::ImageDecoder::ClearPixelMapCache();
     }
-    auto themeManager = pipelineContext_->GetThemeManager();
+    auto themeManager = pipelineContext->GetThemeManager();
     CHECK_NULL_VOID(themeManager);
     if (!IsUseCustomBg() && !IsTransparentBg()) {
         Color color = themeManager->GetBackgroundColor();
-        pipelineContext_->SetAppBgColor(color);
+        pipelineContext->SetAppBgColor(color);
         ACE_SCOPED_TRACE("AceContainer::UpdateColorMode pipeline bgcolor %s", color.ColorToString().c_str());
     }
-    pipelineContext_->SetIsSystemColorChange(true);
-    pipelineContext_->NotifyColorModeChange(colorMode);
+    pipelineContext->SetIsSystemColorChange(true);
+    pipelineContext->NotifyColorModeChange(colorMode);
     NotifyConfigToSubContainers(parsedConfig, configuration);
 }
 
@@ -3922,9 +3929,10 @@ bool AceContainer::GetWhiteListStatus()
 void AceContainer::CheckForceVsync(const ParsedConfig& parsedConfig)
 {
     // the application is in the background and the dark and light colors are switched.
-    if (pipelineContext_ && !pipelineContext_->GetOnShow() && !parsedConfig.colorMode.empty() && GetWhiteListStatus()) {
-        pipelineContext_->SetBackgroundColorModeUpdated(true);
-        auto window = pipelineContext_->GetWindow();
+    auto pipelineContext = GetPipelineContext();
+    if (pipelineContext && !pipelineContext->GetOnShow() && !parsedConfig.colorMode.empty() && GetWhiteListStatus()) {
+        pipelineContext->SetBackgroundColorModeUpdated(true);
+        auto window = pipelineContext->GetWindow();
         if (window) {
             window->SetForceVsyncRequests(true);
         }
@@ -3975,8 +3983,9 @@ void AceContainer::UpdateConfiguration(
     }
     CheckForceVsync(parsedConfig);
     ConfigurationChange configurationChange;
-    CHECK_NULL_VOID(pipelineContext_);
-    auto themeManager = pipelineContext_->GetThemeManager();
+    auto pipelineContext = GetPipelineContext();
+    CHECK_NULL_VOID(pipelineContext);
+    auto themeManager = pipelineContext->GetThemeManager();
     CHECK_NULL_VOID(themeManager);
     auto resConfig = GetResourceConfiguration();
     BuildResConfig(resConfig, configurationChange, parsedConfig);
@@ -3989,12 +3998,15 @@ void AceContainer::UpdateConfiguration(
 
     SetFontScaleAndWeightScale(parsedConfig, configurationChange);
     SetResourceConfiguration(resConfig);
-    if (!abilityLevel) {
+    if (!abilityLevel || configurationChange.colorModeUpdate) {
         themeManager->UpdateConfig(resConfig);
         ResourceManager::GetInstance().UpdateResourceConfig(
             GetBundleName(), GetModuleName(), instanceId_, resConfig, !parsedConfig.themeTag.empty());
     }
     themeManager->LoadResourceThemes();
+    if (configurationChange.colorModeUpdate) {
+        NG::TokenThemeStorage::GetInstance()->UpdateInstanceDefaultTheme(instanceId_);
+    }
     if (parsedConfig.hasBrandColorChanged) {
         ReloadThemeCacheForSkin();
     }
@@ -4010,11 +4022,11 @@ void AceContainer::UpdateConfiguration(
         OHOS::Ace::PluginManager::GetInstance().UpdateConfigurationInPlugin(resConfig);
     }
 #endif
-    pipelineContext_->SaveConfigurationConfig(configurationChange);
+    pipelineContext->SaveConfigurationConfig(configurationChange);
     NotifyConfigurationChange(!parsedConfig.deviceAccess.empty(), configurationChange);
     NotifyConfigToSubContainers(parsedConfig, configuration);
     // change color mode and theme to clear image cache
-    pipelineContext_->ClearImageCache();
+    pipelineContext->ClearImageCache();
     NG::ImageDecoder::ClearPixelMapCache();
 
     // For arkts 1.2

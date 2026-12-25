@@ -1509,6 +1509,7 @@ private:
     void InitFocusEvent(const RefPtr<FocusHub>& focusHub);
     void HandleFocusEvent();
     void HandleBlurEvent(const BlurReason& blurReason);
+    bool QuerySmartEdgeState();
     bool HandleKeyEvent(const KeyEvent& keyEvent);
     bool WebOnKeyEvent(const KeyEvent& keyEvent);
     bool IsShouldTriggerBack(const KeyEvent& event, bool isUsed);
@@ -1727,7 +1728,7 @@ private:
     void InitMagnifier();
     void ShowMagnifier(int centerOffsetX, int centerOffsetY, bool isMove = false);
     void HideMagnifier();
-    void OnMagnifierHandleMove(const RectF& handleRect, bool isFirst);
+    void OnMagnifierHandleMove(int x, int y);
     int32_t GetBufferSizeByDeviceType();
     void SetActiveStatusInner(bool isActive, bool isForce = false);
     void UpdateTouchpadSlidingStatus(const GestureEvent& event);

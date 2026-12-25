@@ -47,8 +47,6 @@ struct MediaQueryResult {
     virtual ~MediaQueryResult() = default;
     virtual void AniSerializer([[maybe_unused]] ani_env *env, ani_object& result)
     {
-        ani_boolean match = false;
-        ani_string media = nullptr;
         static const char *className = "@ohos.mediaquery.mediaquery.MediaQueryListener";
         ani_class cls;
         if (ANI_OK != env->FindClass(className, &cls)) {
@@ -58,14 +56,17 @@ struct MediaQueryResult {
         if (ANI_OK != env->Class_FindMethod(cls, "<ctor>", "l:", &method)) {
             return;
         }
-        env->Object_New(cls, method, &result, match, media);
+        if (ANI_OK != env->Object_New(cls, method, &result, reinterpret_cast<ani_long>(this))) {
+            return;
+        }
         ani_size nr_refs = 16;
         if (ANI_OK != env->CreateLocalScope(nr_refs)) {
             return;
         }
+        ani_string media = nullptr;
         const char* mediac = media_.c_str();
         env->String_NewUTF8(mediac, strlen(mediac), &media);
-        match = static_cast<ani_boolean>(matches_);
+        ani_boolean match = static_cast<ani_boolean>(matches_);
         env->Object_SetFieldByName_Boolean(result, "matches", match);
         env->Object_SetFieldByName_Ref(result, "media", static_cast<ani_ref>(media));
         env->DestroyLocalScope();
@@ -110,8 +111,13 @@ public:
             TAG_LOGI(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "clean:%{public}s", media_.c_str());
             CleanListenerSet();
         }
+        if (vm_ == nullptr) {
+            return;
+        }
         ani_env* env = nullptr;
-        vm_->GetEnv(ANI_VERSION_1, &env);
+        if (ANI_OK != vm_->GetEnv(ANI_VERSION_1, &env) || env == nullptr) {
+            return;
+        }
         for (auto& item : cbList_) {
             env->GlobalReference_Delete(item);
         }
@@ -300,21 +306,17 @@ public:
         return;
     }
 
-    void AniSerializer([[maybe_unused]] ani_env *env, ani_object& result) override
+    static void NativeDestroy([[maybe_unused]] ani_env *env, [[maybe_unused]] ani_class cls, ani_long ptr)
     {
-        MediaQueryResult::AniSerializer(env, result);
-        static const char *mediaquery = "@ohos.mediaquery.mediaquery.MediaQueryListener";
-        ani_class cls2;
-        if (ANI_OK != env->FindClass(mediaquery, &cls2)) {
-            std::cerr << "Not found '" << mediaquery << "'" << std::endl;
+        auto* listener = reinterpret_cast<MediaQueryListener*>(ptr);
+        if (listener == nullptr) {
             return;
         }
-        ani_field serializerField;
-        if (ANI_OK != env->Class_FindField(cls2, "nativeSerializerResult", &serializerField)) {
-            std::cerr << "animator create Get Field Fail" << "'" << std::endl;
-            return;
+        if (delayDeleteListenerSets_) {
+            delayDeleteListenerSets_->emplace(listener);
+        } else {
+            delete listener;
         }
-        env->Object_SetField_Long(result, serializerField, reinterpret_cast<ani_long>(this));
     }
 
 private:
@@ -411,7 +413,10 @@ void On([[maybe_unused]] ani_env *env, [[maybe_unused]] ani_object object, ani_o
 {
     MediaQueryListener::On(env, object, callback);
 #if defined(PREVIEW)
-    MediaQueryListener::IdlCallback(AceType::RawPtr(arktsFrontend));
+    auto arkTsFrontend = MediaQueryListener::GetFronted();
+    if (arkTsFrontend) {
+        MediaQueryListener::IdlCallback(OHOS::Ace::AceType::RawPtr(arkTsFrontend));
+    }
 #endif
 }
 
@@ -449,6 +454,10 @@ static ani_object JSMatchMediaSync([[maybe_unused]] ani_env *env, ani_string con
     MediaQueryListener* listener = new MediaQueryListener(matchResult, mediaCondition);
 
     listener->AniSerializer(env, mediaquery_obj);
+    ani_ref resultRef = static_cast<ani_ref>(mediaquery_obj);
+    if (resultRef == nullptr) {
+        delete listener;
+    }
     return mediaquery_obj;
 }
 
@@ -483,6 +492,16 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm *vm, uint32_t *result)
     };
 
     if (ANI_OK != env->Class_BindNativeMethods(cls, methodsListener.data(), methodsListener.size())) {
+        return ANI_ERROR;
+    };
+
+    std::array staticMethodsListener = {
+        ani_native_function {"nativeDestroy", nullptr,
+            reinterpret_cast<void *>(MediaQueryListener::NativeDestroy)},
+    };
+
+    if (ANI_OK != env->Class_BindStaticNativeMethods(
+        cls, staticMethodsListener.data(), staticMethodsListener.size())) {
         return ANI_ERROR;
     };
     *result = ANI_VERSION_1;

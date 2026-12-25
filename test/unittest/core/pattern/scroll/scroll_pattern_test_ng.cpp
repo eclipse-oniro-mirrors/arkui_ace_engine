@@ -14,6 +14,9 @@
  */
 #include "scroll_test_ng.h"
 
+#include "core/components_ng/pattern/scrollable/scrollable_utils.h"
+#include "test/mock/frameworks/core/components_ng/render/mock_render_context.h"
+
 namespace OHOS::Ace::NG {
 
 namespace {
@@ -1774,6 +1777,152 @@ HWTEST_F(ScrollPatternTestNg, ScrollTo_010, TestSize.Level2)
     EXPECT_NEAR(scrollPattern->updateOffset_, 0.0f, 0.001f);
     EXPECT_EQ(scrollPattern->updateSource_, -1);
     EXPECT_FALSE(scrollPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: FocusScrollCenterPaintBounds001
+ * @tc.desc: Center the paint bounds within asymmetric padding and preserve fractional offsets.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternTestNg, FocusScrollCenterPaintBounds001, TestSize.Level1)
+{
+    auto scroll = FrameNode::CreateFrameNode(V2::SCROLL_ETS_TAG, -1, AceType::MakeRefPtr<ScrollPattern>());
+    auto owner = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(scroll, nullptr);
+    ASSERT_NE(owner, nullptr);
+    scroll->GetGeometryNode()->SetFrameSize({ 300.0f, 400.0f });
+    scroll->GetGeometryNode()->SetFrameOffset({ 20.0f, 30.0f });
+    PaddingPropertyF padding;
+    padding.left = 10.0f;
+    padding.right = 30.0f;
+    padding.top = 20.0f;
+    padding.bottom = 60.0f;
+    scroll->GetGeometryNode()->UpdatePaddingWithBorder(padding);
+
+    auto scrollRenderContext = AceType::MakeRefPtr<MockRenderContext>();
+    scrollRenderContext->SetPaintRectWithTransform(RectF(20.0f, 30.0f, 300.0f, 400.0f));
+    scroll->renderContext_ = scrollRenderContext;
+    owner->GetGeometryNode()->SetFrameSize({ 130.0f, 70.0f });
+    owner->GetGeometryNode()->SetFrameOffset({ 30.0f, 90.0f });
+    auto ownerRenderContext = AceType::MakeRefPtr<MockRenderContext>();
+    ownerRenderContext->SetPaintRectWithTransform(RectF(30.0f, 100.0f, 80.0f, 40.0f));
+    owner->renderContext_ = ownerRenderContext;
+    scroll->AddChild(owner);
+
+    // In Scroll's local coordinates the content center is (140, 180) and the paint center is (70, 120).
+    FocusMoveOffsetParam param { Axis::VERTICAL, ScrollAlign::CENTER, FocusScrollMode::ALWAYS };
+    EXPECT_EQ(ScrollableUtils::GetFocusMoveOffset(scroll, owner, param), 60.0f);
+    param.axis = Axis::HORIZONTAL;
+    EXPECT_EQ(ScrollableUtils::GetFocusMoveOffset(scroll, owner, param), 70.0f);
+    MoveOffsetParam legacyParam { true, 0.0f, 0.0f, false };
+    EXPECT_FLOAT_EQ(ScrollableUtils::GetMoveOffset(scroll, owner, legacyParam), 0.0f);
+
+    param.axis = Axis::VERTICAL;
+    ownerRenderContext->SetPaintRectWithTransform(RectF(30.0f, 159.5f, 80.0f, 40.0f));
+    EXPECT_EQ(ScrollableUtils::GetFocusMoveOffset(scroll, owner, param), 0.5f);
+    ownerRenderContext->SetPaintRectWithTransform(RectF(30.0f, 160.5f, 80.0f, 40.0f));
+    EXPECT_EQ(ScrollableUtils::GetFocusMoveOffset(scroll, owner, param), -0.5f);
+    ownerRenderContext->SetPaintRectWithTransform(RectF(30.0f, 159.25f, 80.0f, 40.0f));
+    EXPECT_EQ(ScrollableUtils::GetFocusMoveOffset(scroll, owner, param), 0.75f);
+}
+
+/**
+ * @tc.name: FocusScrollHorizontalAlignment001
+ * @tc.desc: Use layout-effective offsets and mirror START and END in horizontal RTL.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollTestNg, FocusScrollHorizontalAlignment001, TestSize.Level1)
+{
+    auto model = CreateScroll();
+    model.SetAxis(Axis::HORIZONTAL);
+    layoutProperty_->UpdateLayoutDirection(TextDirection::RTL);
+    ScrollableModelNG::SetContentStartOffset(20.0f);
+    ScrollableModelNG::SetContentEndOffset(30.0f);
+    CreateContent();
+    CreateContentChild();
+    CreateScrollDone();
+
+    EXPECT_EQ(pattern_->GetContentStartOffset(), 20.0f);
+    EXPECT_EQ(pattern_->GetContentEndOffset(), 30.0f);
+    ASSERT_TRUE(pattern_->IsReverse());
+    ASSERT_EQ(frameNode_->GetGeometryNode()->GetPaddingSize().Width(), 240.0f);
+    auto content = GetChildFrameNode(frameNode_, 0);
+    ASSERT_NE(content, nullptr);
+    auto owner = GetChildFrameNode(content, 0);
+    ASSERT_NE(owner, nullptr);
+    auto scrollPaint = AceType::MakeRefPtr<MockRenderContext>();
+    auto contentPaint = AceType::MakeRefPtr<MockRenderContext>();
+    auto ownerPaint = AceType::MakeRefPtr<MockRenderContext>();
+    frameNode_->renderContext_ = scrollPaint;
+    content->renderContext_ = contentPaint;
+    owner->renderContext_ = ownerPaint;
+    scrollPaint->SetPaintRectWithTransform(RectF(0.0f, 0.0f, 240.0f, 400.0f));
+    contentPaint->SetPaintRectWithTransform(RectF(0.0f, 0.0f, 1000.0f, 400.0f));
+    ownerPaint->SetPaintRectWithTransform(RectF(55.0f, 0.0f, 80.0f, 40.0f));
+
+    FocusMoveOffsetParam param { Axis::HORIZONTAL, ScrollAlign::START, FocusScrollMode::ALWAYS,
+        pattern_->IsReverse(), pattern_->GetContentStartOffset(), pattern_->GetContentEndOffset() };
+    EXPECT_EQ(ScrollableUtils::GetFocusMoveOffset(frameNode_, owner, param), 85.0f);
+    param.align = ScrollAlign::CENTER;
+    EXPECT_EQ(ScrollableUtils::GetFocusMoveOffset(frameNode_, owner, param), 25.0f);
+    param.align = ScrollAlign::END;
+    EXPECT_EQ(ScrollableUtils::GetFocusMoveOffset(frameNode_, owner, param), -25.0f);
+
+    param.mode = FocusScrollMode::WHEN_NEEDED;
+    EXPECT_FALSE(ScrollableUtils::GetFocusMoveOffset(frameNode_, owner, param).has_value());
+    ownerPaint->SetPaintRectWithTransform(RectF(20.0f, 0.0f, 80.0f, 40.0f));
+    EXPECT_EQ(ScrollableUtils::GetFocusMoveOffset(frameNode_, owner, param), 10.0f);
+
+    ownerPaint->SetPaintRectWithTransform(RectF(55.0f, 0.0f, 80.0f, 40.0f));
+    param.mode = FocusScrollMode::ALWAYS;
+    param.isReverse = false;
+    param.align = ScrollAlign::START;
+    EXPECT_EQ(ScrollableUtils::GetFocusMoveOffset(frameNode_, owner, param), -35.0f);
+    param.align = ScrollAlign::END;
+    EXPECT_EQ(ScrollableUtils::GetFocusMoveOffset(frameNode_, owner, param), 75.0f);
+}
+
+/**
+ * @tc.name: FocusScrollInvalidGeometry001
+ * @tc.desc: Reject degenerate, unmeasurable and nonfinite geometry without returning a usable delta.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternTestNg, FocusScrollInvalidGeometry001, TestSize.Level1)
+{
+    auto scroll = FrameNode::CreateFrameNode(V2::SCROLL_ETS_TAG, -1, AceType::MakeRefPtr<ScrollPattern>());
+    auto owner = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(scroll, nullptr);
+    ASSERT_NE(owner, nullptr);
+    auto scrollPaint = AceType::MakeRefPtr<MockRenderContext>();
+    scrollPaint->SetPaintRectWithTransform(RectF(0.0f, 0.0f, 240.0f, 400.0f));
+    scroll->renderContext_ = scrollPaint;
+    auto ownerPaint = AceType::MakeRefPtr<MockRenderContext>();
+    owner->renderContext_ = ownerPaint;
+    scroll->AddChild(owner);
+
+    FocusMoveOffsetParam param { Axis::VERTICAL, ScrollAlign::CENTER, FocusScrollMode::ALWAYS };
+    ownerPaint->SetPaintRectWithTransform(RectF(0.0f, 3.0f, 80.0f, 2.0f));
+    scroll->GetGeometryNode()->SetFrameSize({ 240.0f, 10.0f });
+    EXPECT_FALSE(ScrollableUtils::GetFocusMoveOffset(scroll, owner, param).has_value());
+    scroll->GetGeometryNode()->SetFrameSize({ 240.0f, 9.0f });
+    EXPECT_FALSE(ScrollableUtils::GetFocusMoveOffset(scroll, owner, param).has_value());
+    scroll->GetGeometryNode()->SetFrameSize({ 240.0f, 0.0f });
+    EXPECT_FALSE(ScrollableUtils::GetFocusMoveOffset(scroll, owner, param).has_value());
+    scroll->GetGeometryNode()->SetFrameSize({ 240.0f, 400.0f });
+    EXPECT_EQ(ScrollableUtils::GetFocusMoveOffset(scroll, owner, param), 196.0f);
+
+    const float infinity = std::numeric_limits<float>::infinity();
+    ownerPaint->SetPaintRectWithTransform(RectF(0.0f, infinity, 80.0f, 2.0f));
+    EXPECT_FALSE(ScrollableUtils::GetFocusMoveOffset(scroll, owner, param).has_value());
+    ownerPaint->SetPaintRectWithTransform(RectF(0.0f, 3.0f, 80.0f, infinity));
+    EXPECT_FALSE(ScrollableUtils::GetFocusMoveOffset(scroll, owner, param).has_value());
+    ownerPaint->SetPaintRectWithTransform(RectF(0.0f, 3.0f, 80.0f, 2.0f));
+    param.contentStartOffset = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_FALSE(ScrollableUtils::GetFocusMoveOffset(scroll, owner, param).has_value());
+    param.contentStartOffset = 0.0f;
+    EXPECT_FALSE(ScrollableUtils::GetFocusMoveOffset(scroll, nullptr, param).has_value());
+    param.axis = Axis::FREE;
+    EXPECT_FALSE(ScrollableUtils::GetFocusMoveOffset(scroll, owner, param).has_value());
 }
 
 } // namespace OHOS::Ace::NG

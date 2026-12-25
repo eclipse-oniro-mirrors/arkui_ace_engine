@@ -400,6 +400,8 @@ void SvgDom::InitStyles()
     CHECK_NULL_VOID(root_);
     if (!isStyleInited_) {
         isStyleInited_ = true;
+        // One-time workload precompute for the per-frame <use> expand budget.
+        root_->CalcSubtreeDrawCost();
         root_->InitStyle(SvgBaseAttribute());
     }
 }
@@ -418,6 +420,9 @@ void SvgDom::DrawImage(
     svgContext_->ResetDrawDepth();
     svgContext_->ResetAsPathDepth();
     svgContext_->ResetHrefResolving();
+    svgContext_->ResetUseExpandCost();
+    svgContext_->ResetAnimateSetAttrCount();
+    svgContext_->ResetFeExpandOverflow();
     svgContext_->IncrementRenderCacheVersion();
     canvas.Save();
     // viewBox scale and imageFit scale

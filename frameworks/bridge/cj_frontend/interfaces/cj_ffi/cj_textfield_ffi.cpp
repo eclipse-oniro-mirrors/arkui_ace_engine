@@ -79,7 +79,7 @@ void FfiOHOSAceFrameworkTextFieldSetSize(double width, uint32_t widthUnit, doubl
 void FfiOHOSAceFrameworkTextFieldSetBorder(CJBorder params)
 {
     if (!Utils::CheckParamsValid(params.style, BORDER_STYLES.size())) {
-        LOGE("invalid value for border style");
+        LOGW("invalid value for border style");
         return;
     }
 
@@ -108,7 +108,7 @@ void FfiOHOSAceFrameworkTextFieldSetBorderWidthWithCJEdge(CJEdge params)
 void FfiOHOSAceFrameworkTextFieldSetBorderStyle(int32_t style)
 {
     if (!Utils::CheckParamsValid(style, BORDER_STYLES.size())) {
-        LOGE("invalid value for border style");
+        LOGW("invalid value for border style");
         return;
     }
 
@@ -183,7 +183,7 @@ void FfiOHOSAceFrameworkTextFieldSetPlaceholderFont(
     double size, int32_t unit, const char* weight, const char* family, int32_t style)
 {
     if (!Utils::CheckParamsValid(style, FONT_STYLES.size())) {
-        LOGE("invalid value for font style");
+        LOGW("invalid value for font style");
         return;
     }
     Dimension sizeDime(size, static_cast<DimensionUnit>(unit));
@@ -212,7 +212,7 @@ void FfiOHOSAceFrameworkTextFieldSetPlaceholderFont(
 void FfiOHOSAceFrameworkTextFieldSetEnterKeyType(int32_t type)
 {
     if (!Utils::CheckParamsValid(type, TEXT_INPUT_ACTIONS.size())) {
-        LOGE("invalid value for text input action");
+        LOGW("invalid value for text input action");
         return;
     }
 
@@ -222,7 +222,7 @@ void FfiOHOSAceFrameworkTextFieldSetEnterKeyType(int32_t type)
 void FfiOHOSAceFrameworkTextFieldSetType(int32_t value)
 {
     if (!Utils::CheckParamsValid(value, TEXT_INPUT_TYPES.size())) {
-        LOGE("invalid value for text input type");
+        LOGW("invalid value for text input type");
         return;
     }
 
@@ -232,7 +232,7 @@ void FfiOHOSAceFrameworkTextFieldSetType(int32_t value)
 void FfiOHOSAceFrameworkTextFieldSetTextAlign(int32_t value)
 {
     if (!Utils::CheckParamsValid(value, TEXT_ALIGNS.size())) {
-        LOGE("invalid value for textAlign");
+        LOGW("invalid value for textAlign");
         return;
     }
 
@@ -295,7 +295,7 @@ void FfiOHOSAceFrameworkTextFieldSetFontWeight(const char* value)
 void FfiOHOSAceFrameworkTextFieldSetFontStyle(int32_t value)
 {
     if (!Utils::CheckParamsValid(value, FONT_STYLES.size())) {
-        LOGE("invalid value for font style");
+        LOGW("invalid value for font style");
         return;
     }
 
@@ -453,7 +453,7 @@ void FfiOHOSAceFrameworkTextFieldResetTextIndent()
 void FfiOHOSAceFrameworkTextFieldSetEllipsisMode(int32_t ellipsisMode)
 {
     if (ellipsisMode < 0 || ellipsisMode >= static_cast<int32_t>(ELLIPSIS_MODE.size())) {
-        LOGE("invalid value for ellipsis mode");
+        LOGW("invalid value for ellipsis mode");
         return;
     }
     GetTextFieldModel()->SetEllipsisMode(ELLIPSIS_MODE[ellipsisMode]);

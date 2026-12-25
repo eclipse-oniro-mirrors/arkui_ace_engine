@@ -68,6 +68,7 @@ ace_unittest("util_test") {
     "json_util_test.cpp",
     "measure_util_test.cpp",
     "node_object_test.cpp",
+    "reentrant_callback_test.cpp",
     "sparse_fields_test.cpp",
     "sparse_ref_ptr_late_type.cpp",
     "string_utils_test.cpp",

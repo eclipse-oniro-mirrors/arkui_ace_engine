@@ -8,7 +8,7 @@
 
 TextPickerDialog 是 ArkUI 文本选择弹窗，承载单列、多列、级联数据、选中项、循环、文本样式、按钮和弹窗事件等配置。它复用 TextPicker 的列、数据模型和触觉反馈能力，通过 TextPickerDialogView 构建弹窗内容。
 
-TextPickerDialog 已完成组件化改造，动态模块名为 `TextPickerDialog`，由 `libarkui_textpicker.z.so` 承载。具体参数、事件和版本差异以 SDK、源码、测试与 Spec 为准。
+TextPickerDialog 已完成组件化改造，动态模块名为 `TextPickerDialog`，由 `libarkui_picker.z.so` 承载（与 TimePicker/DatePicker 合并）。具体参数、事件和版本差异以 SDK、源码、测试与 Spec 为准。
 
 ## 快速路由
 
@@ -59,8 +59,8 @@ TextPickerDialog 已组件化，`adapter/ohos/osal/dynamic_module_helper.cpp` �
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 触觉反馈 | `frameworks/core/components_ng/pattern/text_picker/textpicker_column_pattern.cpp` | `foundation/multimedia/player_framework` | `audio_haptic` | 选择列滚动的音频触觉控制入口 |
-| 振动适配 | `adapter/ohos/entrance/picker/`、`adapter/ohos/entrance/vibrator/` | `base/sensors/miscdevice` | `vibrator_interface_native` | OHOS 平台振动适配入口 |
+| 触觉反馈 | `frameworks/core/components_ng/pattern/text_picker/textpicker_column_pattern.cpp` | `<OH_ROOT>/foundation/multimedia/player_framework` | `audio_haptic` | 选择列滚动的音频触觉控制入口|
+| 振动适配 | `adapter/ohos/entrance/picker/`、`adapter/ohos/entrance/vibrator/` | `<OH_ROOT>/base/sensors/miscdevice` | `vibrator_interface_native` | OHOS 平台振动适配入口 |
 
 ### 测试入口
 

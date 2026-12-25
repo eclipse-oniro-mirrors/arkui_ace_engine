@@ -36,7 +36,7 @@ bool CJPageRouterAbstract::PopWithExitCheck()
 
 void CJPageRouterAbstract::RunPage(const std::string& url, const std::string& params)
 {
-    LOGI("router.Push pagePath = %{private}s", url.c_str());
+    LOGD("router.Push pagePath = %{private}s", url.c_str());
     RouterPageInfo info { url };
     ProcessGuard guard(this);
     LoadPage(GenerateNextPageId(), info, params);
@@ -45,7 +45,7 @@ void CJPageRouterAbstract::RunPage(const std::string& url, const std::string& pa
 void CJPageRouterAbstract::Push(const RouterPageInfo& target, const std::string& params, RouterMode mode)
 {
     if (inRouterOpt_) {
-        LOGI("in router opt, post push router task");
+        LOGD("in router opt, post push router task");
         auto frontend = frontend_.Upgrade();
         CHECK_NULL_VOID(frontend);
         auto context = frontend->pipelineContextHolder_.Get();
@@ -75,7 +75,7 @@ bool CJPageRouterAbstract::Pop()
 void CJPageRouterAbstract::Replace(const RouterPageInfo& target, const std::string& params, RouterMode mode)
 {
     if (inRouterOpt_) {
-        LOGI("in router opt, post replace router task");
+        LOGD("in router opt, post replace router task");
         auto frontend = frontend_.Upgrade();
         CHECK_NULL_VOID(frontend);
         auto context = frontend->pipelineContextHolder_.Get();
@@ -96,7 +96,7 @@ void CJPageRouterAbstract::BackWithTarget(const RouterPageInfo& target, const st
 {
     LOGD("router.Back path = %{private}s", target.url.c_str());
     if (inRouterOpt_) {
-        LOGI("in router opt, post back router task");
+        LOGD("in router opt, post back router task");
         auto frontend = frontend_.Upgrade();
         CHECK_NULL_VOID(frontend);
         auto context = frontend->pipelineContextHolder_.Get();
@@ -116,7 +116,7 @@ void CJPageRouterAbstract::BackWithTarget(const RouterPageInfo& target, const st
 void CJPageRouterAbstract::Clear()
 {
     if (inRouterOpt_) {
-        LOGI("in router opt, post clear router task");
+        LOGD("in router opt, post clear router task");
         auto frontend = frontend_.Upgrade();
         CHECK_NULL_VOID(frontend);
         auto context = frontend->pipelineContextHolder_.Get();
@@ -136,7 +136,7 @@ void CJPageRouterAbstract::Clear()
 void CJPageRouterAbstract::BackWithIndex(int32_t index, const std::string& params)
 {
     if (inRouterOpt_) {
-        LOGI("in router opt, post clear router task");
+        LOGD("in router opt, post clear router task");
         auto frontend = frontend_.Upgrade();
         CHECK_NULL_VOID(frontend);
         auto context = frontend->pipelineContextHolder_.Get();
@@ -156,7 +156,7 @@ void CJPageRouterAbstract::BackWithIndex(int32_t index, const std::string& param
 void CJPageRouterAbstract::PushPageWithCallback(const RouterPageInfo& target, const std::string& params)
 {
     if (inRouterOpt_) {
-        LOGI("in router opt, post clear router task");
+        LOGD("in router opt, post clear router task");
         auto frontend = frontend_.Upgrade();
         CHECK_NULL_VOID(frontend);
         auto context = frontend->pipelineContextHolder_.Get();
@@ -176,7 +176,7 @@ void CJPageRouterAbstract::PushPageWithCallback(const RouterPageInfo& target, co
 void CJPageRouterAbstract::ReplacePageWithCallback(const RouterPageInfo& target, const std::string& params)
 {
     if (inRouterOpt_) {
-        LOGI("in router opt, post clear router task");
+        LOGD("in router opt, post clear router task");
         auto frontend = frontend_.Upgrade();
         CHECK_NULL_VOID(frontend);
         auto context = frontend->pipelineContextHolder_.Get();

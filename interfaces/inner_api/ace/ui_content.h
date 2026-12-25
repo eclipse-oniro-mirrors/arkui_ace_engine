@@ -705,9 +705,11 @@ public:
     /**
      * @brief Called by window manager when UIExtension parent window changed.
      *        Updates host window info and notifies registered Pipeline listeners.
-     * @param hostWindowId The latest host window id from window manager.
+     * @param hostWindowId The latest real host window id from window manager.
+     * @param focusWindowId The focus window id. In SceneBoard scene it equals WindowSceneId;
+     *        in non-SceneBoard scene it equals hostWindowId.
      */
-    virtual void UpdateHostWindowInfo(uint32_t hostWindowId) {};
+    virtual void UpdateHostWindowInfo(uint32_t hostWindowId, uint32_t focusWindowId) {};
 
 private:
     static std::atomic<bool> successFlag_;

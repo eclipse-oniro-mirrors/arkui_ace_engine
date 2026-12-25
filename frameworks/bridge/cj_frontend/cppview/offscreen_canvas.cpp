@@ -73,7 +73,7 @@ NativeOffscreenCanvas::NativeOffscreenCanvas(double height, double width, int32_
 
 NativeOffscreenCanvas::~NativeOffscreenCanvas()
 {
-    LOGI("Native Offscreen Canvas Destroyed: %{public}" PRId64, GetID());
+    LOGD("Native Offscreen Canvas Destroyed: %{public}" PRId64, GetID());
 }
 
 void NativeOffscreenCanvas::NativeSetHeihgt(double height)

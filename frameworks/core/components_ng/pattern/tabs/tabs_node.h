@@ -31,6 +31,7 @@ struct ItemIndex {
     int32_t dividerIndex = 1;
     int32_t tabBarIndex = 2;
     int32_t effectIndex = 3;
+    int32_t miniBarIndex = -1;
 };
 } // namespace
 class InspectorFilter;
@@ -64,6 +65,11 @@ public:
     bool HasBackgroundMaskNode() const
     {
         return backgroundMaskId_.has_value();
+    }
+
+    bool HasMiniBarNode() const
+    {
+        return miniBarId_.has_value();
     }
 
     bool HasSelectedMaskNode() const
@@ -123,6 +129,14 @@ public:
     int32_t GetTopBackgroundMaskId()
     {
         return GetBackgroundMaskId();
+    }
+
+    int32_t GetMiniBarId()
+    {
+        if (!miniBarId_.has_value()) {
+            miniBarId_ = ElementRegister::GetInstance()->MakeUniqueId();
+        }
+        return miniBarId_.value();
     }
 
     int32_t GetEffectId()
@@ -217,6 +231,11 @@ public:
         return GetChildIndexById(GetEffectId());
     }
 
+    RefPtr<UINode> GetMiniBar() const
+    {
+        return itemIndex_.miniBarIndex >= 0 ? GetChildAtIndex(itemIndex_.miniBarIndex) : nullptr;
+    }
+
     ItemIndex GetItemIndex() const
     {
         return itemIndex_;
@@ -253,6 +272,7 @@ private:
     std::optional<int32_t> tabBarId_;
     std::optional<int32_t> dividerId_;
     std::optional<int32_t> backgroundMaskId_;
+    std::optional<int32_t> miniBarId_;
     std::optional<int32_t> effectId_;
     std::optional<int32_t> selectedMaskId_;
     std::optional<int32_t> unselectedMaskId_;

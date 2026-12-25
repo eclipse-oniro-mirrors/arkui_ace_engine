@@ -20,7 +20,15 @@
 #include <unordered_map>
 
 #include "base/geometry/dimension.h"
-#include "core/components/tween/tween_component.h"
+#include "core/animation/curve.h"
+#include "core/components/common/properties/tween_option.h"
+
+namespace OHOS::Ace {
+class Component;
+
+template<typename T>
+class RefPtr;
+} // namespace OHOS::Ace
 
 namespace OHOS::Ace::Framework {
 
@@ -47,7 +55,7 @@ public:
 
     static void SetTweenComponentParams(const RefPtr<Curve>& curve,
         const std::vector<std::unordered_map<std::string, std::string>>& animationFrames,
-        RefPtr<TweenComponent>& tweenComponent, TweenOption& tweenOption);
+        const RefPtr<Component>& tweenComponent, TweenOption& tweenOption);
     static void JsParseAnimationFrames(
         const std::string& content, std::vector<std::unordered_map<std::string, std::string>>& animationFrames);
 

@@ -446,6 +446,7 @@ private:
     void FireOnScrollIndex(bool indexChanged, const ScrollIndexFunc& onScrollIndex);
     void SetLayoutAlgorithmContentClip(const RefPtr<WaterFlowLayoutBase>& algorithm);
     void DumpAdvanceLayoutInfo() const;
+    void DumpHeaderFooterStickyInfo() const;
     void DumpInfoAddSections();
     void ReportOnItemWaterFlowEvent(const std::string& event);
     void ReportOnItemWaterFlowScrollEvent(const std::string& event, int32_t startindex, int32_t endindex);

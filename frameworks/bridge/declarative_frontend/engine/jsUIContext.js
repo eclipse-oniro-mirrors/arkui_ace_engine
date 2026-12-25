@@ -623,19 +623,17 @@ class UIContext {
     }
 
     static registerApplicationShortcut(value, keys, callback) {
-        let shortcut = globalThis.requireNapi('arkui.applicationShortcut');
-        if (shortcut) {
-            return shortcut.registerApplicationShortcut(value, keys, callback);
+        if (typeof callback !== 'function') {
+            console.error('The third parameter must be a function.');
+            return 0;
         }
-        console.error('Application shortcut registration module is unavailable.');
-        return 0;
+        return getUINativeModule().applicationShortcut.register(value, keys, (instanceId) => {
+            callback({ uiContext: new UIContext(instanceId) });
+        });
     }
 
     static unregisterApplicationShortcut(registrationId) {
-        let shortcut = globalThis.requireNapi('arkui.applicationShortcut');
-        if (shortcut) {
-            shortcut.unregisterApplicationShortcut(registrationId);
-        }
+        getUINativeModule().applicationShortcut.unregister(registrationId);
     }
 
     getDragController() {

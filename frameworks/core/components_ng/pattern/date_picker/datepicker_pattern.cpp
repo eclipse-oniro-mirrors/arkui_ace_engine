@@ -634,26 +634,80 @@ void DatePickerPattern::UpdateLunarSwitch()
 
 bool DatePickerPattern::IsAtStartYear() const
 {
+    if (IsShowLunar()) {
+        // Read the lunar year directly from the year column index, decoupled from the month/day
+        // columns so a missing month/day column never corrupts the year value.
+        return GetCurrentLunarYearFromColumn() == startDateLunar_.year;
+    }
     auto currentDate = GetCurrentDate();
     return currentDate.GetYear() == startDateSolar_.GetYear();
 }
 
 bool DatePickerPattern::IsAtEndYear() const
 {
+    if (IsShowLunar()) {
+        return GetCurrentLunarYearFromColumn() == endDateLunar_.year;
+    }
     auto currentDate = GetCurrentDate();
     return currentDate.GetYear() == endDateSolar_.GetYear();
 }
 
 bool DatePickerPattern::IsAtStartMonth() const
 {
+    if (IsShowLunar()) {
+        if (!IsAtStartYear()) {
+            return false;
+        }
+        // Month must be resolved via GetCurrentLunarDate (inside GetCurrentLunarDateFromColumn)
+        // because the month-column index -> lunar month mapping depends on the year's leap month
+        // (year-month linkage). Compare isLeapMonth too: a leap month shares the month number with
+        // its regular counterpart but is a distinct month.
+        auto current = GetCurrentLunarDateFromColumn();
+        return current.month == startDateLunar_.month && current.isLeapMonth == startDateLunar_.isLeapMonth;
+    }
     auto currentDate = GetCurrentDate();
     return IsAtStartYear() && currentDate.GetMonth() == startDateSolar_.GetMonth();
 }
 
 bool DatePickerPattern::IsAtEndMonth() const
 {
+    if (IsShowLunar()) {
+        if (!IsAtEndYear()) {
+            return false;
+        }
+        // Year-month linkage: see IsAtStartMonth; month requires GetCurrentLunarDate, and
+        // isLeapMonth must be compared as well (leap vs regular month of the same number).
+        auto current = GetCurrentLunarDateFromColumn();
+        return current.month == endDateLunar_.month && current.isLeapMonth == endDateLunar_.isLeapMonth;
+    }
     auto currentDate = GetCurrentDate();
     return IsAtEndYear() && currentDate.GetMonth() == endDateSolar_.GetMonth();
+}
+
+RefPtr<DatePickerColumnPattern> DatePickerPattern::GetYearColumnPattern() const
+{
+    auto allChildNode = GetAllChildNode();
+    auto iter = allChildNode.find("year");
+    if (iter == allChildNode.end()) {
+        return nullptr;
+    }
+    const auto& yearColumnNode = iter->second;
+    CHECK_NULL_RETURN(yearColumnNode, nullptr);
+    return yearColumnNode->GetPattern<DatePickerColumnPattern>();
+}
+
+LunarDate DatePickerPattern::GetCurrentLunarDateFromColumn() const
+{
+    auto yearColumnPattern = GetYearColumnPattern();
+    CHECK_NULL_RETURN(yearColumnPattern, startDateLunar_);
+    return GetCurrentLunarDate(startDateLunar_.year + yearColumnPattern->GetCurrentIndex());
+}
+
+uint32_t DatePickerPattern::GetCurrentLunarYearFromColumn() const
+{
+    auto yearColumnPattern = GetYearColumnPattern();
+    CHECK_NULL_RETURN(yearColumnPattern, startDateLunar_.year);
+    return startDateLunar_.year + yearColumnPattern->GetCurrentIndex();
 }
 
 void DatePickerPattern::UpdateDateOrder()
@@ -2022,7 +2076,11 @@ void DatePickerPattern::HandleLunarMonthChange(bool isAdd, uint32_t index)
     CHECK_NULL_VOID(yearColumn);
     uint32_t nowLunarYear = startDateLunar_.year + yearColumn->GetCurrentIndex();
     auto lunarDate = GetCurrentLunarDate(nowLunarYear);
-    if (isAdd && index == 0) {
+    // The month column wrapped forward. Per spec, at the start year the month must not loop, so do
+    // not advance the year there (the wrap is spurious, e.g. a toss overshoot into an empty
+    // placeholder, and AdjustLunarDate below clamps it back). At the end year keep the
+    // wrap-to-start behaviour so the month can still scroll past the end month.
+    if (isAdd && index == 0 && !IsAtStartYear()) {
         lunarDate.year = lunarDate.year + 1; // add to next year
         if (lunarDate.year > endDateLunar_.year) {
             lunarDate.year = startDateLunar_.year;
@@ -2030,7 +2088,8 @@ void DatePickerPattern::HandleLunarMonthChange(bool isAdd, uint32_t index)
     }
     auto getOptionCount = GetOptionCount(monthNode);
     getOptionCount = getOptionCount > 0 ? getOptionCount - 1 : 0;
-    if (!isAdd && index == getOptionCount) {
+    // See above: do not reduce the year at the start year.
+    if (!isAdd && index == getOptionCount && !IsAtStartYear()) {
         lunarDate.year = lunarDate.year > 0 ? lunarDate.year - 1 : 0; // reduce to previous year
         if (lunarDate.year < startDateLunar_.year) {
             lunarDate.year = endDateLunar_.year;

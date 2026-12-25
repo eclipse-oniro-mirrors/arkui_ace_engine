@@ -341,6 +341,53 @@ ArkUINativeModuleValue ScrollableBridge::ResetEnableScrollWithKeyboard(ArkUIRunt
     return panda::JSValueRef::Undefined(vm);
 }
 
+ArkUINativeModuleValue ScrollableBridge::SetFocusScrollAlign(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    auto* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::NativePointerRef::New(vm, nullptr));
+    ArkUINodeHandle node = nullptr;
+    if (!GetNativeNode(node, runtimeCallInfo->GetCallArgRef(CALL_ARG_0), vm) || !node) {
+        return panda::JSValueRef::Undefined(vm);
+    }
+
+    auto align = runtimeCallInfo->GetCallArgRef(CALL_ARG_1);
+    const auto* modifier = GetArkUINodeModifiers()->getScrollableModifier();
+    if (!align->IsNumber()) {
+        modifier->resetFocusScrollAlign(node);
+        return panda::JSValueRef::Undefined(vm);
+    }
+    const auto alignValue = align->ToNumber(vm)->Value();
+    if (!std::isfinite(alignValue) || std::trunc(alignValue) != alignValue ||
+        alignValue < static_cast<int32_t>(ScrollAlign::START) ||
+        alignValue > static_cast<int32_t>(ScrollAlign::AUTO)) {
+        modifier->resetFocusScrollAlign(node);
+        return panda::JSValueRef::Undefined(vm);
+    }
+
+    auto mode = FocusScrollMode::WHEN_NEEDED;
+    auto options = runtimeCallInfo->GetCallArgRef(CALL_ARG_2);
+    if (options->IsObject(vm) && !options->IsNull()) {
+        auto modeValue = Local<panda::ObjectRef>(options)->Get(vm, panda::StringRef::NewFromUtf8(vm, "mode"));
+        if (modeValue->IsNumber() &&
+            modeValue->ToNumber(vm)->Value() == static_cast<int32_t>(FocusScrollMode::ALWAYS)) {
+            mode = FocusScrollMode::ALWAYS;
+        }
+    }
+    modifier->setFocusScrollAlign(node, static_cast<int32_t>(alignValue), static_cast<int32_t>(mode));
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue ScrollableBridge::ResetFocusScrollAlign(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    auto* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::NativePointerRef::New(vm, nullptr));
+    ArkUINodeHandle node = nullptr;
+    if (GetNativeNode(node, runtimeCallInfo->GetCallArgRef(CALL_ARG_0), vm) && node) {
+        GetArkUINodeModifiers()->getScrollableModifier()->resetFocusScrollAlign(node);
+    }
+    return panda::JSValueRef::Undefined(vm);
+}
+
 ArkUINativeModuleValue ScrollableBridge::SetScrollBarMargin(ArkUIRuntimeCallInfo* runtimeCallInfo)
 {
     EcmaVM* vm = runtimeCallInfo->GetVM();

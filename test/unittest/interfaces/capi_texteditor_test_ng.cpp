@@ -48,7 +48,9 @@ HWTEST_F(CapiTextEditorTestNg, CAPITextEditorShowCounter001, TestSize.Level0)
     auto nodeAPI = reinterpret_cast<ArkUI_NativeNodeAPI_1*>(
         OH_ArkUI_QueryModuleInterfaceByName(ARKUI_NATIVE_NODE, "ArkUI_NativeNodeAPI_1"));
     ASSERT_NE(nodeAPI, nullptr);
-    auto node = new ArkUI_Node({ ARKUI_NODE_TEXT_EDITOR, nullptr, true });
+    auto node = new ArkUI_Node();
+    node->type = ARKUI_NODE_TEXT_EDITOR;
+    node->cNode = true;
     ASSERT_NE(node, nullptr);
     // Branch: item->size==0 -> ERROR_CODE_PARAM_INVALID
     ArkUI_NumberValue emptyVal[] = { { .i32 = 0 } };
@@ -90,7 +92,9 @@ HWTEST_F(CapiTextEditorTestNg, CAPITextEditorShowCounter002, TestSize.Level0)
     auto nodeAPI = reinterpret_cast<ArkUI_NativeNodeAPI_1*>(
         OH_ArkUI_QueryModuleInterfaceByName(ARKUI_NATIVE_NODE, "ArkUI_NativeNodeAPI_1"));
     ASSERT_NE(nodeAPI, nullptr);
-    auto node = new ArkUI_Node({ ARKUI_NODE_TEXT_EDITOR, nullptr, true });
+    auto node = new ArkUI_Node();
+    node->type = ARKUI_NODE_TEXT_EDITOR;
+    node->cNode = true;
     ASSERT_NE(node, nullptr);
     // Branch: config with counterTextColor.isSet=true + counterTextOverflowColor.isSet=true
     ArkUI_ShowCounterConfig config;
@@ -130,7 +134,9 @@ HWTEST_F(CapiTextEditorTestNg, CAPITextEditorShowCounter003, TestSize.Level0)
     auto nodeAPI = reinterpret_cast<ArkUI_NativeNodeAPI_1*>(
         OH_ArkUI_QueryModuleInterfaceByName(ARKUI_NATIVE_NODE, "ArkUI_NativeNodeAPI_1"));
     ASSERT_NE(nodeAPI, nullptr);
-    auto node = new ArkUI_Node({ ARKUI_NODE_TEXT_EDITOR, nullptr, true });
+    auto node = new ArkUI_Node();
+    node->type = ARKUI_NODE_TEXT_EDITOR;
+    node->cNode = true;
     ASSERT_NE(node, nullptr);
     auto setCounter = [&nodeAPI, &node](
         int32_t open, float threshold, int32_t highlight, int32_t size) {
@@ -179,7 +185,9 @@ HWTEST_F(CapiTextEditorTestNg, CAPITextEditorBorder002, TestSize.Level0)
     auto nodeAPI = reinterpret_cast<ArkUI_NativeNodeAPI_1*>(
         OH_ArkUI_QueryModuleInterfaceByName(ARKUI_NATIVE_NODE, "ArkUI_NativeNodeAPI_1"));
     ASSERT_NE(nodeAPI, nullptr);
-    auto node = new ArkUI_Node({ ARKUI_NODE_TEXT_EDITOR, nullptr, true });
+    auto node = new ArkUI_Node();
+    node->type = ARKUI_NODE_TEXT_EDITOR;
+    node->cNode = true;
     ASSERT_NE(node, nullptr);
     auto expectInvalid = [&nodeAPI, &node](
         ArkUI_NodeAttributeType attr, const ArkUI_NumberValue* vals, int32_t size) {
@@ -234,7 +242,9 @@ HWTEST_F(CapiTextEditorTestNg, CAPITextEditorMargin001, TestSize.Level0)
     auto nodeAPI = reinterpret_cast<ArkUI_NativeNodeAPI_1*>(
         OH_ArkUI_QueryModuleInterfaceByName(ARKUI_NATIVE_NODE, "ArkUI_NativeNodeAPI_1"));
     ASSERT_NE(nodeAPI, nullptr);
-    auto node = new ArkUI_Node({ ARKUI_NODE_TEXT_EDITOR, nullptr, true });
+    auto node = new ArkUI_Node();
+    node->type = ARKUI_NODE_TEXT_EDITOR;
+    node->cNode = true;
     ASSERT_NE(node, nullptr);
     // Set margin with 4 values
     ArkUI_NumberValue marginVals[] = { { .f32 = 10.0f }, { .f32 = 20.0f }, { .f32 = 30.0f }, { .f32 = 40.0f } };
@@ -259,7 +269,9 @@ HWTEST_F(CapiTextEditorTestNg, CAPITextEditorMargin002, TestSize.Level0)
     auto nodeAPI = reinterpret_cast<ArkUI_NativeNodeAPI_1*>(
         OH_ArkUI_QueryModuleInterfaceByName(ARKUI_NATIVE_NODE, "ArkUI_NativeNodeAPI_1"));
     ASSERT_NE(nodeAPI, nullptr);
-    auto node = new ArkUI_Node({ ARKUI_NODE_TEXT_EDITOR, nullptr, true });
+    auto node = new ArkUI_Node();
+    node->type = ARKUI_NODE_TEXT_EDITOR;
+    node->cNode = true;
     ASSERT_NE(node, nullptr);
     // Set margin with 1 value (all sides same)
     ArkUI_NumberValue singleVal[] = { { .f32 = 15.0f } };
@@ -292,7 +304,9 @@ HWTEST_F(CapiTextEditorTestNg, CAPITextEditorMargin003, TestSize.Level0)
     auto nodeAPI = reinterpret_cast<ArkUI_NativeNodeAPI_1*>(
         OH_ArkUI_QueryModuleInterfaceByName(ARKUI_NATIVE_NODE, "ArkUI_NativeNodeAPI_1"));
     ASSERT_NE(nodeAPI, nullptr);
-    auto node = new ArkUI_Node({ ARKUI_NODE_TEXT_EDITOR, nullptr, true });
+    auto node = new ArkUI_Node();
+    node->type = ARKUI_NODE_TEXT_EDITOR;
+    node->cNode = true;
     ASSERT_NE(node, nullptr);
     // Invalid: size == 0
     ArkUI_NumberValue emptyVals[] = { { .f32 = 0.0f } };

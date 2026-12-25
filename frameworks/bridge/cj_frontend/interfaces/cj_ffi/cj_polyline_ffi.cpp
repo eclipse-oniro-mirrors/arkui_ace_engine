@@ -58,7 +58,7 @@ void FfiOHOSAceFrameworkPolylineSetPoints(VectorFloat64Ptr xPointVec, VectorFloa
     const auto& xPointVector = *reinterpret_cast<std::vector<double>*>(xPointVec);
     const auto& yPointVector = *reinterpret_cast<std::vector<double>*>(yPointVec);
     if (xPointVector.size() < SIZE_CHECK || xPointVector.size() != yPointVector.size()) {
-        LOGE("Polyline set points error: params requires at least 2 points or point data loss");
+        LOGW("Polyline set points error: params requires at least 2 points or point data loss");
         return;
     }
     for (size_t i = 0; i < xPointVector.size(); ++i) {

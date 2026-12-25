@@ -177,6 +177,10 @@ export class PeerNode extends IncrementalNode {
             const parsed = this.parseReuseKey(reuseKey);
             const classKey = parsed.classKey;
             const reuseId = parsed.reuseId;
+            if (GlobalReusePool.isPrerenderPickupInFlight(classKey, reuseId)) {
+                // Prerendered instance already found, no need to pop again from global reuse pool
+                return undefined;
+            }
             const pool = instance!.__getReusePoolForClass__Internal(classKey);
             if (pool !== undefined && pool!.isActive()) {
                 const cached = pool!.pop(classKey, reuseId);

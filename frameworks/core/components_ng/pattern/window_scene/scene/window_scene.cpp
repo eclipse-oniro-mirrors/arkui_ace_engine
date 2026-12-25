@@ -137,6 +137,20 @@ bool WindowScene::IsMainSessionRecent()
     return false;
 }
 
+bool WindowScene::IsUIExtensionHideNonSecureWindow()
+{
+    CHECK_NULL_RETURN(session_, false);
+    auto selfSceneSession = Rosen::SceneSessionManager::GetInstance().GetSceneSession(session_->GetPersistentId());
+    CHECK_NULL_RETURN(selfSceneSession, false);
+    int32_t mainPid = selfSceneSession->GetParentPersistentId();
+    if (mainPid < 0) {
+        return false;
+    }
+    auto mainSceneSession = Rosen::SceneSessionManager::GetInstance().GetSceneSession(mainPid);
+    CHECK_NULL_RETURN(mainSceneSession, false);
+    return mainSceneSession->GetCombinedExtWindowFlags().hideNonSecureWindowsFlag;
+}
+
 void WindowScene::SubWindowAttachToFrameNode(sptr<Rosen::Session>& session)
 {
     CHECK_NULL_VOID(session);
@@ -171,6 +185,12 @@ void WindowScene::OnAttachToMainTree()
         "OnAttachToMainTree id:%{public}d, nodeId:%{public}d, type:%{public}d, name:%{public}s",
         session_->GetPersistentId(), host->GetId(), session_->GetWindowType(), windowName.c_str());
     bool mainSessionRecent = IsMainSessionRecent();
+    bool hideByUIExtension = IsUIExtensionHideNonSecureWindow();
+    if (hideByUIExtension && !mainSessionRecent) {
+        TAG_LOGI(AceLogTag::ACE_WINDOW_SCENE,
+            "keep sub window hidden by UIExtension id:%{public}d", session_->GetPersistentId());
+        return;
+    }
     surfaceNode->SetVisible(!mainSessionRecent);
     session_->NotifyForceHideChange(mainSessionRecent);
 }

@@ -680,8 +680,28 @@ HWTEST_F(FocusHubTestNg, FocusHubTestNgtest026, TestSize.Level1)
 }
 
 /**
+ * @tc.name: PaintFocusStateStopsAtChildWithoutManager
+ * @tc.desc: A focusable child without a host must not paint using its parent's focus manager.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FocusHubTestNg, PaintFocusStateStopsAtChildWithoutManager, TestSize.Level1)
+{
+    auto parent = FrameNodeOnTree::CreateFrameNode(V2::ROW_ETS_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    auto parentHub = parent->GetOrCreateFocusHub();
+    ASSERT_NE(parentHub, nullptr);
+    ASSERT_NE(parentHub->GetFocusManager(), nullptr);
+    auto child = AceType::MakeRefPtr<FocusHub>(WeakPtr<FrameNode>(), FocusType::NODE, true);
+    child->SetCurrentFocus(true);
+    child->SetOnPaintFocusStateInternal([]() { return true; });
+    parentHub->SetLastWeakFocusNode(AceType::WeakClaim(AceType::RawPtr(child)));
+    ASSERT_TRUE(child->IsFocusableNode());
+    ASSERT_EQ(child->GetFocusManager(), nullptr);
+    EXPECT_FALSE(parentHub->PaintAllFocusState());
+}
+
+/**
  * @tc.name: FocusHubTestNgtest027
- * @tc.desc: Test the function ScrollByOffsetToParent.
+ * @tc.desc: The focus traversal requests scrolling from its parent List.
  * @tc.type: FUNC
  */
 HWTEST_F(FocusHubTestNg, FocusHubTestNgtest027, TestSize.Level1)
@@ -701,7 +721,7 @@ HWTEST_F(FocusHubTestNg, FocusHubTestNgtest027, TestSize.Level1)
     ASSERT_NE(mockRenderContext, nullptr);
     auto mockRenderContextSec = AceType::MakeRefPtr<MockRenderContext>();
     ASSERT_NE(mockRenderContextSec, nullptr);
-    mockRenderContextSec->rect_ = RectF(10, 3, 2, 2);
+    mockRenderContextSec->rect_ = RectF(0, -2, 2, 2);
     frameNode->renderContext_ = mockRenderContextSec;
     listNode->renderContext_ = mockRenderContext;
     mockRenderContext->rect_ = RectF(10, 5, 10, 10);
@@ -710,12 +730,13 @@ HWTEST_F(FocusHubTestNg, FocusHubTestNgtest027, TestSize.Level1)
     listNode->geometryNode_ = AceType::MakeRefPtr<GeometryNode>();
     listNode->geometryNode_->SetFrameSize(SizeF(10, 10));
 
-    EXPECT_TRUE(focusHub->ScrollByOffsetToParent(listNode));
+    frameNode->SetParent(listNode);
+    EXPECT_TRUE(focusHub->ScrollByOffset());
 }
 
 /**
  * @tc.name: FocusHubTestNgtest028
- * @tc.desc: Test the function ScrollByOffsetToParent.
+ * @tc.desc: The focus traversal skips scrolling once the target covers the visible region.
  * @tc.type: FUNC
  */
 HWTEST_F(FocusHubTestNg, FocusHubTestNgtest028, TestSize.Level1)
@@ -735,7 +756,7 @@ HWTEST_F(FocusHubTestNg, FocusHubTestNgtest028, TestSize.Level1)
     ASSERT_NE(mockRenderContext, nullptr);
     auto mockRenderContext2 = AceType::MakeRefPtr<MockRenderContext>();
     ASSERT_NE(mockRenderContext2, nullptr);
-    mockRenderContext2->rect_ = RectF(10, -5, 5, 5);
+    mockRenderContext2->rect_ = RectF(0, -15, 5, 5);
     frameNode->renderContext_ = mockRenderContext2;
     listNode->renderContext_ = mockRenderContext;
     mockRenderContext->rect_ = RectF(10, 10, 15, 15);
@@ -743,9 +764,11 @@ HWTEST_F(FocusHubTestNg, FocusHubTestNgtest028, TestSize.Level1)
     frameNode->geometryNode_->SetFrameSize(SizeF(5, 5));
     listNode->geometryNode_ = AceType::MakeRefPtr<GeometryNode>();
     listNode->geometryNode_->SetFrameSize(SizeF(15, 15));
-    EXPECT_TRUE(focusHub->ScrollByOffsetToParent(listNode));
+    frameNode->SetParent(listNode);
+    EXPECT_TRUE(focusHub->ScrollByOffset());
     frameNode->geometryNode_->SetFrameSize(SizeF(25, 25));
-    EXPECT_FALSE(focusHub->ScrollByOffsetToParent(listNode));
+    mockRenderContext2->SetPaintRectWithTransform(RectF(0, -15, 25, 25));
+    EXPECT_FALSE(focusHub->ScrollByOffset());
 }
 
 /**

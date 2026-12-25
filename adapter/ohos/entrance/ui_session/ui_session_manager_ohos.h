@@ -86,16 +86,18 @@ public:
         const std::vector<std::string>& nodeIds, const std::string& configs)>&& callback) override;
     void SaveSelectTextFunction(std::function<void()>&& callback) override;
     void SendSpecifiedContentOffsets(const std::vector<std::pair<float, float>>& offsets) override;
-    void GetInspectorTree(ParamConfig config = ParamConfig()) override;
+    void GetInspectorTree(ParamConfig config = ParamConfig(), int32_t windowId = -1) override;
     void SaveInspectorTreeFunction(InspectorFunction&& function) override;
     void ReportInspectorTreeValue(const std::string& data) override;
     void SaveForSendCommandFunction(NotifySendCommandFunction&& function) override;
     void SaveForSendCommandSyncFunction(NotifySendCommandSyncFunction&& function) override;
     void NotifyAllWebPattern(bool isRegister) override;
     void NotifySendCommandPattern(
-        int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth) override;
+        int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth,
+        int32_t windowId = -1) override;
     int32_t NotifySendCommandSyncPattern(
-        int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth) override;
+        int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth,
+        int32_t windowId = -1) override;
     void SaveRegisterForWebFunction(NotifyAllWebFunction&& function) override;
     void SaveGetHitTestInfoCallback(GetHitTestInfoFunction&& function) override;
     void GetLatestHitTestNodeInfosForTouch(InteractionParamConfig config) override;
@@ -145,8 +147,9 @@ public:
         MultiImageQueryErrorCode arkUIErrorCode) override;
     void SendArkWebImagesById(int32_t windowId, const std::map<int32_t, std::map<int32_t,
         std::shared_ptr<Media::PixelMap>>>& webImages, MultiImageQueryErrorCode arkWebErrorCode) override;
-    void GetVisibleInspectorTree(ParamConfig config = ParamConfig()) override;
-    void SendCommand(const std::string& command, const SecurityAuthInfo& securityAuth) override;
+    void GetVisibleInspectorTree(ParamConfig config = ParamConfig(), int32_t windowId = -1) override;
+    void SendCommand(const std::string& command, const SecurityAuthInfo& securityAuth,
+        int32_t windowId = -1) override;
     void SaveSendCommandFunction(SendCommandFunction&& function) override;
     void SaveRelaxedCommandFunction(RelaxedCommandFunction&& function) override;
     void RegisterPipeLineExeAppAIFunction(ExeAppAIFunctionFunction&& callback) override;
@@ -196,11 +199,12 @@ public:
         int32_t processId, const std::string& ruleSetId, const std::string& generation) override;
     void SaveForSendCommandWithResultFunction(NotifySendCommandWithResultFunction&& function) override;
     void NotifySendCommandPatternWithResult(int32_t id, const std::string& command,
-        const CommandResultCallback& finishCallback, const SecurityAuthInfo& securityAuth) override;
+        const CommandResultCallback& finishCallback, const SecurityAuthInfo& securityAuth,
+        int32_t windowId = -1) override;
     void SaveSendCommandWithResultFunction(SendCommandWithResultFunction&& function) override;
     void SaveRelaxedCommandWithResultFunction(SendCommandWithResultFunction&& function) override;
     void SendCommandWithResult(const std::string& command, const CommandResultCallback& finishCallback,
-        const SecurityAuthInfo& securityAuth) override;
+        const SecurityAuthInfo& securityAuth, int32_t windowId = -1) override;
     CommandResultCallback MakeCommandResultCallback(int32_t processId, uint64_t requestId) override;
 
 private:
@@ -212,6 +216,7 @@ private:
     ReportObjects CollectReportObjectsLocked(const std::set<int32_t>& pids);
 
     bool HasSplitPageSceneRuleSet(int32_t processId, const std::string& ruleSetId);
+    static std::string AddReportWindowId(const std::string& data, int32_t windowId);
     bool PostToCurrentTranslateManager(
         const char* caller, std::function<void(const std::shared_ptr<UiTranslateManager>&)>&& task);
     void GetArkUIPageTranslateFunctions(PageTranslateTextFunction& getTextFunction,
@@ -312,6 +317,7 @@ private:
     void ErasePendingPageSceneRulesLocked(int32_t processId);
     void ErasePendingLegacyPageSceneRulesLocked(int32_t processId);
     void ErasePendingSearchPageSceneRulesLocked(int32_t processId, const std::string& ruleSetId);
+    PageSceneResponseObserverFunction GetPageSceneResponseObserverFunction();
     void TriggerPageSceneDetect(int32_t processId, const std::string& ruleJson, bool isGetResult);
     int32_t ExtractRuleJsonAndWebEnabled(int32_t processId, const std::string& ruleJsonOrRuleSetId,
         std::string& ruleJson, bool& webEnabled, std::string* splitRuleJson = nullptr);
@@ -358,6 +364,7 @@ private:
     std::set<std::pair<int32_t, std::string>> pendingPageSceneDetectRules_;
     std::set<std::pair<int32_t, std::string>> pendingSearchPageSceneDetectRules_;
     SendCommandWithResultFunction relaxedCommandWithResultFunction_;
+    std::mutex responseObserverFunctionMutex_;
     PageSceneResponseObserverFunction responseObserverFunction_;
 };
 

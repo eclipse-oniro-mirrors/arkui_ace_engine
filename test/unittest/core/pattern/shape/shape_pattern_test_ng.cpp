@@ -17,8 +17,11 @@
 
 #include "gtest/gtest.h"
 
+#ifndef ACE_HOST_PRODUCT
+// Keep the private/protected access hack for device builds; host builds use -fno-access-control instead.
 #define private public
 #define protected public
+#endif
 
 #include "base_shape_pattern_test_ng.h"
 #include "test/mock/frameworks/core/rosen/mock_canvas.h"

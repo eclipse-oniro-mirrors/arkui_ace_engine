@@ -30,6 +30,7 @@
 #include "core/components_ng/pattern/ui_extension/ui_extension_component/ui_extension_proxy.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_config.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_model_ng.h"
+#include "core/components_ng/pattern/ui_extension/ui_extension_utils.h"
 #include "core/components_ng/property/accessibility_property.h"
 #include "core/event/ace_events.h"
 #include "core/event/mouse_event.h"
@@ -220,6 +221,29 @@ RefPtr<FrameNode> UIExtensionComponentTestNg::CreateUecNode()
     InnerModalUIExtensionConfig config;
     auto uiExtNode = UIExtensionModelNG::Create(want, callbacks, config);
     return uiExtNode;
+}
+
+HWTEST_F(UIExtensionComponentTestNg, UnregisterReceiveDuringDispatch, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<UIExtensionPattern>();
+    AAFwk::WantParams params;
+    std::weak_ptr<int> oldTarget;
+    int calls = 0;
+    auto unregister = [&pattern, &oldTarget, &params] {
+        pattern->SetOnReceiveCallback(nullptr);
+        EXPECT_FALSE(oldTarget.expired());
+        pattern->FireOnReceiveCallback(params);
+    };
+    pattern->SetOnReceiveCallback(
+        [&oldTarget, &calls, &unregister, token = std::make_shared<int>(0)](const AAFwk::WantParams&) {
+            oldTarget = token;
+            ++calls;
+            unregister();
+        });
+    pattern->FireOnReceiveCallback(params);
+    EXPECT_TRUE(oldTarget.expired());
+    pattern->FireOnReceiveCallback(params);
+    EXPECT_EQ(calls, 1);
 }
 
 void UIExtensionComponentTestNg::ClearCallbacks(RefPtr<UIExtensionPattern> pattern)
@@ -3095,6 +3119,100 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternDpiWhitelist001, TestSize
     pipeline->SetUIExtensionDensityFollowHost(DpiFollowStrategy::FOLLOW_HOST_DPI_ALL);
     pattern->SetDpiFollowStrategy(DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI, true);
     EXPECT_EQ(pattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI);
+}
+
+/**
+ * @tc.name: UIExtensionPatternDpiNestedWhitelist001
+ * @tc.desc: Test nested UIExtensionComponents: when the inner component does not configure
+ *           dpiFollowStrategy, only FOLLOW_HOST_DPI_ALL passed by the host side is inherited,
+ *           FOLLOW_HOST_DPI and FOLLOW_UI_EXTENSION_ABILITY_DPI are not passed through and the
+ *           inner component keeps FOLLOW_UI_EXTENSION_ABILITY_DPI.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternDpiNestedWhitelist001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    const auto savedHostStrategy = pipeline->GetUIExtensionDensityFollowHost();
+    auto outerPattern = AceType::MakeRefPtr<UIExtensionPattern>();
+    ASSERT_NE(outerPattern, nullptr);
+    auto innerPattern = AceType::MakeRefPtr<UIExtensionPattern>();
+    ASSERT_NE(innerPattern, nullptr);
+    // The inner component does not configure dpiFollowStrategy.
+    innerPattern->SetDpiFollowStrategy(DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI, false);
+
+    // The outer component lives in the host process, whose pipeline holds the whitelist strategy.
+    // The mock environment has a single pipeline, so it stands in for the pipeline of the provider
+    // process as soon as the strategy passed by the outer session is saved in it.
+    struct NestedCase {
+        const char* desc;
+        DpiFollowStrategy hostStrategy;
+        DpiFollowStrategy outerStrategy;
+        bool isOuterStrategySet;
+        uint32_t expectedRosenStrategy;
+        DpiFollowStrategy expectedInnerStrategy;
+    };
+    const NestedCase nestedCases[] = {
+        { "outer not configured, host not whitelisted", DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI,
+            DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI, false, ROSEN_NONE,
+            DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI },
+        { "outer not configured, host strategy is not FOLLOW_HOST_DPI_ALL", DpiFollowStrategy::FOLLOW_HOST_DPI,
+            DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI, false, ROSEN_NONE,
+            DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI },
+        { "outer not configured, host whitelisted", DpiFollowStrategy::FOLLOW_HOST_DPI_ALL,
+            DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI, false, ROSEN_FOLLOW_HOST_DPI_ALL,
+            DpiFollowStrategy::FOLLOW_HOST_DPI_ALL },
+        { "outer configured with FOLLOW_HOST_DPI", DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI,
+            DpiFollowStrategy::FOLLOW_HOST_DPI, true, ROSEN_FOLLOW_HOST_DPI_UEA,
+            DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI },
+        { "outer configured with FOLLOW_UI_EXTENSION_ABILITY_DPI", DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI,
+            DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI, true, ROSEN_NONE,
+            DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI },
+        { "outer configured with FOLLOW_HOST_DPI_ALL", DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI,
+            DpiFollowStrategy::FOLLOW_HOST_DPI_ALL, true, ROSEN_FOLLOW_HOST_DPI_ALL,
+            DpiFollowStrategy::FOLLOW_HOST_DPI_ALL },
+        { "outer configured with FOLLOW_HOST_DPI, host whitelisted", DpiFollowStrategy::FOLLOW_HOST_DPI_ALL,
+            DpiFollowStrategy::FOLLOW_HOST_DPI, true, ROSEN_FOLLOW_HOST_DPI_UEA,
+            DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI },
+        { "outer configured with FOLLOW_UI_EXTENSION_ABILITY_DPI, host whitelisted",
+            DpiFollowStrategy::FOLLOW_HOST_DPI_ALL, DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI, true,
+            ROSEN_NONE, DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI },
+    };
+
+    for (const auto& nestedCase : nestedCases) {
+        SCOPED_TRACE(nestedCase.desc);
+        /**
+         * @tc.steps: step1. the outer component resolves its strategy in the host process
+         * @tc.expected: the outer session passes the expected Rosen strategy to the provider process
+         */
+        pipeline->SetUIExtensionDensityFollowHost(nestedCase.hostStrategy);
+        outerPattern->SetDpiFollowStrategy(nestedCase.outerStrategy, nestedCase.isOuterStrategySet);
+        auto rosenStrategy = ConvertToRosenDpiFollowStrategy(outerPattern->GetEffectiveDpiFollowStrategy());
+        EXPECT_EQ(static_cast<uint32_t>(rosenStrategy), nestedCase.expectedRosenStrategy);
+
+        /**
+         * @tc.steps: step2. emulate the transport of the window manager and the ability manager: the
+         *             provider process saves the strategy converted from the one passed by the outer session
+         * @tc.steps: step3. the inner component does not configure dpiFollowStrategy
+         * @tc.expected: only FOLLOW_HOST_DPI_ALL is inherited, the other strategies keep the default
+         */
+        pipeline->SetUIExtensionDensityFollowHost(ConvertFromRosenDpiFollowStrategy(rosenStrategy));
+        EXPECT_EQ(innerPattern->GetEffectiveDpiFollowStrategy(), nestedCase.expectedInnerStrategy);
+        EXPECT_EQ(innerPattern->GetDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI);
+    }
+
+    /**
+     * @tc.steps: step4. the inner component configures dpiFollowStrategy in a provider process that
+     *             received FOLLOW_HOST_DPI_ALL
+     * @tc.expected: the option of the inner component takes precedence over the received strategy
+     */
+    pipeline->SetUIExtensionDensityFollowHost(DpiFollowStrategy::FOLLOW_HOST_DPI_ALL);
+    innerPattern->SetDpiFollowStrategy(DpiFollowStrategy::FOLLOW_HOST_DPI);
+    EXPECT_EQ(innerPattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_HOST_DPI);
+    innerPattern->SetDpiFollowStrategy(DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI, true);
+    EXPECT_EQ(innerPattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI);
+
+    pipeline->SetUIExtensionDensityFollowHost(savedHostStrategy);
 }
 
 /**

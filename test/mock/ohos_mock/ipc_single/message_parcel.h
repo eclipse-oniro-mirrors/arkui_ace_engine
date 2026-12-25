@@ -204,8 +204,13 @@ public:
         return true;
     }
 
+    inline static thread_local const int32_t* failedWrite = nullptr;
+
     bool WriteInt32(int32_t value)
     {
+        if (failedWrite && value == *failedWrite) {
+            return false;
+        }
         if (payloadStorage_) { payload_.emplace_back(value); }
         return true;
     }

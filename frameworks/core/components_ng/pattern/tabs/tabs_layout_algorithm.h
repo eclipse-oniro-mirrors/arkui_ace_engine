@@ -20,6 +20,7 @@
 #include "base/memory/referenced.h"
 #include "core/components_ng/layout/layout_algorithm.h"
 #include "core/components_ng/layout/layout_wrapper.h"
+#include "core/components_ng/pattern/tabs/tabs_declaration.h"
 #include "core/components_ng/pattern/tabs/tabs_layout_property.h"
 #include "core/components_ng/pattern/tabs/tabs_node.h"
 #include "core/components_ng/render/animation_utils.h"
@@ -28,6 +29,7 @@
 namespace OHOS::Ace::NG {
 
 class TabsPattern;
+class MiniBarHandler;
 
 class ACE_EXPORT TabsLayoutAlgorithm : public LayoutAlgorithm {
     DECLARE_ACE_TYPE(TabsLayoutAlgorithm, LayoutAlgorithm);
@@ -130,6 +132,7 @@ private:
     void MeasureBackgroundMask(LayoutWrapper* layoutWrapper, const SizeF& idealSize, const SizeF& tabBarSize);
     SizeF MeasureTabBar(LayoutWrapper* layoutWrapper, LayoutConstraintF childLayoutConstraint);
     std::optional<float> CalcFloatingBarWidth(LayoutWrapper* layoutWrapper, float barHeight);
+    std::optional<float> CalcLegacyFloatingBarWidth(float tabsWidth, float tabsHeight, float barHeight);
     float CalcTopBarGridMaxWidth(float tabWidth, float barSideMargin);
     // Returns the adaptive bottom floating bar height (px) for the current tabs
     // width/height when adaptiveTabItemLayout is enabled, or std::nullopt when the
@@ -155,6 +158,9 @@ private:
         PipelineContext* pipeline, float tabsGlobalLeft, float tabsGlobalTop,
         float tabsGlobalRight, float tabsGlobalBottom) const;
     void LayoutBackgroundMask(LayoutWrapper* layoutWrapper);
+    void MeasureMiniBar(LayoutWrapper* layoutWrapper, LayoutConstraintF childLayoutConstraint, const SizeF& idealSize);
+    void LayoutMiniBar(LayoutWrapper* layoutWrapper, const RefPtr<LayoutWrapper>& tabBarWrapper);
+    void PositionMiniBar(LayoutWrapper* layoutWrapper, const RefPtr<LayoutWrapper>& tabBarWrapper);
 
     void UpdateSideBarAndSideBarDividerVisibility(LayoutWrapper* layoutWrapper, bool isVisible);
     void UpdateTabBarAndDividerVisibility(LayoutWrapper* layoutWrapper, bool isVisible);
@@ -198,6 +204,8 @@ private:
     int32_t barItemSize_ = 0;
     ItemIndex itemIndex_;
     bool isFloatingBar_ = false;
+    MiniBarLayoutStrategy miniBarStrategy_ = MiniBarLayoutStrategy::NONE;
+    float tabBarFullWidth_ = -1.0f;
     bool lastFloatingBar_ = false;
     bool isFloatingTopBar_ = false;
     bool lastFloatingTopBar_ = false;

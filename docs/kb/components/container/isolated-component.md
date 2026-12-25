@@ -50,7 +50,7 @@ IsolatedComponent 暂无独立的 ArkTS Bridge 文件和 node_modifier 文件；
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件/目标路径 | 说明 |
 |----------|----------|------------|----------------------------|------|
 | Session / Window | `session_wrapper_factory.cpp`、`SurfaceProxyNode` | `<OH_ROOT>/foundation/window/window_manager` | `interfaces/innerkits/include/` | 跨进程会话通道（机制层 `04-17-01` 共用） |
-| Ability Manager | `IsolatedPattern::InitializeIsolatedComponent` Want 拉起 Ability | `<OH_ROOT>/foundation/arkui/appexecfwk_standard` | `interfaces/innerkits/include/` | 隔离式 Ability 连接与生命周期 |
+| Ability Manager | `IsolatedPattern::InitializeIsolatedComponent` Want 拉起 Ability | `<OH_ROOT>/foundation/ability/ability_runtime` | `interfaces/innerkits/include/` | 隔离式 Ability 连接与生命周期 |
 | 无障碍服务桥接 | `accessibility_session_adapter_isolated_component.*` | `<OH_ROOT>/foundation/barrierfree/accessibility` | `interfaces/innerkits/include/` | 隔离组件无障碍子树回调与会话传递 |
 
 ### 测试入口
@@ -58,7 +58,7 @@ IsolatedComponent 暂无独立的 ArkTS Bridge 文件和 node_modifier 文件；
 | 类型 | 稳定路径 | 用途 |
 |------|----------|------|
 | Isolated Pattern 单元测试 | `test/unittest/core/pattern/ui_extension/isolated_pattern_test_ng.cpp` | IsolatedPattern 回归 |
-| IsolatedComponent 组件单测 | `test/unittest/core/pattern/ui_extension/isolated_component/` | IsolatedComponent 组件级回归 |
+| IsolatedComponent 组件单测 | `test/unittest/core/pattern/ui_extension/`（`isolated_component/` 子目录尚未创建，测试合入 `isolated_pattern_test_ng.cpp`） | IsolatedComponent 组件级回归|
 | Accessibility 适配测试 | `test/unittest/core/pattern/ui_extension/accessibility_session_adapter_isolated_component_test_ng.cpp` | Isolated 无障碍适配回归 |
 | UIExtension 家族共享测试 | `test/unittest/core/pattern/ui_extension/` | Platform、Surface、Session 等共享基础设施回归 |
 | Context registry | `docs/context_registry.json` | IsolatedComponent 的 KB、Spec、源码、API 和测试统一路由 |

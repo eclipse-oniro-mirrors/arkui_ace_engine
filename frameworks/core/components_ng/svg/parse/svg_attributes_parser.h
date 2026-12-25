@@ -26,6 +26,11 @@
 #include "core/components_ng/svg/base/svg_length_scale_rule.h"
 
 namespace OHOS::Ace::NG {
+// Upper bound for stroke-dasharray entries; prevents oversized allocations from
+// malformed SVG input. Shared by the parse-time rejection (svg_node) and the
+// render-side guard (svg_graphic).
+constexpr size_t MAX_LINE_DASH_SIZE = 1024;
+
 struct TransformInfo;
 
 enum class SvgAlign {
@@ -256,6 +261,32 @@ struct SvgBaseAttribute {
         if (inheritClipPath) {
             clipState.Inherit(parent.clipState);
         }
+    }
+
+    // MAINTENANCE: This snapshot MUST cover exactly the fields mutated by
+    // Inherit() and InheritFromUse(). If either method is extended to modify
+    // additional fields, this struct must be updated accordingly.
+    // Current fields: hasOpacity, opacity, fillState, strokeState, clipState.
+    // Snapshotting only these avoids copying heavy fields (e.g. transformVec)
+    // in draw-scope save/restore.
+    struct InheritSnapshot {
+        bool hasOpacity = false;
+        double opacity = 1.0;
+        FillState fillState;
+        StrokeState strokeState;
+        SvgClipAttribute clipState;
+    };
+    InheritSnapshot TakeInheritSnapshot() const
+    {
+        return {hasOpacity, opacity, fillState, strokeState, clipState};
+    }
+    void RestoreInheritSnapshot(const InheritSnapshot& snapshot)
+    {
+        hasOpacity = snapshot.hasOpacity;
+        opacity = snapshot.opacity;
+        fillState = snapshot.fillState;
+        strokeState = snapshot.strokeState;
+        clipState = snapshot.clipState;
     }
 };
 

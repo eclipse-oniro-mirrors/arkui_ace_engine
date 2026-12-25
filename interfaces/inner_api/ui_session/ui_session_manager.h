@@ -46,25 +46,28 @@ namespace OHOS::Ace {
 struct ComponentTreeQueryRequest;
 class ACE_FORCE_EXPORT UiSessionManager {
 public:
-    using InspectorFunction = std::function<void(bool onlyNeedVisible, ParamConfig config)>;
+    // The entrance layer routes explicit window IDs. -1 keeps the default routing.
+    using InspectorFunction =
+        std::function<void(bool onlyNeedVisible, ParamConfig config, int32_t windowId)>;
     using NotifyAllWebFunction = std::function<void(bool isRegister)>;
     using GetPixelMapFunction = std::function<void()>;
     // SecurityAuthInfo: caller-declared security auth request for one AI SendCommand
     // (see ui_content_service_interface.h).
-    using NotifySendCommandFunction =
-        std::function<void(int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth)>;
-    using NotifySendCommandSyncFunction =
-        std::function<int32_t(int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth)>;
-    using SendCommandFunction = std::function<void(int32_t value, const SecurityAuthInfo& securityAuth)>;
+    using NotifySendCommandFunction = std::function<void(int32_t id, const std::string& command,
+        const SecurityAuthInfo& securityAuth, int32_t windowId)>;
+    using NotifySendCommandSyncFunction = std::function<int32_t(int32_t id, const std::string& command,
+        const SecurityAuthInfo& securityAuth, int32_t windowId)>;
+    using SendCommandFunction = std::function<void(int32_t value,
+        const SecurityAuthInfo& securityAuth, int32_t windowId)>;
     using CommandResultCallback = std::function<void(const std::string& resultJson)>;
     using NotifySendCommandWithResultFunction =
         std::function<void(int32_t id, const std::string& command, const CommandResultCallback& finishCallback,
-            const SecurityAuthInfo& securityAuth)>;
+            const SecurityAuthInfo& securityAuth, int32_t windowId)>;
     using SendCommandWithResultFunction =
         std::function<void(const std::string& command, const CommandResultCallback& finishCallback,
-            const SecurityAuthInfo& securityAuth)>;
-    using RelaxedCommandFunction =
-        std::function<void(const std::string& command, const SecurityAuthInfo& securityAuth)>;
+            const SecurityAuthInfo& securityAuth, int32_t windowId)>;
+    using RelaxedCommandFunction = std::function<void(const std::string& command,
+        const SecurityAuthInfo& securityAuth, int32_t windowId)>;
     using ExeAppAIFunctionFunction = std::function<void(
         const std::string&, const std::string&, const sptr<IRemoteObject>&, int32_t)>;
     using GetHitTestInfoFunction = std::function<void(InteractionParamConfig config)>;
@@ -195,7 +198,7 @@ public:
     /**
      * @description: get current page inspector tree value
      */
-    virtual void GetInspectorTree(ParamConfig config = ParamConfig()) {};
+    virtual void GetInspectorTree(ParamConfig config = ParamConfig(), int32_t windowId = -1) {};
     virtual void ReportInspectorTreeValue(const std::string& value) {};
     virtual void SaveForSendCommandFunction(NotifySendCommandFunction&& function) {};
     virtual void SaveForSendCommandSyncFunction(NotifySendCommandSyncFunction&& function) {};
@@ -212,9 +215,9 @@ public:
         int64_t accessibilityId, const std::string& data, const std::string& type = "") {};
     virtual void NotifyAllWebPattern(bool isRegister) {};
     virtual void NotifySendCommandPattern(
-        int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth) {};
+        int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth, int32_t windowId = -1) {};
     virtual int32_t NotifySendCommandSyncPattern(
-        int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth)
+        int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth, int32_t windowId = -1)
     {
         return 11;
     };
@@ -319,7 +322,8 @@ public:
     virtual void GetPixelMap() {};
     virtual void GetMultiImagesById(const std::vector<int32_t>& arkUIIds,
         const std::map<int32_t, std::vector<int32_t>>& arkWebs) {};
-    virtual void SendCommand(const std::string& command, const SecurityAuthInfo& securityAuth) {};
+    virtual void SendCommand(const std::string& command, const SecurityAuthInfo& securityAuth,
+        int32_t windowId = -1) {};
     virtual void SaveSendCommandFunction(SendCommandFunction&& function) {};
     virtual void SaveRelaxedCommandFunction(RelaxedCommandFunction&& function) {};
     virtual void SaveGetStateMgmtInfoFunction(GetStateMgmtInfoFunction&& callback) {};
@@ -334,7 +338,7 @@ public:
         MultiImageQueryErrorCode arkUIErrorCode) {};
     virtual void SendArkWebImagesById(int32_t windowId, const std::map<int32_t, std::map<int32_t,
         std::shared_ptr<Media::PixelMap>>>& webImages, MultiImageQueryErrorCode arkWebErrorCode) {};
-    virtual void GetVisibleInspectorTree(ParamConfig config = ParamConfig()) {};
+    virtual void GetVisibleInspectorTree(ParamConfig config = ParamConfig(), int32_t windowId = -1) {};
     virtual void RegisterPipeLineExeAppAIFunction(ExeAppAIFunctionFunction&& callback) {};
     virtual void ExeAppAIFunction(const std::string& funcName, const std::string& params,
         const sptr<IRemoteObject>& remoteObj, int32_t nodeId = -1) {};
@@ -410,10 +414,11 @@ public:
 
     virtual void SaveForSendCommandWithResultFunction(NotifySendCommandWithResultFunction&& function) {};
     virtual void NotifySendCommandPatternWithResult(int32_t id, const std::string& command,
-        const CommandResultCallback& finishCallback, const SecurityAuthInfo& securityAuth) {};
+        const CommandResultCallback& finishCallback, const SecurityAuthInfo& securityAuth,
+        int32_t windowId = -1) {};
     virtual void SaveSendCommandWithResultFunction(SendCommandWithResultFunction&& function) {};
     virtual void SendCommandWithResult(const std::string& command, const CommandResultCallback& finishCallback,
-        const SecurityAuthInfo& securityAuth) {};
+        const SecurityAuthInfo& securityAuth, int32_t windowId = -1) {};
     virtual CommandResultCallback MakeCommandResultCallback(int32_t processId, uint64_t requestId) { return {}; }
 
     // Internal callback, separate from full page-scene detection and its queues.

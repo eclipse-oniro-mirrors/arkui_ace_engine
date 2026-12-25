@@ -122,7 +122,7 @@ int32_t FfiAnimatorPlay(int64_t id)
             return INIT_ERROR;
         }
     }
-    TAG_LOGI(AceLogTag::ACE_ANIMATION, "Animator: Play, id:%{public}d", animator->GetId());
+    TAG_LOGD(AceLogTag::ACE_ANIMATION, "Animator: Play, id:%{public}d", animator->GetId());
     if (nativeAnimatorResult->GetMotion()) {
         animator->PlayMotion(nativeAnimatorResult->GetMotion());
     } else {
@@ -192,7 +192,7 @@ int32_t FfiAnimatorReverse(int64_t id)
         TAG_LOGW(AceLogTag::ACE_ANIMATION, "JsAnimator: no animator is created when call reverse");
         return INIT_ERROR;
     }
-    TAG_LOGI(AceLogTag::ACE_ANIMATION, "JsAnimator: JSReverse, id:%{public}d", animator->GetId());
+    TAG_LOGD(AceLogTag::ACE_ANIMATION, "JsAnimator: JSReverse, id:%{public}d", animator->GetId());
     if (!animator->HasScheduler()) {
         auto result = animator->AttachSchedulerOnContainer();
         if (!result) {

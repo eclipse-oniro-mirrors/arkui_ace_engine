@@ -58,25 +58,8 @@ void JsiClass<C>::Declare(const char* name)
 template<typename C>
 void JsiClass<C>::UnDeclare()
 {
-    for (auto& [name, val] : staticFunctions_) {
-        val.FreeGlobalHandleAddr();
-    }
-    staticFunctions_.clear();
-    for (auto& [name, val] : customFunctions_) {
-        val.FreeGlobalHandleAddr();
-    }
-    customFunctions_.clear();
-    for (auto& [name, val] : customGetFunctions_) {
-        val.FreeGlobalHandleAddr();
-    }
-    customGetFunctions_.clear();
-    for (auto& [name, val] : customSetFunctions_) {
-        val.FreeGlobalHandleAddr();
-    }
-    customSetFunctions_.clear();
-    classFunction_.FreeGlobalHandleAddr();
-    classFunction_.Empty();
-    className_.clear();
+    JsiClassBase::UnDeclareImpl(className_, staticFunctions_, customFunctions_, customGetFunctions_,
+        customSetFunctions_, classFunction_);
     constructor_ = nullptr;
     jsConstructorBinding_ = JsiClassConstructorBinding();
 }
@@ -85,11 +68,7 @@ template<typename C>
 template<typename Base, typename R, typename... Args>
 void JsiClass<C>::Method(const char* name, FunctionBinding<Base, R, Args...>* binding)
 {
-    auto runtime = std::static_pointer_cast<ArkJSRuntime>(JsiDeclarativeEngineInstance::GetCurrentRuntime());
-    auto vm = const_cast<EcmaVM*>(runtime->GetEcmaVm());
-    customFunctions_.emplace(
-        name, panda::Global<panda::FunctionRef>(
-                  vm, panda::FunctionRef::New(vm, MethodCallback<Base, R, Args...>, nullptr, (void*)binding)));
+    JsiClassBase::AddMethodImpl(name, MethodCallback<Base, R, Args...>, binding, customFunctions_);
 }
 
 template<typename C>
@@ -97,12 +76,8 @@ template<typename T>
 void JsiClass<C>::CustomMethod(
     const char* name, FunctionBinding<T, panda::Local<panda::JSValueRef>, panda::JsiRuntimeCallInfo*>* binding)
 {
-    auto runtime = std::static_pointer_cast<ArkJSRuntime>(JsiDeclarativeEngineInstance::GetCurrentRuntime());
-    auto vm = const_cast<EcmaVM*>(runtime->GetEcmaVm());
-    customFunctions_.emplace(
-        name, panda::Global<panda::FunctionRef>(
-                  vm, panda::FunctionRef::New(
-                          vm, InternalMemberFunctionCallback<T, panda::JsiRuntimeCallInfo*>, nullptr, (void*)binding)));
+    JsiClassBase::AddMethodImpl(name, InternalMemberFunctionCallback<T, panda::JsiRuntimeCallInfo*>, binding,
+        customFunctions_);
 }
 
 template<typename C>
@@ -115,11 +90,7 @@ template<typename C>
 template<typename T>
 void JsiClass<C>::CustomMethod(const char* name, FunctionBinding<T, void, const JSCallbackInfo&>* binding)
 {
-    auto runtime = std::static_pointer_cast<ArkJSRuntime>(JsiDeclarativeEngineInstance::GetCurrentRuntime());
-    auto vm = const_cast<EcmaVM*>(runtime->GetEcmaVm());
-    customFunctions_.emplace(
-        name, panda::Global<panda::FunctionRef>(
-                  vm, panda::FunctionRef::New(vm, InternalJSMemberFunctionCallback<T>, nullptr, (void*)binding)));
+    JsiClassBase::AddMethodImpl(name, InternalJSMemberFunctionCallback<T>, binding, customFunctions_);
 }
 
 template<typename C>
@@ -128,26 +99,16 @@ void JsiClass<C>::CustomProperty(const char* name,
     FunctionBinding<T, panda::Local<panda::JSValueRef>, panda::JsiRuntimeCallInfo*>* getter,
     FunctionBinding<T, panda::Local<panda::JSValueRef>, panda::JsiRuntimeCallInfo*>* setter)
 {
-    auto runtime = std::static_pointer_cast<ArkJSRuntime>(JsiDeclarativeEngineInstance::GetCurrentRuntime());
-    auto vm = const_cast<EcmaVM*>(runtime->GetEcmaVm());
-    customGetFunctions_.emplace(
-        name, panda::Global<panda::FunctionRef>(
-                  vm, panda::FunctionRef::New(
-                          vm, InternalMemberFunctionCallback<T, panda::JsiRuntimeCallInfo*>, nullptr, (void*)getter)));
-
-    customSetFunctions_.emplace(
-        name, panda::Global<panda::FunctionRef>(
-                  vm, panda::FunctionRef::New(
-                          vm, InternalMemberFunctionCallback<T, panda::JsiRuntimeCallInfo*>, nullptr, (void*)setter)));
+    JsiClassBase::AddGetterSetterImpl(name, InternalMemberFunctionCallback<T, panda::JsiRuntimeCallInfo*>, getter,
+        InternalMemberFunctionCallback<T, panda::JsiRuntimeCallInfo*>, setter, customGetFunctions_,
+        customSetFunctions_);
 }
 
 template<typename C>
 void JsiClass<C>::CustomProperty(const char* name, FunctionGetCallback getter, FunctionSetCallback setter)
 {
-    auto runtime = std::static_pointer_cast<ArkJSRuntime>(JsiDeclarativeEngineInstance::GetCurrentRuntime());
-    auto vm = const_cast<EcmaVM*>(runtime->GetEcmaVm());
-    customGetFunctions_.emplace(name, panda::Global<panda::FunctionRef>(vm, panda::FunctionRef::New(vm, getter)));
-    customSetFunctions_.emplace(name, panda::Global<panda::FunctionRef>(vm, panda::FunctionRef::New(vm, setter)));
+    JsiClassBase::AddGetterSetterImpl(name, getter, nullptr, setter, nullptr, customGetFunctions_,
+        customSetFunctions_);
 }
 
 template<typename C>
@@ -155,25 +116,16 @@ template<typename T>
 void JsiClass<C>::CustomProperty(const char* name, FunctionBinding<T, void, const JSCallbackInfo&>* getter,
     FunctionBinding<T, void, const JSCallbackInfo&>* setter)
 {
-    auto runtime = std::static_pointer_cast<ArkJSRuntime>(JsiDeclarativeEngineInstance::GetCurrentRuntime());
-    auto vm = const_cast<EcmaVM*>(runtime->GetEcmaVm());
-    customGetFunctions_.emplace(
-        name, panda::Global<panda::FunctionRef>(
-                  vm, panda::FunctionRef::New(vm, InternalJSMemberFunctionCallback<T>, nullptr, (void*)getter)));
-    customSetFunctions_.emplace(
-        name, panda::Global<panda::FunctionRef>(
-                  vm, panda::FunctionRef::New(vm, InternalJSMemberFunctionCallback<T>, nullptr, (void*)setter)));
+    JsiClassBase::AddGetterSetterImpl(name, InternalJSMemberFunctionCallback<T>, getter,
+        InternalJSMemberFunctionCallback<T>, setter, customGetFunctions_, customSetFunctions_);
 }
 
 template<typename C>
 template<typename R, typename... Args>
 void JsiClass<C>::StaticMethod(const char* name, StaticFunctionBinding<R, Args...>* staticFunctionBinding)
 {
-    auto runtime = std::static_pointer_cast<ArkJSRuntime>(JsiDeclarativeEngineInstance::GetCurrentRuntime());
-    auto vm = const_cast<EcmaVM*>(runtime->GetEcmaVm());
-    staticFunctions_.emplace(name,
-        panda::Global<panda::FunctionRef>(
-            vm, panda::FunctionRef::New(vm, StaticMethodCallback<R, Args...>, nullptr, (void*)staticFunctionBinding)));
+    JsiClassBase::AddStaticMethodImpl(name, StaticMethodCallback<R, Args...>, staticFunctionBinding,
+        staticFunctions_);
 }
 
 template<typename C>
@@ -194,10 +146,7 @@ template<typename C>
 template<typename T>
 void JsiClass<C>::StaticConstant(const char* name, T val)
 {
-    auto runtime = std::static_pointer_cast<ArkJSRuntime>(JsiDeclarativeEngineInstance::GetCurrentRuntime());
-    auto vm = const_cast<EcmaVM*>(runtime->GetEcmaVm());
-    panda::Local<panda::JSValueRef> key = panda::StringRef::NewFromUtf8(vm, name);
-    classFunction_->Set(vm, key, JsiValueConvertor::toJsiValueWithVM<std::string>(vm, val));
+    JsiClassBase::StaticConstantImpl(name, val, classFunction_);
 }
 
 template<typename C>
@@ -217,34 +166,9 @@ void JsiClass<C>::Bind(
         dtor == nullptr ? nullptr : reinterpret_cast<JSDestructorCallbackErased>(dtor);
     jsConstructorBinding_.jsGcMarkErased =
         gcMark == nullptr ? nullptr : reinterpret_cast<JSGCMarkCallbackErased>(gcMark);
-    auto runtime = std::static_pointer_cast<ArkJSRuntime>(JsiDeclarativeEngineInstance::GetCurrentRuntime());
-    auto vm = const_cast<EcmaVM*>(runtime->GetEcmaVm());
-    LocalScope scope(vm);
-    classFunction_ = panda::Global<panda::FunctionRef>(
-        vm, panda::FunctionRef::NewClassFunction(vm, JsiJSConstructorInterceptor, nullptr,
-            reinterpret_cast<void*>(&JsiClass<C>::jsConstructorBinding_)));
-    classFunction_->SetName(vm, StringRef::NewFromUtf8(vm, className_.c_str()));
-    auto prototype = panda::Local<panda::ObjectRef>(classFunction_->GetFunctionPrototype(vm));
-    prototype->Set(vm, panda::StringRef::NewFromUtf8(vm, "constructor"),
-        panda::Local<panda::JSValueRef>(classFunction_.ToLocal()));
-    for (const auto& [name, val] : staticFunctions_) {
-        classFunction_->Set(vm, panda::StringRef::NewFromUtf8(vm, name.c_str()), val.ToLocal());
-    }
-    for (const auto& [name, val] : customFunctions_) {
-        prototype->Set(vm, panda::StringRef::NewFromUtf8(vm, name.c_str()), val.ToLocal());
-    }
-
-    for (const auto& [nameGet, valGet] : customGetFunctions_) {
-        for (const auto& [nameSet, valSet] : customSetFunctions_) {
-            if (nameGet == nameSet) {
-                prototype->SetAccessorProperty(
-                    vm, panda::StringRef::NewFromUtf8(vm, nameGet.c_str()), valGet.ToLocal(), valSet.ToLocal());
-            }
-        }
-    }
-
-    t->Set(vm, panda::Local<panda::JSValueRef>(panda::StringRef::NewFromUtf8(vm, ThisJSClass::JSName())),
-        panda::Local<panda::JSValueRef>(classFunction_.ToLocal()));
+    JsiClassBase::BindWithCtorImpl(t, ThisJSClass::JSName(), className_, JsiJSConstructorInterceptor,
+        reinterpret_cast<void*>(&jsConstructorBinding_), staticFunctions_, customFunctions_,
+        customGetFunctions_, customSetFunctions_, classFunction_);
 }
 
 template<typename C>
@@ -255,53 +179,16 @@ void JsiClass<C>::Bind(BindingTarget t, JSDestructorCallback<C> dtor, JSGCMarkCa
         dtor == nullptr ? nullptr : reinterpret_cast<JSDestructorCallbackErased>(dtor);
     jsConstructorBinding_.jsGcMarkErased =
         gcMark == nullptr ? nullptr : reinterpret_cast<JSGCMarkCallbackErased>(gcMark);
-    auto runtime = std::static_pointer_cast<ArkJSRuntime>(JsiDeclarativeEngineInstance::GetCurrentRuntime());
-    auto vm = const_cast<EcmaVM*>(runtime->GetEcmaVm());
-    LocalScope scope(vm);
-    classFunction_ = panda::Global<panda::FunctionRef>(
-        vm, panda::FunctionRef::NewClassFunction(vm, InternalConstructor<Args...>, nullptr, nullptr));
-    classFunction_->SetName(vm, StringRef::NewFromUtf8(vm, className_.c_str()));
-    auto prototype = panda::Local<panda::ObjectRef>(classFunction_->GetFunctionPrototype(vm));
-    prototype->Set(vm, panda::StringRef::NewFromUtf8(vm, "constructor"),
-        panda::Local<panda::JSValueRef>(classFunction_.ToLocal()));
-    for (const auto& [name, val] : staticFunctions_) {
-        classFunction_->Set(vm, panda::StringRef::NewFromUtf8(vm, name.c_str()), val.ToLocal());
-    }
-    for (const auto& [name, val] : customFunctions_) {
-        prototype->Set(vm, panda::StringRef::NewFromUtf8(vm, name.c_str()), val.ToLocal());
-    }
-
-    for (const auto& [nameGet, valGet] : customGetFunctions_) {
-        for (const auto& [nameSet, valSet] : customSetFunctions_) {
-            if (nameGet == nameSet) {
-                prototype->SetAccessorProperty(
-                    vm, panda::StringRef::NewFromUtf8(vm, nameGet.c_str()), valGet.ToLocal(), valSet.ToLocal());
-            }
-        }
-    }
-
-    t->Set(vm, panda::Local<panda::JSValueRef>(panda::StringRef::NewFromUtf8(vm, ThisJSClass::JSName())),
-        panda::Local<panda::JSValueRef>(classFunction_.ToLocal()));
+    JsiClassBase::BindImpl(t, ThisJSClass::JSName(), className_, InternalConstructor<Args...>, staticFunctions_,
+        customFunctions_, customGetFunctions_, customSetFunctions_, classFunction_);
 }
 
 template<typename C>
 template<typename Base>
 void JsiClass<C>::Inherit()
 {
-    auto& staticFunctions = JsiClass<Base>::GetStaticFunctions();
-    for (auto& [name, function] : staticFunctions) {
-        if (staticFunctions_.find(name) != staticFunctions_.end()) {
-            continue;
-        }
-        staticFunctions_.emplace(name, function);
-    }
-    auto& customFunctions = JsiClass<Base>::GetCustomFunctions();
-    for (auto& [name, function] : customFunctions) {
-        if (customFunctions_.find(name) != customFunctions_.end()) {
-            continue;
-        }
-        customFunctions_.emplace(name, function);
-    }
+    JsiClassBase::InheritImpl(JsiClass<Base>::GetStaticFunctions(), JsiClass<Base>::GetCustomFunctions(),
+        staticFunctions_, customFunctions_);
 }
 
 template<typename C>
@@ -309,58 +196,11 @@ template<typename Base>
 void JsiClass<C>::InheritAndBind(
     BindingTarget t, JSFunctionCallback ctor, JSDestructorCallback<C> dtor, JSGCMarkCallback<C> gcMark)
 {
-    auto runtime = std::static_pointer_cast<ArkJSRuntime>(JsiDeclarativeEngineInstance::GetCurrentRuntime());
-    auto vm = const_cast<EcmaVM*>(runtime->GetEcmaVm());
-    LocalScope scope(vm);
-    panda::Local<panda::JSValueRef> hasExistRef =
-        t->Get(vm, panda::Local<panda::JSValueRef>(panda::StringRef::NewFromUtf8(vm, ThisJSClass::JSName())));
-    if (hasExistRef.IsEmpty()) {
-        return;
-    }
-
-    jsConstructorBinding_.jsConstructor = ctor;
-    jsConstructorBinding_.jsDestructorErased =
-        dtor == nullptr ? nullptr : reinterpret_cast<JSDestructorCallbackErased>(dtor);
-    jsConstructorBinding_.jsGcMarkErased =
-        gcMark == nullptr ? nullptr : reinterpret_cast<JSGCMarkCallbackErased>(gcMark);
-    classFunction_ = panda::Global<panda::FunctionRef>(
-        vm, panda::FunctionRef::NewClassFunction(vm, JsiJSConstructorInterceptor, nullptr,
-            reinterpret_cast<void*>(&JsiClass<C>::jsConstructorBinding_)));
-    classFunction_->SetName(vm, StringRef::NewFromUtf8(vm, className_.c_str()));
-
-    panda::Local<panda::JSValueRef> getResult = t->Get(
-        vm, panda::Local<panda::JSValueRef>(panda::StringRef::NewFromUtf8(vm, JSClassImpl<Base, JsiClass>::JSName())));
-    if (getResult.IsEmpty()) {
-        return;
-    }
-
-    panda::Local<panda::FunctionRef> baseClassFunction(getResult);
-    classFunction_->SetPrototype(vm, baseClassFunction);
-    auto prototype = panda::Local<panda::ObjectRef>(classFunction_->GetFunctionPrototype(vm));
-    auto baseClassPrototype = panda::Local<panda::ObjectRef>(baseClassFunction->GetFunctionPrototype(vm));
-    prototype->SetPrototype(vm, baseClassPrototype);
-    prototype->Set(vm, panda::StringRef::NewFromUtf8(vm, "constructor"),
-        panda::Local<panda::JSValueRef>(classFunction_.ToLocal()));
-
-    for (const auto& [name, val] : staticFunctions_) {
-        classFunction_->Set(vm, panda::StringRef::NewFromUtf8(vm, name.c_str()), val.ToLocal());
-    }
-
-    for (const auto& [name, val] : customFunctions_) {
-        prototype->Set(vm, panda::StringRef::NewFromUtf8(vm, name.c_str()), val.ToLocal());
-    }
-
-    for (const auto& [nameGet, valGet] : customGetFunctions_) {
-        for (const auto& [nameSet, valSet] : customSetFunctions_) {
-            if (nameGet == nameSet) {
-                prototype->SetAccessorProperty(
-                    vm, panda::StringRef::NewFromUtf8(vm, nameGet.c_str()), valGet.ToLocal(), valSet.ToLocal());
-            }
-        }
-    }
-
-    t->Set(vm, panda::Local<panda::JSValueRef>(panda::StringRef::NewFromUtf8(vm, ThisJSClass::JSName())),
-        panda::Local<panda::JSValueRef>(classFunction_.ToLocal()));
+    JsiClassBase::InheritAndBindImpl(t, ThisJSClass::JSName(), className_,
+        JSClassImpl<Base, JsiClass>::JSName(), JsiJSConstructorInterceptor, jsConstructorBinding_, ctor,
+        dtor == nullptr ? nullptr : reinterpret_cast<JSDestructorCallbackErased>(dtor),
+        gcMark == nullptr ? nullptr : reinterpret_cast<JSGCMarkCallbackErased>(gcMark),
+        staticFunctions_, customFunctions_, customGetFunctions_, customSetFunctions_, classFunction_);
 }
 
 template<typename C>
@@ -390,7 +230,7 @@ panda::Local<panda::JSValueRef> JsiClass<C>::InternalMemberFunctionCallback(pand
         return panda::Local<panda::JSValueRef>(panda::JSValueRef::Undefined(vm));
     }
     STATIC_API_DURATION();
-    ACE_BUILD_TRACE_BEGIN("[%s][%s]", ThisJSClass::JSName(), binding->Name());
+    ACE_BUILD_TRACE_BEGIN("[%s][%s]", binding->ClassName(), binding->Name());
     auto fnPtr = binding->Get();
     panda::Local<panda::JSValueRef> retVal = (instance->*fnPtr)(runtimeCallInfo);
     ACE_BUILD_TRACE_END()
@@ -419,7 +259,7 @@ panda::Local<panda::JSValueRef> JsiClass<C>::InternalJSMemberFunctionCallback(
         return panda::Local<panda::JSValueRef>(panda::JSValueRef::Undefined(vm));
     }
     STATIC_API_DURATION();
-    ACE_BUILD_TRACE_BEGIN("[%s][%s]", ThisJSClass::JSName(), binding->Name());
+    ACE_BUILD_TRACE_BEGIN("[%s][%s]", binding->ClassName(), binding->Name());
     auto fnPtr = binding->Get();
     JsiCallbackInfo info(runtimeCallInfo);
     (instance->*fnPtr)(info);
@@ -447,7 +287,7 @@ panda::Local<panda::JSValueRef> JsiClass<C>::MethodCallback(panda::JsiRuntimeCal
         return panda::Local<panda::JSValueRef>(panda::JSValueRef::Undefined(vm));
     }
     STATIC_API_DURATION();
-    ACE_BUILD_TRACE_BEGIN("[%s][%s]", ThisJSClass::JSName(), binding->Name());
+    ACE_BUILD_TRACE_BEGIN("[%s][%s]", binding->ClassName(), binding->Name());
     auto fnPtr = binding->Get();
     auto tuple = __detail__::ToTuple<std::decay_t<Args>...>(runtimeCallInfo);
     bool returnSelf = binding->Options() & MethodOptions::RETURN_SELF;
@@ -489,7 +329,7 @@ panda::Local<panda::JSValueRef> JsiClass<C>::StaticMethodCallback(panda::JsiRunt
         return panda::Local<panda::JSValueRef>(panda::JSValueRef::Undefined(vm));
     }
     STATIC_API_DURATION();
-    ACE_BUILD_TRACE_BEGIN("[%s][%s]", ThisJSClass::JSName(), binding->Name());
+    ACE_BUILD_TRACE_BEGIN("[%s][%s]", binding->ClassName(), binding->Name());
     auto fnPtr = binding->Get();
     auto tuple = __detail__::ToTuple<std::decay_t<Args>...>(runtimeCallInfo);
     bool returnSelf = binding->Options() & MethodOptions::RETURN_SELF;
@@ -531,7 +371,7 @@ panda::Local<panda::JSValueRef> JsiClass<C>::JSStaticMethodCallback(panda::JsiRu
         return panda::Local<panda::JSValueRef>(panda::JSValueRef::Undefined(vm));
     }
     STATIC_API_DURATION();
-    ACE_BUILD_TRACE_BEGIN("[%s][%s]", ThisJSClass::JSName(), binding->Name());
+    ACE_BUILD_TRACE_BEGIN("[%s][%s]", binding->ClassName(), binding->Name());
     auto fnPtr = binding->Get();
     JsiCallbackInfo info(runtimeCallInfo);
     fnPtr(info);
@@ -620,8 +460,6 @@ inline void JsiJSNativePointerDestructorInterceptor(void* env, void* nativePtr, 
 template<typename C>
 panda::Local<panda::JSValueRef> JsiClass<C>::NewInstance()
 {
-    auto runtime = std::static_pointer_cast<ArkJSRuntime>(JsiDeclarativeEngineInstance::GetCurrentRuntime());
-    auto vm = const_cast<EcmaVM*>(runtime->GetEcmaVm());
-    return classFunction_->Constructor(vm, nullptr, 0);
+    return JsiClassBase::NewInstanceImpl(classFunction_);
 }
 } // namespace OHOS::Ace::Framework

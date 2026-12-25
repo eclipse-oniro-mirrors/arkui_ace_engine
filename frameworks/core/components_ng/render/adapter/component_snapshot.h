@@ -66,8 +66,18 @@ public:
         const RefPtr<AceType>& customNode, const SnapshotParam& param);
 
     // create solo node pixelMaps, this method only for IDE.
-    static std::vector<std::pair<uint64_t, std::shared_ptr<Media::PixelMap>>> GetSoloNode(
-        const RefPtr<FrameNode>& node);
+    // Result of one solo node capture round; a round can stop before the whole tree is
+    // captured (node granularity timeout or per round pixel memory limit).
+    struct SoloNodeSnapshotResult {
+        std::vector<std::pair<uint64_t, std::shared_ptr<Media::PixelMap>>> pixelMapIdPairVector;
+        // Rosen::CaptureError code of the round, 0 means every node is captured.
+        int32_t errorCode = 0;
+        // First node not captured in this round, 0 (Rosen INVALID_NODEID) means none.
+        uint64_t stopNodeId = 0;
+    };
+    // stopNodeId indicates the first node to capture, it is included in this round;
+    // 0 (Rosen INVALID_NODEID) captures from the first child.
+    static SoloNodeSnapshotResult GetSoloNode(const RefPtr<FrameNode>& node, uint64_t stopNodeId = 0);
 
 private:
     static std::shared_ptr<Rosen::RSNode> GetRsNode(const RefPtr<FrameNode>& node);

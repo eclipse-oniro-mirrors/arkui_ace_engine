@@ -21,6 +21,7 @@ import { int32 } from '@koalaui/common';
 import { Disposable } from '@koalaui/runtime';
 import { BuilderNode } from '../../BuilderNode';
 import { IReusableInfo } from '../utils';
+import { ArkStructBase } from '../../ArkStructBase';
 
 /**
  * Constructor type for a reusable component class (ViewPU or ViewV2).
@@ -98,6 +99,9 @@ export class GlobalReusePool implements IGlobalReusePoolVariable {
     // for framework re-entrant pop staging
     public static pendingInitializersForReuse: Object | undefined = undefined;
     public static pendingParentQueue: Array<ExtendableComponent> = [];
+
+    // prerendered units already picked up by ArkTStructBase._instantiateReusable.
+    private static prerenderPickupInFlight_: Set<string> = new Set<string>();
 
     /**
      * @internal — active pre-render target pool. When non-undefined, the
@@ -239,7 +243,10 @@ export class GlobalReusePool implements IGlobalReusePoolVariable {
         if (arr === undefined || arr.length === 0) {
             return undefined;
         }
-        const inst = arr.pop();
+        const inst = this.removeLastRecycled_(arr);
+        if (!inst) {
+            return undefined;
+        }
 
         // Capture the current rendering parent so the framework can re-link
         // the popped instance to it after koalaui restores the cached scope.
@@ -291,7 +298,57 @@ export class GlobalReusePool implements IGlobalReusePoolVariable {
         if (arr === undefined || arr.length === 0) {
             return undefined;
         }
-        return arr[arr.length - 1];
+        return this.findLastRecycled_(arr);
+    }
+
+    /**
+     * Push a pre-rendered ArkStructBase instance into the bucket.
+     */
+    public pushPreRendered(classKey: string, instance: Object, reuseId?: string): boolean {
+        const key = this.buildBucketKey_(classKey, reuseId);
+        const currentMax = this.getEffectiveMaxCount_(key, classKey);
+        let arr = this.cached_.get(key);
+        if (arr === undefined) {
+            arr = new Array<Object>();
+            this.cached_.set(key, arr);
+        }
+        if (arr.length >= currentMax) {
+            return false;
+        }
+        arr.push(instance);
+        return true;
+    }
+
+    /**
+     * Peek at the last pre-rendered instance without removing it.
+     */
+    public peekPreRendered(classKey: string, reuseId?: string): Object | undefined {
+        const key = this.buildBucketKey_(classKey, reuseId);
+        const arr = this.cached_.get(key);
+        if (arr === undefined || arr.length === 0) {
+            return undefined;
+        }
+        return this.findLastPreRendered_(arr);
+    }
+
+    /**
+     * Pop a pre-rendered ArkStructBase instance. Unlike pop(), this does NOT
+     * push to pendingParentQueue: the caller (ArkStructBase._instantiateReusable)
+     * re-links the parent directly before the instance enters the UI tree, so
+     * routing through the global queue would risk consuming a parent that
+     * belongs to a different component's aboutToReuse.
+     */
+    public popPreRendered(classKey: string, reuseId?: string): Object | undefined {
+        const key = this.buildBucketKey_(classKey, reuseId);
+        const arr = this.cached_.get(key);
+        if (arr === undefined || arr.length === 0) {
+            return undefined;
+        }
+        const inst = this.removeLastPreRendered_(arr);
+        if (reuseId !== undefined && reuseId !== classKey) {
+            this.registerActiveReuseId_(classKey, reuseId);
+        }
+        return inst;
     }
 
     /**
@@ -353,10 +410,22 @@ export class GlobalReusePool implements IGlobalReusePoolVariable {
             return new ReusableInfo(this, key, classKey, reuseId) as IReusableInfo;
         }
 
-        // 3. Discover all known reuseIds for this class
-        const allKnownIds = new Set<string>();
+        const relaventIds = this.collectRelaventIds_(classKey, prefix);
+        return this.buildReusableInfoArray_(classKey, defaultKey, prefix, relaventIds);
+    }
 
+    private collectRelaventIds_(classKey: string, prefix: string): Array<string> {
+        const allKnownIds = new Set<string>();
         // From cached buckets
+        this.collectIdsFromCachedBuckets_(allKnownIds, prefix);
+        // from active reuseIds
+        this.collectIdsFromActiveReuseIds_(allKnownIds, classKey);
+        // from maxCount overrids
+        this.collectIdsFromMaxCounts_(allKnownIds, prefix);
+        return this.filterRelevantIds_(allKnownIds, prefix);
+    }
+
+    private collectIdsFromCachedBuckets_(allKnownIds: Set<string>, prefix: string): void {
         this.cached_.forEach((_v: Array<Object>, k: string) => {
             if (k.startsWith(prefix)) {
                 const id = k.substring(prefix.length);
@@ -365,13 +434,15 @@ export class GlobalReusePool implements IGlobalReusePoolVariable {
                 }
             }
         });
+    }
 
-        // From active reuseIds
+    private collectIdsFromActiveReuseIds_(allKnownIds: Set<string>, classKey: string): void {
         this.activeReuseIds_.get(classKey)?.forEach((id: string) => {
             allKnownIds.add(id);
         });
+    }
 
-        // From maxCount overrides
+    private collectIdsFromMaxCounts_(allKnownIds: Set<string>, prefix: string): void {
         this.maxCounts_.forEach((_v: int32, k: string) => {
             if (k.startsWith(prefix)) {
                 const id = k.substring(prefix.length);
@@ -380,8 +451,10 @@ export class GlobalReusePool implements IGlobalReusePoolVariable {
                 }
             }
         });
+    }
 
-        // 4. Filter to ids with cached entries or custom maxCount
+    // 4. Filter to ids with cached entries or custom maxCount
+    private filterRelevantIds_(allKnownIds: Set<string>, prefix: string): Array<string> {
         const relevantIds: Array<string> = new Array<string>();
         allKnownIds.forEach((id: string) => {
             const k = `${prefix}${id}`;
@@ -391,7 +464,15 @@ export class GlobalReusePool implements IGlobalReusePoolVariable {
             }
         });
         relevantIds.sort();
+        return relevantIds;
+    }
 
+    private buildReusableInfoArray_(
+        classKey: string,
+        defaultKey: string,
+        prefix: string,
+        relevantIds: Array<string>
+    ): IReusableInfo[] | IReusableInfo {
         // 6. No reuseIds touched at all — return a single info for the default bucket.
         if (relevantIds.length === 0) {
             return new ReusableInfo(this, defaultKey, classKey, undefined) as IReusableInfo;
@@ -420,9 +501,15 @@ export class GlobalReusePool implements IGlobalReusePoolVariable {
             GlobalReusePool.beginPreRender(this);
             const ownerComp = this.owner as ExtendableComponent;
             const uiCtx = ownerComp.getUIContext();
-            for (let i: int32 = 0; i < n; i++) {
-                const node = new BuilderNode<undefined>(uiCtx);
-                node.build(builder);
+            const savedCurrent = ExtendableComponent.current;
+            ExtendableComponent.current = undefined;
+            try {
+                for (let i: int32 = 0; i < n; i++) {
+                    const node = new BuilderNode<undefined>(uiCtx);
+                    node.build(builder);
+                }
+            } finally {
+                ExtendableComponent.current = savedCurrent;
             }
         } catch (e) {
             preRenderError = e as Error;
@@ -557,6 +644,68 @@ export class GlobalReusePool implements IGlobalReusePoolVariable {
             }
         }
     }
+
+    private static prerenderPickupKey_(classKey: string, reuseId?: string): string {
+        let cls: string = classKey.endsWith('@Component') ? classKey.substring(0, classKey.length - 10) : classKey;
+        const lastDot = cls.lastIndexOf('.');
+        if (lastDot >= 0) {
+            cls = cls.substring(lastDot + 1);
+        }
+        let rid: string | undefined = reuseId;
+        if (rid !== undefined && rid.endsWith('@Component')) {
+            rid = rid.substring(0, rid.length - 10);
+        }
+        return rid === undefined || rid === cls ? `${cls}__${SUFFIX_DEFAULT}` : `${cls}__${rid}`;
+    }
+
+    public static markPrerenderPickupInFlight(classKey: string, reuseId?: string): void {
+        GlobalReusePool.prerenderPickupInFlight_.add(GlobalReusePool.prerenderPickupKey_(classKey, reuseId));
+    }
+
+    public static clearPrerenderPickupInFlight(classKey: string, reuseId?: string): void {
+        GlobalReusePool.prerenderPickupInFlight_.delete(GlobalReusePool.prerenderPickupKey_(classKey, reuseId));
+    }
+
+    public static isPrerenderPickupInFlight(classKey: string, reuseId?: string): boolean {
+        return GlobalReusePool.prerenderPickupInFlight_.has(GlobalReusePool.prerenderPickupKey_(classKey, reuseId));
+    }
+
+    private findLastRecycled_(arr: Array<Object>): Object | undefined {
+        for (let i: int32 = arr.length - 1; i >= 0; i--) {
+            if (!(arr[i] instanceof ArkStructBase)) {
+                return arr[i];
+            }
+        }
+        return undefined;
+    }
+
+    private removeLastRecycled_(arr: Array<Object>): Object | undefined {
+        for (let i: int32 = arr.length - 1; i >= 0; i--) {
+            if (!(arr[i] instanceof ArkStructBase)) {
+                return arr.splice(i, 1)[0];
+            }
+        }
+        return undefined;
+    }
+
+    private findLastPreRendered_(arr: Array<Object>): Object | undefined {
+        for (let i: int32 = arr.length - 1; i >= 0; i--) {
+            if (arr[i] instanceof ArkStructBase) {
+                return arr[i];
+            }
+        }
+        return undefined;
+    }
+
+    private removeLastPreRendered_(arr: Array<Object>): Object | undefined {
+        for (let i: int32 = arr.length - 1; i >= 0; i--) {
+            if (arr[i] instanceof ArkStructBase) {
+                return arr.splice(i, 1)[0];
+            }
+        }
+        return undefined;
+    }
+
 }
 
 export class GlobalReusePoolRegistry {

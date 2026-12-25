@@ -48,7 +48,7 @@ NativeVideoController::NativeVideoController() : FFIData()
 {
     RefPtr<VideoControllerV2> controller = AceType::MakeRefPtr<VideoControllerV2>();
     SetController(controller);
-    LOGI("NativeVideoController constructed: %{public}" PRId64, GetID());
+    LOGD("NativeVideoController constructed: %{public}" PRId64, GetID());
 }
 
 void NativeVideoController::Start()
@@ -112,7 +112,7 @@ void FfiOHOSAceFrameworkVideoCreate(const char* src, double progressRate, const 
         GetVideoModel()->SetProgressRate(progressRate);
         GetVideoModel()->SetPosterSourceInfo(preview, "", "");
     } else {
-        LOGE("video controller id is invalid");
+        LOGW("video controller id is invalid");
     }
 }
 
@@ -181,7 +181,7 @@ void FfiOHOSAceFrameworkVideoOnPrepared(void (*callback)(int32_t value))
     auto func = [ffiCallback = CJLambda::Create(callback)](const std::string& param) {
         auto json = JsonUtil::ParseJsonString(param);
         if (!json || !json->IsValid()) {
-            LOGE("json is invalid");
+            LOGW("json is invalid");
             return;
         }
         auto res = json->GetValue("duration")->GetInt();
@@ -195,7 +195,7 @@ void FfiOHOSAceFrameworkVideoOnSeeking(void (*callback)(int32_t value))
     auto func = [ffiCallback = CJLambda::Create(callback)](const std::string& param) {
         auto json = JsonUtil::ParseJsonString(param);
         if (!json || !json->IsValid()) {
-            LOGE("json is invalid");
+            LOGW("json is invalid");
             return;
         }
         auto res = json->GetValue("time")->GetInt();
@@ -209,7 +209,7 @@ void FfiOHOSAceFrameworkVideoOnSeeked(void (*callback)(int32_t value))
     auto func = [ffiCallback = CJLambda::Create(callback)](const std::string& param) {
         auto json = JsonUtil::ParseJsonString(param);
         if (!json || !json->IsValid()) {
-            LOGE("json is invalid");
+            LOGW("json is invalid");
             return;
         }
         auto res = json->GetValue("time")->GetInt();
@@ -223,7 +223,7 @@ void FfiOHOSAceFrameworkVideoOnUpdate(void (*callback)(int32_t value))
     auto func = [ffiCallback = CJLambda::Create(callback)](const std::string& param) {
         auto json = JsonUtil::ParseJsonString(param);
         if (!json || !json->IsValid()) {
-            LOGE("json is invalid");
+            LOGW("json is invalid");
             return;
         }
         auto res = json->GetValue("time")->GetInt();
@@ -237,7 +237,7 @@ void FfiOHOSAceFrameworkVideoOnFullscreenChange(void (*callback)(bool value))
     auto func = [ffiCallback = CJLambda::Create(callback)](const std::string& param) {
         auto json = JsonUtil::ParseJsonString(param);
         if (!json || !json->IsValid()) {
-            LOGE("json is invalid");
+            LOGW("json is invalid");
             return;
         }
         auto res = json->GetValue("fullscreen")->GetBool();
@@ -261,7 +261,7 @@ void FfiOHOSAceFrameworkVideoControllerStart(int64_t selfID)
     if (self) {
         self->Start();
     } else {
-        LOGE("invalid video controller id");
+        LOGW("invalid video controller id");
     }
 }
 
@@ -271,7 +271,7 @@ void FfiOHOSAceFrameworkVideoControllerPause(int64_t selfID)
     if (self) {
         self->Pause();
     } else {
-        LOGE("invalid video controller id");
+        LOGW("invalid video controller id");
     }
 }
 
@@ -281,7 +281,7 @@ void FfiOHOSAceFrameworkVideoControllerStop(int64_t selfID)
     if (self) {
         self->Stop();
     } else {
-        LOGE("invalid video controller id");
+        LOGW("invalid video controller id");
     }
 }
 
@@ -291,7 +291,7 @@ void FfiOHOSAceFrameworkVideoControllerReset(int64_t selfID)
     if (self) {
         self->Reset();
     } else {
-        LOGE("invalid video controller id");
+        LOGW("invalid video controller id");
     }
 }
 
@@ -301,7 +301,7 @@ void FfiOHOSAceFrameworkVideoControllerSetCurrentTime(int32_t time, int32_t seek
     if (self) {
         self->SetCurrentTime(time, seekMode);
     } else {
-        LOGE("invalid video controller id");
+        LOGW("invalid video controller id");
     }
 }
 
@@ -311,7 +311,7 @@ void FfiOHOSAceFrameworkVideoControllerRequestFullscreen(bool fullScreen, int64_
     if (self) {
         self->RequestFullscreen(fullScreen);
     } else {
-        LOGE("invalid video controller id");
+        LOGW("invalid video controller id");
     }
 }
 
@@ -321,7 +321,7 @@ void FfiOHOSAceFrameworkVideoControllerExitFullscreen(int64_t selfID)
     if (self) {
         self->ExitFullscreen();
     } else {
-        LOGE("invalid video controller id");
+        LOGW("invalid video controller id");
     }
 }
 }

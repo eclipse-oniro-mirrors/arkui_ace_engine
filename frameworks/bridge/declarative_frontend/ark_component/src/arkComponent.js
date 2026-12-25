@@ -828,6 +828,21 @@ class EnableScrollWithKeyboardModifier extends ModifierWithKey {
 }
 EnableScrollWithKeyboardModifier.identity = Symbol('enableScrollWithKeyboard');
 
+class FocusScrollAlignModifier extends ModifierWithKey {
+  applyPeer(node, reset) {
+    if (reset) {
+      getUINativeModule().scrollable.resetFocusScrollAlign(node);
+    } else {
+      getUINativeModule().scrollable.setFocusScrollAlign(node, this.value.align, { mode: this.value.mode });
+    }
+  }
+
+  checkObjectDiff() {
+    return this.stageValue.align !== this.value.align || this.stageValue.mode !== this.value.mode;
+  }
+}
+FocusScrollAlignModifier.identity = Symbol('focusScrollAlign');
+
 class ScrollBarMarginModifier extends ModifierWithKey {
   constructor(value) {
     super(value);
@@ -960,6 +975,15 @@ class ArkScrollable extends ArkComponent {
   constructor(nativePtr, classType) {
     super(nativePtr, classType);
   }
+
+  focusScrollAlign(align, options) {
+    // ScrollAlign values range from START (0) to AUTO (3).
+    const validAlign = typeof align === 'number' && Number.isInteger(align) && align >= 0 && align <= 3;
+    const value = validAlign ? { align, mode: options?.mode } : undefined;
+    modifierWithKey(this._modifiersWithKeys, FocusScrollAlignModifier.identity, FocusScrollAlignModifier, value);
+    return this;
+  }
+
   clipContent(clip) {
     modifierWithKey(this._modifiersWithKeys, ClipContentModifier.identity, ClipContentModifier, clip);
     return this;

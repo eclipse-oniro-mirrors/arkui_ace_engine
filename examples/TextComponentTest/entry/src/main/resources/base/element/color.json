@@ -35,6 +35,42 @@
     {
       "name": "green",
       "value": "#00FF00"
+    },
+    {
+      "name": "pink",
+      "value": "#FFF38FEA"
+    },
+    {
+      "name": "ColorRed",
+      "value": "#FF0000"
+    },
+    {
+      "name": "ColorGreen",
+      "value": "#008000"
+    },
+    {
+      "name": "start_yellow",
+      "value": "#FFEEFF03"
+    },
+    {
+      "name": "start_blue",
+      "value": "#FF336AFF"
+    },
+    {
+      "name": "start_green",
+      "value": "#FF12FF00"
+    },
+    {
+      "name": "orange",
+      "value": "#FFFF7B14"
+    },
+    {
+      "name": "grey",
+      "value": "#FF6E6E6E"
+    },
+    {
+      "name": "purple",
+      "value": "#FF6C1CD4"
     }
   ]
 }

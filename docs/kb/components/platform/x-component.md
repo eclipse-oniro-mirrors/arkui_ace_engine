@@ -42,7 +42,7 @@ XComponent 是 ArkUI 的平台类绘制承载组件，为应用提供独立的 S
 | 经典 NDK（OH_NativeXComponent） | `interfaces/native/native_interface_xcomponent.h` | 面向 NDK 的 `OH_NativeXComponent` C API |
 | Node C API / NDK | `interfaces/native/native_node.h` | `ARKUI_NODE_XCOMPONENT`、`NODE_XCOMPONENT_*` 节点属性枚举 |
 
-> SDK `.d.ts` / `.d.ets` 声明位于 `interface/sdk-js` 仓（ace_engine 仓内不持有），上述路径为命名约定，落地以 SDK 仓实际文件为准。
+> SDK `.d.ts` / `.d.ets` 声明位于 `<OH_ROOT>/interface/sdk-js` 仓（ace_engine 仓内不持有），上述路径为命名约定，落地以 SDK 仓实际文件为准。
 
 API 检索建议：
 
@@ -70,9 +70,9 @@ XComponent **尚未完成组件化改造**：无 `pattern/xcomponent/bridge/` �
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件/目标路径 | 说明 |
 |----------|----------|------------|----------------------------|------|
 | 图形渲染（Surface/纹理） | `frameworks/core/components_ng/pattern/xcomponent/xcomponent_controller_ng.*`、`xcomponent_ext_surface_callback_client.*` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `render_service_client/`（`Rosen::RSNode`/`RSSurfaceNode`）、`rosen/modules/render_service_client/core/` | XComponent 独立 Surface 和纹理渲染绑定 |
-| 基础工具库 | BUILD `external_deps = ["c_utils:utils"]` | `<OH_ROOT>/foundation/systemabilitymgr/samgr` | `c_utils` 工具库 | XComponent 通用工具 |
+| 基础工具库 | BUILD `external_deps = ["c_utils:utils"]` | `<OH_ROOT>/commonlibrary/c_utils` | `c_utils` 工具库 | XComponent 通用工具 |
 | 平台日志 | BUILD `external_deps = ["hilog:libhilog"]` | `<OH_ROOT>/base/hiviewdfx/hilog` | `hilog:libhilog` | OHOS 平台侧日志输出 |
-| NDK C API | `interfaces/native/native_xcomponent_key_event.h` | `<OH_ROOT>/interface/sdk-c/native_xcomponent` | `OH_NativeXComponent` C API 头文件 | NDK 侧事件、生命周期、Surface 控制接口 |
+| NDK C API | `interfaces/native/native_xcomponent_key_event.h` | `<OH_ROOT>/interface/sdk_c` | `arkui/ace_engine/native/`（`OH_NativeXComponent` C API 头文件） | NDK 侧事件、生命周期、Surface 控制接口 |
 
 ### 测试入口
 

@@ -30,7 +30,7 @@ Framework::CounterModelImpl* GetCounterModelImpl()
 
 namespace OHOS::Ace::NG {
 
-FrameNode* GetFrameNode(ArkUINodeHandle node)
+static FrameNode* GetFrameNode(ArkUINodeHandle node)
 {
     return node ? reinterpret_cast<FrameNode*>(node) : ViewStackProcessor::GetInstance()->GetMainFrameNode();
 }
@@ -249,7 +249,7 @@ void ResetCounterOnDec(ArkUINodeHandle node)
     CounterModelNG::SetOnDec(frameNode, nullptr);
 }
 
-ArkUINodeHandle CreateFrameNode(int32_t nodeId)
+static ArkUINodeHandle CreateFrameNode(int32_t nodeId)
 {
     return nullptr;
 }

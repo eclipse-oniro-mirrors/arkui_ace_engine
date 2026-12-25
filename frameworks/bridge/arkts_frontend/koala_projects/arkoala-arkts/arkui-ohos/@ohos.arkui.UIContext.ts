@@ -1024,6 +1024,10 @@ export class UIContext {
         let instance = UIContextUtil.resolveUIContext();
         return new ResolvedUIContext(instance[0] as int32, ResolveStrategy.fromValue(instance[1]));
     }
+
+    static enableTouchPadEvent(enabled: boolean): void {
+        ArkUIAniModule._EnableTouchPadEvent(enabled);
+    }
     public isAvailable() : boolean {
         return UIContextUtil.availableInstanceIds_.has(this.instanceId_);
     }
