@@ -1753,7 +1753,7 @@ void SubwindowOhos::HideSubWindowNG()
         }
     } else {
         auto context = container->GetPipelineContext();
-        if (context) {
+        if (context && isShowed_) {
             context->FlushPipelineImmediately();
         }
         HideWindow();
