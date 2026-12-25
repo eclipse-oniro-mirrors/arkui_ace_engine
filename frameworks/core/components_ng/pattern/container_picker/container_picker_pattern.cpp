@@ -2116,6 +2116,12 @@ void ContainerPickerPattern::StopAnimation()
 void ContainerPickerPattern::PlayResetAnimation()
 {
     float currentOffsetFromMiddle = CalculateMiddleLineOffset();
+    // An interrupted boundary bounce-back leaves the wheel out of boundary; the fraction-only
+    // reset cannot restore whole-row displacement, so rebound with the full-offset spring.
+    if (!isLoop_ && IsOutOfBoundary()) {
+        PlaySpringAnimation();
+        return;
+    }
     float resetOffset = CalculateResetOffset(currentOffsetFromMiddle);
     if (std::abs(resetOffset) >= (pickerItemHeight_ * 0.5f)) {
         InnerHandleScroll(LessNotEqual(resetOffset, 0.0));

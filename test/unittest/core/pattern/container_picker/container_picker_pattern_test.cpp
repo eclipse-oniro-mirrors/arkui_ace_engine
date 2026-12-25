@@ -1461,6 +1461,96 @@ HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_PlaySpringAnimat
 }
 
 /**
+ * @tc.name: ContainerPickerPatternTest_PlayResetAnimationOutOfBoundary001
+ * @tc.desc: PlayResetAnimation must play the full-offset spring rebound when the wheel is
+ *           out of boundary. A touch interrupting the boundary spring-back leaves the wheel
+ *           out of boundary with whole-row displacement; the fraction-only reset target
+ *           cannot restore that displacement and the selected item stays off the middle
+ *           line (stuck, never realigns).
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_PlayResetAnimationOutOfBoundary001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create picker and get pattern.
+     */
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    /**
+     * @tc.steps: step2. simulate the interrupted bounce-back state: canLoop(false) and the
+     *           wheel overscrolled past the start boundary (item 0 below the middle line).
+     */
+    pattern->height_ = 500.0f;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->totalItemCount_ = 5;
+    pattern->isLoop_ = false;
+    pattern->CreateScrollProperty();
+    float itemHeight = 100.0f;
+    float displacement = 260.0f; // item 0 spans [260, 360], middle line is 250
+    for (int32_t i = 0; i < 5; ++i) {
+        pattern->itemPosition_[i] = { itemHeight * i + displacement, itemHeight * (i + 1) + displacement, nullptr };
+    }
+    ASSERT_TRUE(pattern->IsOutOfBoundary());
+    float middleLineOffset = pattern->CalculateMiddleLineOffset();
+    pattern->animationBreak_ = true;
+
+    /**
+     * @tc.steps: step3. call PlayResetAnimation.
+     * @tc.expected: step3. the spring rebound animation is created and animates the full
+     *               offset from the middle line, not only the fraction remainder.
+     */
+    pattern->PlayResetAnimation();
+    EXPECT_NE(pattern->scrollAnimation_, nullptr);
+    EXPECT_FALSE(pattern->animationBreak_);
+    EXPECT_FLOAT_EQ(pattern->scrollProperty_->Get(), middleLineOffset);
+    EXPECT_TRUE(NearZero(pattern->yLast_));
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_PlayResetAnimationInBoundary001
+ * @tc.desc: PlayResetAnimation keeps the fraction snap path when the wheel is inside the
+ *           boundary, so the normal touch-interrupt reset behavior is unchanged.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_PlayResetAnimationInBoundary001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create picker and get pattern.
+     */
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    /**
+     * @tc.steps: step2. in-boundary fractional offset: item 2 spans [220, 320] and contains
+     *           the middle line 250.
+     */
+    pattern->height_ = 500.0f;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->totalItemCount_ = 5;
+    pattern->isLoop_ = false;
+    pattern->CreateScrollProperty();
+    float itemHeight = 100.0f;
+    float displacement = 20.0f;
+    for (int32_t i = 0; i < 5; ++i) {
+        pattern->itemPosition_[i] = { itemHeight * i + displacement, itemHeight * (i + 1) + displacement, nullptr };
+    }
+    ASSERT_FALSE(pattern->IsOutOfBoundary());
+    pattern->animationBreak_ = true;
+
+    /**
+     * @tc.steps: step3. call PlayResetAnimation.
+     * @tc.expected: step3. an animation is created and the reset completes normally.
+     */
+    pattern->PlayResetAnimation();
+    EXPECT_NE(pattern->scrollAnimation_, nullptr);
+    EXPECT_FALSE(pattern->animationBreak_);
+    EXPECT_TRUE(NearZero(pattern->yLast_));
+}
+
+/**
  * @tc.name: ContainerPickerPatternTest_PlayTargetAnimation001
  * @tc.desc: Test PlayTargetAnimation function with valid target index
  * @tc.type: FUNC
