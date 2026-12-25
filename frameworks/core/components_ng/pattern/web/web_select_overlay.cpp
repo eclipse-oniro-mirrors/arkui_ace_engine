@@ -898,12 +898,149 @@ std::optional<SelectHandleInfo> WebSelectOverlay::GetFirstHandleInfo()
         webSelectInfo_.handleReverse = false;
         needResetHandleReverse_ = true;
     }
-    return webSelectInfo_.firstHandle;
+    auto handleInfo = webSelectInfo_.firstHandle;
+    handleInfo.localPaintRect = GetHandleLocalPaintRect(DragHandleIndex::FIRST);
+    AdjustLocalPaintRectToMountNode(handleInfo.localPaintRect);
+    return handleInfo;
 }
 
 std::optional<SelectHandleInfo> WebSelectOverlay::GetSecondHandleInfo()
 {
-    return webSelectInfo_.secondHandle;
+    auto handleInfo = webSelectInfo_.secondHandle;
+    handleInfo.localPaintRect = GetHandleLocalPaintRect(DragHandleIndex::SECOND);
+    AdjustLocalPaintRectToMountNode(handleInfo.localPaintRect);
+    return handleInfo;
+}
+
+RectF WebSelectOverlay::GetHandleLocalPaintRect(DragHandleIndex dragHandleIndex)
+{
+    RectF localPaintRect;
+    if (dragHandleIndex == DragHandleIndex::FIRST) {
+        localPaintRect = webSelectInfo_.firstHandle.paintRect;
+    } else if (dragHandleIndex == DragHandleIndex::SECOND) {
+        localPaintRect = webSelectInfo_.secondHandle.paintRect;
+    } else {
+        return RectF();
+    }
+    localPaintRect.SetOffset(localPaintRect.GetOffset() - GetPaintOffsetWithoutTransform());
+    return localPaintRect;
+}
+
+void WebSelectOverlay::AdjustLocalPaintRectToMountNode(RectF& localPaintRect)
+{
+    // GetHandleLocalPaintRect returns rects in the web node coordinate space.
+    // When the handle overlay is mounted on an ancestor of the web node
+    // (GetSelectOverlayMountNode remounts it because the web node clips its
+    // children and would trim the handles), convert the rect to the mount
+    // node coordinate space, mirroring TextFieldSelectOverlay::GetHandleInfo.
+    auto owner = GetOwner();
+    CHECK_NULL_VOID(owner);
+    auto mountNode = GetSelectOverlayMountNode(owner);
+    if (mountNode == owner) {
+        return;
+    }
+    localPaintRect.SetOffset(localPaintRect.GetOffset() +
+        owner->GetTransformRelativeOffset() - mountNode->GetTransformRelativeOffset());
+}
+
+void WebSelectOverlay::RevertLocalPaintRectFromMountNode(RectF& localPaintRect)
+{
+    // Inverse of AdjustLocalPaintRectToMountNode: convert a rect in the mount
+    // node coordinate space back to the web node (owner) coordinate space so
+    // callers that assume owner-local input (e.g. touch point computation for
+    // the web renderer) stay correct when the overlay is embedded on an
+    // ancestor of the web node.
+    auto owner = GetOwner();
+    CHECK_NULL_VOID(owner);
+    auto mountNode = GetSelectOverlayMountNode(owner);
+    if (mountNode == owner) {
+        return;
+    }
+    localPaintRect.SetOffset(localPaintRect.GetOffset() -
+        (owner->GetTransformRelativeOffset() - mountNode->GetTransformRelativeOffset()));
+}
+
+void WebSelectOverlay::CalcHandleLevelMode(const RectF& firstLocalPaintRect, const RectF& secondLocalPaintRect)
+{
+    // The base implementation is short-circuited by isChangeToOverlayModeAtEdge_ (default true,
+    // never cleared in production), so CheckHandleCanPaintInHost always returns false and the
+    // handles stay in OVERLAY mode mounted to the window root, above app popups. Web provides
+    // real handle rects via GetHandleLocalPaintRect, so evaluate the containment directly and
+    // embed the handles into the Web subtree when they are fully paintable inside the host.
+    bool canPaintInHost = CheckHandleCanPaintInHost(firstLocalPaintRect, secondLocalPaintRect);
+    bool hasUnsupportedTransform = HasUnsupportedTransform();
+    bool inSafeAreaPadding = IsHandleInParentSafeAreaPadding(firstLocalPaintRect, secondLocalPaintRect);
+    HandleLevelMode mode = (canPaintInHost || hasUnsupportedTransform || inSafeAreaPadding)
+        ? HandleLevelMode::EMBED
+        : HandleLevelMode::OVERLAY;
+    SetHandleLevelMode(mode);
+}
+
+bool WebSelectOverlay::CheckSwitchToMode(HandleLevelMode mode)
+{
+    if (mode == HandleLevelMode::OVERLAY) {
+        // Touch-up on the handle overlay always switches the handle back to
+        // OVERLAY (mounted to the window root), which would put the web
+        // handles above app popups again (see CalcHandleLevelMode). Web
+        // mounts embedded handles on a non-clipping ancestor of the host, so
+        // veto the switch while the handles are still fully paintable inside
+        // the host and no edge case applies; only allow OVERLAY for the same
+        // edge cases as the initial judgment.
+        auto firstLocalPaintRect = GetHandleLocalPaintRect(DragHandleIndex::FIRST);
+        auto secondLocalPaintRect = GetHandleLocalPaintRect(DragHandleIndex::SECOND);
+        bool canPaintInHost = CheckHandleCanPaintInHost(firstLocalPaintRect, secondLocalPaintRect);
+        bool inSafeAreaPadding = IsHandleInParentSafeAreaPadding(firstLocalPaintRect, secondLocalPaintRect);
+        bool veto = canPaintInHost || HasUnsupportedTransform() || inSafeAreaPadding;
+        if (veto) {
+            return false;
+        }
+    }
+    return BaseTextSelectOverlay::CheckSwitchToMode(mode);
+}
+
+void WebSelectOverlay::OnAncestorNodeChanged(FrameNodeChangeInfoFlag flag, bool scrollTriggersEmbed,
+    bool transformTriggersEmbed)
+{
+    if (IsAncestorNodeGeometryChange(flag) && !selectOverlayDragging_) {
+        UpdateTouchHandleForOverlay(true);
+        UpdateViewPort();
+    }
+    BaseTextSelectOverlay::OnAncestorNodeChanged(flag, scrollTriggersEmbed, transformTriggersEmbed);
+    // The base implementation switches embed/overlay on ancestor changes
+    // (scroll end, keyboard avoidance end, content clip change) based on
+    // event flags instead of the current handle geometry, so the handle could
+    // end up clipped by the host or lifted above app popups after the host
+    // clip state changes. Re-judge the mode with the up-to-date handle rects
+    // after the base switch task settles; SwitchToHandleMode re-mounts the
+    // handle node and GetSelectOverlayMountNode re-evaluates the current host
+    // clip state at mount time.
+    bool needRecalculate = !selectOverlayDragging_ &&
+        (IsAncestorNodeGeometryChange(flag) ||
+            (flag & FRAME_NODE_CONTENT_CLIP_CHANGE) == FRAME_NODE_CONTENT_CLIP_CHANGE ||
+            IsAncestorNodeEndScroll(flag));
+    if (!needRecalculate) {
+        return;
+    }
+    auto pipeline = PipelineContext::GetCurrentContextSafelyWithCheck();
+    CHECK_NULL_VOID(pipeline);
+    pipeline->AddAfterRenderTask([weak = WeakClaim(this)]() {
+        auto overlay = weak.Upgrade();
+        CHECK_NULL_VOID(overlay);
+        overlay->RecalculateHandleLevelMode();
+    });
+}
+
+void WebSelectOverlay::RecalculateHandleLevelMode()
+{
+    auto manager = GetManager<SelectContentOverlayManager>();
+    CHECK_NULL_VOID(manager);
+    auto firstLocalPaintRect = GetHandleLocalPaintRect(DragHandleIndex::FIRST);
+    auto secondLocalPaintRect = GetHandleLocalPaintRect(DragHandleIndex::SECOND);
+    // Re-run the same judgment as the initial show (CalcHandleLevelMode logs
+    // the result) and force the manager to apply the re-judged mode so the
+    // handle node is re-mounted on the currently correct node.
+    CalcHandleLevelMode(firstLocalPaintRect, secondLocalPaintRect);
+    manager->SwitchToHandleMode(handleLevelMode_, true);
 }
 
 void WebSelectOverlay::OnUpdateMenuInfo(SelectMenuInfo& menuInfo, SelectOverlayDirtyFlag dirtyFlag)
@@ -1069,10 +1206,18 @@ void WebSelectOverlay::OnHandleMove(const RectF& handleRect, bool isFirst)
     CHECK_NULL_VOID(pattern);
     auto pipeline = PipelineContext::GetCurrentContext();
     CHECK_NULL_VOID(pipeline);
+    RectF globalHandleRect = handleRect;
+    if (!IsOverlayMode()) {
+        // In EMBED mode handleRect arrives in the mount node coordinate space
+        // (see AdjustLocalPaintRectToMountNode), while
+        // ConvertToGlobalRectWithTransform expects an owner-local rect.
+        RevertLocalPaintRectFromMountNode(globalHandleRect);
+        globalHandleRect = ConvertToGlobalRectWithTransform(globalHandleRect);
+    }
     TouchInfo touchPoint;
     touchPoint.id = 0;
-    touchPoint.x = handleRect.GetX() - pattern->webOffset_.GetX();
-    touchPoint.y = handleRect.GetY() - pattern->webOffset_.GetY() + handleRect.Height() / HALF;
+    touchPoint.x = globalHandleRect.GetX() - pattern->webOffset_.GetX();
+    touchPoint.y = globalHandleRect.GetY() - pattern->webOffset_.GetY() + globalHandleRect.Height() / HALF;
     if (pattern->IsOverlayCreating()) {
         pattern->UpdateImageOverlayTouchInfo(touchPoint.x, touchPoint.y, TouchType::MOVE);
     } else {
@@ -1082,11 +1227,13 @@ void WebSelectOverlay::OnHandleMove(const RectF& handleRect, bool isFirst)
         touch_point_infos.emplace_back(touch_point_info);
         pattern->delegate_->HandleTouchMove(touch_point_infos, true);
     }
-    OnMagnifierHandleMove(handleRect);
+    OnMagnifierHandleMove(globalHandleRect);
 }
 
 void WebSelectOverlay::OnHandleMoveStart(const GestureEvent& event, bool isFirst)
 {
+    BaseTextSelectOverlay::OnHandleMoveStart(event, isFirst);
+    isHandleMoving_ = true;
     selectOverlayDragging_ = true;
     isCurrentStartHandleDragging_ = isFirst;
     auto pattern = GetPattern<WebPattern>();
@@ -1113,11 +1260,18 @@ void WebSelectOverlay::OnHandleMoveStart(const GestureEvent& event, bool isFirst
     pattern->WebOverlayRequestFocus();
 }
 
-void WebSelectOverlay::OnHandleMoveDone(const RectF& rect, bool isFirst)
+void WebSelectOverlay::InnerUpdateOnlyForOnHandleMoveDone(const RectF& rect, bool isFirst)
 {
+    BaseTextSelectOverlay::OnHandleMoveDone(rect, isFirst);
+    isHandleMoving_ = false;
     HideMagnifier();
     selectOverlayDragging_ = false;
     UpdateSelectMenuOptions();
+}
+
+void WebSelectOverlay::OnHandleMoveDone(const RectF& rect, bool isFirst)
+{
+    InnerUpdateOnlyForOnHandleMoveDone(rect, isFirst);
     auto pattern = GetPattern<WebPattern>();
     CHECK_NULL_VOID(pattern);
     auto delegate = pattern->delegate_;
@@ -1127,8 +1281,15 @@ void WebSelectOverlay::OnHandleMoveDone(const RectF& rect, bool isFirst)
     DetectSelectedText(GetSelectedText());
     TouchInfo touchPoint;
     touchPoint.id = 0;
-    touchPoint.x = rect.GetX() - pattern->webOffset_.GetX();
-    touchPoint.y = rect.GetY() - pattern->webOffset_.GetY() + rect.Height() / HALF;
+    RectF globalRect = rect;
+    if (!IsOverlayMode()) {
+        // In EMBED mode rect arrives in the mount node coordinate space while
+        // webOffset is the global offset of the web node; convert back first.
+        RevertLocalPaintRectFromMountNode(globalRect);
+        globalRect = ConvertToGlobalRectWithTransform(globalRect);
+    }
+    touchPoint.x = globalRect.GetX() - pattern->webOffset_.GetX();
+    touchPoint.y = globalRect.GetY() - pattern->webOffset_.GetY() + globalRect.Height() / HALF;
     pattern->DelTouchOverlayInfoByTouchId(touchPoint.id);
     if (!pattern->IsOverlayCreating()) {
         delegate->HandleTouchUp(touchPoint.id, touchPoint.x, touchPoint.y, true);
@@ -1163,6 +1324,8 @@ void WebSelectOverlay::OnHandleMoveDone(const RectF& rect, bool isFirst)
 
 void WebSelectOverlay::OnCloseOverlay(OptionMenuType menuType, CloseReason reason, RefPtr<OverlayInfo> info)
 {
+    BaseTextSelectOverlay::OnCloseOverlay(menuType, reason, info);
+    isHandleMoving_ = false;
     selectOverlayDragging_ = false;
     selectTemporarilyHidden_ = false;
     selectTemporarilyHiddenByScroll_ = false;
@@ -1292,7 +1455,7 @@ void WebSelectOverlay::OnOverlayClick(const GestureEvent& event, bool isClickCar
 
 bool WebSelectOverlay::CheckTouchInHostNode(const PointF& touchPoint)
 {
-    return true;
+    return BaseTextSelectOverlay::CheckTouchInHostNode(touchPoint);
 }
 
 void WebSelectOverlay::OnHandleReverse(bool isReverse)
@@ -1307,6 +1470,13 @@ void WebSelectOverlay::OnHandleReverse(bool isReverse)
     }
 }
 
+void WebSelectOverlay::HideQuickMenu()
+{
+    HideMenu(true);
+    SetMenuIsShow(false);
+    webSelectInfo_.menuInfo.menuIsShow = false;
+}
+
 void WebSelectOverlay::OnHandleGlobalTouchEvent(SourceType sourceType, TouchType touchType, bool touchInside)
 {
     auto pattern = GetPattern<WebPattern>();
@@ -1319,6 +1489,10 @@ void WebSelectOverlay::OnHandleGlobalTouchEvent(SourceType sourceType, TouchType
         IsMouseClickDown(sourceType, touchType)) {
         return;
     }
+    if (IsTouchUp(sourceType, touchType) && !IsSingleHandle()) {
+        HideQuickMenu();
+        return;
+    }
     if (IsMouseClickDown(sourceType, touchType) || IsTouchUp(sourceType, touchType)) {
         CloseOverlay(false, CloseReason::CLOSE_REASON_CLICK_OUTSIDE);
         SelectCancel();
@@ -1327,6 +1501,7 @@ void WebSelectOverlay::OnHandleGlobalTouchEvent(SourceType sourceType, TouchType
 
 void WebSelectOverlay::OnUpdateSelectOverlayInfo(SelectOverlayInfo &selectInfo, int32_t requestCode)
 {
+    selectInfo.handleLevelMode = handleLevelMode_;
     selectInfo.isNewAvoid = webSelectInfo_.isNewAvoid;
     selectInfo.isSingleHandle = webSelectInfo_.isSingleHandle;
     selectInfo.menuOptionItems = webSelectInfo_.menuOptionItems;

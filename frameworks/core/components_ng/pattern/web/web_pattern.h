@@ -1389,6 +1389,7 @@ private:
     void OnActive() override;
     void OnVisibleAreaChange(bool isVisible);
     void OnAreaChangedInner() override;
+    void OnFrameNodeChanged(FrameNodeChangeInfoFlag flag) override;
     void OnNotifyMemoryLevel(int32_t level) override;
     void OnAttachToMainTree() override;
     void OnDetachFromMainTree() override;

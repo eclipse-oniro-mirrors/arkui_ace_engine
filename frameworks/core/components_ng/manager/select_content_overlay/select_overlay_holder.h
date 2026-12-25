@@ -152,15 +152,48 @@ private:
 // Tag of the text field node inside a Search component.
 const char SEARCH_FIELD_TAG[] = "SearchField";
 
+// Tag of the Web component node, which always clips its children and would
+// trim selection handles drawn outside its bounds (for example the handle
+// circle above the first line of text).
+const char WEB_ETS_TAG[] = "Web";
+
+// Only for web
+inline bool IsChildClippingNode(const RefPtr<FrameNode>& node)
+{
+    auto renderContext = node->GetRenderContext();
+    CHECK_NULL_RETURN(renderContext, false);
+    return renderContext->GetClipEdge().value_or(false);
+}
+
+// Only for web
+// Find the nearest ancestor that does not clip its children; fall back to the first
+// ancestor if every ancestor clips.
+inline RefPtr<FrameNode> FindNonClippingAncestor(const RefPtr<FrameNode>& owner)
+{
+    RefPtr<FrameNode> fallback;
+    auto parent = owner->GetAncestorNodeOfFrame(false);
+    while (parent) {
+        fallback = fallback ? fallback : parent;
+        if (!IsChildClippingNode(parent)) {
+            return parent;
+        }
+        parent = parent->GetAncestorNodeOfFrame(false);
+    }
+    return fallback ? fallback : owner;
+}
+
 /**
  * @brief Get the frame node that the select overlay should be mounted on.
  *
  * In most cases the select overlay is mounted on the owner node itself.
  * However, some owner nodes clip their children (for example, the SearchField
- * inside a Search component). If the overlay were mounted on such a node, the
- * selection handles would be clipped and could not be displayed completely.
- * In that case, mount the overlay on the nearest ancestor frame node (the
- * Search node itself) instead, which does not clip the overlay.
+ * inside a Search component, or the Web node which always enables clip edge).
+ * If the overlay were mounted on such a node, the selection handles would be
+ * clipped and could not be displayed completely. In that case, mount the
+ * overlay on the nearest ancestor frame node that does not clip its children
+ * (for the SearchField, the Search node itself). The ancestor is still
+ * inside the page subtree, so the overlay stays below window-level overlays
+ * such as popups.
  *
  * @param owner The owner node of the select overlay holder.
  * @return The frame node that the select overlay should be mounted on.
@@ -168,9 +201,15 @@ const char SEARCH_FIELD_TAG[] = "SearchField";
 inline RefPtr<FrameNode> GetSelectOverlayMountNode(const RefPtr<FrameNode>& owner)
 {
     CHECK_NULL_RETURN(owner, nullptr);
-    if (owner->GetTag() != SEARCH_FIELD_TAG) {
+    const auto& tag = owner->GetTag();
+    if (tag != SEARCH_FIELD_TAG && tag != WEB_ETS_TAG) {
         return owner;
     }
+    if (tag == WEB_ETS_TAG) {
+        // The Web node clips its children; remount to keep handles unclipped.
+        return IsChildClippingNode(owner) ? FindNonClippingAncestor(owner) : owner;
+    }
+    // only for search field
     auto parent = owner->GetAncestorNodeOfFrame(false);
     return parent ? parent : owner;
 }
