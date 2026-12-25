@@ -80,7 +80,8 @@ napi_value ComponentTestMatcher::Constructor(napi_env env, napi_callback_info in
     ComponentTest::ComponentTestMatcherImpl* matcherImpl = new (std::nothrow) ComponentTest::ComponentTestMatcherImpl();
     COMPONENT_TEST_NAPI_ASSERT_CUSTOM(
         env, matcherImpl != nullptr, ErrCode::RET_ERR_FAILED, "Failed to create matcherImpl.", NapiGetUndefined(env));
-    NAPI_CALL_BASE(env, napi_wrap(env, thisVar, matcherImpl, Destructor, nullptr, nullptr), thisVar);
+    NAPI_CALL_BASE(env, napi_wrap_s(env, thisVar, matcherImpl, Destructor, nullptr,
+        &COMPONENT_TEST_MATCHER_TYPE_TAG, nullptr), thisVar);
     return thisVar;
 }
 

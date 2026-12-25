@@ -29,6 +29,19 @@ namespace OHOS::Ace::Napi {
 using ErrInfo = OHOS::Ace::ComponentTest::ErrInfo;
 using ErrCode = OHOS::Ace::ComponentTest::ErrCode;
 
+constexpr napi_type_tag COMPONENT_TEST_MATCHER_TYPE_TAG = {
+    .lower = 0x4D41544348455231ULL,
+    .upper = 0x3745524353484D31ULL,
+};
+constexpr napi_type_tag COMPONENT_TEST_COMPONENT_TYPE_TAG = {
+    .lower = 0x434F4D504F4E4531ULL,
+    .upper = 0x374F4D504F4E4531ULL,
+};
+constexpr napi_type_tag COMPONENT_TEST_TESTER_TYPE_TAG = {
+    .lower = 0x5445535445523131ULL,
+    .upper = 0x3745535445523131ULL,
+};
+
 constexpr char TESTER_NAME[] = "Tester";
 constexpr char MATCHER_NAME[] = "Matcher";
 constexpr char COMPONENT_NAME[] = "Component";
