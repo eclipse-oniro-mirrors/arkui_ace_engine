@@ -453,13 +453,15 @@ void UpdateSymbolBackButton(const RefPtr<TitleBarNode>& hostNode, const RefPtr<F
 {
     CHECK_NULL_VOID(hostNode);
     auto theme = NavigationGetTheme(hostNode->GetThemeScopeId());
+    auto titleBarPattern = hostNode->GetPattern<TitleBarPattern>();
+    bool colorInvertEnabled = titleBarPattern && titleBarPattern->IsColorInvertEnabled();
     auto backIconSymbol = titleBarLayoutProperty->GetBackIconSymbol();
     if (backIconSymbol != nullptr) {
         // symbol -> symbol
         auto symbolProperty = backButtonIconNode->GetLayoutProperty<TextLayoutProperty>();
         CHECK_NULL_VOID(symbolProperty);
         symbolProperty->UpdateMeasureType(MeasureType::MATCH_PARENT);
-        if (theme) {
+        if (theme && !colorInvertEnabled) {
             symbolProperty->UpdateSymbolColorList({ theme->GetIconColor() });
         }
         // User-defined color overrides the default color of the theme
@@ -485,7 +487,9 @@ void UpdateSymbolBackButton(const RefPtr<TitleBarNode>& hostNode, const RefPtr<F
         CHECK_NULL_VOID(symbolProperty);
         if (theme) {
             symbolProperty->UpdateSymbolSourceInfo(SymbolSourceInfo(theme->GetBackSymbolId()));
-            symbolProperty->UpdateSymbolColorList({ theme->GetBackButtonIconColor() });
+            if (!colorInvertEnabled) {
+                symbolProperty->UpdateSymbolColorList({ theme->GetBackButtonIconColor() });
+            }
             symbolProperty->UpdateFontSize(theme->GetIconWidth());
         }
         backButtonIconNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE_SELF);

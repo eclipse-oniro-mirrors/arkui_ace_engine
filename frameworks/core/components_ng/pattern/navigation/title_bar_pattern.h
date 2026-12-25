@@ -386,6 +386,7 @@ public:
     // True when material is active for this titleBar (explicit material set, or material
     // enabled with a GRADUAL_BLUR scroll effect). Pure query, no lazy creation.
     bool IsMaterialEnabled() const;
+    bool IsColorInvertEnabled();
     void EnsureTitleBarEffectComponent();
     // Mount/unmount the titleBar menu. When material is enabled the menu is parented under
     // the EffectComponent; otherwise it is parented directly under the titleBar.
@@ -610,7 +611,6 @@ private:
     void UpdateIsBackgroundDarkByType(TitleBarAreaType type);
     void UpdateIsBackgroundDark();
     void OnLuminanceUpdate(TitleBarAreaType type, uint32_t luminance);
-    bool IsColorInvertEnabled();
     bool IsBrightnessBlendEnabled();
     static bool IsApplyShadowEnabled(const RefPtr<UiMaterial>& material);
     void InitColorPickerIfNeeded();
