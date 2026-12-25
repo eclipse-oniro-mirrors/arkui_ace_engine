@@ -15,6 +15,8 @@
 
 #include "core/components_ng/pattern/tabs/bridge/tabs_custom_modifier.h"
 
+#include <algorithm>
+
 #include "base/utils/utils.h"
 #include "bridge/common/utils/utils.h"
 #include "core/components_ng/pattern/swiper/swiper_pattern.h"
@@ -332,6 +334,50 @@ void SetTabsKeepTabBarInSideBarCustom(ArkUINodeHandle node, ArkUI_Bool keep)
     TabsModelNG::SetKeepTabBarInSideBar(frameNode, keep);
 }
 
+ArkUI_Bool GetTabBarItemsVisibilityCustom(
+    ArkUINodeHandle node, ArkUITabItemVisibilityInfo* outArray, ArkUI_Int32* count)
+{
+    if (count == nullptr) {
+        return false;
+    }
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    if (frameNode == nullptr) {
+        *count = 0;
+        return false;
+    }
+    // The incoming node is a Tabs node. Retrieve the tabBar child node from it,
+    // then get the TabBarPattern - consistent with SetTabsTabBarWidth and other
+    // modifier entries that receive Tabs nodes.
+    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);
+    if (tabsNode == nullptr) {
+        *count = 0;
+        return false;
+    }
+    auto tabBarNode = AceType::DynamicCast<FrameNode>(tabsNode->GetTabBar());
+    if (tabBarNode == nullptr) {
+        *count = 0;
+        return false;
+    }
+    auto pattern = tabBarNode->GetPattern<TabBarPattern>();
+    if (pattern == nullptr) {
+        *count = 0;
+        return false;
+    }
+    auto infos = pattern->GetTabBarItemsVisibility();
+    ArkUI_Int32 total = static_cast<ArkUI_Int32>(infos.size());
+    ArkUI_Int32 cap = *count;
+    *count = total;
+    if (outArray == nullptr) {
+        return true;
+    }
+    ArkUI_Int32 n = std::min(cap, total);
+    for (ArkUI_Int32 i = 0; i < n; ++i) {
+        outArray[i].index = infos[i].index;
+        outArray[i].visible = infos[i].visible ? 1 : 0;
+    }
+    return true;
+}
+
 void SetTabsTabBarClickInterceptCustom(ArkUINodeHandle node, ArkUI_Bool active)
 {
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
@@ -423,6 +469,7 @@ const ArkUITabsCustomModifier* GetTabsCustomModifier()
         .tabBarClick = TabBarClickCustom,
         .setTabBarActiveItemVibrancy = SetTabsTabBarActiveItemVibrancy,
         .setDividerVibrancy = SetTabsDividerVibrancy,
+        .getTabBarItemsVisibility = GetTabBarItemsVisibilityCustom,
     };
     CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
     return &modifier;

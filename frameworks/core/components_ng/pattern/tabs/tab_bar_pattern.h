@@ -18,6 +18,7 @@
 
 #include <optional>
 #include <unordered_map>
+#include <vector>
 
 #include "base/geometry/axis.h"
 #include "base/memory/referenced.h"
@@ -36,6 +37,7 @@
 #include "core/event/mouse_event.h"
 #include "core/components_ng/pattern/tabs/tab_content_transition_proxy.h"
 #include "frameworks/core/components_ng/event/focus_hub.h"
+#include "ui/view/components/tabs/tabs_data.h"
 
 namespace OHOS::Ace::NG {
 class AnimatablePropertyFloat;
@@ -643,6 +645,18 @@ public:
         return tabBarItemIds_.size();
     }
 
+    // Returns visibility info for every tab item (logical index + whether it is
+    // currently visible). Hidden tabs (defaultVisibility -> VisibleType::GONE)
+    // are reported with visible=false but still included, so callers can map
+    // between visible-slot ordinals and the original logical index they must
+    // use when invoking Tabs APIs (SwipeTo/TabBarClick). Layout positions are
+    // not included: hidden tabs release their space and the remaining tabs are
+    // re-laid-out, so callers are expected to recompute positions from the
+    // visible count themselves.
+    std::vector<Ace::TabItemVisibilityInfo> GetTabBarItemsVisibility();
+
+    void NotifyTabBarItemsChange();
+
     TabBarParamType GetTabBarItemType(int32_t tabBarItemId);
 
     bool IsNewTabBar(int32_t tabBarItemId) const
@@ -924,7 +938,6 @@ private:
     template<typename T>
     void UpdateTabBarInfo(std::vector<T>& info, const std::set<int32_t>& retainedIndex);
     void UpdateSubTabBarImageIndicator();
-    void NotifyTabBarItemsChange();
     int32_t GetSelectChildIndex(const Offset& offset);
 
     void CheckFloatingStyle(int32_t index);

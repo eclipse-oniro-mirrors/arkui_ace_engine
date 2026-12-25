@@ -105,14 +105,16 @@ HWTEST_F(TabContentPatternTddTestNg, HandleBottomTopTabBarVisibility001, TestSiz
         ElementRegister::GetInstance()->GetUINodeById(tabContentNode->GetTabBarItemId()));
     ASSERT_NE(columnNode, nullptr);
 
-    pattern->HandleBottomTopTabBar(tabContentNode, true, true);
+    // The signature now also takes the owning TabsNode (used to notify the
+    // tab bar that the set of visible items changed).
+    pattern->HandleBottomTopTabBar(tabContentNode, frameNode_, true, true);
     EXPECT_EQ(columnNode->GetLayoutProperty()->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::GONE);
 
-    pattern->HandleBottomTopTabBar(tabContentNode, true, false);
+    pattern->HandleBottomTopTabBar(tabContentNode, frameNode_, true, false);
     EXPECT_EQ(columnNode->GetLayoutProperty()->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::VISIBLE);
 
     // visibilityChanged=false -> early return, visibility unchanged.
-    pattern->HandleBottomTopTabBar(tabContentNode, false, true);
+    pattern->HandleBottomTopTabBar(tabContentNode, frameNode_, false, true);
     EXPECT_EQ(columnNode->GetLayoutProperty()->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::VISIBLE);
 }
 } // namespace OHOS::Ace::NG

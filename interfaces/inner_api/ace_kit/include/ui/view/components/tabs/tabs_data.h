@@ -24,6 +24,20 @@ enum class LayoutStyle {
     SPACE_BETWEEN_OR_CENTER,
 };
 
+// Per-Tab visibility info exposed to external consumers (e.g. HdsTabs).
+// index  : logical TabContent index, the same value callers must use when
+//          invoking Tabs APIs (SwipeTo/TabBarClick). Independent of any
+//          defaultVisibility hiding - hidden tabs are still reported, with
+//          visible=false, so callers can map between visible-slot ordinals
+//          and the original logical index.
+// visible : false when the tab is hidden by defaultVisibility (GONE). Hidden
+//           tabs release their layout space and the remaining tabs are
+//           re-laid-out; callers recompute positions from the visible count.
+struct TabItemVisibilityInfo final {
+    int32_t index = 0;
+    bool visible = true;
+};
+
 struct ScrollableBarModeOptions final {
     Dimension margin = 0.0_vp;
     std::optional<LayoutStyle> nonScrollableLayoutStyle = std::nullopt;
