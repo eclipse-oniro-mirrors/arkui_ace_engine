@@ -5648,6 +5648,7 @@
       GetArkUIAnyFullNodeAPI;
       GetArkUIContentChangeAPI;
       GetArkUIPageTextAPI;
+      GetArkUIInteractionObserverAPI;
       GetArkUITreeAPI;
       GetArkUIDrawableDescriptor;
       GetArkUIFullNodeAPI;
