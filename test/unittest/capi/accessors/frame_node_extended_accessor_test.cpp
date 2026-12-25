@@ -145,6 +145,28 @@ HWTEST_F(FrameNodeAccessorTest, dispatchInputEventNullCompetitionStrategy, TestS
 }
 
 /**
+ * @tc.name: dispatchKeyEventNotNull
+ * @tc.desc: dispatchKeyEvent accessor is wired with the peer-style signature
+ *           (Ark_FrameNode peer, Ark_KeyEvent event).
+ * @tc.type: FUNC
+ */
+HWTEST_F(FrameNodeAccessorTest, dispatchKeyEventNotNull, TestSize.Level1)
+{
+    ASSERT_NE(accessor_->dispatchKeyEvent, nullptr);
+}
+
+/**
+ * @tc.name: dispatchKeyEventNullEvent
+ * @tc.desc: null key event returns false without crash (guard before any dispatch).
+ * @tc.type: FUNC
+ */
+HWTEST_F(FrameNodeAccessorTest, dispatchKeyEventNullEvent, TestSize.Level1)
+{
+    ASSERT_NE(accessor_->dispatchKeyEvent, nullptr);
+    EXPECT_EQ(ARK_FALSE, accessor_->dispatchKeyEvent(peer_, nullptr));
+}
+
+/**
  * @tc.name: appendChildTest
  * @tc.desc:
  * @tc.type: FUNC

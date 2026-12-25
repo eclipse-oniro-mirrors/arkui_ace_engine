@@ -22,7 +22,7 @@ import { finalizerRegister, Thunk, int32 } from "@koalaui/common"
 import { ComputableState, MutableState, rememberMutableState, StateManager, memoEntry, createStateManager, GlobalStateManager, IncrementalNode } from "@koalaui/runtime"
 import { StateContext } from 'arkui.incremental.runtime.state';
 import { WrappedBuilder } from "./component/builder"
-import { BuilderRootFrameNode, BuilderRootWeakFrameNode, FrameNode, FrameNodeUtils } from "./FrameNode"
+import { BuilderRootFrameNode, BuilderRootWeakFrameNode, FrameNode, FrameNodeUtils, isValidInputEvent } from "./FrameNode"
 import { BuilderRootNodeType, findPeerNode, PeerNode, PeerNodeType } from "./PeerNode"
 import { BuilderNodeOps, BuilderNodeOptions, InputEventType } from "#generated"
 import { ArkBuilderProxyNodePeer } from "./base/BuilderProxyNode"
@@ -227,10 +227,18 @@ export class ReactiveBuilderNode {
     }
 
     public postInputEvent(event: InputEventType): boolean {
+        if (!isValidInputEvent(event)) {
+            console.error('ReactiveBuilderNode postInputEvent rejected: event is not a TouchEvent, nor a MouseEvent/AxisEvent with a valid native peer');
+            return false;
+        }
         let ret = this._JSBuilderNode.postInputEvent(event);
         return ret;
     }
     public postInputEventWithStrategy(event: InputEventType, competitionStrategy?: CompetitionStrategy): boolean {
+        if (!isValidInputEvent(event)) {
+            console.error('ReactiveBuilderNode postInputEventWithStrategy rejected: event is not a TouchEvent, nor a MouseEvent/AxisEvent with a valid native peer');
+            return false;
+        }
         let ret = this._JSBuilderNode.postInputEventWithStrategy(event, competitionStrategy);
         return ret;
     }
@@ -290,10 +298,18 @@ export class BuilderNode<T = undefined> {
         return ret;
     }
     public postInputEvent(event: InputEventType): boolean {
+        if (!isValidInputEvent(event)) {
+            console.error('BuilderNode postInputEvent rejected: event is not a TouchEvent, nor a MouseEvent/AxisEvent with a valid native peer');
+            return false;
+        }
         let ret = this._JSBuilderNode.postInputEvent(event);
         return ret;
     }
     public postInputEventWithStrategy(event: InputEventType, competitionStrategy?: CompetitionStrategy): boolean {
+        if (!isValidInputEvent(event)) {
+            console.error('BuilderNode postInputEventWithStrategy rejected: event is not a TouchEvent, nor a MouseEvent/AxisEvent with a valid native peer');
+            return false;
+        }
         let ret = this._JSBuilderNode.postInputEventWithStrategy(event, competitionStrategy);
         return ret;
     }
