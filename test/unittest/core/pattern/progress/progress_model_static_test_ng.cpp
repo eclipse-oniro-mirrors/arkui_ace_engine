@@ -270,4 +270,39 @@ HWTEST_F(ProgressTestNg, ProgressModelStaticTextFontBattery, TestSize.Level1)
     ProgressModelStatic::SetItalicFontStyle(AceType::RawPtr(frameNode_), italic);
     EXPECT_FALSE(paintProperty_->HasItalicFontStyle());
 }
+
+/**
+ * @tc.name: ProgressModelStaticBurmesePercentTest001
+ * @tc.desc: Test SetText percent output in Burmese (my) locale uses the plain "N%" path, same as zh.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ProgressTestNg, ProgressModelStaticBurmesePercentTest001, TestSize.Level1)
+{
+    CreateProgress(VALUE_OF_PROGRESS, MAX_VALUE_OF_PROGRESS, PROGRESS_TYPE_LINEAR);
+    ProgressModelStatic::Initialize(AceType::RawPtr(frameNode_), INIT_MIN, VALUE_OF_PROGRESS,
+        INIT_CACHED, MAX_VALUE_OF_PROGRESS, PROGRESS_TYPE_CAPSULE);
+    ASSERT_NE(frameNode_, nullptr);
+    ASSERT_NE(paintProperty_, nullptr);
+    paintProperty_->UpdateMaxValue(100);
+    paintProperty_->UpdateValue(50);
+    std::optional<bool> showText = true;
+    ProgressModelStatic::SetShowText(AceType::RawPtr(frameNode_), showText);
+    auto textHost = AceType::DynamicCast<FrameNode>(frameNode_->GetChildAtIndex(0));
+    ASSERT_NE(textHost, nullptr);
+
+    // "my" (Burmese) => plain "50%" path (same as zh); bypasses ICU FormatPercent native digits.
+    Localization::GetInstance()->SetLocaleImpl("my", "", "", "", "");
+    ProgressModelStatic::SetText(AceType::RawPtr(frameNode_), std::nullopt);
+    EXPECT_EQ(textHost->GetLayoutProperty<TextLayoutProperty>()->GetContentValue(u""),
+        std::u16string(u"50%"));
+
+    // "zh" => plain "50%" (regression: adding "my" did not break zh).
+    Localization::GetInstance()->SetLocaleImpl("zh", "", "", "", "");
+    ProgressModelStatic::SetText(AceType::RawPtr(frameNode_), std::nullopt);
+    EXPECT_EQ(textHost->GetLayoutProperty<TextLayoutProperty>()->GetContentValue(u""),
+        std::u16string(u"50%"));
+
+    // restore
+    Localization::GetInstance()->SetLocaleImpl("", "", "", "", "");
+}
 } // namespace OHOS::Ace::NG

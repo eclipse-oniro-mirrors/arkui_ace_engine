@@ -39,7 +39,9 @@ std::string ProgressAccessibilityProperty::GetText() const
     auto progressPaintProperty = frameNode->GetPaintProperty<NG::ProgressPaintProperty>();
     CHECK_NULL_RETURN(progressPaintProperty, "");
     auto progressValue = progressPaintProperty->GetValue().value_or(0);
-    return Localization::GetInstance()->GetLanguage() != "zh"
+    auto language = Localization::GetInstance()->GetLanguage();
+    bool useLocalizedFormat = language != "zh" && language != "my";
+    return useLocalizedFormat
         ? Localization::GetInstance()->NumberFormat(progressValue)
         : std::to_string(progressValue);
 }

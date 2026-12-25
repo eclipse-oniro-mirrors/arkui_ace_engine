@@ -647,6 +647,29 @@ HWTEST_F(ProgressTestNg, ProgressAccessibilityPropertyTestNg003, TestSize.Level0
 }
 
 /**
+ * @tc.name: ProgressAccessibilityPropertyBurmeseTest001
+ * @tc.desc: Test GetText in Burmese (my) locale uses the plain to_string path, same as Chinese (zh).
+ * @tc.type: FUNC
+ */
+HWTEST_F(ProgressTestNg, ProgressAccessibilityPropertyBurmeseTest001, TestSize.Level0)
+{
+    CreateProgress(VALUE_OF_PROGRESS, MAX_VALUE_OF_PROGRESS, PROGRESS_TYPE_LINEAR);
+    CreateDone();
+    paintProperty_->UpdateValue(VALUE_OF_PROGRESS);
+
+    // "my" (Burmese) => to_string path (same as zh); bypasses ICU NumberFormat native digits.
+    Localization::GetInstance()->SetLocaleImpl("my", "", "", "", "");
+    EXPECT_EQ(accessibilityProperty_->GetText(), std::to_string(VALUE_OF_PROGRESS));
+
+    // "zh" => to_string path (regression: adding "my" did not break zh).
+    Localization::GetInstance()->SetLocaleImpl("zh", "", "", "", "");
+    EXPECT_EQ(accessibilityProperty_->GetText(), std::to_string(VALUE_OF_PROGRESS));
+
+    // restore
+    Localization::GetInstance()->SetLocaleImpl("", "", "", "", "");
+}
+
+/**
  * @tc.name: ProgressPattern001
  * @tc.desc: Test the TouchEvent of progress, TouchType is DOWN.
  * @tc.type: FUNC
@@ -2291,6 +2314,42 @@ HWTEST_F(ProgressTestNg, ProgressModelNGSetText002, TestSize.Level0)
     ProgressModelNG::SetText(Referenced::RawPtr(frameNode_), std::nullopt);
     EXPECT_EQ(paintProperty_->GetTextValue(""), "50%");
     EXPECT_DOUBLE_EQ(paintProperty_->GetValueValue(0.0), 50);
+}
+
+/**
+ * @tc.name: ProgressModelNGBurmesePercentTest001
+ * @tc.desc: Test SetText percent output in Burmese (my) locale uses the plain "N%" path, same as zh.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ProgressTestNg, ProgressModelNGBurmesePercentTest001, TestSize.Level0)
+{
+    ProgressModelNG model = CreateProgress(VALUE_OF_PROGRESS_2, 100.0, PROGRESS_TYPE_CAPSULE);
+    model.SetStrokeWidth(LARG_STROKE_WIDTH);
+    model.SetShowText(true);
+    CreateDone();
+    ASSERT_NE(frameNode_, nullptr);
+    ASSERT_NE(paintProperty_, nullptr);
+    auto textNode = AceType::DynamicCast<FrameNode>(frameNode_->GetChildAtIndex(0));
+    ASSERT_NE(textNode, nullptr);
+    auto* stack = ViewStackProcessor::GetInstance();
+    stack->Push(frameNode_);
+    pattern_->SetTextFromUser(true);
+    paintProperty_->UpdateMaxValue(100);
+    paintProperty_->UpdateValue(50);
+    paintProperty_->UpdateEnableShowText(true);
+
+    // "my" (Burmese) => plain "50%" path (same as zh); bypasses ICU FormatPercent native digits.
+    Localization::GetInstance()->SetLocaleImpl("my", "", "", "", "");
+    ProgressModelNG::SetText(Referenced::RawPtr(frameNode_), std::nullopt);
+    EXPECT_EQ(paintProperty_->GetTextValue(""), "50%");
+
+    // "zh" => plain "50%" (regression: adding "my" did not break zh).
+    Localization::GetInstance()->SetLocaleImpl("zh", "", "", "", "");
+    ProgressModelNG::SetText(Referenced::RawPtr(frameNode_), std::nullopt);
+    EXPECT_EQ(paintProperty_->GetTextValue(""), "50%");
+
+    // restore
+    Localization::GetInstance()->SetLocaleImpl("", "", "", "", "");
 }
 
 /**
