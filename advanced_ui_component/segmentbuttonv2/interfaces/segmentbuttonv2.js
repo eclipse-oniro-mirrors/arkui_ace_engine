@@ -410,7 +410,7 @@ let SegmentButtonV2Items = class SegmentButtonV2Items extends Array {
     }
   }
   get hasHybrid() {
-    return this.some(item => item.isHybrid);
+    return this.some(item => item?.isHybrid);
   }
 };
 __decorate([Computed], SegmentButtonV2Items.prototype, 'hasHybrid', null);
@@ -3504,27 +3504,27 @@ class SegmentButtonV2ItemContent extends ViewV2 {
     }, Column);
     this.observeComponentCreation2((elmtId, isInitialRender) => {
       If.create();
-      if (this.item.symbol || this.item.symbolModifier) {
+      if (this.item?.symbol || this.item?.symbolModifier) {
         this.ifElseBranchUpdateFunction(0, () => {
           this.observeComponentCreation2((elmtId, isInitialRender) => {
-            SymbolGlyph.create(this.item.symbol);
+            SymbolGlyph.create(this.item?.symbol);
             SymbolGlyph.fontSize(this.getSymbolFontSize());
             SymbolGlyph.fontColor([this.getItemSymbolFillColor()]);
             SymbolGlyph.direction(this.languageDirection);
-            SymbolGlyph.attributeModifier.bind(this)(this.item.symbolModifier);
+            SymbolGlyph.attributeModifier.bind(this)(this.item?.symbolModifier);
             SymbolGlyph.vibrancyMode(this.selected ? (this.selectedVibrancyMode ?? VibrancyMode.DISABLED) : VibrancyMode.DISABLED);
           }, SymbolGlyph);
         });
-      } else if (this.item.icon) {
+      } else if (this.item?.icon) {
         this.ifElseBranchUpdateFunction(1, () => {
           this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Image.create(this.item.icon);
+            Image.create(this.item?.icon);
             Image.fillColor(this.getItemIconFillColor());
             Image.width(this.getItemIconWidth());
             Image.height(this.getItemIconHeight());
             Image.direction(this.languageDirection);
             Image.draggable(false);
-            Image.attributeModifier.bind(this)(this.item.iconModifier);
+            Image.attributeModifier.bind(this)(this.item?.iconModifier);
             Image.vibrancyMode(this.selected ? (this.selectedVibrancyMode ?? VibrancyMode.DISABLED) : VibrancyMode.DISABLED);
           }, Image);
         });
@@ -3535,10 +3535,10 @@ class SegmentButtonV2ItemContent extends ViewV2 {
     If.pop();
     this.observeComponentCreation2((elmtId, isInitialRender) => {
       If.create();
-      if (this.item.text) {
+      if (this.item?.text) {
         this.ifElseBranchUpdateFunction(0, () => {
           this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Text.create(this.item.text);
+            Text.create(this.item?.text);
             Text.direction(this.languageDirection);
             Text.fontSize(this.getItemFontSize());
             Text.fontColor(this.getItemFontColor());
@@ -3547,7 +3547,7 @@ class SegmentButtonV2ItemContent extends ViewV2 {
             Text.maxLines(1);
             Text.maxFontScale(this.getItemMaxFontScale());
             Text.minFontScale(this.getItemMinFontScale());
-            Text.attributeModifier.bind(this)(this.item.textModifier);
+            Text.attributeModifier.bind(this)(this.item?.textModifier);
             Text.includeFontPadding(this.useAdaptiveLineHeight);
             Text.fallbackLineSpacing(this.useAdaptiveLineHeight);
             Text.vibrancyMode(this.selected ? (this.selectedVibrancyMode ?? VibrancyMode.DISABLED) : VibrancyMode.DISABLED);
@@ -3852,27 +3852,27 @@ function normalize(value, min, max) {
 function generateUniqueKye(groupId) {
   return (item, index) => {
     let key = `${groupId}_${index}`;
-    if (item.text) {
-      if (typeof item.text === 'string') {
+    if (item?.text) {
+      if (typeof item?.text === 'string') {
         key += '_';
-        key += item.text;
+        key += item?.text;
       } else {
         key += '_';
-        key += getResourceUniqueId(item.text);
+        key += getResourceUniqueId(item?.text);
       }
     }
-    if (item.icon) {
-      if (typeof item.icon === 'string') {
+    if (item?.icon) {
+      if (typeof item?.icon === 'string') {
         key += '_';
-        key += item.icon;
+        key += item?.icon;
       } else {
         key += '_';
-        key += getResourceUniqueId(item.icon);
+        key += getResourceUniqueId(item?.icon);
       }
     }
-    if (item.symbol) {
+    if (item?.symbol) {
       key += '_';
-      key += getResourceUniqueId(item.symbol);
+      key += getResourceUniqueId(item?.symbol);
     }
     return key;
   };

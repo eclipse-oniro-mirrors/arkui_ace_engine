@@ -184,6 +184,7 @@ OffsetF GridRowTestNg::GetColOffset(RefPtr<LayoutWrapperNode>& layoutWrapper, in
  * @tc.name: Algorithm001
  * @tc.desc: Test GridRow Measure().
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, Algorithm001, TestSize.Level0)
 {
@@ -196,6 +197,7 @@ HWTEST_F(GridRowTestNg, Algorithm001, TestSize.Level0)
  * @tc.name: Algorithm002
  * @tc.desc: Test GridRow layout algorithm with different span/offset.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, Algorithm002, TestSize.Level0)
 {
@@ -217,6 +219,7 @@ HWTEST_F(GridRowTestNg, Algorithm002, TestSize.Level0)
  * @tc.name: Algorithm003
  * @tc.desc: Test GridRow layout algorithm with different sizetype.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, Algorithm003, TestSize.Level0)
 {
@@ -240,6 +243,7 @@ HWTEST_F(GridRowTestNg, Algorithm003, TestSize.Level0)
  * @tc.name: Algorithm004
  * @tc.desc: Test GridRow layout algorithm with different gutter.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, Algorithm004, TestSize.Level0)
 {
@@ -260,6 +264,7 @@ HWTEST_F(GridRowTestNg, Algorithm004, TestSize.Level0)
  * @tc.name: Algorithm005
  * @tc.desc: Test GridRow layout algorithm with different direction.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, Algorithm005, TestSize.Level0)
 {
@@ -301,6 +306,7 @@ HWTEST_F(GridRowTestNg, Algorithm005, TestSize.Level0)
  * @tc.name: Algorithm006
  * @tc.desc: Test GridCol layout order.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, Algorithm006, TestSize.Level0)
 {
@@ -320,6 +326,7 @@ HWTEST_F(GridRowTestNg, Algorithm006, TestSize.Level0)
  * @tc.desc: Test GridRow layout algorithm with text direction = Reverse,
  *           System parameter is left to right.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, Algorithm007, TestSize.Level0)
 {
@@ -352,6 +359,7 @@ HWTEST_F(GridRowTestNg, Algorithm007, TestSize.Level0)
  * @tc.desc: Test GridRow layout algorithm with text direction = Row,
  *           System parameter is right to left.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, Algorithm008, TestSize.Level0)
 {
@@ -385,6 +393,7 @@ HWTEST_F(GridRowTestNg, Algorithm008, TestSize.Level0)
  * @tc.desc: Test GridRow layout algorithm with text direction = Reverse,
  *           Layout direction is auto, System parameter is left to right.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, Algorithm009, TestSize.Level0)
 {
@@ -421,6 +430,7 @@ HWTEST_F(GridRowTestNg, Algorithm009, TestSize.Level0)
  * @tc.desc: Test GridRow layout algorithm with text direction = Row,
  *           Layout direction is auto, System parameter is right to left.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, Algorithm010, TestSize.Level0)
 {
@@ -457,6 +467,7 @@ HWTEST_F(GridRowTestNg, Algorithm010, TestSize.Level0)
  * @tc.desc: Test GridRow layout algorithm with text direction = Row,
  *           Layout direction is auto, System parameter is left to right.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, Algorithm011, TestSize.Level0)
 {
@@ -493,6 +504,7 @@ HWTEST_F(GridRowTestNg, Algorithm011, TestSize.Level0)
  * @tc.desc: Test GridRow layout algorithm with text direction = RowReverse,
  *           Layout direction is auto, System parameter is right to left.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, Algorithm012, TestSize.Level0)
 {
@@ -528,6 +540,7 @@ HWTEST_F(GridRowTestNg, Algorithm012, TestSize.Level0)
  * @tc.name: ItemAlign001
  * @tc.desc: Test GridRow layout algorithm with default ItemAlign.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign001, TestSize.Level0)
 {
@@ -579,6 +592,7 @@ HWTEST_F(GridRowTestNg, ItemAlign001, TestSize.Level0)
  * @tc.name: ItemAlign002
  * @tc.desc: Test GridRow layout algorithm with ItemAlign.Start.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign002, TestSize.Level0)
 {
@@ -627,6 +641,7 @@ HWTEST_F(GridRowTestNg, ItemAlign002, TestSize.Level0)
  * @tc.name: ItemAlign003
  * @tc.desc: Test GridRow layout algorithm with ItemAlign.Center.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign003, TestSize.Level0)
 {
@@ -675,6 +690,7 @@ HWTEST_F(GridRowTestNg, ItemAlign003, TestSize.Level0)
  * @tc.name: ItemAlign004
  * @tc.desc: Test GridRow layout algorithm with ItemAlign.End.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign004, TestSize.Level0)
 {
@@ -723,6 +739,7 @@ HWTEST_F(GridRowTestNg, ItemAlign004, TestSize.Level0)
  * @tc.name: ItemAlign005
  * @tc.desc: Test GridRow layout algorithm with ItemAlign.STRETCH.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign005, TestSize.Level0)
 {
@@ -771,6 +788,7 @@ HWTEST_F(GridRowTestNg, ItemAlign005, TestSize.Level0)
  * @tc.name: ItemAlign006
  * @tc.desc: Test GridRow layout algorithm with diferent direction and default ItemAlign
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign006, TestSize.Level0)
 {
@@ -822,6 +840,7 @@ HWTEST_F(GridRowTestNg, ItemAlign006, TestSize.Level0)
  * @tc.name: ItemAlign007
  * @tc.desc: Test GridRow layout algorithm with diferent direction and ItemAlign.Start.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign007, TestSize.Level0)
 {
@@ -871,6 +890,7 @@ HWTEST_F(GridRowTestNg, ItemAlign007, TestSize.Level0)
  * @tc.name: ItemAlign008
  * @tc.desc: Test GridRow layout algorithm with diferent direction and ItemAlign.Center.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign008, TestSize.Level0)
 {
@@ -919,6 +939,7 @@ HWTEST_F(GridRowTestNg, ItemAlign008, TestSize.Level0)
  * @tc.name: ItemAlign009
  * @tc.desc: Test GridRow layout algorithm with ItemAlign.End.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign009, TestSize.Level0)
 {
@@ -968,6 +989,7 @@ HWTEST_F(GridRowTestNg, ItemAlign009, TestSize.Level0)
  * @tc.name: ItemAlign010
  * @tc.desc: Test GridRow layout algorithm with ItemAlign.STRETCH.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign010, TestSize.Level0)
 {
@@ -1017,6 +1039,7 @@ HWTEST_F(GridRowTestNg, ItemAlign010, TestSize.Level0)
  * @tc.name: ItemAlign011
  * @tc.desc: Test GridRow layout algorithm with diferent offset and default ItemAlign
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign011, TestSize.Level0)
 {
@@ -1068,6 +1091,7 @@ HWTEST_F(GridRowTestNg, ItemAlign011, TestSize.Level0)
  * @tc.name: ItemAlign012
  * @tc.desc: Test GridRow layout algorithm with different offset and ItemAlign.Start.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign012, TestSize.Level0)
 {
@@ -1116,6 +1140,7 @@ HWTEST_F(GridRowTestNg, ItemAlign012, TestSize.Level0)
  * @tc.name: ItemAlign013
  * @tc.desc: Test GridRow layout algorithm with different offset and ItemAlign.Center.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign013, TestSize.Level0)
 {
@@ -1164,6 +1189,7 @@ HWTEST_F(GridRowTestNg, ItemAlign013, TestSize.Level0)
  * @tc.name: ItemAlign014
  * @tc.desc: Test GridRow layout algorithm with different offset and ItemAlign.End.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign014, TestSize.Level0)
 {
@@ -1212,6 +1238,7 @@ HWTEST_F(GridRowTestNg, ItemAlign014, TestSize.Level0)
  * @tc.name: ItemAlign015
  * @tc.desc: Test GridRow layout algorithm with different offset and ItemAlign.STRETCH.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign015, TestSize.Level0)
 {
@@ -1259,6 +1286,7 @@ HWTEST_F(GridRowTestNg, ItemAlign015, TestSize.Level0)
  * @tc.name: ItemAlign016
  * @tc.desc: Test GridRow layout algorithm with diferent offset, direction and default ItemAlign
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign016, TestSize.Level0)
 {
@@ -1310,6 +1338,7 @@ HWTEST_F(GridRowTestNg, ItemAlign016, TestSize.Level0)
  * @tc.name: ItemAlign017
  * @tc.desc: Test GridRow layout algorithm with different offset, direction and ItemAlign.Start.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign017, TestSize.Level0)
 {
@@ -1359,6 +1388,7 @@ HWTEST_F(GridRowTestNg, ItemAlign017, TestSize.Level0)
  * @tc.name: ItemAlign018
  * @tc.desc: Test GridRow layout algorithm with different offset, direction and ItemAlign.Center.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign018, TestSize.Level0)
 {
@@ -1408,6 +1438,7 @@ HWTEST_F(GridRowTestNg, ItemAlign018, TestSize.Level0)
  * @tc.name: ItemAlign019
  * @tc.desc: Test GridRow layout algorithm with different offset, direction and ItemAlign.End.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign019, TestSize.Level0)
 {
@@ -1457,6 +1488,7 @@ HWTEST_F(GridRowTestNg, ItemAlign019, TestSize.Level0)
  * @tc.name: ItemAlign020
  * @tc.desc: Test GridRow layout algorithm with different offset, direction and ItemAlign.STRETCH.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, ItemAlign020, TestSize.Level0)
 {
@@ -1507,6 +1539,7 @@ HWTEST_F(GridRowTestNg, ItemAlign020, TestSize.Level0)
  * @tc.desc: Test GridRow layout algorithm with different breakpoint and
  *           trigerring event when breakpoint changes.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, Breakpoint, TestSize.Level0)
 {
@@ -1549,6 +1582,7 @@ HWTEST_F(GridRowTestNg, Breakpoint, TestSize.Level0)
  * @tc.name: GridRowDefault001
  * @tc.desc: Test the default values of GridRow's properties.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, GridRowDefault001, TestSize.Level0)
 {
@@ -1592,6 +1626,7 @@ HWTEST_F(GridRowTestNg, GridRowDefault001, TestSize.Level0)
  * @tc.name: GridRowDefault002
  * @tc.desc: Test GridRow's properties.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, GridRowDefault002, TestSize.Level0)
 {
@@ -1622,6 +1657,7 @@ HWTEST_F(GridRowTestNg, GridRowDefault002, TestSize.Level0)
  * @tc.name: GridColDefault001
  * @tc.desc: Test the default values of GridCol's properties.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, GridColDefault001, TestSize.Level0)
 {
@@ -1658,6 +1694,7 @@ HWTEST_F(GridRowTestNg, GridColDefault001, TestSize.Level0)
  * @tc.name: GridColDefault002
  * @tc.desc: Test GridCol's properties.
  * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
  */
 HWTEST_F(GridRowTestNg, GridColDefault002, TestSize.Level0)
 {
@@ -1677,5 +1714,226 @@ HWTEST_F(GridRowTestNg, GridColDefault002, TestSize.Level0)
     EXPECT_TRUE(offset.has_value());
     auto order = layoutProperty->GetOrder();
     EXPECT_TRUE(order.has_value());
+}
+
+/**
+ * @tc.name: GridRowToJsonValueFastFilter001
+ * @tc.desc: Test GridRowLayoutProperty ToJsonValue with fast filter
+ * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
+ */
+HWTEST_F(GridRowTestNg, GridRowToJsonValueFastFilter001, TestSize.Level1)
+{
+    auto layoutProperty = rowNode_->GetLayoutProperty<GridRowLayoutProperty>();
+    EXPECT_NE(layoutProperty, nullptr);
+    layoutProperty->UpdateColumns(V2::GridContainerSize(4));
+    layoutProperty->UpdateGutter(V2::Gutter(Dimension(10.0, DimensionUnit::PX)));
+    InspectorFilter fastFilter;
+    fastFilter.AddFilterAttr("id");
+    auto json = JsonUtil::Create(true);
+    layoutProperty->ToJsonValue(json, fastFilter);
+    EXPECT_TRUE(json->GetString("gutter").empty());
+    EXPECT_TRUE(json->GetString("columns").empty());
+    EXPECT_TRUE(json->GetString("breakpoints").empty());
+}
+
+
+/**
+ * @tc.name: GridRowToJsonValueBreakpointsMulti001
+ * @tc.desc: Test GridRowLayoutProperty ToJsonValue with multiple breakpoints
+ * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
+ */
+HWTEST_F(GridRowTestNg, GridRowToJsonValueBreakpointsMulti001, TestSize.Level1)
+{
+    auto layoutProperty = rowNode_->GetLayoutProperty<GridRowLayoutProperty>();
+    EXPECT_NE(layoutProperty, nullptr);
+    V2::BreakPoints breakPoints;
+    breakPoints.breakpoints.assign({ "100vp", "200vp", "300vp" });
+    breakPoints.reference = V2::BreakPointsReference::ComponentSize;
+    layoutProperty->UpdateBreakPoints(breakPoints);
+    auto json = JsonUtil::Create(true);
+    layoutProperty->ToJsonValue(json, filter);
+    auto str = json->GetString("breakpoints");
+    EXPECT_NE(str.find("100vp"), std::string::npos);
+    EXPECT_NE(str.find("300vp"), std::string::npos);
+    EXPECT_EQ(json->GetString("reference"), "ComponentSize");
+}
+
+/**
+ * @tc.name: GridRowToJsonValueBreakpointsSingle001
+ * @tc.desc: Test GridRowLayoutProperty ToJsonValue with a single breakpoint
+ * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
+ */
+HWTEST_F(GridRowTestNg, GridRowToJsonValueBreakpointsSingle001, TestSize.Level1)
+{
+    auto layoutProperty = rowNode_->GetLayoutProperty<GridRowLayoutProperty>();
+    EXPECT_NE(layoutProperty, nullptr);
+    V2::BreakPoints breakPoints;
+    breakPoints.breakpoints.assign({ "123vp" });
+    layoutProperty->UpdateBreakPoints(breakPoints);
+    auto json = JsonUtil::Create(true);
+    layoutProperty->ToJsonValue(json, filter);
+    auto str = json->GetString("breakpoints");
+    EXPECT_NE(str.find("123vp"), std::string::npos);
+    EXPECT_EQ(json->GetString("reference"), "WindowSize");
+}
+
+
+/**
+ * @tc.name: GridRowToJsonValueAlignItems001
+ * @tc.desc: Test GridRowLayoutProperty ToJsonValue with different alignItems
+ * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
+ */
+HWTEST_F(GridRowTestNg, GridRowToJsonValueAlignItems001, TestSize.Level1)
+{
+    auto layoutProperty = rowNode_->GetLayoutProperty<GridRowLayoutProperty>();
+    EXPECT_NE(layoutProperty, nullptr);
+    layoutProperty->UpdateAlignItems(FlexAlign::CENTER);
+    auto json = JsonUtil::Create(true);
+    layoutProperty->ToJsonValue(json, filter);
+    EXPECT_EQ(json->GetString("alignItems"), "ItemAlign.Center");
+
+    layoutProperty->UpdateAlignItems(FlexAlign::STRETCH);
+    json = JsonUtil::Create(true);
+    layoutProperty->ToJsonValue(json, filter);
+    EXPECT_EQ(json->GetString("alignItems"), "ItemAlign.Stretch");
+
+    layoutProperty->UpdateAlignItems(FlexAlign::FLEX_END);
+    json = JsonUtil::Create(true);
+    layoutProperty->ToJsonValue(json, filter);
+    EXPECT_EQ(json->GetString("alignItems"), "ItemAlign.End");
+
+    layoutProperty->UpdateAlignItems(FlexAlign::FLEX_START);
+    json = JsonUtil::Create(true);
+    layoutProperty->ToJsonValue(json, filter);
+    EXPECT_EQ(json->GetString("alignItems"), "ItemAlign.Start");
+
+    layoutProperty->UpdateAlignItems(FlexAlign::SPACE_BETWEEN);
+    json = JsonUtil::Create(true);
+    layoutProperty->ToJsonValue(json, filter);
+    EXPECT_EQ(json->GetString("alignItems"), "Unknown");
+
+    // alignItems unset falls back to FLEX_START
+    layoutProperty->ResetAlignItems();
+    json = JsonUtil::Create(true);
+    layoutProperty->ToJsonValue(json, filter);
+    EXPECT_EQ(json->GetString("alignItems"), "ItemAlign.Start");
+}
+
+/**
+ * @tc.name: GridRowAlgorithmConvertSizeTypeToString001
+ * @tc.desc: Test GridRowLayoutAlgorithm ConvertSizeTypeToString with all size types
+ * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
+ */
+HWTEST_F(GridRowTestNg, GridRowAlgorithmConvertSizeTypeToString001, TestSize.Level1)
+{
+    EXPECT_EQ(GridRowLayoutAlgorithm::ConvertSizeTypeToString(V2::GridSizeType::XS), "xs");
+    EXPECT_EQ(GridRowLayoutAlgorithm::ConvertSizeTypeToString(V2::GridSizeType::SM), "sm");
+    EXPECT_EQ(GridRowLayoutAlgorithm::ConvertSizeTypeToString(V2::GridSizeType::MD), "md");
+    EXPECT_EQ(GridRowLayoutAlgorithm::ConvertSizeTypeToString(V2::GridSizeType::LG), "lg");
+    EXPECT_EQ(GridRowLayoutAlgorithm::ConvertSizeTypeToString(V2::GridSizeType::XL), "xl");
+    EXPECT_EQ(GridRowLayoutAlgorithm::ConvertSizeTypeToString(V2::GridSizeType::XXL), "xxl");
+    EXPECT_EQ(GridRowLayoutAlgorithm::ConvertSizeTypeToString(V2::GridSizeType::UNDEFINED), "undefined");
+}
+
+/**
+ * @tc.name: GridRowAlgorithmUpdateFirstLineOffset001
+ * @tc.desc: Test GridRowLayoutAlgorithm UpdateFirstLineOffset branch combinations
+ * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
+ */
+HWTEST_F(GridRowTestNg, GridRowAlgorithmUpdateFirstLineOffset001, TestSize.Level1)
+{
+    GridRowLayoutAlgorithm algorithm;
+    // no great than parent, no ignore match offset -> first line offset unchanged
+    bool childTallerThanMatchParent = false;
+    float firstLineOffset = 0.0f;
+    algorithm.UpdateFirstLineOffset(childTallerThanMatchParent, false, 0.0f, firstLineOffset);
+    EXPECT_FALSE(childTallerThanMatchParent);
+    EXPECT_FLOAT_EQ(firstLineOffset, 0.0f);
+
+    // ignore match offset greater than zero -> first line offset takes it
+    childTallerThanMatchParent = false;
+    algorithm.UpdateFirstLineOffset(childTallerThanMatchParent, false, 5.0f, firstLineOffset);
+    EXPECT_FLOAT_EQ(firstLineOffset, 5.0f);
+
+    // child taller than parent -> first line offset reset to zero
+    childTallerThanMatchParent = false;
+    algorithm.UpdateFirstLineOffset(childTallerThanMatchParent, true, 5.0f, firstLineOffset);
+    EXPECT_TRUE(childTallerThanMatchParent);
+    EXPECT_FLOAT_EQ(firstLineOffset, 0.0f);
+
+    // child taller than parent with no ignore offset -> stays zero
+    childTallerThanMatchParent = false;
+    firstLineOffset = 3.0f;
+    algorithm.UpdateFirstLineOffset(childTallerThanMatchParent, true, 0.0f, firstLineOffset);
+    EXPECT_TRUE(childTallerThanMatchParent);
+    EXPECT_FLOAT_EQ(firstLineOffset, 0.0f);
+}
+
+
+/**
+ * @tc.name: GridRowAlgorithmMeasureWithFakeCol001
+ * @tc.desc: Test GridRowLayoutAlgorithm Measure with a fake GridCol tagged child
+ * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
+ */
+HWTEST_F(GridRowTestNg, GridRowAlgorithmMeasureWithFakeCol001, TestSize.Level1)
+{
+    GridRowModelNG gridRowModelNG;
+    gridRowModelNG.Create();
+    GridColModelNG gridColModelNG;
+    gridColModelNG.Create();
+    auto realCol = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->GetMainElementNode());
+    ViewStackProcessor::GetInstance()->Pop();
+    auto rowNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->GetMainElementNode());
+    ViewStackProcessor::GetInstance()->PopContainer();
+    EXPECT_NE(rowNode, nullptr);
+    EXPECT_NE(realCol, nullptr);
+    rowNode->AddChild(realCol);
+    auto fakeCol = FrameNode::CreateFrameNode(V2::GRID_COL_ETS_TAG, 100, AceType::MakeRefPtr<Pattern>());
+    rowNode->AddChild(fakeCol);
+
+    auto layoutWrapper = rowNode->CreateLayoutWrapper();
+    LayoutConstraintF constraint;
+    OptionalSizeF size;
+    size.SetWidth(DEFAULT_GRID_ROW_WIDTH);
+    constraint.UpdateIllegalSelfIdealSizeWithCheck(size);
+    auto layoutProperty = layoutWrapper->GetLayoutProperty();
+    layoutProperty->BuildGridProperty(rowNode);
+    layoutProperty->UpdateLayoutConstraint(constraint);
+    auto geometryNode = layoutWrapper->GetGeometryNode();
+    geometryNode->SetParentLayoutConstraint(constraint);
+    layoutProperty->UpdateContentConstraint();
+    auto algorithm = layoutWrapper->GetLayoutAlgorithm();
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    algorithm->Layout(AceType::RawPtr(layoutWrapper));
+}
+
+/**
+ * @tc.name: GridRowAlgorithmMeasureOnNonGridRowNode001
+ * @tc.desc: Test GridRowLayoutAlgorithm Measure/Layout and GetSizeTypeAndMaxSize on a non GridRow node
+ * @tc.type: FUNC
+ * @tc.target: grid_row_layout_algorithm.cpp:1:0
+ */
+HWTEST_F(GridRowTestNg, GridRowAlgorithmMeasureOnNonGridRowNode001, TestSize.Level1)
+{
+    GridRowLayoutAlgorithm algorithm;
+    auto fakeNode = FrameNode::CreateFrameNode("test", 101, AceType::MakeRefPtr<Pattern>());
+    auto layoutWrapper = fakeNode->CreateLayoutWrapper();
+    SizeF maxSize;
+    V2::GridSizeType sizeType;
+    EXPECT_FALSE(algorithm.GetSizeTypeAndMaxSize(AceType::RawPtr(layoutWrapper), maxSize, sizeType));
+    // Measure returns early because host layout property is null
+    algorithm.Measure(AceType::RawPtr(layoutWrapper));
+    // Layout returns early because rows are empty
+    algorithm.Layout(AceType::RawPtr(layoutWrapper));
+    // grid row layout property cast fails -> FLEX_START
+    EXPECT_EQ(algorithm.GetChildAlignment(AceType::RawPtr(layoutWrapper), nullptr), FlexAlign::FLEX_START);
+    EXPECT_FALSE(algorithm.IsRightToLeft(AceType::RawPtr(layoutWrapper)));
 }
 } // namespace OHOS::Ace::NG
