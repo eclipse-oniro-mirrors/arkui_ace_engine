@@ -264,7 +264,9 @@ void PluginElement::RunPluginContainer()
         pluginSubContainer_.Reset();
     }
 
-    pluginSubContainer_ = AceType::MakeRefPtr<PluginSubContainer>(GetContext().Upgrade());
+    auto context = GetContext().Upgrade();
+    CHECK_NULL_VOID(context);
+    pluginSubContainer_ = AceType::MakeRefPtr<PluginSubContainer>(context);
     CHECK_NULL_VOID(pluginSubContainer_);
     auto plugin = AceType::DynamicCast<PluginComponent>(component_);
     CHECK_NULL_VOID(plugin);
@@ -277,9 +279,7 @@ void PluginElement::RunPluginContainer()
     pluginSubContainer_->SetPluginComponent(component_);
 
     auto weak = WeakClaim(this);
-    auto element = weak.Upgrade();
-    auto uiTaskExecutor =
-        SingleTaskExecutor::Make(element->GetContext().Upgrade()->GetTaskExecutor(), TaskExecutor::TaskType::UI);
+    auto uiTaskExecutor = SingleTaskExecutor::Make(context->GetTaskExecutor(), TaskExecutor::TaskType::UI);
 
     auto pluginNode = AceType::DynamicCast<RenderPlugin>(renderNode_);
     CHECK_NULL_VOID(pluginNode);

@@ -138,8 +138,9 @@ void PluginPattern::InitPluginManagerDelegate()
         CHECK_NULL_VOID(plugin);
         auto host = plugin->GetHost();
         CHECK_NULL_VOID(host);
-        auto uiTaskExecutor =
-            SingleTaskExecutor::Make(host->GetContext()->GetTaskExecutor(), TaskExecutor::TaskType::UI);
+        auto context = host->GetContextRefPtr();
+        CHECK_NULL_VOID(context);
+        auto uiTaskExecutor = SingleTaskExecutor::Make(context->GetTaskExecutor(), TaskExecutor::TaskType::UI);
         uiTaskExecutor.PostTask(
             [weak, instanceID] {
                 ContainerScope scope(instanceID);
@@ -155,8 +156,9 @@ void PluginPattern::InitPluginManagerDelegate()
         CHECK_NULL_VOID(plugin);
         auto host = plugin->GetHost();
         CHECK_NULL_VOID(host);
-        auto uiTaskExecutor =
-            SingleTaskExecutor::Make(host->GetContext()->GetTaskExecutor(), TaskExecutor::TaskType::UI);
+        auto context = host->GetContextRefPtr();
+        CHECK_NULL_VOID(context);
+        auto uiTaskExecutor = SingleTaskExecutor::Make(context->GetTaskExecutor(), TaskExecutor::TaskType::UI);
         uiTaskExecutor.PostTask(
             [data, weak] {
                 auto plugin = weak.Upgrade();
@@ -172,8 +174,9 @@ void PluginPattern::InitPluginManagerDelegate()
             CHECK_NULL_VOID(plugin);
             auto host = plugin->GetHost();
             CHECK_NULL_VOID(host);
-            auto uiTaskExecutor =
-                SingleTaskExecutor::Make(host->GetContext()->GetTaskExecutor(), TaskExecutor::TaskType::UI);
+            auto context = host->GetContextRefPtr();
+            CHECK_NULL_VOID(context);
+            auto uiTaskExecutor = SingleTaskExecutor::Make(context->GetTaskExecutor(), TaskExecutor::TaskType::UI);
             uiTaskExecutor.PostTask(
                 [code, msg, weak, instanceID] {
                     ContainerScope scope(instanceID);

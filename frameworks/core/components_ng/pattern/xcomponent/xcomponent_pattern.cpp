@@ -839,6 +839,14 @@ void XComponentPattern::OnDetachFromFrameNode(FrameNode* frameNode)
     CHECK_NULL_VOID(frameNode);
     TAG_LOGI(AceLogTag::ACE_XCOMPONENT, "XComponent[%{public}s] DetachFromFrameNode", GetId().c_str());
     THREAD_SAFE_NODE_CHECK(frameNode, OnDetachFromFrameNode, frameNode);
+    auto pipeline = frameNode->GetContextRefPtr();
+    if (pipeline) {
+        pipeline->RemoveWindowStateChangedCallback(frameNode->GetId());
+        if (HasTransformHintChangedCallbackId()) {
+            pipeline->UnregisterTransformHintChangedCallback(transformHintChangedCallbackId_.value());
+            transformHintChangedCallbackId_.reset();
+        }
+    }
     if (isTypedNode_) {
         if (surfaceCallbackMode_ == SurfaceCallbackMode::PIP) {
             HandleSurfaceDestroyed(frameNode);
@@ -869,14 +877,7 @@ void XComponentPattern::OnDetachFromFrameNode(FrameNode* frameNode)
         }
     }
 
-    auto id = frameNode->GetId();
-    auto pipeline = frameNode->GetContextRefPtr();
-    CHECK_NULL_VOID(pipeline);
-    pipeline->RemoveWindowStateChangedCallback(id);
-    if (HasTransformHintChangedCallbackId()) {
-        pipeline->UnregisterTransformHintChangedCallback(transformHintChangedCallbackId_.value_or(-1));
-    }
-    if (FrameReport::GetInstance().GetEnable()) {
+    if (pipeline && FrameReport::GetInstance().GetEnable()) {
         FrameReport::GetInstance().DisableSelfRender();
     }
 }

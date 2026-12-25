@@ -446,11 +446,18 @@ void DynamicComponentRendererImpl::RegisterErrorEventHandler()
 void DynamicComponentRendererImpl::FireOnErrorCallback(
     int32_t code, const std::string& name, const std::string& msg)
 {
-    auto isolatedHost = host_.Upgrade();
-    CHECK_NULL_VOID(isolatedHost);
-    auto pattern = AceType::DynamicCast<IsolatedPattern>(isolatedHost->GetPattern());
-    CHECK_NULL_VOID(pattern);
-    pattern->FireOnErrorCallbackOnUI(code, name, msg);
+    auto executor = GetHostTaskExecutor();
+    CHECK_NULL_VOID(executor);
+    executor->PostTask(
+        [weak = host_, instanceId = hostInstanceId_, code, name, msg] {
+            ContainerScope scope(instanceId);
+            auto host = weak.Upgrade();
+            CHECK_NULL_VOID(host);
+            auto pattern = host->GetPattern<IsolatedPattern>();
+            CHECK_NULL_VOID(pattern);
+            pattern->FireOnErrorCallback(code, name, msg);
+        },
+        TaskExecutor::TaskType::UI, "FireOnErrorCallback");
 }
 
 void DynamicComponentRendererImpl::RegisterSizeChangedCallback()

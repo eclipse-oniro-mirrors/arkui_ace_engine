@@ -88,12 +88,14 @@ void PlatformContainerHandler::GetHostFocusWindowSceneCloseKeyboard(const std::f
     auto taskExecutor = context->GetTaskExecutor();
     CHECK_NULL_VOID(taskExecutor);
     taskExecutor->PostTask(
-        [callback = std::move(getKeyCallback), host, instanceId = host->GetInstanceId()]() {
+        [callback = getKeyCallback, weak = WeakPtr(host), instanceId = host->GetInstanceId()]() {
             CHECK_NULL_VOID(callback);
             ContainerScope scope(instanceId);
             bool isFocusWindowSceneCloseKeyboard = false;
 #if defined(WINDOW_SCENE_SUPPORTED) and !defined(ACE_UNITTEST)
-            isFocusWindowSceneCloseKeyboard = WindowSceneHelper::IsFocusWindowSceneCloseKeyboard(host);
+            if (auto host = weak.Upgrade()) {
+                isFocusWindowSceneCloseKeyboard = WindowSceneHelper::IsFocusWindowSceneCloseKeyboard(host);
+            }
 #endif
             callback(isFocusWindowSceneCloseKeyboard);
         },
