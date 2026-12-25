@@ -125,7 +125,6 @@ const DEFAULT_BUOY_SIZE = 48;
 const BUOY_ICON_SIZE = 24;
 const BUOY_TEXT_SIZE = 10;
 const BUOY_TEXT_SPACE = 2;
-const ADV_RESIZE_MIN_STEP = 0.5;
 
 class Util {
     static isSymbolResource(resourceStr) {
@@ -5728,17 +5727,10 @@ export class ToolBarV2 extends ViewV2 {
         }
         const delta = this.isVertical() ? offsetY : offsetX;
         const rawSize = this.advAreaResizeStartSize + (isStart ? -delta : delta);
-        const current = this.advAreaManualMainSizes.get(placement);
-        if (current !== undefined && Math.abs(rawSize - current) < ADV_RESIZE_MIN_STEP) {
-            return;
-        }
         const bounds = this.getAdvAreaResizeBounds(placement);
         const maxSize = this.getAdvAreaResizeMaxSize(placement);
         const limitedByToolbar = rawSize > maxSize && maxSize < bounds[1] - ADV_FIT_EPSILON;
         const target = Math.min(Math.max(rawSize, bounds[0]), maxSize);
-        if (current !== undefined && Math.abs(target - current) < ADV_FIT_EPSILON) {
-            return;
-        }
         this.advAreaResizeLimitedByToolbar = limitedByToolbar;
         this.setAdvAreaManualSize(placement, target);
         this.computeAdvVisibility();

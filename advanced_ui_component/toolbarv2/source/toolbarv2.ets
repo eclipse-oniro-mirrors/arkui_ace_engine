@@ -118,7 +118,6 @@ const DEFAULT_BUOY_SIZE: number = 48;
 const BUOY_ICON_SIZE: number = 24;
 const BUOY_TEXT_SIZE: number = 10;
 const BUOY_TEXT_SPACE: number = 2;
-const ADV_RESIZE_MIN_STEP: number = 0.5;
 
 interface ToolBarV2BuoyIconInfo {
   kind: 'symbol' | 'resource';
@@ -5111,20 +5110,10 @@ export struct ToolBarV2 {
     }
     const delta = this.isVertical() ? offsetY : offsetX;
     const rawSize = this.advAreaResizeStartSize + (isStart ? -delta : delta);
-    // 第一道：未钳制的 rawSize 与当前值差值过小（手指亚像素抖动），
-    // 连 bounds/maxSize 都不算，直接跳过
-    const current = this.advAreaManualMainSizes.get(placement);
-    if (current !== undefined && Math.abs(rawSize - current) < ADV_RESIZE_MIN_STEP) {
-      return;
-    }
     const bounds = this.getAdvAreaResizeBounds(placement);
     const maxSize = this.getAdvAreaResizeMaxSize(placement);
     const limitedByToolbar = rawSize > maxSize && maxSize < bounds[1] - ADV_FIT_EPSILON;
     const target = Math.min(Math.max(rawSize, bounds[0]), maxSize);
-    // 第二道：钳制后 target 与当前值相同（拖到极限/钳制饱和），跳过整套重算
-    if (current !== undefined && Math.abs(target - current) < ADV_FIT_EPSILON) {
-      return;
-    }
     this.advAreaResizeLimitedByToolbar = limitedByToolbar;
     this.setAdvAreaManualSize(placement, target);
     this.computeAdvVisibility();
