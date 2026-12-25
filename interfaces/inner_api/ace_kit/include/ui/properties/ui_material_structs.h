@@ -40,6 +40,7 @@ struct FrostedGlassParam {
     Array2 blurParams;
     Array2 weightsEmboss;
     Array2 weightsEdl;
+    Array2 weightPow;
     Array2 bgRates;
     Array3 bgKBS;
     Array3 bgPos;
