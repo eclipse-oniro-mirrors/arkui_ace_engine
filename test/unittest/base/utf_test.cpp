@@ -101,6 +101,11 @@ HWTEST_F(UtfTestNg, ConvertMUtf8ToUtf16Pair_001, TestSize.Level1)
  */
 HWTEST_F(UtfTestNg, ConvertRegionUtf8ToUtf16_001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise convert region utf8 to utf16 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     uint8_t mutf8In[] = {0x48, 0x65, 0x6C, 0x6C, 0x6F};
     uint16_t utf16Out[5] = {0};
     size_t result = ConvertRegionUtf8ToUtf16(mutf8In, utf16Out, sizeof(mutf8In), sizeof(utf16Out)/sizeof(uint16_t), 0);
@@ -174,6 +179,11 @@ HWTEST_F(UtfTestNg, DebuggerConvertRegionUtf16ToUtf8_003, TestSize.Level1)
  */
 HWTEST_F(UtfTestNg, ConvertIllegalStr_001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise convert illegal str 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     std::string str = "Hello世界";
     std::string originalStr = str;
     ConvertIllegalStr(str);
@@ -188,6 +198,11 @@ HWTEST_F(UtfTestNg, ConvertIllegalStr_001, TestSize.Level1)
  */
 HWTEST_F(UtfTestNg, ConvertIllegalStr_002, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise convert illegal str 002 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     std::string str = "Hello\xC3\x28";
     ConvertIllegalStr(str);
 
@@ -202,6 +217,11 @@ HWTEST_F(UtfTestNg, ConvertIllegalStr_002, TestSize.Level1)
  */
 HWTEST_F(UtfTestNg, ConvertIllegalStr_003, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise convert illegal str 003 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     std::string str = "";
     ConvertIllegalStr(str);
 
@@ -215,6 +235,11 @@ HWTEST_F(UtfTestNg, ConvertIllegalStr_003, TestSize.Level1)
  */
 HWTEST_F(UtfTestNg, SplitUtf16Pair_001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise split utf16 pair 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     uint32_t pair = 0xD83DDE00;
     auto result = SplitUtf16Pair(pair);
 
@@ -229,6 +254,11 @@ HWTEST_F(UtfTestNg, SplitUtf16Pair_001, TestSize.Level1)
  */
 HWTEST_F(UtfTestNg, SplitUtf16Pair_002, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise split utf16 pair 002 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     uint32_t pair = 0x00410042;
     auto result = SplitUtf16Pair(pair);
 
@@ -363,6 +393,11 @@ HWTEST_F(UtfGapTest, UtfGapRemoveInvalidUft8Bytes001, TestSize.Level1)
  */
 HWTEST_F(UtfGapTest, UtfGapConvertMUtf8Truncated2Byte001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise utf gap convert mutf8 truncated2 byte 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     const uint8_t lead[] = { 0xC3 };
     auto result = ConvertMUtf8ToUtf16Pair(lead, 1); // maxBytes < 2
     EXPECT_EQ(result.first, 0xC3u);
@@ -376,6 +411,11 @@ HWTEST_F(UtfGapTest, UtfGapConvertMUtf8Truncated2Byte001, TestSize.Level1)
  */
 HWTEST_F(UtfGapTest, UtfGapConvertMUtf8Truncated3Byte001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise utf gap convert mutf8 truncated3 byte 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     const uint8_t lead[] = { 0xE4, 0xB8 };
     auto result = ConvertMUtf8ToUtf16Pair(lead, 2); // maxBytes < 3
     EXPECT_EQ(result.first, 0xE4u);
@@ -389,6 +429,11 @@ HWTEST_F(UtfGapTest, UtfGapConvertMUtf8Truncated3Byte001, TestSize.Level1)
  */
 HWTEST_F(UtfGapTest, UtfGapConvertMUtf8Truncated4Byte001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise utf gap convert mutf8 truncated4 byte 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     const uint8_t lead[] = { 0xF0, 0x9F, 0x98 };
     auto result = ConvertMUtf8ToUtf16Pair(lead, 3); // maxBytes < 4
     EXPECT_EQ(result.first, 0xF0u);
@@ -402,6 +447,11 @@ HWTEST_F(UtfGapTest, UtfGapConvertMUtf8Truncated4Byte001, TestSize.Level1)
  */
 HWTEST_F(UtfGapTest, UtfGapConvertMUtf8Surrogate4Byte001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise utf gap convert mutf8 surrogate4 byte 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     const uint8_t emoji[] = { 0xF0, 0x9F, 0x98, 0x80 }; // U+1F600
     auto result = ConvertMUtf8ToUtf16Pair(emoji, 4);
     EXPECT_EQ(result.second, 4U);
@@ -417,6 +467,11 @@ HWTEST_F(UtfGapTest, UtfGapConvertMUtf8Surrogate4Byte001, TestSize.Level1)
  */
 HWTEST_F(UtfGapTest, UtfGapConvertRegionStartOffset001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise utf gap convert region start offset 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     uint8_t input[] = { 'a', 'b', 'c' };
     uint16_t output[4] = { 0 };
     size_t result = ConvertRegionUtf8ToUtf16(input, output, sizeof(input), 4, 1);
@@ -432,6 +487,11 @@ HWTEST_F(UtfGapTest, UtfGapConvertRegionStartOffset001, TestSize.Level1)
  */
 HWTEST_F(UtfGapTest, UtfGapConvertRegionOutputOverflow001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise utf gap convert region output overflow 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     // Surrogate pair needs two units but only one slot remains -> nothing written.
     uint8_t emoji[] = { 0xF0, 0x9F, 0x98, 0x80 };
     uint16_t pairOut[2] = { 0 };
@@ -452,6 +512,11 @@ HWTEST_F(UtfGapTest, UtfGapConvertRegionOutputOverflow001, TestSize.Level1)
  */
 HWTEST_F(UtfGapTest, UtfGapHandleLoneHighSurrogate001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise utf gap handle lone high surrogate 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     uint16_t input[] = { 0xD83D };
     uint8_t output[8] = { 0 };
     size_t result = DebuggerConvertRegionUtf16ToUtf8(input, output, 1, sizeof(output), 0);
@@ -468,6 +533,11 @@ HWTEST_F(UtfGapTest, UtfGapHandleLoneHighSurrogate001, TestSize.Level1)
  */
 HWTEST_F(UtfGapTest, UtfGapHandleLoneLowSurrogate001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise utf gap handle lone low surrogate 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     uint16_t input[] = { 0xDE00 };
     uint8_t output[8] = { 0 };
     size_t result = DebuggerConvertRegionUtf16ToUtf8(input, output, 1, sizeof(output), 0);
@@ -484,6 +554,11 @@ HWTEST_F(UtfGapTest, UtfGapHandleLoneLowSurrogate001, TestSize.Level1)
  */
 HWTEST_F(UtfGapTest, UtfGapHandleHighNotFollowedByLow001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise utf gap handle high not followed by low 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     uint16_t input[] = { 0xD83D, 0x0041 };
     uint8_t output[8] = { 0 };
     size_t result = DebuggerConvertRegionUtf16ToUtf8(input, output, 2, sizeof(output), 0);

@@ -513,8 +513,18 @@ HWTEST_F(CustomNodeExtTestNg, CustomNodeExtSetOnWindowSizeChangedCallback002, Te
 }
 
 
+/**
+ * @tc.name: CustomNodeExtGap_LifeCycleCallbacks001
+ * @tc.desc: Verify custom node ext gap life cycle callbacks 001 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(CustomNodeExtTestNg, CustomNodeExtGap_LifeCycleCallbacks001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise life cycle callbacks 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = CustomNodeExtModelNG::CreateFrameNode("gap_lifecycle_tag", 7101);
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<CustomNodeExtPattern>();
@@ -551,8 +561,18 @@ HWTEST_F(CustomNodeExtTestNg, CustomNodeExtGap_LifeCycleCallbacks001, TestSize.L
     EXPECT_EQ(deactivated, 1);
 }
 
+/**
+ * @tc.name: CustomNodeExtGap_DirtySwapAndConfig002
+ * @tc.desc: Verify custom node ext gap dirty swap and config 002 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(CustomNodeExtTestNg, CustomNodeExtGap_DirtySwapAndConfig002, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise dirty swap and config 002 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = CustomNodeExtModelNG::CreateFrameNode("gap_config_tag", 7102);
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<CustomNodeExtPattern>();
@@ -595,8 +615,18 @@ HWTEST_F(CustomNodeExtTestNg, CustomNodeExtGap_DirtySwapAndConfig002, TestSize.L
     EXPECT_EQ(seen[6], FONT_SCALE_UPDATE);
 }
 
+/**
+ * @tc.name: CustomNodeExtGap_AttachDetachFrameNode003
+ * @tc.desc: Verify custom node ext gap attach detach frame node 003 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(CustomNodeExtTestNg, CustomNodeExtGap_AttachDetachFrameNode003, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise attach detach frame node 003 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = CustomNodeExtModelNG::CreateFrameNode("gap_attach_tag", 7103);
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<CustomNodeExtPattern>();
@@ -626,8 +656,18 @@ HWTEST_F(CustomNodeExtTestNg, CustomNodeExtGap_AttachDetachFrameNode003, TestSiz
     EXPECT_EQ(beforeCreate, 1);
 }
 
+/**
+ * @tc.name: CustomNodeExtGap_MainTreeAndAvoidInfo004
+ * @tc.desc: Verify custom node ext gap main tree and avoid info 004 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(CustomNodeExtTestNg, CustomNodeExtGap_MainTreeAndAvoidInfo004, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise main tree and avoid info 004 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = CustomNodeExtModelNG::CreateFrameNode("gap_main_tree_tag", 7104);
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<CustomNodeExtPattern>();
@@ -663,8 +703,18 @@ HWTEST_F(CustomNodeExtTestNg, CustomNodeExtGap_MainTreeAndAvoidInfo004, TestSize
     EXPECT_EQ(avoidCb, 1);
 }
 
+/**
+ * @tc.name: CustomNodeExtGap_AvoidListenerNullHost005
+ * @tc.desc: Verify custom node ext gap avoid listener null host 005 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(CustomNodeExtTestNg, CustomNodeExtGap_AvoidListenerNullHost005, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise avoid listener null host 005 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = CustomNodeExtModelNG::CreateFrameNode("gap_null_host_tag", 7105);
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<CustomNodeExtPattern>();

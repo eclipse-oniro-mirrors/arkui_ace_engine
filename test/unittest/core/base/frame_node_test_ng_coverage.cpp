@@ -308,10 +308,17 @@ HWTEST_F(FrameNodeTestNg, FrameNodeProcessOffscreenNode01, TestSize.Level1)
     frameNode->ProcessOffscreenNode(node);
     EXPECT_NE(frameNode, nullptr);
 }
+
+/**
+ * @tc.name: FrameNodeProcessOffscreenNode02
+ * @tc.desc: Verify frame node process offscreen node02 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(FrameNodeTestNg, FrameNodeProcessOffscreenNode02, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. create frameNode and childNode.
+     * @tc.expected: All assertions pass as expected.
      */
     auto frameNode = FrameNode::CreateFrameNode("framenode", 1, AceType::MakeRefPtr<Pattern>(), true);
     auto node = FrameNode::CreateFrameNode("main", 1, AceType::MakeRefPtr<Pattern>(), true);
@@ -626,10 +633,17 @@ HWTEST_F(FrameNodeTestNg, FrameNodeTouchToJsonValue02, TestSize.Level1)
     frameNode->TouchToJsonValue(jsonValue, testFilter);
     EXPECT_FALSE(jsonValue->GetBool("enabled", false));
 }
+
+/**
+ * @tc.name: FrameNodeGeometryNodeToJsonValue01
+ * @tc.desc: Verify frame node geometry node to json value01 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(FrameNodeTestNg, FrameNodeGeometryNodeToJsonValue01, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. create frameNode.
+     * @tc.expected: All assertions pass as expected.
      */
     auto frameNode = FrameNode::CreateFrameNode("framenode", 1, AceType::MakeRefPtr<Pattern>(), true);
     EXPECT_NE(frameNode->pattern_, nullptr);

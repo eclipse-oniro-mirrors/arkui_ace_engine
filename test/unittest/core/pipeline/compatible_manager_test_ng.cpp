@@ -1306,6 +1306,11 @@ HWTEST_F(CompatibleManagerTestNg, FullLifecycleBreakGenerate001, TestSize.Level1
  */
 HWTEST_F(CompatibleManagerTestNg, CompatibleManagerGapSetStateNull001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise compatible manager gap set state null 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     CompatibleManager mgr;
     mgr.SetState(std::unique_ptr<CompatibleManager::TouchState>());
     EXPECT_EQ(mgr.GetCurrentStateType(), StateType::IDLE);
@@ -1318,6 +1323,11 @@ HWTEST_F(CompatibleManagerTestNg, CompatibleManagerGapSetStateNull001, TestSize.
  */
 HWTEST_F(CompatibleManagerTestNg, CompatibleManagerGapEndStateTimeoutUp001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise compatible manager gap end state timeout up 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     CompatibleManager mgr;
     GoToEndState(mgr);
     mgr.rawUpEvent_ = std::nullopt;
@@ -1336,6 +1346,11 @@ HWTEST_F(CompatibleManagerTestNg, CompatibleManagerGapEndStateTimeoutUp001, Test
  */
 HWTEST_F(CompatibleManagerTestNg, CompatibleManagerGapUpdateRawEventMoveNoDown001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise compatible manager gap update raw event move no down 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     CompatibleManager mgr;
     mgr.UpdateRawEvent(MakeEvent(TouchType::MOVE, TEST_Y_MOVE));
     ASSERT_TRUE(mgr.rawMoveEvent_.has_value());
@@ -1349,6 +1364,11 @@ HWTEST_F(CompatibleManagerTestNg, CompatibleManagerGapUpdateRawEventMoveNoDown00
  */
 HWTEST_F(CompatibleManagerTestNg, CompatibleManagerGapIsTimeoutYoungMove001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise compatible manager gap is timeout young move 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     CompatibleManager mgr;
     mgr.rawDownEvent_ = MakeEvent(TouchType::DOWN, TEST_Y_DOWN);
     mgr.rawMoveEvent_ = MakeEvent(TouchType::MOVE, TEST_Y_MOVE);
@@ -1362,6 +1382,11 @@ HWTEST_F(CompatibleManagerTestNg, CompatibleManagerGapIsTimeoutYoungMove001, Tes
  */
 HWTEST_F(CompatibleManagerTestNg, CompatibleManagerGapGenerateMovePreInitialized001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise compatible manager gap generate move pre initialized 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     CompatibleManager mgr;
     mgr.rawDownEvent_ = MakeEvent(TouchType::DOWN, TEST_Y_DOWN);
     mgr.generatedMoveEvent_ = MakeEventWithOffset(TouchType::MOVE, TEST_Y_DOWN, 100);
@@ -1379,6 +1404,11 @@ HWTEST_F(CompatibleManagerTestNg, CompatibleManagerGapGenerateMovePreInitialized
  */
 HWTEST_F(CompatibleManagerTestNg, CompatibleManagerGapBreakGenerateReadyState001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise compatible manager gap break generate ready state 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     CompatibleManager mgr;
     GoToReadyState(mgr);
     ASSERT_EQ(mgr.GetCurrentStateType(), StateType::READY);

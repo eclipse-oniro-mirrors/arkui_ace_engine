@@ -674,6 +674,11 @@ HWTEST_F(SplitSceneRecognizerTest, SplitScene_ShiftedWindowUsesClippedHeightAtSt
  */
 HWTEST_F(SplitSceneRecognizerTest, SplitSceneRecognizerGap_IsValidWindow, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise is valid window and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     EXPECT_TRUE(SplitSceneRecognizer::IsValidWindow(WINDOW_RECT));
     EXPECT_FALSE(SplitSceneRecognizer::IsValidWindow(RectF(0.0f, 0.0f, 0.0f, WINDOW_HEIGHT)));
     EXPECT_FALSE(SplitSceneRecognizer::IsValidWindow(RectF(0.0f, 0.0f, -100.0f, WINDOW_HEIGHT)));
@@ -690,6 +695,11 @@ HWTEST_F(SplitSceneRecognizerTest, SplitSceneRecognizerGap_IsValidWindow, TestSi
  */
 HWTEST_F(SplitSceneRecognizerTest, SplitSceneRecognizerGap_IsCustomCandidate, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise is custom candidate and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     SplitSceneRuleSpec rule;
     rule.compNames = { "Pane" };
     EXPECT_TRUE(SplitSceneRecognizer::IsCustomCandidate(rule, MakeCandidate(1, "Pane", WINDOW_RECT)));
@@ -717,6 +727,11 @@ HWTEST_F(SplitSceneRecognizerTest, SplitSceneRecognizerGap_IsCustomCandidate, Te
  */
 HWTEST_F(SplitSceneRecognizerTest, SplitSceneRecognizerGap_IsNavigationMatch, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise is navigation match and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     SplitSceneRuleSpec rule;
     auto nav = MakeCandidate(1, "Navigation", WINDOW_RECT);
     nav.navigation = true;

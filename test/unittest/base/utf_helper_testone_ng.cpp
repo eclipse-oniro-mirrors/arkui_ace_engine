@@ -199,16 +199,49 @@ HWTEST_F(UtfHelperTestOneNg, Str8DebugToStr16_004, TestSize.Level1)
     std::u16string result = Str8DebugToStr16(str);
     EXPECT_NE(result, DEFAULT_U16STR);
 }
+
+/**
+ * @tc.name: Str8DebugToStr16_005
+ * @tc.desc: Verify str8 debug to str16 005 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UtfHelperTestOneNg, Str8DebugToStr16_005, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise str8 debug to str16 005 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     ASSERT_EQ(UtfUtils::Str8DebugToStr16(TEST_INPUT_U8_STRING), TEST_INPUT_U16_STRING);
 }
+
+/**
+ * @tc.name: Str8DebugToStr16_006
+ * @tc.desc: Verify str8 debug to str16 006 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UtfHelperTestOneNg, Str8DebugToStr16_006, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise str8 debug to str16 006 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     ASSERT_EQ(UtfUtils::Str8DebugToStr16(UtfUtils::DEFAULT_STR), UtfUtils::DEFAULT_U16STR);
 }
+
+/**
+ * @tc.name: Str8DebugToStr16_007
+ * @tc.desc: Verify str8 debug to str16 007 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UtfHelperTestOneNg, Str8DebugToStr16_007, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise str8 debug to str16 007 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     std::string emojiStr = "环境😁";
     std::string subEmojiStr = emojiStr.substr(0, 9);
     std::u16string excpectSubEmojiStr = u"环境\uFFFD"; /* \uFFFD is emoji ? */
@@ -274,16 +307,49 @@ HWTEST_F(UtfHelperTestOneNg, Str16DebugToStr8_005, TestSize.Level1)
     std::string result = Str16DebugToStr8(str);
     EXPECT_EQ(result, "Word");
 }
+
+/**
+ * @tc.name: Str16DebugToStr8_006
+ * @tc.desc: Verify str16 debug to str8 006 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UtfHelperTestOneNg, Str16DebugToStr8_006, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise str16 debug to str8 006 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     ASSERT_EQ(UtfUtils::Str16DebugToStr8(TEST_INPUT_U16_STRING), TEST_INPUT_U8_STRING);
 }
+
+/**
+ * @tc.name: Str16DebugToStr8_007
+ * @tc.desc: Verify str16 debug to str8 007 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UtfHelperTestOneNg, Str16DebugToStr8_007, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise str16 debug to str8 007 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     ASSERT_EQ(UtfUtils::Str16DebugToStr8(UtfUtils::DEFAULT_U16STR), UtfUtils::DEFAULT_STR);
 }
+
+/**
+ * @tc.name: Str16DebugToStr8_008
+ * @tc.desc: Verify str16 debug to str8 008 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UtfHelperTestOneNg, Str16DebugToStr8_008, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise str16 debug to str8 008 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     std::u16string emojiStr = u"哈哈😁";
     std::u16string subEmojiStr = emojiStr.substr(0, 3);
     std::string excpectSubEmojiStr = "哈哈\uFFFD"; /* \uFFFD is emoji ? */
@@ -737,20 +803,53 @@ HWTEST_F(UtfHelperTestOneNg, Str16ToStr32_003, TestSize.Level1)
     excpectSubEmojiStr[2] = 0xD83D; /* D83D DC01 is utf-16 encoding for emoji 😁 */
     ASSERT_EQ(UtfUtils::Str16ToStr32(subEmojiStr), excpectSubEmojiStr);
 }
+
+/**
+ * @tc.name: Str16ToStr32_004
+ * @tc.desc: Verify str16 to str32 004 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UtfHelperTestOneNg, Str16ToStr32_004, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise str16 to str32 004 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     ASSERT_EQ(UtfUtils::Str16ToStr32(UtfUtils::DEFAULT_U16STR), UtfUtils::DEFAULT_U32STR);
 }
+
+/**
+ * @tc.name: Str16ToStr32_005
+ * @tc.desc: Verify str16 to str32 005 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UtfHelperTestOneNg, Str16ToStr32_005, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise str16 to str32 005 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     std::u16string emojiStr = u"😁";
     std::u16string subEmojiStr = emojiStr.substr(0, 1);
     std::u32string excpectSubEmojiStr = U"哈";
     excpectSubEmojiStr[0] = 0xD83D; /* D83D DC01 is utf-16 encoding for emoji 😁 */
     ASSERT_EQ(UtfUtils::Str16ToStr32(subEmojiStr), excpectSubEmojiStr);
 }
+
+/**
+ * @tc.name: Str16ToStr32_006
+ * @tc.desc: Verify str16 to str32 006 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UtfHelperTestOneNg, Str16ToStr32_006, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise str16 to str32 006 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     std::u16string emojiStr = u"哈哈😁";
     std::u16string subEmojiStr = emojiStr.substr(0, 3);
     std::u32string excpectSubEmojiStr = U"哈哈哈";
@@ -799,13 +898,33 @@ HWTEST_F(UtfHelperTestOneNg, Str32ToStr16_003, TestSize.Level1)
     ASSERT_EQ(UtfUtils::Str32ToStr16(UtfUtils::Str16ToStr32(subEmojiStr)), subEmojiStr);
 }
 
+/**
+ * @tc.name: Str32ToStr16_004
+ * @tc.desc: Verify str32 to str16 004 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UtfHelperTestOneNg, Str32ToStr16_004, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise str32 to str16 004 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     ASSERT_EQ(UtfUtils::Str32ToStr16(UtfUtils::DEFAULT_U32STR), UtfUtils::DEFAULT_U16STR);
 }
 
+/**
+ * @tc.name: Str32ToStr16_005
+ * @tc.desc: Verify str32 to str16 005 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UtfHelperTestOneNg, Str32ToStr16_005, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise str32 to str16 005 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     std::u16string emojiStr = u"😁";
     std::u16string subEmojiStr = emojiStr.substr(0, 1);
     std::u32string excpectSubEmojiStr = U"哈";
@@ -813,8 +932,18 @@ HWTEST_F(UtfHelperTestOneNg, Str32ToStr16_005, TestSize.Level1)
     ASSERT_EQ(UtfUtils::Str32ToStr16(UtfUtils::Str16ToStr32(subEmojiStr)), subEmojiStr);
 }
 
+/**
+ * @tc.name: Str32ToStr16_006
+ * @tc.desc: Verify str32 to str16 006 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UtfHelperTestOneNg, Str32ToStr16_006, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise str32 to str16 006 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     std::u16string emojiStr = u"哈哈😁";
     std::u16string subEmojiStr = emojiStr.substr(0, 3);
     std::u32string excpectSubEmojiStr = U"哈哈哈";
@@ -822,28 +951,78 @@ HWTEST_F(UtfHelperTestOneNg, Str32ToStr16_006, TestSize.Level1)
     ASSERT_EQ(UtfUtils::Str32ToStr16(UtfUtils::Str16ToStr32(subEmojiStr)), subEmojiStr);
 }
 
+/**
+ * @tc.name: Str16ToStr8_001
+ * @tc.desc: Verify str16 to str8 001 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UtfHelperTestOneNg, Str16ToStr8_001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise str16 to str8 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     ASSERT_EQ(UtfUtils::Str16ToStr8(TEST_INPUT_U16_STRING), TEST_INPUT_U8_STRING);
 }
 
+/**
+ * @tc.name: Str16ToStr8_002
+ * @tc.desc: Verify str16 to str8 002 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UtfHelperTestOneNg, Str16ToStr8_002, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise str16 to str8 002 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     ASSERT_EQ(UtfUtils::Str16ToStr8(UtfUtils::DEFAULT_U16STR), UtfUtils::DEFAULT_STR);
 }
 
+/**
+ * @tc.name: Str8ToStr16_001
+ * @tc.desc: Verify str8 to str16 001 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UtfHelperTestOneNg, Str8ToStr16_001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise str8 to str16 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     ASSERT_EQ(UtfUtils::Str8ToStr16(TEST_INPUT_U8_STRING), TEST_INPUT_U16_STRING);
 }
 
+/**
+ * @tc.name: Str8ToStr16_002
+ * @tc.desc: Verify str8 to str16 002 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UtfHelperTestOneNg, Str8ToStr16_002, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise str8 to str16 002 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     ASSERT_EQ(UtfUtils::Str8ToStr16(UtfUtils::DEFAULT_STR), UtfUtils::DEFAULT_U16STR);
 }
 
+/**
+ * @tc.name: HandleInvalidUTF16_001
+ * @tc.desc: Verify handle invalid utf16 001 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UtfHelperTestOneNg, HandleInvalidUTF16_001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise handle invalid utf16 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     std::u16string emojiStr = u"哈哈😁";
     std::u16string subEmojiStr = emojiStr.substr(0, 3);
     std::u16string excpectSubEmojiStr = u"哈哈\uFFFD"; /* \uFFFD is emoji ? */
@@ -851,8 +1030,18 @@ HWTEST_F(UtfHelperTestOneNg, HandleInvalidUTF16_001, TestSize.Level1)
     ASSERT_EQ(subEmojiStr, excpectSubEmojiStr);
 }
 
+/**
+ * @tc.name: HandleInvalidUTF16_002
+ * @tc.desc: Verify handle invalid utf16 002 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UtfHelperTestOneNg, HandleInvalidUTF16_002, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise handle invalid utf16 002 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     std::u16string emojiStr = u"哈哈😁";
     std::u16string excpectEmojiStr = emojiStr;
     UtfUtils::HandleInvalidUTF16(reinterpret_cast<uint16_t*>(emojiStr.data()), emojiStr.length(), 0);

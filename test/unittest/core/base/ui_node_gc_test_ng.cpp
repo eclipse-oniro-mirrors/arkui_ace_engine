@@ -43,6 +43,11 @@ public:
  */
 HWTEST_F(UINodeGCTestNg, IsTooLateTest, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise is too late test and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto ret = UiNodeGc::IsTooLate(-1);
     EXPECT_EQ(ret, false);
 
@@ -75,6 +80,11 @@ HWTEST_F(UINodeGCTestNg, ReleaseInnerTest, TestSize.Level1)
  */
 HWTEST_F(UINodeGCTestNg, JudgeGCLevelTest, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise judge gc level test and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto ret = UiNodeGc::JudgeGCLevel(10, -1);
     EXPECT_EQ(ret, PriorityType::IDLE);
 
@@ -98,6 +108,11 @@ HWTEST_F(UINodeGCTestNg, JudgeGCLevelTest, TestSize.Level1)
  */
 HWTEST_F(UINodeGCTestNg, ReleaseNodeRawBucketTest, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise release node raw bucket test and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto& nodeRawBucket = UiNodeGc::MockGetNodeRawBucket();
     UiNodeGc::ReleaseNodeRawBucket();
     EXPECT_EQ(nodeRawBucket.size(), 0);
@@ -129,6 +144,11 @@ HWTEST_F(UINodeGCTestNg, ReleaseNodeRawBucketTest, TestSize.Level1)
  */
 HWTEST_F(UINodeGCTestNg, ReleaseNodeRawMemoryInnerTest, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise release node raw memory inner test and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto& nodeRawBucket = UiNodeGc::MockGetNodeRawBucket();
     UiNodeGc::ReleaseNodeRawMemoryInner(nullptr);
 
@@ -144,8 +164,19 @@ HWTEST_F(UINodeGCTestNg, ReleaseNodeRawMemoryInnerTest, TestSize.Level1)
     UiNodeGc::ReleaseNodeRawMemory(-1, nullptr);
     EXPECT_EQ(nodeRawBucket.size(), 0);
 }
+
+/**
+ * @tc.name: UINode_BUCKET_MAX_SIZE
+ * @tc.desc: Verify ui node bucket max size behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(UINodeGCTestNg, UINode_BUCKET_MAX_SIZE, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise size and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     constexpr size_t TEST_PER_BUCKET_SIZE = 10;
     constexpr size_t TEST_BUCKET_MAX_SIZE = 1000;
     constexpr size_t TEST_EXTRA_BUCKETS = 5;

@@ -2955,6 +2955,12 @@ HWTEST_F(FrameNodeTestNg, FrameNodeTriggerVisibleAreaChangeCallback053, TestSize
     FRAME_NODE2->SetOpIncGroupCheckedThrough(false);
     EXPECT_TRUE(FRAME_NODE2->MarkSuggestOpIncGroup(true, true));
 }
+
+/**
+ * @tc.name: FrameNodeTouchTest047
+ * @tc.desc: Verify frame node touch test 047 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(FrameNodeTestNg, FrameNodeTouchTest047, TestSize.Level1)
 {
     /**
