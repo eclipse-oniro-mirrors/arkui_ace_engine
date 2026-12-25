@@ -23,7 +23,6 @@
 
 #include "core/components/dialog/dialog_properties.h"
 #include "core/components_ng/base/frame_node.h"
-#include "frameworks/core/common/container_consts.h"
 
 namespace OHOS::Ace::Ani {
 
@@ -48,23 +47,7 @@ ani_status BindDialogBaseController(ani_env* env);
 bool GetDialogBaseController(ani_env* env, ani_object object,
     std::function<void(RefPtr<NG::FrameNode> dialogNode)>& result);
 
-class DialogDismissalAction {
-public:
-    DialogDismissalAction() = default;
-    ~DialogDismissalAction() = default;
-
-    void SetInstanceId(const int32_t instanceId)
-    {
-        instanceId_ = instanceId;
-    }
-
-    void Dismiss();
-
-private:
-    int32_t instanceId_ = INSTANCE_ID_UNDEFINED;
-};
-
-void ANIDismissDialogAction(ani_env* env, ani_object object);
+void ANIDismissDialogAction(ani_env* env, ani_object object, ani_int instanceId);
 ani_status BindDialogDismissalAction(ani_env* env);
 ani_object ANICreateDialogDismissal(ani_env* env, const int32_t reason, const int32_t instanceId);
 

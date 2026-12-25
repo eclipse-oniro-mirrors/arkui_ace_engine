@@ -22,6 +22,7 @@
 #include "core/common/container.h"
 #include "core/interfaces/native/node/dialog_modifier.h"
 #include "core/pipeline_ng/pipeline_context.h"
+#include "frameworks/core/common/container_consts.h"
 #include "frameworks/core/components_ng/pattern/overlay/dialog_manager_static.h"
 #include "prompt_action_params.h"
 
@@ -189,26 +190,13 @@ bool GetDialogBaseController(ani_env* env, ani_object object,
     return true;
 }
 
-void DialogDismissalAction::Dismiss()
+void ANIDismissDialogAction(ani_env* env, ani_object object, ani_int instanceId)
 {
-    int32_t instanceId = Container::CurrentIdSafely();
-    if (instanceId_ != INSTANCE_ID_UNDEFINED) {
-        instanceId = instanceId_;
+    int32_t resolvedInstanceId = instanceId;
+    if (resolvedInstanceId == INSTANCE_ID_UNDEFINED) {
+        resolvedInstanceId = Container::CurrentIdSafely();
     }
-    NG::DialogManagerStatic::RemoveCustomDialog(instanceId);
-}
-
-void ANIDismissDialogAction(ani_env* env, ani_object object)
-{
-    ani_long nativePtr;
-    ani_status status = env->Object_GetFieldByName_Long(object, "nativePtr", &nativePtr);
-    if (status != ANI_OK) {
-        return;
-    }
-
-    auto dismissDialogAction = reinterpret_cast<DialogDismissalAction *>(nativePtr);
-    CHECK_NULL_VOID(dismissDialogAction);
-    dismissDialogAction->Dismiss();
+    NG::DialogManagerStatic::RemoveCustomDialog(resolvedInstanceId);
 }
 
 ani_status BindDialogDismissalAction(ani_env* env)
@@ -244,19 +232,15 @@ ani_object ANICreateDialogDismissal(ani_env* env, const int32_t reason, const in
     }
 
     ani_method ctor;
-    status = env->Class_FindMethod(cls, "<ctor>", "l:", &ctor);
+    status = env->Class_FindMethod(cls, "<ctor>", "i:", &ctor);
     if (status != ANI_OK) {
         TAG_LOGE(OHOS::Ace::AceLogTag::ACE_DIALOG, "DialogDismissalInner FindMethod fail. status: %{public}d", status);
         return result;
     }
 
-    auto dismissDialogAction = new DialogDismissalAction();
-    dismissDialogAction->SetInstanceId(instanceId);
-    ani_long nativePtr = reinterpret_cast<ani_long>(dismissDialogAction);
-    status = env->Object_New(cls, ctor, &result, nativePtr);
+    status = env->Object_New(cls, ctor, &result, static_cast<ani_int>(instanceId));
     if (status != ANI_OK) {
         TAG_LOGE(OHOS::Ace::AceLogTag::ACE_DIALOG, "DialogDismissalInner NewObject fail. status: %{public}d", status);
-        delete dismissDialogAction;
         return result;
     }
 

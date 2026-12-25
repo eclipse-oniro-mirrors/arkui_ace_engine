@@ -720,6 +720,57 @@ HWTEST_F(DialogModelTestNg, DialogModelTestNg042, TestSize.Level1)
  */
 HWTEST_F(DialogModelTestNg, DialogModelTestNg043, TestSize.Level1)
 {
+    auto isConfigChangePerform = g_isConfigChangePerform;
+    g_isConfigChangePerform = true;
+
+    auto contentNode = FrameNode::CreateFrameNode(V2::BLANK_ETS_TAG, 100, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(contentNode, nullptr);
+    HasInvertColor hasInvertColor {
+        .hasMaskColor = true,
+        .hasShadowColor = true,
+        .hasBackgroundColor = true,
+        .hasBorderTopColor = true,
+        .hasBorderBottomColor = true,
+        .hasBorderLeftColor = true,
+        .hasBorderRightColor = true,
+        .hasBlurStyleOptionInactiveColor = true,
+        .hasEffectOptionColor = true,
+        .hasEffectOptionInactiveColor = true,
+    };
+
+    DialogProperties props {
+        .customStyle = true,
+        .hasInvertColor = hasInvertColor,
+    };
+    auto dialogNode = DialogView::CreateDialogNode(props, contentNode);
+    ASSERT_NE(dialogNode, nullptr);
+
+    auto contentColumn = AceType::DynamicCast<FrameNode>(dialogNode->GetFirstChild());
+    auto contentRenderContext = contentColumn->GetRenderContext();
+    auto resBgColor = contentRenderContext->GetBackgroundColor();
+    EXPECT_EQ(resBgColor->ColorToString(), "#00000000");
+
+    auto resBorderColor = contentRenderContext->GetBorderColor();
+    EXPECT_EQ(resBorderColor->topColor->ColorToString(), "#00000000");
+
+
+    auto resBlurStyleOption = contentRenderContext->GetBackBlurStyle();
+    EXPECT_EQ(resBlurStyleOption->inactiveColor.ColorToString(), "#00000000");
+
+    auto resEffectOption = contentRenderContext->GetBackgroundEffect();
+    EXPECT_EQ(resEffectOption->color.ColorToString(), "#00000000");
+    EXPECT_EQ(resEffectOption->inactiveColor.ColorToString(), "#00000000");
+
+    g_isConfigChangePerform = isConfigChangePerform;
+}
+
+/**
+ * @tc.name: DialogModelTestNg044
+ * @tc.desc: Test DialogView's CreateDialogNode
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogModelTestNg, DialogModelTestNg044, TestSize.Level1)
+{
     /**
      * @tc.steps: step1. Save the global flag and simulate a color-mode
      *            config change (dark mode switching) in progress.
@@ -748,77 +799,25 @@ HWTEST_F(DialogModelTestNg, DialogModelTestNg043, TestSize.Level1)
     };
 
     /**
-     * @tc.steps: step3. Create a dialog with customStyle and hasInvertColor flags.
+     * @tc.steps: step3. Create a dialog with hasInvertColor flags and
+     *            default (non-custom) style.
      * @tc.expected: The dialog node created successfully.
      */
     DialogProperties props {
-        .customStyle = true,
         .hasInvertColor = hasInvertColor,
     };
     auto dialogNode = DialogView::CreateDialogNode(props, contentNode);
     ASSERT_NE(dialogNode, nullptr);
 
     /**
-     * @tc.steps: step4. Check the render properties of the content column.
-     * @tc.expected: For a customStyle dialog, BuildCustomChild skips
-     *               UpdateContentRenderContext and AddColorModeChangeCallback
-     *               returns early without registering invert-color callbacks,
-     *               so the background, border, blur and effect colors keep
-     *               the default transparent value during config change.
+     * @tc.steps: step4. Check the render properties of the dialog mask and
+     *            the content column.
+     * @tc.expected: For a non-customStyle dialog, BuildCustomChild invokes
+     *               UpdateContentRenderContext during config change, so the
+     *               mask, background and border colors take the theme values,
+     *               and the shadow, blur and effect colors keep the default
+     *               black and transparent values.
      */
-    auto contentColumn = AceType::DynamicCast<FrameNode>(dialogNode->GetFirstChild());
-    auto contentRenderContext = contentColumn->GetRenderContext();
-    auto resBgColor = contentRenderContext->GetBackgroundColor();
-    EXPECT_EQ(resBgColor->ColorToString(), "#00000000");
-
-    auto resBorderColor = contentRenderContext->GetBorderColor();
-    EXPECT_EQ(resBorderColor->topColor->ColorToString(), "#00000000");
-
-
-    auto resBlurStyleOption = contentRenderContext->GetBackBlurStyle();
-    EXPECT_EQ(resBlurStyleOption->inactiveColor.ColorToString(), "#00000000");
-
-    auto resEffectOption = contentRenderContext->GetBackgroundEffect();
-    EXPECT_EQ(resEffectOption->color.ColorToString(), "#00000000");
-    EXPECT_EQ(resEffectOption->inactiveColor.ColorToString(), "#00000000");
-
-    /**
-     * @tc.steps: step5. Restore the global config-change flag.
-     */
-    g_isConfigChangePerform = isConfigChangePerform;
-}
-
-/**
- * @tc.name: DialogModelTestNg044
- * @tc.desc: Test DialogView's CreateDialogNode
- * @tc.type: FUNC
- */
-HWTEST_F(DialogModelTestNg, DialogModelTestNg044, TestSize.Level1)
-{
-    auto isConfigChangePerform = g_isConfigChangePerform;
-    g_isConfigChangePerform = true;
-
-    auto contentNode = FrameNode::CreateFrameNode(V2::BLANK_ETS_TAG, 100, AceType::MakeRefPtr<Pattern>());
-    ASSERT_NE(contentNode, nullptr);
-    HasInvertColor hasInvertColor {
-        .hasMaskColor = true,
-        .hasShadowColor = true,
-        .hasBackgroundColor = true,
-        .hasBorderTopColor = true,
-        .hasBorderBottomColor = true,
-        .hasBorderLeftColor = true,
-        .hasBorderRightColor = true,
-        .hasBlurStyleOptionInactiveColor = true,
-        .hasEffectOptionColor = true,
-        .hasEffectOptionInactiveColor = true,
-    };
-
-    DialogProperties props {
-        .hasInvertColor = hasInvertColor,
-    };
-    auto dialogNode = DialogView::CreateDialogNode(props, contentNode);
-    ASSERT_NE(dialogNode, nullptr);
-
     auto renderContext = dialogNode->GetRenderContext();
     auto resMaskColor = renderContext->GetBackgroundColor();
     auto theme = AceType::MakeRefPtr<DialogTheme>();
@@ -845,6 +844,9 @@ HWTEST_F(DialogModelTestNg, DialogModelTestNg044, TestSize.Level1)
     EXPECT_EQ(resEffectOption->color.ColorToString(), "#00000000");
     EXPECT_EQ(resEffectOption->inactiveColor.ColorToString(), "#00000000");
 
+    /**
+     * @tc.steps: step5. Restore the global config-change flag.
+     */
     g_isConfigChangePerform = isConfigChangePerform;
 }
 
