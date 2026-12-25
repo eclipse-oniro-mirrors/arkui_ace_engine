@@ -1753,6 +1753,17 @@ HWTEST_F(EventManagerTestNg, LogTouchTestResult001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: EventManagerSystemPropertiesDefault001
+ * @tc.desc: Pin the default value of the switches used by event module.
+ *           Usage: common/event_manager.cpp:834 GetAceCommercialLogEnabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(EventManagerTestNg, EventManagerSystemPropertiesDefault001, TestSize.Level1)
+{
+    EXPECT_TRUE(SystemProperties::GetAceCommercialLogEnabled());
+}
+
+/**
  * @tc.name: GetTouchTestResultRecognizersCommercialLogDisabled
  * @tc.desc: Test GetTouchTestResultRecognizers with empty result when commercial log is disabled
  *           (line 728 else-if branch entered).

@@ -32,6 +32,7 @@
 
 
 #include "base/utils/utils.h"
+#include "base/utils/system_properties.h"
 #include "base/want/want_wrap.h"
 #include "core/common/form_manager.h"
 #include "core/components/form/resource/form_manager_delegate.h"
@@ -70,6 +71,19 @@ public:
 protected:
     static RefPtr<FormNode> CreateFromNode();
 };
+
+/**
+ * @tc.name: FormSystemPropertiesDefault001
+ * @tc.desc: Pin the default value of the switches used by form module.
+ *           Usage: components_ng/pattern/form/form_pattern.cpp:1752 GetMultiInstanceEnabled,
+ *                  base/utils/system_properties.h GetFormTaskPriority
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormPatternTest, FormSystemPropertiesDefault001, TestSize.Level1)
+{
+    EXPECT_TRUE(SystemProperties::GetMultiInstanceEnabled());
+    EXPECT_TRUE(SystemProperties::IsFormSkeletonBlurEnabled());
+}
 
 void FormPatternTest::SetUpTestSuite()
 {

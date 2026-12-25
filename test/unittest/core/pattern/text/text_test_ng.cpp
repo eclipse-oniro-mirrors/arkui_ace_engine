@@ -22,6 +22,8 @@
 #include "text_base.h"
 #include "ui/base/geometry/dimension.h"
 
+#include "base/utils/system_properties.h"
+
 #include "core/components/common/layout/constants.h"
 #include "core/components/text_overlay/text_overlay_theme.h"
 #include "core/components_ng/event/event_constants.h"
@@ -49,6 +51,19 @@ const std::u16string JUMP_LINK_HTTPS = u"https://www.baidu.com";
 class TextTestNg : public TextBases {
 public:
 };
+
+/**
+ * @tc.name: TextSystemPropertiesDefault001
+ * @tc.desc: Pin the default value of the switches used by text module.
+ *           Usage: text_pattern.cpp:394 GetTextTraceEnabled,
+ *                  core/components/text_overlay/text_overlay_theme.h GetPreviewStatus
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextTestNg, TextSystemPropertiesDefault001, TestSize.Level1)
+{
+    EXPECT_FALSE(SystemProperties::GetTextTraceEnabled());
+    EXPECT_EQ(SystemProperties::GetPreviewStatus(), -1);
+}
 
 /**
  * @tc.name: TextFrameNodeCreator002

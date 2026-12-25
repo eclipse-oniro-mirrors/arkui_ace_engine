@@ -503,7 +503,8 @@ HWTEST_F(PreviewMenuControllerTest, CreateWantParams_Email, TestSize.Level1)
  */
 HWTEST_F(PreviewMenuControllerTest, CheckAIPreviewMenuEnable_PreviewStatusNotNegative, TestSize.Level1)
 {
-    // Given: previewStatus defaults to 0 (not -1)
+    // Given: force previewStatus to 0 (not -1), the real default is -1
+    SystemProperties::previewStatus_ = 0;
     auto pattern = AceType::MakeRefPtr<TextPattern>();
     auto frameNode = FrameNode::CreateFrameNode("Test", 1, pattern);
 
@@ -530,6 +531,9 @@ HWTEST_F(PreviewMenuControllerTest, CheckAIPreviewMenuEnable_PreviewStatusNotNeg
     // Note: IsShowHandle() returns !theme->IsShowHandle(), with default theme (isShowHandle_=false)
     // it will return true, but we verify the previewStatus condition specifically
     EXPECT_TRUE(SystemProperties::GetPreviewStatus() != -1);
+
+    // Restore previewStatus to the real default (-1) for other tests
+    SystemProperties::previewStatus_ = -1;
 }
 
 /**
@@ -566,7 +570,7 @@ HWTEST_F(PreviewMenuControllerTest, CheckAIPreviewMenuEnable_PreviewStatusIsNega
     // when previewStatus is -1 (the first check in the condition)
     EXPECT_FALSE(pattern->CheckAIPreviewMenuEnable());
 
-    // Restore previewStatus for other tests
-    SystemProperties::previewStatus_ = 0;
+    // Restore previewStatus to the real default (-1) for other tests
+    SystemProperties::previewStatus_ = -1;
 }
 } // namespace OHOS::Ace::NG

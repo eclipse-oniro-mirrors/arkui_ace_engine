@@ -102,6 +102,18 @@ RefPtr<CanvasPaintMethod> CanvasPaintMethodTestNg::CreatePaintMethodNullFrameNod
 // ==================== Constructor Tests ====================
 
 /**
+ * @tc.name: CanvasSystemPropertiesDefault001
+ * @tc.desc: Pin the default value of the switches used by canvas module.
+ *           Usage: pattern/canvas/canvas_paint_method.cpp:550 GetCanvasDebugMode,
+ *                  pattern/canvas/canvas_modifier.cpp:49 GetCanvasDebugMode
+ * @tc.type: FUNC
+ */
+HWTEST_F(CanvasPaintMethodTestNg, CanvasSystemPropertiesDefault001, TestSize.Level1)
+{
+    EXPECT_EQ(SystemProperties::GetCanvasDebugMode(), 0);
+}
+
+/**
  * @tc.name: CanvasPaintMethodConstructor001
  * @tc.desc: Test CanvasPaintMethod constructor with valid frameNode.
  * @tc.type: FUNC

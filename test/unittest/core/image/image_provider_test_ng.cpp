@@ -111,6 +111,26 @@ void ImageProviderTestNg::WaitForAsyncTasks()
 }
 
 /**
+ * @tc.name: ImageSystemPropertiesDefault001
+ * @tc.desc: Pin the default value of the switches used by image module.
+ *           Usage: image/image_file_cache.cpp:376 IsImageFileCacheConvertAstcEnabled,
+ *                  image/image_file_cache.cpp:188 GetImageFileCacheConvertAstcThreshold,
+ *                  components_ng/pattern/image/image_pattern.cpp:1008 GetImageAutoResizeEnabled,
+ *                  components_ng/pattern/image/image_pattern.cpp:2673 GetImageReleaseManageObjectEnabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(ImageProviderTestNg, ImageSystemPropertiesDefault001, TestSize.Level1)
+{
+    EXPECT_FALSE(SystemProperties::IsImageFileCacheConvertAstcEnabled());
+    EXPECT_EQ(SystemProperties::GetImageFileCacheConvertAstcThreshold(), 2);
+    EXPECT_FALSE(SystemProperties::GetImageAutoResizeEnabled());
+    EXPECT_TRUE(SystemProperties::GetImageReleaseManageObjectEnabled());
+    EXPECT_TRUE(SystemProperties::GetImageFrameworkEnabled());
+    EXPECT_TRUE(SystemProperties::GetDownloadByNetworkEnabled());
+    EXPECT_TRUE(SystemProperties::GetSvgCacheSkipEnabled());
+}
+
+/**
  * @tc.name: CreateFun001
  * @tc.desc: Test CreateFun.
  * @tc.type: FUNC

@@ -27,6 +27,7 @@
 #include <string>
 #include <utility>
 
+#include "base/utils/system_properties.h"
 #include "core/common/ace_application_info.h"
 
 using namespace testing;
@@ -133,6 +134,17 @@ HWTEST_F(ParserTest, ATC_IsValidDigits_ShouldReturnTrue_WhenStringIsValidDigits,
     EXPECT_TRUE(syncLoadParser.IsValidDigits("7"));
     // @tc.desc  : 测试字符串包含多个数字时,在合法范围0-999内,函数应返回 true
     EXPECT_TRUE(syncLoadParser.IsValidDigits("888"));
+}
+
+/**
+ * @tc.name: SyncLoadEnabledDefault001
+ * @tc.desc: Pin the default value of SystemProperties::IsSyncLoadEnabled, which is
+ *           consumed by FeatureParamManager::IsSyncLoadEnabled (feature_param_manager.cpp:201).
+ * @tc.type: FUNC
+ */
+HWTEST_F(ParserTest, SyncLoadEnabledDefault001, TestSize.Level1)
+{
+    EXPECT_TRUE(SystemProperties::IsSyncLoadEnabled());
 }
 
 /**

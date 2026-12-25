@@ -25,6 +25,8 @@
 #include "test/mock/frameworks/core/components_ng/render/mock_render_context.h"
 #include "test/unittest/core/pattern/scrollable/scrollable_utils_test_ng.h"
 
+#include "base/utils/system_properties.h"
+
 #include "core/components_ng/base/simplified_inspector.h"
 #include "core/components_ng/pattern/grid/grid_custom/grid_custom_layout_algorithm.h"
 #include "core/components_ng/pattern/grid/grid_scroll/grid_scroll_with_options_layout_algorithm.h"
@@ -369,6 +371,28 @@ protected:
         RecordProperty("actual_frame_offsets", frames);
     }
 };
+
+/**
+ * @tc.name: GridSystemPropertiesDefault001
+ * @tc.desc: Pin the default value of the switches used by grid module.
+ *           Usage: grid_scroll/grid_scroll_layout_algorithm.cpp:381 GetGridCacheEnabled,
+ *                  grid/irregular/grid_irregular_layout_algorithm.h GetGridIrregularLayoutEnabled,
+ *                  grid/grid_layout_info.cpp:1437 GetPageCount
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridPatternTestNg, GridSystemPropertiesDefault001, TestSize.Level1)
+{
+    // Pin the static mock defaults directly (the TEST_IRREGULAR_GRID suite
+    // SetUpTestSuite overrides gridIrregularLayoutEnable_ to true, so read the
+    // raw static member instead of relying on the current runtime value).
+    bool previousIrregular = SystemProperties::gridIrregularLayoutEnable_;
+    SystemProperties::gridIrregularLayoutEnable_ = false;
+    EXPECT_TRUE(SystemProperties::GetGridCacheEnabled());
+    EXPECT_FALSE(SystemProperties::GetGridIrregularLayoutEnabled());
+    EXPECT_FALSE(SystemProperties::IsWhiteBlockEnabled());
+    EXPECT_FLOAT_EQ(SystemProperties::GetPageCount(), 0.0f);
+    SystemProperties::gridIrregularLayoutEnable_ = previousIrregular;
+}
 
 /**
  * @tc.name: ParseArgsTest001

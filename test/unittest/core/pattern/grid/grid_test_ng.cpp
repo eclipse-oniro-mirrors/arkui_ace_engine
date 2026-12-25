@@ -65,7 +65,9 @@ void GridTestNg::SetUpTestSuite()
     auto container = Container::GetContainer(CONTAINER_ID_DIVIDE_SIZE);
     EXPECT_CALL(*(AceType::DynamicCast<MockContainer>(container)), GetWindowId()).Times(AnyNumber());
     MockAnimationManager::Enable(true);
-#ifndef TEST_IRREGULAR_GRID
+#ifdef TEST_IRREGULAR_GRID
+    SystemProperties::gridIrregularLayoutEnable_ = true;
+#else
     SystemProperties::gridIrregularLayoutEnable_ = false;
 #endif
 }

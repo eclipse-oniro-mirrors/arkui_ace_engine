@@ -21,6 +21,8 @@
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
+#include "base/utils/system_properties.h"
+
 #include "core/components/navigation_bar/navigation_bar_theme.h"
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/pattern/navigation/nav_bar_node.h"
@@ -113,6 +115,17 @@ public:
         MockPipelineContext::GetCurrent()->SetMinPlatformVersion(0);
     }
 };
+
+/**
+ * @tc.name: NavBarSystemPropertiesDefault001
+ * @tc.desc: Pin the default value of the switches used by navigation module.
+ *           Usage: components_ng/manager/navigation/navigation_manager.cpp:43 GetCacheNavigationNodeEnable
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavBarPatternTddTestNg, NavBarSystemPropertiesDefault001, TestSize.Level1)
+{
+    EXPECT_TRUE(SystemProperties::GetCacheNavigationNodeEnable());
+}
 
 /**
  * @tc.name: NavBarMountTitleBar001
