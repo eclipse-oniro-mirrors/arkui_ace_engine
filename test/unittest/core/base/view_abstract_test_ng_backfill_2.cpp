@@ -13,24 +13,35 @@
  * limitations under the License.
  */
 
-/* Split test cases from view_abstract_test_ng.cpp to keep patch units small. */
 #include "test/unittest/core/base/view_abstract_test_ng.h"
+
 #include "core/common/event_manager.h"
 #include "core/common/resource/resource_parse_utils.h"
-#include "core/components/select/select_theme.h"
 #include "core/components/common/properties/border_image.h"
+#include "core/components/select/select_theme.h"
 #include "core/components_ng/animation/geometry_transition.h"
-#include "core/components_ng/pattern/menu/menu_item/menu_item_model_ng.h"
-#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
-#include "core/components_ng/pattern/stage/stage_pattern.h"
 #include "core/components_ng/pattern/button/button_pattern.h"
+#include "core/components_ng/pattern/menu/menu_item/menu_item_model_ng.h"
+#include "core/components_ng/pattern/stage/stage_pattern.h"
+#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
+
 using namespace testing;
 using namespace testing::ext;
 
 namespace OHOS::Ace::NG {
 
+/**
+ * @tc.name: ViewAbstractTestNg0045
+ * @tc.desc: Verify view abstract test ng 0045 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0045, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0045 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     CHECK_NULL_VOID(frameNode);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -43,8 +54,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0045, TestSize.Level1)
     EXPECT_EQ(foregroundColor, "");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0046
+ * @tc.desc: Verify view abstract test ng 0046 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0046, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0046 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     Color p3Red;
     p3Red.SetValue(0xffff0000);
     p3Red.SetColorSpace(ColorSpace::DISPLAY_P3);
@@ -53,8 +74,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0046, TestSize.Level1)
     EXPECT_EQ(result.GetColorSpace(), p3Red.GetColorSpace());
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0047
+ * @tc.desc: Verify view abstract test ng 0047 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0047, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0047 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     Color p3Red;
     p3Red.SetValue(0xffff0000);
     p3Red.SetColorSpace(ColorSpace::DISPLAY_P3);
@@ -78,8 +109,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0047, TestSize.Level1)
     EXPECT_EQ(result.GetColors().back().GetColor().GetColorSpace(), p3Blue.GetColorSpace());
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0048
+ * @tc.desc: Verify view abstract test ng 0048 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0048, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0048 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -94,8 +135,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0048, TestSize.Level1)
     EXPECT_EQ(gradientStr, "");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0049
+ * @tc.desc: Verify view abstract test ng 0049 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0049, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0049 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -112,8 +163,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0049, TestSize.Level1)
     EXPECT_EQ(foregroundColor, result.ColorToString());
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0050
+ * @tc.desc: Verify view abstract test ng 0050 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0050, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0050 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -130,8 +191,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0050, TestSize.Level1)
     EXPECT_EQ(colorStr, result.ColorToString());
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0051
+ * @tc.desc: Verify view abstract test ng 0051 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0051, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0051 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -148,8 +219,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0051, TestSize.Level1)
     EXPECT_EQ(radiusStr, result.ToString());
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0052
+ * @tc.desc: Verify view abstract test ng 0052 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0052, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0052 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -166,8 +247,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0052, TestSize.Level1)
     EXPECT_EQ(colorStr, result.ColorToString());
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0053
+ * @tc.desc: Verify view abstract test ng 0053 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0053, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0053 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -184,8 +275,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0053, TestSize.Level1)
     EXPECT_EQ(widthStr, result.ToString());
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0054
+ * @tc.desc: Verify view abstract test ng 0054 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0054, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0054 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -203,8 +304,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0054, TestSize.Level1)
     pattern->OnColorModeChange((uint32_t)ColorMode::DARK);
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0055
+ * @tc.desc: Verify view abstract test ng 0055 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0055, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0055 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -224,8 +335,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0055, TestSize.Level1)
     g_isConfigChangePerform = false;
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0056
+ * @tc.desc: Verify view abstract test ng 0056 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0056, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0056 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -241,8 +362,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0056, TestSize.Level1)
     EXPECT_EQ(gradientStr, "");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0057
+ * @tc.desc: Verify view abstract test ng 0057 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0057, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0057 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -258,8 +389,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0057, TestSize.Level1)
     EXPECT_EQ(gradientStr, "");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0058
+ * @tc.desc: Verify view abstract test ng 0058 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0058, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0058 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -275,8 +416,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0058, TestSize.Level1)
     EXPECT_EQ(shapeStr, "");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0059
+ * @tc.desc: Verify view abstract test ng 0059 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0059, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0059 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     BlurStyleOption blurStyleOption;
     blurStyleOption.blurStyle = BlurStyle::NO_MATERIAL;
     blurStyleOption.colorMode = ThemeColorMode::SYSTEM;
@@ -295,8 +446,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0059, TestSize.Level1)
     EXPECT_EQ(blurStyleStr, "");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0060
+ * @tc.desc: Verify view abstract test ng 0060 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0060, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0060 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     EffectOption option;
     Color color = Color::TRANSPARENT;
     option.color = color;
@@ -314,8 +475,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0060, TestSize.Level1)
     EXPECT_EQ(effectStr, "");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0061
+ * @tc.desc: Verify view abstract test ng 0061 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0061, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0061 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -330,8 +501,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0061, TestSize.Level1)
     EXPECT_EQ(effectStr, "");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0062
+ * @tc.desc: Verify view abstract test ng 0062 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0062, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0062 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -346,8 +527,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0062, TestSize.Level1)
     EXPECT_EQ(borderRadiusStr, "");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0063
+ * @tc.desc: Verify view abstract test ng 0063 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0063, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0063 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -361,8 +552,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0063, TestSize.Level1)
     EXPECT_EQ(borderColorStr, "");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0064
+ * @tc.desc: Verify view abstract test ng 0064 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0064, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0064 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -376,8 +577,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0064, TestSize.Level1)
     EXPECT_EQ(borderWidthStr, "");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0065
+ * @tc.desc: Verify view abstract test ng 0065 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0065, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0065 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -399,8 +610,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0065, TestSize.Level1)
     EXPECT_EQ(maskShape, "");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0066
+ * @tc.desc: Verify view abstract test ng 0066 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0066, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0066 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     NG::TranslateOptions option;
     CalcDimension dimPositionX(30, DimensionUnit::VP);
     CalcDimension dimPositionY(20, DimensionUnit::VP);
@@ -432,8 +653,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0066, TestSize.Level1)
     EXPECT_FALSE(result);
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0067
+ * @tc.desc: Verify view abstract test ng 0067 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0067, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0067 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -447,8 +678,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0067, TestSize.Level1)
     EXPECT_EQ(shadowStr, "");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0068
+ * @tc.desc: Verify view abstract test ng 0068 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0068, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0068 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -474,6 +715,11 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0068, TestSize.Level1)
     EXPECT_EQ(maskShape, "");
 }
 
+/**
+ * @tc.name: ViewAbstractTest069
+ * @tc.desc: Verify view abstract test 069 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTest069, TestSize.Level1)
 {
     /**
@@ -516,8 +762,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTest069, TestSize.Level1)
     pattern->RemoveResObj("constraintSize.maxHeight");
 }
 
+/**
+ * @tc.name: ViewAbstractTest070
+ * @tc.desc: Verify view abstract test 070 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTest070, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test 070 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern();
@@ -547,8 +803,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTest070, TestSize.Level1)
     EXPECT_EQ(padding->bottom, NG::CalcLength(BOTTOM));
 }
 
+/**
+ * @tc.name: ViewAbstractTest071
+ * @tc.desc: Verify view abstract test 071 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTest071, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test 071 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern();
@@ -578,8 +844,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTest071, TestSize.Level1)
     EXPECT_EQ(margin->bottom, NG::CalcLength(BOTTOM));
 }
 
+/**
+ * @tc.name: ViewAbstractTest072
+ * @tc.desc: Verify view abstract test 072 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTest072, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test 072 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern();
@@ -611,8 +887,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTest072, TestSize.Level1)
     EXPECT_EQ(borderRadiusValue.radiusBottomLeft, BOTTOM);
 }
 
+/**
+ * @tc.name: ViewAbstractTest073
+ * @tc.desc: Verify view abstract test 073 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTest073, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test 073 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern();
@@ -644,8 +930,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTest073, TestSize.Level1)
     EXPECT_EQ(borderColorValue.bottomColor, BLUE);
 }
 
+/**
+ * @tc.name: ViewAbstractTest074
+ * @tc.desc: Verify view abstract test 074 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTest074, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test 074 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern();
@@ -683,8 +979,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTest074, TestSize.Level1)
     EXPECT_EQ(contextBorderWidth.bottomDimen, BOTTOM);
 }
 
+/**
+ * @tc.name: ViewAbstractTest075
+ * @tc.desc: Verify view abstract test 075 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTest075, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test 075 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern();
@@ -712,8 +1018,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTest075, TestSize.Level1)
     EXPECT_EQ(contextBorderWidth.bottomDimen, BOTTOM);
 }
 
+/**
+ * @tc.name: ViewAbstractTest076
+ * @tc.desc: Verify view abstract test 076 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTest076, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test 076 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern();
@@ -737,8 +1053,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTest076, TestSize.Level1)
     EXPECT_EQ(contextBorderWidth.bottomDimen, BOTTOM);
 }
 
+/**
+ * @tc.name: ViewAbstractTest077
+ * @tc.desc: Verify view abstract test 077 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTest077, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test 077 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern();
@@ -761,8 +1087,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTest077, TestSize.Level1)
     EXPECT_EQ(positionValue.GetY(), ZERO);
 }
 
+/**
+ * @tc.name: ViewAbstractTest078
+ * @tc.desc: Verify view abstract test 078 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTest078, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test 078 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern();
@@ -785,8 +1121,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTest078, TestSize.Level1)
     EXPECT_EQ(offsetValue.GetY(), ZERO);
 }
 
+/**
+ * @tc.name: ViewAbstractTest079
+ * @tc.desc: Verify view abstract test 079 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTest079, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test 079 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern();
@@ -809,8 +1155,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTest079, TestSize.Level1)
     EXPECT_EQ(anchorValue.GetY(), ZERO);
 }
 
+/**
+ * @tc.name: ViewAbstractTest080
+ * @tc.desc: Verify view abstract test 080 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTest080, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test 080 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern();
@@ -837,8 +1193,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTest080, TestSize.Level1)
     EXPECT_EQ(safeAreaPaddingProperty->bottom, NG::CalcLength(BOTTOM));
 }
 
+/**
+ * @tc.name: ViewAbstractTest081
+ * @tc.desc: Verify view abstract test 081 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTest081, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test 081 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern();
@@ -865,8 +1231,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTest081, TestSize.Level1)
     EXPECT_EQ(positionEdges.bottom, BOTTOM);
 }
 
+/**
+ * @tc.name: ViewAbstractTest082
+ * @tc.desc: Verify view abstract test 082 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTest082, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test 082 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern();
@@ -891,8 +1267,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTest082, TestSize.Level1)
     EXPECT_EQ(positionEdges.bottom, BOTTOM);
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0083
+ * @tc.desc: Verify view abstract test ng 0083 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0083, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0083 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<Pattern>();
@@ -907,8 +1293,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0083, TestSize.Level1)
     EXPECT_EQ(maskShape, "");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0084
+ * @tc.desc: Verify view abstract test ng 0084 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0084, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0084 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern();
@@ -932,8 +1328,18 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0084, TestSize.Level1)
     EXPECT_EQ(positionValue.GetY(), ZERO);
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0097
+ * @tc.desc: Verify view abstract test ng 0097 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0097, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise view abstract test ng 0097 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     std::string bundleName = "com.example.test";
@@ -948,6 +1354,11 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0097, TestSize.Level1)
     EXPECT_EQ(renderContext->HasPositionEdges(), true);
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0098
+ * @tc.desc: Verify view abstract test ng 0098 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0098, TestSize.Level1)
 {
     /**
@@ -978,6 +1389,11 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0098, TestSize.Level1)
     pattern->RemoveResObj("height");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0099
+ * @tc.desc: Verify view abstract test ng 0099 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0099, TestSize.Level1)
 {
     /**
@@ -1028,6 +1444,11 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0099, TestSize.Level1)
     pattern->RemoveResObj("constraintSize.maxHeight");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0100
+ * @tc.desc: Verify view abstract test ng 0100 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0100, TestSize.Level1)
 {
     /**
@@ -1078,6 +1499,11 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0100, TestSize.Level1)
     pattern->RemoveResObj("constraintSize.maxHeight");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0101
+ * @tc.desc: Verify view abstract test ng 0101 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0101, TestSize.Level1)
 {
     /**
@@ -1114,6 +1540,11 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0101, TestSize.Level1)
     pattern->RemoveResObj("height");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0102
+ * @tc.desc: Verify view abstract test ng 0102 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0102, TestSize.Level1)
 {
     /**
@@ -1158,6 +1589,11 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0102, TestSize.Level1)
     pattern->RemoveResObj("constraintSize.maxHeight");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0103
+ * @tc.desc: Verify view abstract test ng 0103 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0103, TestSize.Level1)
 {
     /**
@@ -1201,6 +1637,11 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0103, TestSize.Level1)
     pattern->RemoveResObj("constraintSize.maxHeight");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0104
+ * @tc.desc: Verify view abstract test ng 0104 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0104, TestSize.Level1)
 {
     /**
@@ -1233,6 +1674,11 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0104, TestSize.Level1)
     pattern->RemoveResObj("padding");
 }
 
+/**
+ * @tc.name: ViewAbstractTestNg0105
+ * @tc.desc: Verify view abstract test ng 0105 behavior.
+ * @tc.type: FUNC
+ */
 HWTEST_F(ViewAbstractTestNg, ViewAbstractTestNg0105, TestSize.Level1)
 {
     /**

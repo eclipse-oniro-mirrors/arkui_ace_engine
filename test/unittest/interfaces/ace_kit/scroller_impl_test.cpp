@@ -217,6 +217,11 @@ RefPtr<Kit::ScrollerImpl> CreateScroller(const RefPtr<Kit::ScrollerImpl::Scrolle
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto data = AceType::DynamicCast<TestScrollerData>(CreateData(nullptr));
     ASSERT_NE(data, nullptr);
     auto scroller = CreateScroller(data);
@@ -241,6 +246,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest001, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest002, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 002 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto data = AceType::DynamicCast<TestScrollerData>(CreateData(nullptr));
     ASSERT_NE(data, nullptr);
     auto scroller = CreateScroller(data);
@@ -261,6 +271,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest002, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest003, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 003 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto data = AceType::DynamicCast<TestScrollerData>(CreateData(nullptr));
     ASSERT_NE(data, nullptr);
     auto scroller = CreateScroller(data);
@@ -277,6 +292,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest003, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest004, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 004 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto scroller = CreateScroller(CreateData(nullptr));
     EXPECT_DOUBLE_EQ(scroller->GetCurrentOffsetX(), 0.0);
 }
@@ -288,6 +308,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest004, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest005, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 005 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto scroller = CreateScroller(CreateData(nullptr));
     EXPECT_DOUBLE_EQ(scroller->GetCurrentOffsetY(), 0.0);
 }
@@ -299,6 +324,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest005, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest006, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 006 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto controller = AceType::MakeRefPtr<TestScrollController>();
     controller->offsetX_ = OFFSET_X;
     controller->offsetY_ = OFFSET_Y;
@@ -315,6 +345,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest006, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest007, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 007 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto scroller = CreateScroller(CreateData(nullptr));
     EXPECT_FALSE(scroller->IsAtEnd());
 }
@@ -326,6 +361,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest007, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest008, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 008 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto controller = AceType::MakeRefPtr<TestScrollController>();
     controller->atEnd_ = true;
     auto scroller = CreateScroller(CreateData(controller));
@@ -339,6 +379,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest008, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest009, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 009 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto controller = AceType::MakeRefPtr<TestScrollController>();
     controller->atEnd_ = false;
     auto scroller = CreateScroller(CreateData(controller));
@@ -352,6 +397,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest009, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest010, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 010 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto controller = AceType::MakeRefPtr<TestScrollController>();
     auto scroller = CreateScroller(CreateData(controller));
     EXPECT_FALSE(scroller->IsAtStart());
@@ -364,6 +414,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest010, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest011, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 011 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto pattern = AceType::MakeRefPtr<NG::ScrollPattern>();
     auto scroller = CreateScroller(CreatePatternData(pattern));
     EXPECT_TRUE(scroller->IsAtStart());
@@ -376,6 +431,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest011, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest012, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 012 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto gridPattern = AceType::MakeRefPtr<NG::GridPattern>();
     gridPattern->GetMutableLayoutInfo().reachStart_ = true;
     auto scroller = CreateScroller(CreatePatternData(gridPattern));
@@ -389,6 +449,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest012, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest013, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 013 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto scroller = CreateScroller(CreateData(nullptr));
     EXPECT_FALSE(scroller->AnimateTo(Dimension(1.0), 100.0f, nullptr, false, false));
 }
@@ -400,6 +465,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest013, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest014, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 014 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto controller = AceType::MakeRefPtr<TestScrollController>();
     controller->animateResult_ = true;
     auto scroller = CreateScroller(CreateData(controller));
@@ -420,6 +490,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest014, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest015, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 015 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto controller = AceType::MakeRefPtr<TestScrollController>();
     controller->animateResult_ = false;
     auto scroller = CreateScroller(CreateData(controller));
@@ -433,6 +508,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest015, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest016, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 016 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto scroller = CreateScroller(CreateData(nullptr));
     Ace::RefPtr<Kit::Scroller> other;
     EXPECT_FALSE(scroller->operator==(other));
@@ -445,6 +525,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest016, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest017, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 017 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto scroller = CreateScroller(CreateData(nullptr));
     Ace::RefPtr<Kit::Scroller> other = AceType::MakeRefPtr<FakeScroller>();
     EXPECT_FALSE(scroller->operator==(other));
@@ -457,6 +542,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest017, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest018, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 018 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto data = CreateData(nullptr);
     auto scroller = CreateScroller(data);
     Ace::RefPtr<Kit::Scroller> other = CreateScroller(data);
@@ -470,6 +560,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest018, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest019, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 019 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto scroller = CreateScroller(CreateData(nullptr));
     Ace::RefPtr<Kit::Scroller> other = CreateScroller(CreateData(nullptr));
     EXPECT_FALSE(scroller->operator==(other));
@@ -482,6 +577,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest019, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest020, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 020 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto controller = AceType::MakeRefPtr<TestScrollController>();
     auto scroller = CreateScroller(CreateData(controller));
     EXPECT_FALSE(scroller->GetBindingFrameNode());
@@ -494,6 +594,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest020, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest021, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 021 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto pattern = AceType::MakeRefPtr<NG::ScrollPattern>();
     auto scroller = CreateScroller(CreatePatternData(pattern));
     EXPECT_FALSE(scroller->GetBindingFrameNode());
@@ -506,6 +611,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest021, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest022, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 022 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto node = NG::FrameNode::GetOrCreateFrameNode(
         "ScrollerImplTestNode022", 9022, []() { return AceType::MakeRefPtr<NG::ScrollPattern>(); });
     ASSERT_NE(node, nullptr);
@@ -529,6 +639,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest022, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest023, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 023 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto node = NG::FrameNode::GetOrCreateFrameNode(
         "ScrollerImplTestNode023", 9023, []() { return AceType::MakeRefPtr<NG::ScrollPattern>(); });
     ASSERT_NE(node, nullptr);
@@ -551,6 +666,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest023, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest024, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 024 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto controller = AceType::MakeRefPtr<TestScrollController>();
     auto scroller = CreateScroller(CreateData(controller));
     scroller->SetCanOverScroll(true);
@@ -564,6 +684,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest024, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest025, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 025 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto pattern = AceType::MakeRefPtr<NG::ScrollPattern>();
     auto scroller = CreateScroller(CreatePatternData(pattern));
     scroller->SetCanOverScroll(true);
@@ -577,6 +702,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest025, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest026, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 026 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto pattern = AceType::MakeRefPtr<NG::ListPattern>();
     auto scroller = CreateScroller(CreatePatternData(pattern));
     EXPECT_DOUBLE_EQ(scroller->GetContentTop(nullptr), 0.0);
@@ -589,6 +719,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest026, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest027, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 027 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto gridPattern = AceType::MakeRefPtr<NG::GridPattern>();
     gridPattern->GetMutableLayoutInfo().reachStart_ = false;
     auto scroller = CreateScroller(CreatePatternData(gridPattern));
@@ -602,6 +737,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest027, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest028, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 028 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto gridPattern = AceType::MakeRefPtr<NG::GridPattern>();
     gridPattern->GetMutableLayoutInfo().reachStart_ = true;
     auto scroller = CreateScroller(CreatePatternData(gridPattern));
@@ -615,6 +755,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest028, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest029, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 029 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto pattern = AceType::MakeRefPtr<NG::ScrollPattern>();
     auto scroller = CreateScroller(CreatePatternData(pattern));
     EXPECT_DOUBLE_EQ(scroller->GetContentTop(nullptr), 0.0);
@@ -627,6 +772,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest029, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest030, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 030 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto waterFlowPattern = AceType::MakeRefPtr<NG::WaterFlowPattern>();
     auto scroller = CreateScroller(CreatePatternData(waterFlowPattern));
     EXPECT_DOUBLE_EQ(scroller->GetContentTop(nullptr), 0.0);
@@ -639,6 +789,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest030, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest032, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 032 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto controller = AceType::MakeRefPtr<TestScrollController>();
     auto scroller = CreateScroller(CreateData(controller));
     EXPECT_DOUBLE_EQ(scroller->GetContentTop(nullptr), 0.0);
@@ -651,6 +806,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest032, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest033, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 033 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto pattern = AceType::MakeRefPtr<NG::ListPattern>();
     auto scroller = CreateScroller(CreatePatternData(pattern));
     EXPECT_DOUBLE_EQ(scroller->GetContentBottom(nullptr), 0.0);
@@ -663,6 +823,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest033, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest034, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 034 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto gridPattern = AceType::MakeRefPtr<NG::GridPattern>();
     auto scroller = CreateScroller(CreatePatternData(gridPattern));
     EXPECT_DOUBLE_EQ(scroller->GetContentBottom(nullptr), 0.0);
@@ -675,6 +840,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest034, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest035, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 035 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto pattern = AceType::MakeRefPtr<NG::ScrollPattern>();
     auto scroller = CreateScroller(CreatePatternData(pattern));
     EXPECT_DOUBLE_EQ(scroller->GetContentBottom(nullptr), 0.0);
@@ -687,6 +857,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest035, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest036, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 036 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto waterFlowPattern = AceType::MakeRefPtr<NG::WaterFlowPattern>();
     auto scroller = CreateScroller(CreatePatternData(waterFlowPattern));
     EXPECT_DOUBLE_EQ(scroller->GetContentBottom(nullptr), 0.0);
@@ -699,6 +874,11 @@ HWTEST_F(ScrollerImplTest, ScrollerImplTest036, TestSize.Level1)
  */
 HWTEST_F(ScrollerImplTest, ScrollerImplTest038, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise scroller impl test 038 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto controller = AceType::MakeRefPtr<TestScrollController>();
     auto scroller = CreateScroller(CreateData(controller));
     EXPECT_DOUBLE_EQ(scroller->GetContentBottom(nullptr), 0.0);
