@@ -15,6 +15,7 @@
 
 #include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 
+#include <cstring>
 #include <string>
 
 #include "ui/properties/ui_material_enums.h"
@@ -531,6 +532,67 @@ void SystemProperties::SetStateManagerEnabled(bool stateManagerEnable)
 void SystemProperties::SetDebugBoundaryEnabled(bool debugBoundaryEnabled)
 {
     debugBoundaryEnabled_.store(debugBoundaryEnabled);
+}
+
+namespace {
+int32_t g_mockWatchAddCalls = 0;
+int32_t g_mockWatchRemoveCalls = 0;
+SystemProperties::EnableSystemParameterCallback g_mockDebugBoundaryCallback = nullptr;
+}
+
+void SystemProperties::AddWatchSystemParameter(
+    const char* key, void* context, EnableSystemParameterCallback callback)
+{
+    g_mockWatchAddCalls++;
+    if (key != nullptr && strcmp(key, "persist.ace.debug.boundary.enabled") == 0) {
+        g_mockDebugBoundaryCallback = callback;
+    }
+}
+
+void SystemProperties::RemoveWatchSystemParameter(
+    const char* key, void* context, EnableSystemParameterCallback callback)
+{
+    g_mockWatchRemoveCalls++;
+}
+
+// Link-closure providers: AceEngine::SyncSysParamWatcher takes the addresses of the
+// five global-flag callbacks. They are pure no-ops here; the boundary callback is covered
+// through GetMockDebugBoundaryCallback in the tests.
+void SystemProperties::EnableSystemParameterTraceLayoutCallback(
+    const char* key, const char* value, void* context) {}
+
+void SystemProperties::EnableSystemParameterTraceInputEventCallback(
+    const char* key, const char* value, void* context) {}
+
+void SystemProperties::EnableSystemParameterSecurityDevelopermodeCallback(
+    const char* key, const char* value, void* context) {}
+
+void SystemProperties::EnableSystemParameterDebugStatemgrCallback(
+    const char* key, const char* value, void* context) {}
+
+void SystemProperties::EnableSystemParameterPerformanceMonitorCallback(
+    const char* key, const char* value, void* context) {}
+
+int32_t GetMockWatchAddCalls()
+{
+    return g_mockWatchAddCalls;
+}
+
+int32_t GetMockWatchRemoveCalls()
+{
+    return g_mockWatchRemoveCalls;
+}
+
+SystemProperties::EnableSystemParameterCallback GetMockDebugBoundaryCallback()
+{
+    return g_mockDebugBoundaryCallback;
+}
+
+void ResetMockWatchCalls()
+{
+    g_mockWatchAddCalls = 0;
+    g_mockWatchRemoveCalls = 0;
+    g_mockDebugBoundaryCallback = nullptr;
 }
 
 void SystemProperties::SetFaultInjectEnabled(bool faultInjectEnable)

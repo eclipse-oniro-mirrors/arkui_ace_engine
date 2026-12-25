@@ -25,4 +25,8 @@ WatchDog::~WatchDog() {}
 void WatchDog::Register(int32_t instanceId, const RefPtr<TaskExecutor>& taskExecutor, bool useUIAsJSThread) {}
 
 void WatchDog::Unregister(int32_t instanceId) {}
+
+void WatchDog::BuriedBomb(int32_t instanceId, uint64_t bombId) {}
+
+void WatchDog::DefusingBomb(int32_t instanceId) {}
 } // namespace OHOS::Ace

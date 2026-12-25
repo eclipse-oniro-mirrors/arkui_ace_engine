@@ -14,9 +14,14 @@
  */
 
 #include "gtest/gtest.h"
+// Included before the mocks: mock_container.h pulls shared_overlay_manager.h, whose
+// inline constructor instantiates RefPtr<FrameNode> members and needs the complete type.
+#include "core/components_ng/base/frame_node.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "vector"
+
+#include "base/utils/system_properties.h"
 
 #include "base/utils/time_util.h"
 
@@ -33,6 +38,13 @@ using namespace testing::ext;
 
 namespace OHOS::Ace {
 
+// Link stub: Container::GetCreateTime is non-virtual and container.cpp is not linked into
+// this target; this file belongs to this target only, so the definition is unique.
+int64_t Container::GetCreateTime() const
+{
+    return 0;
+}
+
 namespace {
 constexpr int32_t TEST_INSTANCE_ID_1 = 100001;
 constexpr int32_t TEST_INSTANCE_ID_2 = 100002;
@@ -42,6 +54,13 @@ constexpr uint32_t TEST_WINDOW_ID = 1001;
 
 const std::string TEST_WINDOW_NAME = "TestWindow";
 } // namespace
+
+// Recording stubs for the watcher registration calls, provided by
+// test/mock/adapter/ohos/osal/mock_system_properties.cpp.
+int32_t GetMockWatchAddCalls();
+int32_t GetMockWatchRemoveCalls();
+SystemProperties::EnableSystemParameterCallback GetMockDebugBoundaryCallback();
+void ResetMockWatchCalls();
 
 class AceEngineTest : public testing::Test {
 public:
@@ -57,6 +76,7 @@ public:
     {
         aceEngine_ = &AceEngine::Get();
         containerMap_.clear();
+        ResetMockWatchCalls();
     }
     void TearDown() override
     {
@@ -64,6 +84,8 @@ public:
             aceEngine_->RemoveContainer(TEST_INSTANCE_ID_1);
             aceEngine_->RemoveContainer(TEST_INSTANCE_ID_2);
             aceEngine_->RemoveContainer(TEST_INSTANCE_ID_3);
+            // Reset the watcher state so watcher tests cannot leak into other suites.
+            aceEngine_->debugBoundaryWatcherAdded_ = false;
         }
     }
 
@@ -602,6 +624,217 @@ HWTEST_F(AceEngineTest, AceEngineTest018, TestSize.Level1)
         AceEngine::GetEnhancedContextBNotFoundMessage(InstanceIdGenReason::FOREGROUND, TEST_INSTANCE_ID_2);
     EXPECT_NE(msg2.find(std::to_string(TEST_INSTANCE_ID_2)), std::string::npos);
     EXPECT_NE(msg2.find("No specific instance was specified, return the foreground instance"), std::string::npos);
+}
+
+/**
+ * @tc.name: AceEngineTest019
+ * @tc.desc: Watcher registered inline on the 0 -> 1 transition and unregistered inline
+ *           on 1 -> 0.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AceEngineTest, AceEngineTest019, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Add the first container (0 -> 1)
+     * @tc.expected: Watcher registration called once, synchronously
+     */
+    AddTestContainer(TEST_INSTANCE_ID_1);
+    EXPECT_EQ(GetMockWatchAddCalls(), 6);
+
+    /**
+     * @tc.steps: step2. Add a second container (1 -> 2)
+     * @tc.expected: No additional registration
+     */
+    AddTestContainer(TEST_INSTANCE_ID_2);
+    EXPECT_EQ(GetMockWatchAddCalls(), 6);
+
+    /**
+     * @tc.steps: step3. Remove one container (2 -> 1)
+     * @tc.expected: No unregistration
+     */
+    aceEngine_->RemoveContainer(TEST_INSTANCE_ID_2);
+    EXPECT_EQ(GetMockWatchRemoveCalls(), 0);
+
+    /**
+     * @tc.steps: step4. Remove the last container (1 -> 0, inline sync)
+     * @tc.expected: Watcher unregistered once
+     */
+    aceEngine_->RemoveContainer(TEST_INSTANCE_ID_1);
+    EXPECT_EQ(GetMockWatchRemoveCalls(), 6);
+}
+
+/**
+ * @tc.name: AceEngineTest020
+ * @tc.desc: Watcher is re-registered after a full drain-and-refill cycle
+ * @tc.type: FUNC
+ */
+HWTEST_F(AceEngineTest, AceEngineTest020, TestSize.Level1)
+{
+    AddTestContainer(TEST_INSTANCE_ID_1);
+    EXPECT_EQ(GetMockWatchAddCalls(), 6);
+    aceEngine_->RemoveContainer(TEST_INSTANCE_ID_1);
+    EXPECT_EQ(GetMockWatchRemoveCalls(), 6);
+
+    /**
+     * @tc.steps: Refill from empty (0 -> 1 again)
+     * @tc.expected: Registration called a second time
+     */
+    AddTestContainer(TEST_INSTANCE_ID_1);
+    EXPECT_EQ(GetMockWatchAddCalls(), 12);
+    aceEngine_->RemoveContainer(TEST_INSTANCE_ID_1);
+    EXPECT_EQ(GetMockWatchRemoveCalls(), 12);
+}
+
+/**
+ * @tc.name: AceEngineTest021
+ * @tc.desc: Removing a non-existent container never unregisters the watcher
+ * @tc.type: FUNC
+ */
+HWTEST_F(AceEngineTest, AceEngineTest021, TestSize.Level1)
+{
+    aceEngine_->RemoveContainer(TEST_INSTANCE_ID_INVALID);
+    EXPECT_EQ(GetMockWatchRemoveCalls(), 0);
+
+    AddTestContainer(TEST_INSTANCE_ID_1);
+    EXPECT_EQ(GetMockWatchAddCalls(), 6);
+    aceEngine_->RemoveContainer(TEST_INSTANCE_ID_INVALID);
+    EXPECT_EQ(GetMockWatchRemoveCalls(), 0);
+}
+
+/**
+ * @tc.name: AceEngineTest022
+ * @tc.desc: Duplicate-id additions keep the map non-empty, so registration happens once
+ * @tc.type: FUNC
+ */
+HWTEST_F(AceEngineTest, AceEngineTest022, TestSize.Level1)
+{
+    AddTestContainer(TEST_INSTANCE_ID_1);
+    AddTestContainer(TEST_INSTANCE_ID_1);
+    EXPECT_EQ(GetMockWatchAddCalls(), 6);
+    EXPECT_EQ(GetMockWatchRemoveCalls(), 0);
+}
+
+/**
+ * @tc.name: AceEngineTest023
+ * @tc.desc: Sync is idempotent in both directions
+ * @tc.type: FUNC
+ */
+HWTEST_F(AceEngineTest, AceEngineTest023, TestSize.Level1)
+{
+    AddTestContainer(TEST_INSTANCE_ID_1);
+    EXPECT_EQ(GetMockWatchAddCalls(), 6);
+    aceEngine_->SyncSysParamWatcher();
+    EXPECT_EQ(GetMockWatchAddCalls(), 6);
+
+    aceEngine_->RemoveContainer(TEST_INSTANCE_ID_1);
+    EXPECT_EQ(GetMockWatchRemoveCalls(), 6);
+    aceEngine_->SyncSysParamWatcher();
+    EXPECT_EQ(GetMockWatchRemoveCalls(), 6);
+}
+
+/**
+ * @tc.name: AceEngineTest024
+ * @tc.desc: Sync with containers alive keeps the watcher (delayed-unregister interleave)
+ * @tc.type: FUNC
+ */
+HWTEST_F(AceEngineTest, AceEngineTest024, TestSize.Level1)
+{
+    AddTestContainer(TEST_INSTANCE_ID_1);
+    AddTestContainer(TEST_INSTANCE_ID_2);
+    EXPECT_EQ(GetMockWatchAddCalls(), 6);
+
+    /**
+     * @tc.steps: step1. Remove one container (2 -> 1, no transition), then run a sync that
+     *            stands in for a delayed unregister attempt
+     * @tc.expected: No unregistration while a container is alive
+     */
+    aceEngine_->RemoveContainer(TEST_INSTANCE_ID_2);
+    aceEngine_->SyncSysParamWatcher();
+    EXPECT_EQ(GetMockWatchRemoveCalls(), 0);
+
+    /**
+     * @tc.steps: step2. Drain (1 -> 0, inline sync)
+     * @tc.expected: Watcher unregistered exactly once
+     */
+    aceEngine_->RemoveContainer(TEST_INSTANCE_ID_1);
+    EXPECT_EQ(GetMockWatchRemoveCalls(), 6);
+}
+
+/**
+ * @tc.name: AceEngineTest025
+ * @tc.desc: Sync with an empty map registers nothing; a new population registers inline
+ * @tc.type: FUNC
+ */
+HWTEST_F(AceEngineTest, AceEngineTest025, TestSize.Level1)
+{
+    aceEngine_->SyncSysParamWatcher();
+    EXPECT_EQ(GetMockWatchAddCalls(), 0);
+
+    AddTestContainer(TEST_INSTANCE_ID_1);
+    EXPECT_EQ(GetMockWatchAddCalls(), 6);
+    aceEngine_->RemoveContainer(TEST_INSTANCE_ID_1);
+    EXPECT_EQ(GetMockWatchRemoveCalls(), 6);
+}
+
+/**
+ * @tc.name: AceEngineTest026
+ * @tc.desc: The registered callback applies the change to every live container
+ * @tc.type: FUNC
+ */
+HWTEST_F(AceEngineTest, AceEngineTest026, TestSize.Level1)
+{
+    AddTestContainer(TEST_INSTANCE_ID_1);
+    AddTestContainer(TEST_INSTANCE_ID_2);
+    EXPECT_EQ(GetMockWatchAddCalls(), 6);
+
+    /**
+     * @tc.steps: Invoke the boundary watcher callback recorded by the mock with "true"
+     * @tc.expected: Every live container renders the boundary and the global flag flips
+     */
+    auto callback = GetMockDebugBoundaryCallback();
+    ASSERT_NE(callback, nullptr);
+    callback("persist.ace.debug.boundary.enabled", "true", nullptr);
+    EXPECT_EQ(containerMap_[TEST_INSTANCE_ID_1]->GetRenderLayoutBoundaryCalls(), 1);
+    EXPECT_EQ(containerMap_[TEST_INSTANCE_ID_2]->GetRenderLayoutBoundaryCalls(), 1);
+    EXPECT_TRUE(containerMap_[TEST_INSTANCE_ID_1]->GetLastRenderBoundaryValue());
+    EXPECT_TRUE(SystemProperties::GetDebugBoundaryEnabled());
+}
+
+/**
+ * @tc.name: AceEngineTest027
+ * @tc.desc: The registered callback propagates the disabled state
+ * @tc.type: FUNC
+ */
+HWTEST_F(AceEngineTest, AceEngineTest027, TestSize.Level1)
+{
+    AddTestContainer(TEST_INSTANCE_ID_1);
+    auto callback = GetMockDebugBoundaryCallback();
+    ASSERT_NE(callback, nullptr);
+    callback("persist.ace.debug.boundary.enabled", "false", nullptr);
+    EXPECT_EQ(containerMap_[TEST_INSTANCE_ID_1]->GetRenderLayoutBoundaryCalls(), 1);
+    EXPECT_FALSE(containerMap_[TEST_INSTANCE_ID_1]->GetLastRenderBoundaryValue());
+    EXPECT_FALSE(SystemProperties::GetDebugBoundaryEnabled());
+}
+
+/**
+ * @tc.name: AceEngineTest028
+ * @tc.desc: The callback dispatches nothing once the map has drained
+ * @tc.type: FUNC
+ */
+HWTEST_F(AceEngineTest, AceEngineTest028, TestSize.Level1)
+{
+    AddTestContainer(TEST_INSTANCE_ID_1);
+    auto callback = GetMockDebugBoundaryCallback();
+    ASSERT_NE(callback, nullptr);
+    aceEngine_->RemoveContainer(TEST_INSTANCE_ID_1);
+    EXPECT_EQ(GetMockWatchRemoveCalls(), 6);
+
+    /**
+     * @tc.steps: Invoke the callback after the last container is gone
+     * @tc.expected: No container receives the dispatch
+     */
+    callback("persist.ace.debug.boundary.enabled", "true", nullptr);
+    EXPECT_EQ(containerMap_[TEST_INSTANCE_ID_1]->GetRenderLayoutBoundaryCalls(), 0);
 }
 
 } // namespace OHOS::Ace

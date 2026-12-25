@@ -1538,7 +1538,6 @@ void UIContentImpl::PreInitializeForm(
         LOGI("[%{public}s][%{public}s][%{public}d]: InitializeForm: %{public}s", bundleName_.c_str(),
             moduleName_.c_str(), instanceId_, url.c_str());
         CommonInitializeForm(window, url, storageWrapper, connectToRender);
-        AddWatchSystemParameter();
     }
 }
 
@@ -1550,7 +1549,6 @@ void UIContentImpl::PreInitializeFormAni(OHOS::Rosen::Window* window, const std:
         LOGI("[%{public}s][%{public}s][%{public}d]: InitializeForm: %{public}s", bundleName_.c_str(),
             moduleName_.c_str(), instanceId_, url.c_str());
         CommonInitializeForm(window, url, storageWrapper);
-        AddWatchSystemParameter();
     }
 }
 
@@ -1578,7 +1576,6 @@ UIContentErrorCode UIContentImpl::Initialize(OHOS::Rosen::Window* window, const 
 {
     StorageWrapper storageWrapper { .napiStorage_ = storage };
     auto errorCode = InitializeInner(window, url, storageWrapper, false);
-    AddWatchSystemParameter();
     UpdateWindowBlur();
     return errorCode;
 }
@@ -1597,7 +1594,6 @@ UIContentErrorCode UIContentImpl::Initialize(OHOS::Rosen::Window* window,
     StorageWrapper storageWrapper { .napiStorage_ = storage };
     errorCode = CommonInitialize(window, "", storageWrapper);
     CHECK_ERROR_CODE_RETURN(errorCode);
-    AddWatchSystemParameter();
     if (content) {
         LOGI("Initialize by buffer, size:%{public}zu", content->size());
         // run page.
@@ -1620,7 +1616,6 @@ UIContentErrorCode UIContentImpl::InitializeByName(
 {
     StorageWrapper storageWrapper { .napiStorage_ = storage };
     auto errorCode = InitializeInner(window, name, storageWrapper, true);
-    AddWatchSystemParameter();
     UpdateWindowBlur();
     return errorCode;
 }
@@ -1639,7 +1634,6 @@ void UIContentImpl::InitializeDynamic(const DynamicInitialConfig& config, sptr<I
 
     StorageWrapper storageWrapper { .napiStorage_ = nullptr };
     CommonInitializeForm(nullptr, config.abcPath, storageWrapper, connectToRender);
-    AddWatchSystemParameter();
 
     LOGI("[%{public}s][%{public}s][%{public}d]: InitializeDynamic, startUrl"
          ": %{public}s, entryPoint: %{public}s",
@@ -1680,7 +1674,6 @@ void UIContentImpl::Initialize(
     if (errorCode != UIContentErrorCode::NO_ERRORS) {
         return;
     }
-    AddWatchSystemParameter();
     auto container = Platform::AceContainer::GetContainer(instanceId_);
     CHECK_NULL_VOID(container);
     container->SetDrawReadyEventCallback();
@@ -1718,7 +1711,6 @@ void UIContentImpl::InitializeByName(OHOS::Rosen::Window *window,
         return;
     }
 
-    AddWatchSystemParameter();
     TAG_LOGI(AceLogTag::ACE_UIEXTENSIONCOMPONENT,
         "[%{public}s][%{public}s][%{public}d]: StartUIExtensionByName: %{public}s",
         bundleName_.c_str(), moduleName_.c_str(), instanceId_, startUrl_.c_str());
@@ -6367,13 +6359,6 @@ void UIContentImpl::UpdateTransform(const OHOS::Rosen::Transform& transform)
         TaskExecutor::TaskType::UI, "ArkUISetWindowScale");
 }
 
-void UIContentImpl::AddWatchSystemParameter()
-{
-    auto container = Platform::AceContainer::GetContainer(instanceId_);
-    CHECK_NULL_VOID(container);
-    container->AddWatchSystemParameter();
-}
-
 std::vector<Ace::RectF> UIContentImpl::GetOverlayNodePositions() const
 {
     auto container = Platform::AceContainer::GetContainer(instanceId_);
@@ -8196,7 +8181,6 @@ UIContentErrorCode UIContentImpl::InitializeWithAniStorage(
 {
     StorageWrapper storageWrapper { .aniStorage_ = storage };
     auto errorCode = InitializeInner(window, url, storageWrapper, false);
-    AddWatchSystemParameter();
     return errorCode;
 }
 
@@ -8215,7 +8199,6 @@ UIContentErrorCode UIContentImpl::InitializeWithAniStorage(
     if (errorCode != UIContentErrorCode::NO_ERRORS) {
         return errorCode;
     }
-    AddWatchSystemParameter();
 
     TAG_LOGI(AceLogTag::ACE_UIEXTENSIONCOMPONENT, "[%{public}s][%{public}s][%{public}d]: StartUIExtension: %{public}s",
         bundleName_.c_str(), moduleName_.c_str(), instanceId_, startUrl_.c_str());
@@ -8247,7 +8230,6 @@ UIContentErrorCode UIContentImpl::InitializeWithAniStorage(OHOS::Rosen::Window* 
     StorageWrapper storageWrapper { .aniStorage_ = storage };
     errorCode = CommonInitialize(window, "", storageWrapper);
     CHECK_ERROR_CODE_RETURN(errorCode);
-    AddWatchSystemParameter();
     if (content) {
         LOGI("Initialize by buffer, contentName:%{public}s size:%{public}zu", contentName.c_str(), content->size());
         // run page.
@@ -8270,7 +8252,6 @@ UIContentErrorCode UIContentImpl::InitializeByNameWithAniStorage(
 {
     StorageWrapper storageWrapper { .aniStorage_ = storage };
     auto errorCode = InitializeInner(window, name, storageWrapper, true);
-    AddWatchSystemParameter();
     return errorCode;
 }
 
@@ -8289,7 +8270,6 @@ UIContentErrorCode UIContentImpl::InitializeByNameWithAniStorage(
     if (errorCode != UIContentErrorCode::NO_ERRORS) {
         return errorCode;
     }
-    AddWatchSystemParameter();
 
     TAG_LOGI(AceLogTag::ACE_UIEXTENSIONCOMPONENT, "[%{public}s][%{public}s][%{public}d]: StartUIExtension: %{public}s",
         bundleName_.c_str(), moduleName_.c_str(), instanceId_, startUrl_.c_str());

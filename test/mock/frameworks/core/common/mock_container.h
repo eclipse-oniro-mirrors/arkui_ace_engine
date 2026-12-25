@@ -191,6 +191,23 @@ public:
         return true;
     }
 
+    // Records the virtual dispatch from the process-wide boundary watcher callback.
+    void RenderLayoutBoundary(bool isDebugBoundary) override
+    {
+        renderLayoutBoundaryCalls_++;
+        lastRenderBoundaryValue_ = isDebugBoundary;
+    }
+
+    int32_t GetRenderLayoutBoundaryCalls() const
+    {
+        return renderLayoutBoundaryCalls_;
+    }
+
+    bool GetLastRenderBoundaryValue() const
+    {
+        return lastRenderBoundaryValue_;
+    }
+
     void RegisterTerminateUIExtension(AbilityRuntimeContextCallback&& callback) override {}
     void TerminateUIExtensionInner(int32_t code) override {}
     void GetOriginalEventInfo(const EventPositionInfo& eventPositionInfo,
@@ -231,6 +248,8 @@ public:
 private:
     RefPtr<TaskExecutor> taskExecutor_;
     RefPtr<PipelineBase> pipelineContext_;
+    int32_t renderLayoutBoundaryCalls_ = 0;
+    bool lastRenderBoundaryValue_ = false;
     Window* window_ = nullptr;
     bool isFormRender_ = false;
     bool isUIExtensionWindow_ = false;

@@ -531,7 +531,6 @@ protected:
     void SetCustomPopupConfig(int32_t nodeId, const CustomPopupUIExtensionConfig& config, int32_t popupId);
     bool IfNeedTouchOutsideListener(const std::string& windowName);
 
-    void AddWatchSystemParameter();
     void StoreConfiguration(const std::shared_ptr<OHOS::AppExecFwk::Configuration>& config);
     void UnregisterDisplayManagerCallback();
     void RegisterLinkJumpCallback();

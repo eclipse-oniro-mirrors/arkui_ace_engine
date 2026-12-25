@@ -837,10 +837,8 @@ public:
     {
         return registerComponents_;
     }
-    void RenderLayoutBoundary(bool isDebugBoundary);
-    void AddWatchSystemParameter();
+    void RenderLayoutBoundary(bool isDebugBoundary) override;
     void RemoveUISessionCallbacks();
-    void RemoveWatchSystemParameter();
 
     const std::vector<std::string>& GetUieParams() const
     {

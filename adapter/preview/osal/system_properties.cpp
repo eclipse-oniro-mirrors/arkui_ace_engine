@@ -647,6 +647,27 @@ void SystemProperties::SetFocusCanBeActive(bool focusCanBeActive)
     focusCanBeActive_.store(focusCanBeActive);
 }
 
+void SystemProperties::AddWatchSystemParameter(
+    const char* key, void* context, EnableSystemParameterCallback callback) {}
+
+void SystemProperties::RemoveWatchSystemParameter(
+    const char* key, void* context, EnableSystemParameterCallback callback) {}
+
+void SystemProperties::EnableSystemParameterTraceLayoutCallback(
+    const char* key, const char* value, void* context) {}
+
+void SystemProperties::EnableSystemParameterTraceInputEventCallback(
+    const char* key, const char* value, void* context) {}
+
+void SystemProperties::EnableSystemParameterSecurityDevelopermodeCallback(
+    const char* key, const char* value, void* context) {}
+
+void SystemProperties::EnableSystemParameterDebugStatemgrCallback(
+    const char* key, const char* value, void* context) {}
+
+void SystemProperties::EnableSystemParameterPerformanceMonitorCallback(
+    const char* key, const char* value, void* context) {}
+
 UiMaterialLevel SystemProperties::GetUiMaterialLevel()
 {
     return UiMaterialLevel::DEFAULT;
@@ -671,4 +692,5 @@ bool SystemProperties::GetPurgeableEnabled()
 {
     return false;
 }
+
 } // namespace OHOS::Ace
