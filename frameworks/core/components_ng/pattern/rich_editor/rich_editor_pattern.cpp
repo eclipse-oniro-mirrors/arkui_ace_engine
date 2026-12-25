@@ -1996,6 +1996,18 @@ void RichEditorPattern::ClearContent(const RefPtr<UINode>& child)
         }
         return;
     }
+    // Symbol nodes are plain SpanNode instances, so without this branch their item
+    // content (two spaces) survives while the node is removed by deleteSpans, leaving a
+    // ghost entry in spans_ that desyncs spanIndex from the children list.
+    if (child->GetTag() == V2::SYMBOL_SPAN_ETS_TAG) {
+        auto spanNode = DynamicCast<SpanNode>(child);
+        CHECK_NULL_VOID(spanNode);
+        auto spanItem = spanNode->GetSpanItem();
+        CHECK_NULL_VOID(spanItem);
+        spanItem->content.clear();
+        spanNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        return;
+    }
     auto imageSpanNode = DynamicCast<ImageSpanNode>(child);
     if (imageSpanNode) {
         imageSpanNode->GetSpanItem()->content.clear();
@@ -2571,6 +2583,8 @@ void RichEditorPattern::UpdateSymbolStyle(
 
 bool RichEditorPattern::HasSameTypingStyle(const RefPtr<SpanNode>& spanNode)
 {
+    // Guard against a null spanNode when spans_ has desynced from the children list.
+    CHECK_NULL_RETURN(spanNode, false);
     auto spanItem = spanNode->GetSpanItem();
     return HasSameTypingStyle(spanItem);
 }
@@ -6560,6 +6574,27 @@ void RichEditorPattern::DeleteSelectionOrPreviewText(
     }
 }
 
+// The caret resolves mid-span but the child at spanIndex fails the SpanNode cast:
+// either spans_ has desynced from the children list, or the child is not a SpanNode
+// (e.g. ImageSpanNode derives from FrameNode). Fall back to creating a new span mounted
+// at the end of the children list instead of dereferencing a null node; the inserted
+// text lands at the end of the content, not at the caret position.
+// A null spanNode with offsetInSpan == 0 is the normal end-of-text typing path handled
+// by the spanNodeBefore logic in InsertValueOperation; it must not be intercepted,
+// otherwise every end-of-text keystroke would create a new span.
+bool RichEditorPattern::CheckTargetSpanNodeNull(
+    const RefPtr<SpanNode>& targetSpanNode, TextInsertValueInfo& info, const RefPtr<FrameNode>& host)
+{
+    if (targetSpanNode || info.GetOffsetInSpan() == 0) {
+        return false;
+    }
+    TAG_LOGW(AceLogTag::ACE_RICH_TEXT,
+        "target span node is null, create new span, spanIndex:%{public}d offsetInSpan:%{public}d",
+        info.GetSpanIndex(), info.GetOffsetInSpan());
+    info.SetSpanIndex(static_cast<int32_t>(host->GetChildren().size()));
+    return true;
+}
+
 void RichEditorPattern::InsertValueOperation(const std::u16string& insertValue, OperationRecord* const record,
     OperationType operationType, bool shouldCommitInput)
 {
@@ -6577,6 +6612,7 @@ void RichEditorPattern::InsertValueOperation(const std::u16string& insertValue, 
     RefPtr<SpanNode> spanNodeBefore = DynamicCast<SpanNode>(host->GetChildAtIndex(info.GetSpanIndex() - 1));
     RefPtr<SpanNode> targetSpanNode = spanNode;
     bool needCreateNewSpan = host->GetChildren().empty();
+    needCreateNewSpan |= CheckTargetSpanNodeNull(targetSpanNode, info, host);
     if (info.GetOffsetInSpan() == 0) {
         bool spanNodeBeforeCanInsert = spanNodeBefore && spanNodeBefore->GetTag() == V2::SPAN_ETS_TAG;
         bool spanNodeCanInsert = spanNode && spanNode->GetTag() == V2::SPAN_ETS_TAG;
@@ -6589,6 +6625,13 @@ void RichEditorPattern::InsertValueOperation(const std::u16string& insertValue, 
             targetSpanNode = spanNodeBefore;
         }
         needCreateNewSpan |= !spanNodeBeforeCanInsert && !spanNodeCanInsert;
+    }
+    auto childrenSize = static_cast<int32_t>(host->GetChildren().size());
+    if (needCreateNewSpan && info.GetSpanIndex() > childrenSize) {
+        // A boundary desync can reach any create path with an out-of-range mount index,
+        // including paths that do not go through CheckTargetSpanNodeNull; keep
+        // MountToParent/AddSpanItem inside the children list.
+        info.SetSpanIndex(childrenSize);
     }
     auto insertLength = static_cast<int32_t>(insertValue.length());
     bool isCreate = true;
