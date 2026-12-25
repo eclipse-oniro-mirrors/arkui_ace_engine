@@ -4666,8 +4666,11 @@ void ResetRenderFit(ArkUI_NodeHandle node)
 const ArkUI_AttributeItem* GetRenderFit(ArkUI_NodeHandle node)
 {
     if (node->type == ARKUI_NODE_XCOMPONENT) {
-        auto modifier = GetFullImpl()->getNodeModifiers()->getXComponentModifier();
-        g_numberValues[0].i32 = modifier->getXComponentRenderFit(node->uiNodeHandle);
+        auto xComponentModifier = GetFullImpl()->getNodeModifiers()->getXComponentModifier();
+        CHECK_NULL_RETURN(xComponentModifier, nullptr);
+        // the getter is absent when the process runs the legacy pipeline
+        CHECK_NULL_RETURN(xComponentModifier->getXComponentRenderFit, nullptr);
+        g_numberValues[0].i32 = xComponentModifier->getXComponentRenderFit(node->uiNodeHandle);
     } else {
         auto modifier = GetFullImpl()->getNodeModifiers()->getCommonModifier();
         g_numberValues[0].i32 = modifier->getRenderFit(node->uiNodeHandle);
@@ -10592,14 +10595,19 @@ int32_t SetXComponentId(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item)
     if (item == nullptr || !item->string) {
         return ERROR_CODE_PARAM_INVALID;
     }
-    fullImpl->getNodeModifiers()->getXComponentModifier()->setXComponentId(node->uiNodeHandle, item->string);
+    auto xComponentModifier = fullImpl->getNodeModifiers()->getXComponentModifier();
+    CHECK_NULL_RETURN(xComponentModifier, ERROR_CODE_PARAM_INVALID);
+    CHECK_NULL_RETURN(xComponentModifier->setXComponentId, ERROR_CODE_PARAM_INVALID);
+    xComponentModifier->setXComponentId(node->uiNodeHandle, item->string);
     return ERROR_CODE_NO_ERROR;
 }
 
 const ArkUI_AttributeItem* GetXComponentId(ArkUI_NodeHandle node)
 {
-    auto resultValue = GetFullImpl()->getNodeModifiers()->getXComponentModifier()->getXComponentId(
-        node->uiNodeHandle);
+    auto xComponentModifier = GetFullImpl()->getNodeModifiers()->getXComponentModifier();
+    CHECK_NULL_RETURN(xComponentModifier, nullptr);
+    CHECK_NULL_RETURN(xComponentModifier->getXComponentId, nullptr);
+    auto resultValue = xComponentModifier->getXComponentId(node->uiNodeHandle);
     g_attributeItem.string = resultValue;
     return &g_attributeItem;
 }
@@ -10613,15 +10621,19 @@ int32_t SetXComponentType(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item
     }
     // already check in entry point.
     auto* fullImpl = GetFullImpl();
-    fullImpl->getNodeModifiers()->getXComponentModifier()->setXComponentType(
-        node->uiNodeHandle, item->value[NUM_0].i32);
+    auto xComponentModifier = fullImpl->getNodeModifiers()->getXComponentModifier();
+    CHECK_NULL_RETURN(xComponentModifier, ERROR_CODE_PARAM_INVALID);
+    CHECK_NULL_RETURN(xComponentModifier->setXComponentType, ERROR_CODE_PARAM_INVALID);
+    xComponentModifier->setXComponentType(node->uiNodeHandle, item->value[NUM_0].i32);
     return ERROR_CODE_NO_ERROR;
 }
 
 const ArkUI_AttributeItem* GetXComponentType(ArkUI_NodeHandle node)
 {
-    auto resultValue = GetFullImpl()->getNodeModifiers()->getXComponentModifier()->getXComponentType(
-        node->uiNodeHandle);
+    auto xComponentModifier = GetFullImpl()->getNodeModifiers()->getXComponentModifier();
+    CHECK_NULL_RETURN(xComponentModifier, nullptr);
+    CHECK_NULL_RETURN(xComponentModifier->getXComponentType, nullptr);
+    auto resultValue = xComponentModifier->getXComponentType(node->uiNodeHandle);
     g_numberValues[0].i32 = resultValue;
     return &g_attributeItem;
 }
@@ -10629,8 +10641,10 @@ const ArkUI_AttributeItem* GetXComponentType(ArkUI_NodeHandle node)
 void ResetXComponentType(ArkUI_NodeHandle node)
 {
     auto* fullImpl = GetFullImpl();
-    fullImpl->getNodeModifiers()->getXComponentModifier()->setXComponentType(
-        node->uiNodeHandle, ARKUI_XCOMPONENT_TYPE_SURFACE);
+    auto xComponentModifier = fullImpl->getNodeModifiers()->getXComponentModifier();
+    CHECK_NULL_VOID(xComponentModifier);
+    CHECK_NULL_VOID(xComponentModifier->setXComponentType);
+    xComponentModifier->setXComponentType(node->uiNodeHandle, ARKUI_XCOMPONENT_TYPE_SURFACE);
 }
 
 int32_t SetXComponentSurfaceSize(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item)
@@ -10641,18 +10655,23 @@ int32_t SetXComponentSurfaceSize(ArkUI_NodeHandle node, const ArkUI_AttributeIte
     }
     // already check in entry point.
     auto* fullImpl = GetFullImpl();
-    fullImpl->getNodeModifiers()->getXComponentModifier()->setXComponentSurfaceSize(
+    auto xComponentModifier = fullImpl->getNodeModifiers()->getXComponentModifier();
+    CHECK_NULL_RETURN(xComponentModifier, ERROR_CODE_PARAM_INVALID);
+    CHECK_NULL_RETURN(xComponentModifier->setXComponentSurfaceSize, ERROR_CODE_PARAM_INVALID);
+    xComponentModifier->setXComponentSurfaceSize(
         node->uiNodeHandle, item->value[0].u32, item->value[1].u32);
     return ERROR_CODE_NO_ERROR;
 }
 
 const ArkUI_AttributeItem* GetXComponentSurfaceSize(ArkUI_NodeHandle node)
 {
+    auto xComponentModifier = GetFullImpl()->getNodeModifiers()->getXComponentModifier();
+    CHECK_NULL_RETURN(xComponentModifier, nullptr);
+    CHECK_NULL_RETURN(xComponentModifier->getXComponentSurfaceWidth, nullptr);
+    CHECK_NULL_RETURN(xComponentModifier->getXComponentSurfaceHeight, nullptr);
     int index = 0;
-    g_numberValues[index++].u32 =
-        GetFullImpl()->getNodeModifiers()->getXComponentModifier()->getXComponentSurfaceWidth(node->uiNodeHandle);
-    g_numberValues[index++].u32 =
-        GetFullImpl()->getNodeModifiers()->getXComponentModifier()->getXComponentSurfaceHeight(node->uiNodeHandle);
+    g_numberValues[index++].u32 = xComponentModifier->getXComponentSurfaceWidth(node->uiNodeHandle);
+    g_numberValues[index++].u32 = xComponentModifier->getXComponentSurfaceHeight(node->uiNodeHandle);
     g_attributeItem.size = index;
     return &g_attributeItem;
 }
@@ -10660,7 +10679,10 @@ const ArkUI_AttributeItem* GetXComponentSurfaceSize(ArkUI_NodeHandle node)
 void ResetXComponentSurfaceSize(ArkUI_NodeHandle node)
 {
     auto* fullImpl = GetFullImpl();
-    fullImpl->getNodeModifiers()->getXComponentModifier()->setXComponentSurfaceSize(node->uiNodeHandle, 0, 0);
+    auto xComponentModifier = fullImpl->getNodeModifiers()->getXComponentModifier();
+    CHECK_NULL_VOID(xComponentModifier);
+    CHECK_NULL_VOID(xComponentModifier->setXComponentSurfaceSize);
+    xComponentModifier->setXComponentSurfaceSize(node->uiNodeHandle, 0, 0);
 }
 
 int32_t SetXComponentSurfaceRect(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item)
@@ -10671,20 +10693,25 @@ int32_t SetXComponentSurfaceRect(ArkUI_NodeHandle node, const ArkUI_AttributeIte
     }
     // already check in entry point.
     auto* fullImpl = GetFullImpl();
-    fullImpl->getNodeModifiers()->getXComponentModifier()->setXComponentSurfaceRect(
+    auto xComponentModifier = fullImpl->getNodeModifiers()->getXComponentModifier();
+    CHECK_NULL_RETURN(xComponentModifier, ERROR_CODE_PARAM_INVALID);
+    CHECK_NULL_RETURN(xComponentModifier->setXComponentSurfaceRect, ERROR_CODE_PARAM_INVALID);
+    xComponentModifier->setXComponentSurfaceRect(
         node->uiNodeHandle, item->value[0].i32, item->value[1].i32, item->value[2].i32, item->value[3].i32);
     return ERROR_CODE_NO_ERROR;
 }
 
 const ArkUI_AttributeItem* GetXComponentSurfaceRect(ArkUI_NodeHandle node)
 {
+    auto xComponentModifier = GetFullImpl()->getNodeModifiers()->getXComponentModifier();
+    CHECK_NULL_RETURN(xComponentModifier, nullptr);
+    CHECK_NULL_RETURN(xComponentModifier->getXComponentSurfaceRect, nullptr);
     int index = NUM_0;
     ArkUI_Int32 offsetX = NUM_0;
     ArkUI_Int32 offsetY = NUM_0;
     ArkUI_Int32 surfaceWidth = NUM_0;
     ArkUI_Int32 surfaceHeight = NUM_0;
-    GetFullImpl()->getNodeModifiers()->getXComponentModifier()->getXComponentSurfaceRect(
-        node->uiNodeHandle, offsetX, offsetY, surfaceWidth, surfaceHeight);
+    xComponentModifier->getXComponentSurfaceRect(node->uiNodeHandle, offsetX, offsetY, surfaceWidth, surfaceHeight);
     g_numberValues[index++].i32 = offsetX;
     g_numberValues[index++].i32 = offsetY;
     g_numberValues[index++].i32 = surfaceWidth;
@@ -10696,7 +10723,10 @@ const ArkUI_AttributeItem* GetXComponentSurfaceRect(ArkUI_NodeHandle node)
 void ResetXComponentSurfaceRect(ArkUI_NodeHandle node)
 {
     auto* fullImpl = GetFullImpl();
-    fullImpl->getNodeModifiers()->getXComponentModifier()->resetXComponentSurfaceRect(node->uiNodeHandle);
+    auto xComponentModifier = fullImpl->getNodeModifiers()->getXComponentModifier();
+    CHECK_NULL_VOID(xComponentModifier);
+    CHECK_NULL_VOID(xComponentModifier->resetXComponentSurfaceRect);
+    xComponentModifier->resetXComponentSurfaceRect(node->uiNodeHandle);
 }
 
 int32_t SetXComponentEnableAnalyzer(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item)
@@ -10714,7 +10744,10 @@ int32_t SetXComponentEnableAnalyzer(ArkUI_NodeHandle node, const ArkUI_Attribute
 
 const ArkUI_AttributeItem* GetXComponentEnableAnalyzer(ArkUI_NodeHandle node)
 {
-    auto resultValue = GetFullImpl()->getNodeModifiers()->getXComponentModifier()->getXComponentEnableAnalyzer(node->uiNodeHandle);
+    auto xComponentModifier = GetFullImpl()->getNodeModifiers()->getXComponentModifier();
+    CHECK_NULL_RETURN(xComponentModifier, nullptr);
+    CHECK_NULL_RETURN(xComponentModifier->getXComponentEnableAnalyzer, nullptr);
+    auto resultValue = xComponentModifier->getXComponentEnableAnalyzer(node->uiNodeHandle);
     g_numberValues[0].i32 = resultValue;
     g_attributeItem.size = 1;
     return &g_attributeItem;
@@ -10741,8 +10774,10 @@ int32_t SetXComponentBufferQueueSize(ArkUI_NodeHandle node, const ArkUI_Attribut
 
 const ArkUI_AttributeItem* GetXComponentBufferQueueSize(ArkUI_NodeHandle node)
 {
-    auto resultValue =
-        GetFullImpl()->getNodeModifiers()->getXComponentModifier()->getXComponentBufferQueueCount(node->uiNodeHandle);
+    auto xComponentModifier = GetFullImpl()->getNodeModifiers()->getXComponentModifier();
+    CHECK_NULL_RETURN(xComponentModifier, nullptr);
+    CHECK_NULL_RETURN(xComponentModifier->getXComponentBufferQueueCount, nullptr);
+    auto resultValue = xComponentModifier->getXComponentBufferQueueCount(node->uiNodeHandle);
     g_numberValues[0].i32 = resultValue;
     g_attributeItem.size = 1;
     return &g_attributeItem;

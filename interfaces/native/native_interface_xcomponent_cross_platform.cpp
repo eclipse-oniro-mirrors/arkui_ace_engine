@@ -15,6 +15,7 @@
 
 #include "native_interface_xcomponent.h"
 
+#include "node/node_life_cycle.h"
 #include "node/node_model.h"
 
 #include "base/error/error_code.h"
@@ -369,7 +370,9 @@ int32_t OH_ArkUI_XComponent_StartImageAnalyzer(ArkUI_NodeHandle node, void* user
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
     auto nodeModifiers = OHOS::Ace::NodeModel::GetFullImpl()->getNodeModifiers();
-    nodeModifiers->getXComponentModifier()->startImageAnalyzer(node->uiNodeHandle, node, userData,
+    // The modifier observes the life cycle token to learn when the node handle is disposed.
+    nodeModifiers->getXComponentModifier()->startImageAnalyzer(node->uiNodeHandle,
+        OHOS::Ace::NodeModel::GetNodeLifeCycle(node), userData,
         reinterpret_cast<XComponentAnalyzerCallback>(callback));
     return OHOS::Ace::ERROR_CODE_NO_ERROR;
 }

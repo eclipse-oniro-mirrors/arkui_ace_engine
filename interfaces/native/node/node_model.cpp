@@ -24,10 +24,12 @@
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <unordered_map>
 
 #include "event_converter.h"
 #include "interfaces/native/event/ui_input_event_impl.h"
 #include "node_extened.h"
+#include "node_life_cycle.h"
 #include "node_model_safely.h"
 #include "style_modifier.h"
 #include "frameworks/core/interfaces/drawable/drawable_api.h"
@@ -320,6 +322,21 @@ bool IsValidAllArkUINode(ArkUI_NodeHandle nodePtr)
     return g_allNodeSet.count(nodePtr) > 0;
 }
 
+std::mutex g_nodeLifeCycleMutex;
+std::unordered_map<ArkUI_NodeHandle, std::unique_ptr<ArkUINodeLifeCycle>> g_nodeLifeCycles;
+
+ArkUINodeLifeCycle* GetNodeLifeCycle(ArkUI_NodeHandle node)
+{
+    CHECK_NULL_RETURN(node, nullptr);
+    std::lock_guard<std::mutex> lock(g_nodeLifeCycleMutex);
+    auto& lifeCycle = g_nodeLifeCycles[node];
+    if (!lifeCycle) {
+        lifeCycle = std::make_unique<ArkUINodeLifeCycle>();
+        lifeCycle->node = node;
+    }
+    return lifeCycle.get();
+}
+
 bool IsValidArkUINode(ArkUI_NodeHandle nodePtr)
 {
     if (!nodePtr) {
@@ -377,6 +394,11 @@ void DisposeNativeSource(ArkUI_NodeHandle nativePtr)
     CHECK_NULL_VOID(nativePtr);
     if (!CheckIsCNode(nativePtr)) {
         return;
+    }
+    {
+        // Released before the handle memory is freed, so observers stop reporting the handle as alive.
+        std::lock_guard<std::mutex> lock(g_nodeLifeCycleMutex);
+        g_nodeLifeCycles.erase(nativePtr);
     }
     if (nativePtr->customEventListeners) {
         auto eventListenersSet = reinterpret_cast<std::set<void (*)(ArkUI_NodeCustomEvent*)>*>(

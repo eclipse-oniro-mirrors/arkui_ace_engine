@@ -37,6 +37,7 @@
 #include "core/interfaces/native/node/node_xcomponent_modifier.h"
 #include "frameworks/core/common/resource/resource_parse_utils.h"
 #include "frameworks/core/components_ng/pattern/xcomponent/bridge/arkts_native_xcomponent_bridge.h"
+#include "interfaces/native/node/node_life_cycle.h"
 
 namespace OHOS::Ace::NG {
 namespace {
@@ -1587,16 +1588,29 @@ ArkUI_Bool GetXComponentEnableAnalyzer(ArkUINodeHandle node)
     return isEnable;
 }
 
+// arkuiNode carries the ArkUINodeLifeCycle token of the native node handle, see NodeModel::GetNodeLifeCycle.
 void StartImageAnalyzer(ArkUINodeHandle node, void* arkuiNode, void* userData, XComponentAnalyzerCallback callback)
 {
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
     CHECK_NULL_VOID(frameNode);
     auto xcPattern = frameNode->GetPattern<XComponentPattern>();
     CHECK_NULL_VOID(xcPattern);
-    std::function<void(int32_t)> nativeAnalyzerCallback = [arkuiNode, userData, callback](int32_t statusCode) {
+    // The completion callback is delivered asynchronously, by which time the application may have disposed the
+    // node handle. Follow the handle through its life cycle token instead of capturing the raw pointer.
+    std::shared_ptr<LifeCycleObserver> nodeObserver;
+    if (arkuiNode) {
+        nodeObserver = std::make_shared<LifeCycleObserver>(static_cast<ArkUINodeLifeCycle*>(arkuiNode));
+    }
+    std::function<void(int32_t)> nativeAnalyzerCallback = [nodeObserver, userData, callback](int32_t statusCode) {
+        // Null once the node handle has been disposed; the callback must not be delivered then.
+        auto* nodeLifeCycle = nodeObserver ? nodeObserver->Get<ArkUINodeLifeCycle>() : nullptr;
+        if (nodeLifeCycle == nullptr) {
+            LOGW("XComponent image analyzer callback dropped, the node handle has been disposed.");
+            return;
+        }
         if (callback) {
             LOG_CALLBACK("OH_ArkUI_XComponent_StartImageAnalyzer", callback);
-            callback(arkuiNode, statusCode, userData);
+            callback(nodeLifeCycle->node, statusCode, userData);
         }
     };
     xcPattern->NativeStartImageAnalyzer(nativeAnalyzerCallback);
@@ -1673,7 +1687,7 @@ ArkUI_Int32 IsInitialized(ArkUINodeHandle node, ArkUI_Bool* isInitialized)
     if (nodeType != XComponentNodeType::TYPE_NODE && nodeType != XComponentNodeType::CNODE) {
         return ERROR_CODE_PARAM_INVALID;
     }
-    bool value;
+    bool value = false;
     auto res = xcPattern->IsInitialized(value);
     *isInitialized = value;
     return res;
