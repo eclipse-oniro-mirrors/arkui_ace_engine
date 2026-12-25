@@ -105,4 +105,6 @@ ace_unittest("rich_editor_test_ng") {
       "rich_editor_test_core.cpp",
     ]
   }
+  sources += [ "rich_editor_accessibility_scroll_test_ng.cpp" ]
+
 }

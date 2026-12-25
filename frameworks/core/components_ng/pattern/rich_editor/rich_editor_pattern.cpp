@@ -4207,7 +4207,13 @@ void RichEditorPattern::SetAccessibilityAction()
         TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "Accessibility SetCaretOffset, index=%{public}d", index);
         const auto& pattern = weakPtr.Upgrade();
         CHECK_NULL_VOID(pattern);
-        pattern->SetCaretOffset(index);
+        if (pattern->SetCaretOffset(index)) {
+            auto host = pattern->GetHost();
+            CHECK_NULL_VOID(host);
+            // Keep pre-onReady requests pending until fresh layout geometry is available.
+            pattern->needMoveCaretToContentRect_ = true;
+            host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        }
     });
 
     property->SetActionGetIndex([weakPtr = WeakClaim(this)]() -> int32_t {
