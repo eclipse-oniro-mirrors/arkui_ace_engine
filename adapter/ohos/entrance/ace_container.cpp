@@ -118,12 +118,6 @@ constexpr int32_t POPUP_EDGE_INTERVAL = 8;
 constexpr int32_t POPUP_MIN_EDGE = 1;
 constexpr double POPUP_POSITION_BUFFER = 20;
 constexpr uint32_t DEFAULT_WINDOW_TYPE = 1;
-const char ENABLE_DEBUG_BOUNDARY_KEY[] = "persist.ace.debug.boundary.enabled";
-const char ENABLE_TRACE_LAYOUT_KEY[] = "persist.ace.trace.layout.enabled";
-const char ENABLE_TRACE_INPUTEVENT_KEY[] = "persist.ace.trace.inputevent.enabled";
-const char ENABLE_SECURITY_DEVELOPERMODE_KEY[] = "const.security.developermode.state";
-const char ENABLE_DEBUG_STATEMGR_KEY[] = "persist.ace.debug.statemgr.enabled";
-const char ENABLE_PERFORMANCE_MONITOR_KEY[] = "persist.ace.performance.monitor.enabled";
 
 std::mutex g_mutexFontFamily;
 constexpr uint32_t RES_TYPE_CROWN_ROTATION_STATUS = 129;
@@ -145,34 +139,6 @@ const char* GetEngineSharedLibrary()
     return ARK_ENGINE_SHARED_LIB;
 }
 #endif
-
-void EnableSystemParameterDebugBoundaryCallback(const char* key, const char* value, void* context)
-{
-    bool isDebugBoundary = strcmp(value, "true") == 0;
-    SystemProperties::SetDebugBoundaryEnabled(isDebugBoundary);
-    auto container = reinterpret_cast<Platform::AceContainer*>(context);
-    CHECK_NULL_VOID(container);
-    container->RenderLayoutBoundary(isDebugBoundary);
-}
-
-void OnFocusActiveChanged(const char* key, const char* value, void* context)
-{
-    bool focusCanBeActive = true;
-    if (value && strcmp(value, "0") == 0) {
-        focusCanBeActive = false;
-    }
-    if (focusCanBeActive != SystemProperties::GetFocusCanBeActive()) {
-        SystemProperties::SetFocusCanBeActive(focusCanBeActive);
-        if (!focusCanBeActive) {
-            auto container = reinterpret_cast<Platform::AceContainer*>(context);
-            CHECK_NULL_VOID(container);
-            ContainerScope scope(container->GetInstanceId());
-            container->SetIsFocusActive(focusCanBeActive);
-        }
-        LOGI("focusCanBeActive turns to %{public}d", focusCanBeActive);
-    }
-    return;
-}
 
 inline void SetSystemBarPropertyEnableFlag(Rosen::SystemBarProperty& property)
 {
@@ -642,7 +608,6 @@ void AceContainer::Destroy()
     // before frontend/pipeline teardown so NAPI listeners are released on the
     // owner thread and cannot observe a partially destroyed container.
     ClearUIObserverStore();
-    RemoveWatchSystemParameter();
     RemoveUISessionCallbacks();
     ReleaseResourceAdapter();
     if (auto context = taskExecutor_ ? ExchangePipelineContext(nullptr) : nullptr) {
@@ -4907,48 +4872,9 @@ void AceContainer::RenderLayoutBoundary(bool isDebugBoundary)
     renderBoundaryManager_->PostTaskRenderBoundary(isDebugBoundary, container);
 }
 
-void AceContainer::AddWatchSystemParameter()
-{
-    auto task = [weak = WeakClaim(this)] {
-        auto container = weak.Upgrade();
-        CHECK_NULL_VOID(container);
-        auto rawPtr = static_cast<void*>(Referenced::RawPtr(container));
-        CHECK_NULL_VOID(rawPtr);
-        SystemProperties::AddWatchSystemParameter(
-            ENABLE_TRACE_LAYOUT_KEY, rawPtr, SystemProperties::EnableSystemParameterTraceLayoutCallback);
-        SystemProperties::AddWatchSystemParameter(
-            ENABLE_TRACE_INPUTEVENT_KEY, rawPtr, SystemProperties::EnableSystemParameterTraceInputEventCallback);
-        SystemProperties::AddWatchSystemParameter(ENABLE_SECURITY_DEVELOPERMODE_KEY, rawPtr,
-            SystemProperties::EnableSystemParameterSecurityDevelopermodeCallback);
-        SystemProperties::AddWatchSystemParameter(
-            ENABLE_DEBUG_STATEMGR_KEY, rawPtr, SystemProperties::EnableSystemParameterDebugStatemgrCallback);
-        SystemProperties::AddWatchSystemParameter(
-            ENABLE_DEBUG_BOUNDARY_KEY, rawPtr, EnableSystemParameterDebugBoundaryCallback);
-        SystemProperties::AddWatchSystemParameter(ENABLE_PERFORMANCE_MONITOR_KEY, rawPtr,
-            SystemProperties::EnableSystemParameterPerformanceMonitorCallback);
-    };
-    BackgroundTaskExecutor::GetInstance().PostTask(task);
-}
-
 void AceContainer::RemoveUISessionCallbacks()
 {
     UiSessionManager::GetInstance()->RemoveSaveGetCurrentInstanceId(instanceId_);
-}
-
-void AceContainer::RemoveWatchSystemParameter()
-{
-    SystemProperties::RemoveWatchSystemParameter(
-        ENABLE_TRACE_LAYOUT_KEY, this, SystemProperties::EnableSystemParameterTraceLayoutCallback);
-    SystemProperties::RemoveWatchSystemParameter(
-        ENABLE_TRACE_INPUTEVENT_KEY, this, SystemProperties::EnableSystemParameterTraceInputEventCallback);
-    SystemProperties::RemoveWatchSystemParameter(
-        ENABLE_SECURITY_DEVELOPERMODE_KEY, this, SystemProperties::EnableSystemParameterSecurityDevelopermodeCallback);
-    SystemProperties::RemoveWatchSystemParameter(
-        ENABLE_DEBUG_STATEMGR_KEY, this, SystemProperties::EnableSystemParameterDebugStatemgrCallback);
-    SystemProperties::RemoveWatchSystemParameter(
-        ENABLE_DEBUG_BOUNDARY_KEY, this, EnableSystemParameterDebugBoundaryCallback);
-    SystemProperties::RemoveWatchSystemParameter(
-        ENABLE_PERFORMANCE_MONITOR_KEY, this, SystemProperties::EnableSystemParameterPerformanceMonitorCallback);
 }
 
 void AceContainer::UpdateResourceOrientation(int32_t orientation)

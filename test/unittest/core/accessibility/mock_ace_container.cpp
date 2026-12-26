@@ -330,4 +330,6 @@ void AceContainer::GetOriginalEventInfo(const EventPositionInfo& eventPositionIn
 void AceContainer::RefreshLiveFoldCreaseRegion() {}
 
 void AceContainer::RefreshFoldCreaseDirection() {}
+
+void AceContainer::RenderLayoutBoundary(bool isDebugBoundary) {}
 } // namespace OHOS::Ace::Platform

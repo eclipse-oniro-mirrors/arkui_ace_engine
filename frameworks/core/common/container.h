@@ -176,6 +176,10 @@ public:
     // Trigger garbage collection
     virtual void TriggerGarbageCollection() {}
 
+    // Renders debug layout boundaries for the persist.ace.debug.boundary.enabled switch;
+    // the process-wide watcher in AceEngine applies the change to every live container.
+    virtual void RenderLayoutBoundary(bool isDebugBoundary) {}
+
     virtual void DumpHeapSnapshot(bool isPrivate) {}
 
     virtual void DestroyHeapProfiler() {}

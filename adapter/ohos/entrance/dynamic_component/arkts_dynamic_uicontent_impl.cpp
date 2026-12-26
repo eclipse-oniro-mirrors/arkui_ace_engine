@@ -287,7 +287,6 @@ void ArktsDynamicUIContentImpl::InitializeArktsDynamicUIContentImpl(
 
     taskWrapper_.reset(taskWrapper);
     CommonInitializeDc(config.abcPath, connectorToRender);
-    AddWatchSystemParameter();
 
     TAG_LOGI(aceLogTag_, "[%{public}s][%{public}s][%{public}d]: InitializeDynamic, startUrl"
          ": %{public}s, entryPoint: %{public}s, hapPath: %{public}s", bundleName_.c_str(),

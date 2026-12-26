@@ -16,6 +16,7 @@
 #include "core/common/ace_engine.h"
 
 #include <csignal>
+#include <cstring>
 #include "base/thread/background_task_executor.h"
 #include "base/utils/time_util.h"
 #include <chrono>
@@ -123,44 +124,63 @@ void AceEngine::InitJsDumpHeadSignal()
 
 void AceEngine::AddContainer(int32_t instanceId, const RefPtr<Container>& container)
 {
-    std::unique_lock<std::shared_mutex> lock(mutex_);
-    // If this instanceId was previously destroyed and cached, remove the stale cache entry
-    // This prevents confusion when an instanceId is reused after destruction
-    auto cacheIt = destroyedUIContextCache_.find(instanceId);
-    if (cacheIt != destroyedUIContextCache_.end()) {
-        destroyedUIContextCache_.erase(cacheIt);
-        LOGW("Re-adding instanceId=%{public}d that was previously destroyed", instanceId);
+    bool firstContainer = false;
+    {
+        std::unique_lock<std::shared_mutex> lock(mutex_);
+        // If this instanceId was previously destroyed and cached, remove the stale cache entry
+        // This prevents confusion when an instanceId is reused after destruction
+        auto cacheIt = destroyedUIContextCache_.find(instanceId);
+        if (cacheIt != destroyedUIContextCache_.end()) {
+            destroyedUIContextCache_.erase(cacheIt);
+            LOGW("Re-adding instanceId=%{public}d that was previously destroyed", instanceId);
+        }
+        firstContainer = containerMap_.empty();
+        containerMap_.try_emplace(instanceId, container);
     }
-    containerMap_.try_emplace(instanceId, container);
+    // 0 -> 1: sync inline on the creating thread — one param-service call per process at
+    // the first container; the re-validation closes the interleave with a concurrent drain.
+    if (firstContainer) {
+        SyncSysParamWatcher();
+    }
 }
 
 void AceEngine::RemoveContainer(int32_t instanceId)
 {
-    std::unique_lock<std::shared_mutex> lock(mutex_);
-    auto it = containerMap_.find(instanceId);
-    if (it == containerMap_.end()) {
-        LOGW("container not found with instance id: %{public}d", instanceId);
-        return;
-    }
-    RefPtr<Container> container = it->second;
-    uint32_t windowId = container->GetWindowId();
-    int64_t destroyTime = GetCurrentTimestamp();
-    UIContextCacheInfo info { instanceId, container->GetCreateTime(), destroyTime,
-        windowId, container->GetWindowName() };
-    if (destroyedUIContextCache_.size() >= MAX_DESTROYED_CACHE_SIZE) {
-        auto oldestIt = std::min_element(destroyedUIContextCache_.begin(), destroyedUIContextCache_.end(),
-            [](const auto& a, const auto& b) { return a.second.destroyTime_ < b.second.destroyTime_; });
-        if (oldestIt != destroyedUIContextCache_.end()) {
-            LOGD("UIContext cache full (size=%{public}zu), removing oldest entry: "
-                 "instanceId=%{public}d, destroyTime=%{public}lld",
-                destroyedUIContextCache_.size(), oldestIt->first,
-                static_cast<long long>(oldestIt->second.destroyTime_));
-            destroyedUIContextCache_.erase(oldestIt);
+    bool lastContainer = false;
+    {
+        std::unique_lock<std::shared_mutex> lock(mutex_);
+        auto it = containerMap_.find(instanceId);
+        if (it == containerMap_.end()) {
+            LOGW("container not found with instance id: %{public}d", instanceId);
+            return;
         }
+        RefPtr<Container> container = it->second;
+        uint32_t windowId = container->GetWindowId();
+        int64_t destroyTime = GetCurrentTimestamp();
+        UIContextCacheInfo info { instanceId, container->GetCreateTime(), destroyTime,
+            windowId, container->GetWindowName() };
+        if (destroyedUIContextCache_.size() >= MAX_DESTROYED_CACHE_SIZE) {
+            auto oldestIt = std::min_element(destroyedUIContextCache_.begin(), destroyedUIContextCache_.end(),
+                [](const auto& a, const auto& b) { return a.second.destroyTime_ < b.second.destroyTime_; });
+            if (oldestIt != destroyedUIContextCache_.end()) {
+                LOGD("UIContext cache full (size=%{public}zu), removing oldest entry: "
+                     "instanceId=%{public}d, destroyTime=%{public}lld",
+                    destroyedUIContextCache_.size(), oldestIt->first,
+                    static_cast<long long>(oldestIt->second.destroyTime_));
+                destroyedUIContextCache_.erase(oldestIt);
+            }
+        }
+        destroyedUIContextCache_[instanceId] = info;
+        containerMap_.erase(it);
+        lastContainer = containerMap_.empty();
+        LOGD("UIContext destroyed and cached: instanceId=%{public}d, windowId=%{public}d", instanceId, windowId);
     }
-    destroyedUIContextCache_[instanceId] = info;
-    containerMap_.erase(it);
-    LOGD("UIContext destroyed and cached: instanceId=%{public}d, windowId=%{public}d", instanceId, windowId);
+    // 1 -> 0: sync inline on the destroying thread, matching the original synchronous
+    // watcher removal; the re-validation keeps the refill interleave closed. A callback
+    // racing between the erase and this call iterates an empty map, which is a no-op.
+    if (lastContainer) {
+        SyncSysParamWatcher();
+    }
 }
 
 RefPtr<Container> AceEngine::GetContainer(int32_t instanceId)
@@ -176,6 +196,74 @@ RefPtr<Container> AceEngine::GetContainer(int32_t instanceId)
         return container->second;
     } else {
         return nullptr;
+    }
+}
+
+// Definitions for the key externs declared in base/utils/system_properties.h; the osal
+// keeps private constexpr copies for its own lookups.
+const char ENABLE_DEBUG_BOUNDARY_KEY[] = "persist.ace.debug.boundary.enabled";
+const char ENABLE_TRACE_LAYOUT_KEY[] = "persist.ace.trace.layout.enabled";
+const char ENABLE_TRACE_INPUTEVENT_KEY[] = "persist.ace.trace.inputevent.enabled";
+const char ENABLE_SECURITY_DEVELOPERMODE_KEY[] = "const.security.developermode.state";
+const char ENABLE_DEBUG_STATEMGR_KEY[] = "persist.ace.debug.statemgr.enabled";
+const char ENABLE_PERFORMANCE_MONITOR_KEY[] = "persist.ace.performance.monitor.enabled";
+
+namespace {
+
+// Runs on the system parameter watcher thread. A single process-wide watcher carries a
+// null context, and the change is applied to every live container; NotifyContainers
+// invokes the callback outside its lock, so the re-entrant GetContainer inside
+// RenderLayoutBoundary is safe. Containers without an override are skipped.
+void EnableSystemParameterDebugBoundaryCallback(const char* key, const char* value, void* context)
+{
+    bool isDebugBoundary = strcmp(value, "true") == 0;
+    SystemProperties::SetDebugBoundaryEnabled(isDebugBoundary);
+    AceEngine::Get().NotifyContainers([isDebugBoundary](const RefPtr<Container>& container) {
+        container->RenderLayoutBoundary(isDebugBoundary);
+    });
+}
+} // namespace
+
+// Desired state: the process-wide system parameter watchers (the debug layout boundary
+// switch plus the five global flag switches, all context-ignoring or null-context) are
+// registered iff the map is non-empty. Re-read at execution time, so delayed, reordered,
+// or duplicate invocations converge to the invariant; extras are idempotent no-ops.
+void AceEngine::SyncSysParamWatcher()
+{
+    std::lock_guard<std::mutex> lock(systemParameterMutex_);
+    bool mapEmpty = false;
+    {
+        std::shared_lock<std::shared_mutex> mapLock(mutex_);
+        mapEmpty = containerMap_.empty();
+    }
+    if (!mapEmpty && !systemParameterWatcherAdded_) {
+        SystemProperties::AddWatchSystemParameter(
+            ENABLE_DEBUG_BOUNDARY_KEY, nullptr, EnableSystemParameterDebugBoundaryCallback);
+        SystemProperties::AddWatchSystemParameter(
+            ENABLE_TRACE_LAYOUT_KEY, nullptr, SystemProperties::EnableSystemParameterTraceLayoutCallback);
+        SystemProperties::AddWatchSystemParameter(ENABLE_TRACE_INPUTEVENT_KEY, nullptr,
+            SystemProperties::EnableSystemParameterTraceInputEventCallback);
+        SystemProperties::AddWatchSystemParameter(ENABLE_SECURITY_DEVELOPERMODE_KEY, nullptr,
+            SystemProperties::EnableSystemParameterSecurityDevelopermodeCallback);
+        SystemProperties::AddWatchSystemParameter(
+            ENABLE_DEBUG_STATEMGR_KEY, nullptr, SystemProperties::EnableSystemParameterDebugStatemgrCallback);
+        SystemProperties::AddWatchSystemParameter(ENABLE_PERFORMANCE_MONITOR_KEY, nullptr,
+            SystemProperties::EnableSystemParameterPerformanceMonitorCallback);
+        systemParameterWatcherAdded_ = true;
+    } else if (mapEmpty && systemParameterWatcherAdded_) {
+        SystemProperties::RemoveWatchSystemParameter(
+            ENABLE_DEBUG_BOUNDARY_KEY, nullptr, EnableSystemParameterDebugBoundaryCallback);
+        SystemProperties::RemoveWatchSystemParameter(
+            ENABLE_TRACE_LAYOUT_KEY, nullptr, SystemProperties::EnableSystemParameterTraceLayoutCallback);
+        SystemProperties::RemoveWatchSystemParameter(ENABLE_TRACE_INPUTEVENT_KEY, nullptr,
+            SystemProperties::EnableSystemParameterTraceInputEventCallback);
+        SystemProperties::RemoveWatchSystemParameter(ENABLE_SECURITY_DEVELOPERMODE_KEY, nullptr,
+            SystemProperties::EnableSystemParameterSecurityDevelopermodeCallback);
+        SystemProperties::RemoveWatchSystemParameter(
+            ENABLE_DEBUG_STATEMGR_KEY, nullptr, SystemProperties::EnableSystemParameterDebugStatemgrCallback);
+        SystemProperties::RemoveWatchSystemParameter(
+            ENABLE_PERFORMANCE_MONITOR_KEY, nullptr, SystemProperties::EnableSystemParameterPerformanceMonitorCallback);
+        systemParameterWatcherAdded_ = false;
     }
 }
 

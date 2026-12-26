@@ -332,4 +332,6 @@ void AceContainer::RefreshLiveFoldCreaseRegion() {}
 
 void AceContainer::RefreshFoldCreaseDirection() {}
 
+void AceContainer::RenderLayoutBoundary(bool isDebugBoundary) {}
+
 } // namespace OHOS::Ace::NG
