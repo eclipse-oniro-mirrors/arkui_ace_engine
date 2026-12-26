@@ -168,6 +168,11 @@ export class TabsController implements MaterializedBase {
     public getBarDisplayMode(): TabBarDisplayMode {
         return this.getBarDisplayMode_serialize()
     }
+    public changeMiniBarStyle(style: TabsMiniBarStyle): void {
+        const style_casted = style as (TabsMiniBarStyle)
+        this.changeMiniBarStyle_serialize(style_casted)
+        return
+    }
     private changeIndex_serialize(value: int32): void {
         ArkUIGeneratedNativeModule._TabsController_changeIndex(this.peer!.ptr, value)
     }
@@ -201,6 +206,9 @@ export class TabsController implements MaterializedBase {
     private getBarDisplayMode_serialize(): TabBarDisplayMode {
         const retval = ArkUIGeneratedNativeModule._TabsController_getBarDisplayMode(this.peer!.ptr)
         return TabBarDisplayMode.fromValue(retval)
+    }
+    private changeMiniBarStyle_serialize(style: TabsMiniBarStyle): void {
+        ArkUIGeneratedNativeModule._TabsController_changeMiniBarStyle(this.peer!.ptr, style.valueOf())
     }
 }
 export class ArkTabsPeer extends ArkCommonMethodPeer {
@@ -1289,6 +1297,39 @@ export interface FloatingTabBarWidth {
     mediumBarWidth?: Length;
     largeBarWidth?: Length;
 }
+export interface TabsMiniBarWidth {
+    smallBarWidth?: Length;
+    mediumBarWidth?: Length;
+    largeBarWidth?: Length;
+}
+export enum TabsMiniBarStyle {
+    COLLAPSE = 0,
+    EXPAND = 1
+}
+export enum TabsMiniBarLayoutMode {
+    HORIZONTAL = 0,
+    VERTICAL = 1
+}
+export enum TabsMiniBarChangeMode {
+    NORMAL = 0,
+    USER_CLICK = 1,
+    APP_TRIGGER = 2
+}
+export type BarStyleChangeCallback = (miniBarStyle: TabsMiniBarStyle,
+    tabBarStyle: TabsMiniBarStyle, miniBarWidth: double, tabBarWidth: double,
+    mode: TabsMiniBarChangeMode) => void;
+export type MiniBarAnimationStartCallback = (barStyle: TabsMiniBarStyle, miniBarWidth: double) => void;
+export type TabBarAnimationStartCallback = (barStyle: TabsMiniBarStyle, tabBarWidth: double) => void;
+export interface TabsMiniBar {
+    builder?: ComponentContentBase;
+    miniBarWidth?: TabsMiniBarWidth;
+    miniBarStyle?: TabsMiniBarStyle;
+    barLayoutMode?: TabsMiniBarLayoutMode;
+    onBarStyleChange?: BarStyleChangeCallback;
+    onMiniBarAnimationStart?: MiniBarAnimationStartCallback;
+    onMiniBarAnimationEnd?: arkui_component_common_Callback<TabsMiniBarStyle, void>;
+    onTabBarAnimationStart?: TabBarAnimationStartCallback;
+}
 export interface FloatingTabBarStyle {
     barWidth?: FloatingTabBarWidth;
     barSideMargin?: Length;
@@ -1301,6 +1342,7 @@ export interface FloatingTabBarStyle {
     offset?: Position | Edges | LocalizedEdges;
     vibrancyMode?: VibrancyMode;
     adaptiveTabItemLayout?: boolean;
+    miniBar?: TabsMiniBar;
 }
 export interface TopFloatingTabBarStyle {
     barWidth?: Length;
@@ -2771,311 +2813,308 @@ export class ScrollableBarModeOptions_serializer {
         return value
     }
 }
-export class FloatingTabBarStyle_serializer {
-    public static write(buffer: SerializerBase, value: FloatingTabBarStyle): void {
+export class TabsMiniBarWidth_serializer {
+    public static write(buffer: SerializerBase, value: TabsMiniBarWidth): void {
         let valueSerializer: SerializerBase = buffer
-        const valueHolderForBarWidth = value.barWidth
-        if (valueHolderForBarWidth !== undefined) {
+        const valueHolderForSmallBarWidth = value.smallBarWidth
+        if (valueHolderForSmallBarWidth !== undefined) {
             valueSerializer.writeInt8(RuntimeType.OBJECT)
-            const valueHolderForBarWidthTmpValue = valueHolderForBarWidth!
-            FloatingTabBarWidth_serializer.write(valueSerializer, valueHolderForBarWidthTmpValue)
-        } else {
-            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
-        }
-        const valueHolderForBarSideMargin = value.barSideMargin
-        if (valueHolderForBarSideMargin !== undefined) {
-            valueSerializer.writeInt8(RuntimeType.OBJECT)
-            const valueHolderForBarSideMarginTmpValue = valueHolderForBarSideMargin!
-            if (valueHolderForBarSideMarginTmpValue instanceof string) {
+            const valueHolderForSmallBarWidthTmpValue = valueHolderForSmallBarWidth!
+            if (valueHolderForSmallBarWidthTmpValue instanceof string) {
                 valueSerializer.writeInt8((0).toByte())
-                const valueHolderForBarSideMarginTmpValueForIdx0 = valueHolderForBarSideMarginTmpValue as string
-                valueSerializer.writeString(valueHolderForBarSideMarginTmpValueForIdx0)
-            } else if (valueHolderForBarSideMarginTmpValue instanceof double) {
+                const valueHolderForSmallBarWidthTmpValueForIdx0 = valueHolderForSmallBarWidthTmpValue as string
+                valueSerializer.writeString(valueHolderForSmallBarWidthTmpValueForIdx0)
+            } else if (valueHolderForSmallBarWidthTmpValue instanceof double) {
                 valueSerializer.writeInt8((1).toByte())
-                const valueHolderForBarSideMarginTmpValueForIdx1 = valueHolderForBarSideMarginTmpValue as double
-                valueSerializer.writeFloat64(valueHolderForBarSideMarginTmpValueForIdx1)
-            } else if (valueHolderForBarSideMarginTmpValue instanceof arkui_component_units_Resource) {
+                const valueHolderForSmallBarWidthTmpValueForIdx1 = valueHolderForSmallBarWidthTmpValue as double
+                valueSerializer.writeFloat64(valueHolderForSmallBarWidthTmpValueForIdx1)
+            } else if (valueHolderForSmallBarWidthTmpValue instanceof arkui_component_units_Resource) {
                 valueSerializer.writeInt8((2).toByte())
-                const valueHolderForBarSideMarginTmpValueForIdx2 = valueHolderForBarSideMarginTmpValue as arkui_component_units_Resource
-                global_resource_Resource_serializer.write(valueSerializer, valueHolderForBarSideMarginTmpValueForIdx2)
+                const valueHolderForSmallBarWidthTmpValueForIdx2 = valueHolderForSmallBarWidthTmpValue as arkui_component_units_Resource
+                global_resource_Resource_serializer.write(valueSerializer, valueHolderForSmallBarWidthTmpValueForIdx2)
             }
         } else {
             valueSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
-        const valueHolderForBarBottomMargin = value.barBottomMargin
-        if (valueHolderForBarBottomMargin !== undefined) {
+        const valueHolderForMediumBarWidth = value.mediumBarWidth
+        if (valueHolderForMediumBarWidth !== undefined) {
             valueSerializer.writeInt8(RuntimeType.OBJECT)
-            const valueHolderForBarBottomMarginTmpValue = valueHolderForBarBottomMargin!
-            if (valueHolderForBarBottomMarginTmpValue instanceof string) {
+            const valueHolderForMediumBarWidthTmpValue = valueHolderForMediumBarWidth!
+            if (valueHolderForMediumBarWidthTmpValue instanceof string) {
                 valueSerializer.writeInt8((0).toByte())
-                const valueHolderForBarBottomMarginTmpValueForIdx0 = valueHolderForBarBottomMarginTmpValue as string
-                valueSerializer.writeString(valueHolderForBarBottomMarginTmpValueForIdx0)
-            } else if (valueHolderForBarBottomMarginTmpValue instanceof double) {
+                const valueHolderForMediumBarWidthTmpValueForIdx0 = valueHolderForMediumBarWidthTmpValue as string
+                valueSerializer.writeString(valueHolderForMediumBarWidthTmpValueForIdx0)
+            } else if (valueHolderForMediumBarWidthTmpValue instanceof double) {
                 valueSerializer.writeInt8((1).toByte())
-                const valueHolderForBarBottomMarginTmpValueForIdx1 = valueHolderForBarBottomMarginTmpValue as double
-                valueSerializer.writeFloat64(valueHolderForBarBottomMarginTmpValueForIdx1)
-            } else if (valueHolderForBarBottomMarginTmpValue instanceof arkui_component_units_Resource) {
+                const valueHolderForMediumBarWidthTmpValueForIdx1 = valueHolderForMediumBarWidthTmpValue as double
+                valueSerializer.writeFloat64(valueHolderForMediumBarWidthTmpValueForIdx1)
+            } else if (valueHolderForMediumBarWidthTmpValue instanceof arkui_component_units_Resource) {
                 valueSerializer.writeInt8((2).toByte())
-                const valueHolderForBarBottomMarginTmpValueForIdx2 = valueHolderForBarBottomMarginTmpValue as arkui_component_units_Resource
-                global_resource_Resource_serializer.write(valueSerializer, valueHolderForBarBottomMarginTmpValueForIdx2)
+                const valueHolderForMediumBarWidthTmpValueForIdx2 = valueHolderForMediumBarWidthTmpValue as arkui_component_units_Resource
+                global_resource_Resource_serializer.write(valueSerializer, valueHolderForMediumBarWidthTmpValueForIdx2)
             }
         } else {
             valueSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
-        const valueHolderForMaskColor = value.maskColor
-        if (valueHolderForMaskColor !== undefined) {
+        const valueHolderForLargeBarWidth = value.largeBarWidth
+        if (valueHolderForLargeBarWidth !== undefined) {
             valueSerializer.writeInt8(RuntimeType.OBJECT)
-            const valueHolderForMaskColorTmpValue = valueHolderForMaskColor!
-            if (valueHolderForMaskColorTmpValue instanceof arkui_component_enums_Color) {
+            const valueHolderForLargeBarWidthTmpValue = valueHolderForLargeBarWidth!
+            if (valueHolderForLargeBarWidthTmpValue instanceof string) {
                 valueSerializer.writeInt8((0).toByte())
-                const valueHolderForMaskColorTmpValueForIdx0 = valueHolderForMaskColorTmpValue as arkui_component_enums_Color
-                valueSerializer.writeInt32((valueHolderForMaskColorTmpValueForIdx0.getOrdinal()) % (12))
-            } else if (valueHolderForMaskColorTmpValue instanceof int32) {
+                const valueHolderForLargeBarWidthTmpValueForIdx0 = valueHolderForLargeBarWidthTmpValue as string
+                valueSerializer.writeString(valueHolderForLargeBarWidthTmpValueForIdx0)
+            } else if (valueHolderForLargeBarWidthTmpValue instanceof double) {
                 valueSerializer.writeInt8((1).toByte())
-                const valueHolderForMaskColorTmpValueForIdx1 = valueHolderForMaskColorTmpValue as int32
-                valueSerializer.writeInt32(valueHolderForMaskColorTmpValueForIdx1)
-            } else if (valueHolderForMaskColorTmpValue instanceof string) {
+                const valueHolderForLargeBarWidthTmpValueForIdx1 = valueHolderForLargeBarWidthTmpValue as double
+                valueSerializer.writeFloat64(valueHolderForLargeBarWidthTmpValueForIdx1)
+            } else if (valueHolderForLargeBarWidthTmpValue instanceof arkui_component_units_Resource) {
                 valueSerializer.writeInt8((2).toByte())
-                const valueHolderForMaskColorTmpValueForIdx2 = valueHolderForMaskColorTmpValue as string
-                valueSerializer.writeString(valueHolderForMaskColorTmpValueForIdx2)
-            } else if (valueHolderForMaskColorTmpValue instanceof arkui_component_units_Resource) {
-                valueSerializer.writeInt8((3).toByte())
-                const valueHolderForMaskColorTmpValueForIdx3 = valueHolderForMaskColorTmpValue as arkui_component_units_Resource
-                global_resource_Resource_serializer.write(valueSerializer, valueHolderForMaskColorTmpValueForIdx3)
+                const valueHolderForLargeBarWidthTmpValueForIdx2 = valueHolderForLargeBarWidthTmpValue as arkui_component_units_Resource
+                global_resource_Resource_serializer.write(valueSerializer, valueHolderForLargeBarWidthTmpValueForIdx2)
             }
-        } else {
-            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
-        }
-        const valueHolderForMaskHeight = value.maskHeight
-        if (valueHolderForMaskHeight !== undefined) {
-            valueSerializer.writeInt8(RuntimeType.OBJECT)
-            const valueHolderForMaskHeightTmpValue = valueHolderForMaskHeight!
-            if (valueHolderForMaskHeightTmpValue instanceof string) {
-                valueSerializer.writeInt8((0).toByte())
-                const valueHolderForMaskHeightTmpValueForIdx0 = valueHolderForMaskHeightTmpValue as string
-                valueSerializer.writeString(valueHolderForMaskHeightTmpValueForIdx0)
-            } else if (valueHolderForMaskHeightTmpValue instanceof double) {
-                valueSerializer.writeInt8((1).toByte())
-                const valueHolderForMaskHeightTmpValueForIdx1 = valueHolderForMaskHeightTmpValue as double
-                valueSerializer.writeFloat64(valueHolderForMaskHeightTmpValueForIdx1)
-            } else if (valueHolderForMaskHeightTmpValue instanceof arkui_component_units_Resource) {
-                valueSerializer.writeInt8((2).toByte())
-                const valueHolderForMaskHeightTmpValueForIdx2 = valueHolderForMaskHeightTmpValue as arkui_component_units_Resource
-                global_resource_Resource_serializer.write(valueSerializer, valueHolderForMaskHeightTmpValueForIdx2)
-            }
-        } else {
-            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
-        }
-        const valueHolderForAdaptToHandedness = value.adaptToHandedness
-        if (valueHolderForAdaptToHandedness !== undefined) {
-            valueSerializer.writeInt8(RuntimeType.OBJECT)
-            const valueHolderForAdaptToHandednessTmpValue = valueHolderForAdaptToHandedness!
-            valueSerializer.writeBoolean(valueHolderForAdaptToHandednessTmpValue)
-        } else {
-            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
-        }
-        const valueHolderForSystemMaterial = value.systemMaterial
-        if (valueHolderForSystemMaterial !== undefined) {
-            valueSerializer.writeInt8(RuntimeType.OBJECT)
-            const valueHolderForSystemMaterialTmpValue = valueHolderForSystemMaterial!
-            uiMaterial_ImmersiveMaterial_serializer.write(valueSerializer, valueHolderForSystemMaterialTmpValue)
-        } else {
-            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
-        }
-        const valueHolderForMaxWidth = value.maxWidth
-        if (valueHolderForMaxWidth !== undefined) {
-            valueSerializer.writeInt8(RuntimeType.OBJECT)
-            const valueHolderForMaxWidthTmpValue = valueHolderForMaxWidth!
-            if (valueHolderForMaxWidthTmpValue instanceof string) {
-                valueSerializer.writeInt8((0).toByte())
-                const valueHolderForMaxWidthTmpValueForIdx0 = valueHolderForMaxWidthTmpValue as string
-                valueSerializer.writeString(valueHolderForMaxWidthTmpValueForIdx0)
-            } else if (valueHolderForMaxWidthTmpValue instanceof double) {
-                valueSerializer.writeInt8((1).toByte())
-                const valueHolderForMaxWidthTmpValueForIdx1 = valueHolderForMaxWidthTmpValue as double
-                valueSerializer.writeFloat64(valueHolderForMaxWidthTmpValueForIdx1)
-            } else if (valueHolderForMaxWidthTmpValue instanceof arkui_component_units_Resource) {
-                valueSerializer.writeInt8((2).toByte())
-                const valueHolderForMaxWidthTmpValueForIdx2 = valueHolderForMaxWidthTmpValue as arkui_component_units_Resource
-                global_resource_Resource_serializer.write(valueSerializer, valueHolderForMaxWidthTmpValueForIdx2)
-            }
-        } else {
-            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
-        }
-        const valueHolderForOffset = value.offset
-        if (valueHolderForOffset !== undefined) {
-            valueSerializer.writeInt8(RuntimeType.OBJECT)
-            const valueHolderForOffsetTmpValue = valueHolderForOffset!
-            if (valueHolderForOffsetTmpValue instanceof Position) {
-                valueSerializer.writeInt8((0).toByte())
-                const valueHolderForOffsetTmpValueForIdx0 = valueHolderForOffsetTmpValue as Position
-                Position_serializer.write(valueSerializer, valueHolderForOffsetTmpValueForIdx0)
-            } else if (valueHolderForOffsetTmpValue instanceof Edges) {
-                valueSerializer.writeInt8((1).toByte())
-                const valueHolderForOffsetTmpValueForIdx1 = valueHolderForOffsetTmpValue as Edges
-                Edges_serializer.write(valueSerializer, valueHolderForOffsetTmpValueForIdx1)
-            } else if (valueHolderForOffsetTmpValue instanceof LocalizedEdges) {
-                valueSerializer.writeInt8((2).toByte())
-                const valueHolderForOffsetTmpValueForIdx2 = valueHolderForOffsetTmpValue as LocalizedEdges
-                LocalizedEdges_serializer.write(valueSerializer, valueHolderForOffsetTmpValueForIdx2)
-            }
-        } else {
-            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
-        }
-        const valueHolderForVibrancyMode = value.vibrancyMode
-        if (valueHolderForVibrancyMode !== undefined) {
-            valueSerializer.writeInt8(RuntimeType.OBJECT)
-            const valueHolderForVibrancyModeTmpValue = (valueHolderForVibrancyMode as VibrancyMode)
-            valueSerializer.writeInt32(valueHolderForVibrancyModeTmpValue.valueOf())
-        } else {
-            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
-        }
-        const valueHolderForAdaptiveTabItemLayout = value.adaptiveTabItemLayout
-        if (valueHolderForAdaptiveTabItemLayout !== undefined) {
-            valueSerializer.writeInt8(RuntimeType.OBJECT)
-            const valueHolderForAdaptiveTabItemLayoutTmpValue = valueHolderForAdaptiveTabItemLayout!
-            valueSerializer.writeBoolean(valueHolderForAdaptiveTabItemLayoutTmpValue)
         } else {
             valueSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
     }
-    public static read(buffer: DeserializerBase): FloatingTabBarStyle {
+    public static read(buffer: DeserializerBase): TabsMiniBarWidth {
         let valueDeserializer: DeserializerBase = buffer
-        const barWidthTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
-        let barWidthTmpBuf: FloatingTabBarWidth | undefined = undefined
-        if ((barWidthTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
-            barWidthTmpBuf = FloatingTabBarWidth_serializer.read(valueDeserializer)
-        }
-        const barWidthTmpResult: FloatingTabBarWidth | undefined = barWidthTmpBuf
-        const barSideMarginTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
-        let barSideMarginTmpBuf: Length | undefined = undefined
-        if ((barSideMarginTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
-            const barSideMarginTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
-            let barSideMarginTmpBufOpt: string | double | arkui_component_units_Resource | undefined
-            if (barSideMarginTmpBufOptUnionSelector == (0).toByte()) {
-                barSideMarginTmpBufOpt = (valueDeserializer.readString() as string)
-            } else if (barSideMarginTmpBufOptUnionSelector == (1).toByte()) {
-                barSideMarginTmpBufOpt = valueDeserializer.readFloat64()
-            } else if (barSideMarginTmpBufOptUnionSelector == (2).toByte()) {
-                barSideMarginTmpBufOpt = global_resource_Resource_serializer.read(valueDeserializer)
+        const smallBarWidthTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let smallBarWidthTmpBuf: Length | undefined = undefined
+        if ((smallBarWidthTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const smallBarWidthTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
+            let smallBarWidthTmpBufOpt: string | double | arkui_component_units_Resource | undefined
+            if (smallBarWidthTmpBufOptUnionSelector == (0).toByte()) {
+                smallBarWidthTmpBufOpt = (valueDeserializer.readString() as string)
+            } else if (smallBarWidthTmpBufOptUnionSelector == (1).toByte()) {
+                smallBarWidthTmpBufOpt = valueDeserializer.readFloat64()
+            } else if (smallBarWidthTmpBufOptUnionSelector == (2).toByte()) {
+                smallBarWidthTmpBufOpt = global_resource_Resource_serializer.read(valueDeserializer)
             } else {
-                throw new Error('One of the branches for barSideMarginTmpBufOpt has to be chosen through deserialisation.')
+                throw new Error('One of the branches for smallBarWidthTmpBufOpt has to be chosen through deserialisation.')
             }
-            barSideMarginTmpBuf = (barSideMarginTmpBufOpt as string | double | arkui_component_units_Resource)
+            smallBarWidthTmpBuf = (smallBarWidthTmpBufOpt as string | double | arkui_component_units_Resource)
         }
-        const barSideMarginTmpResult: Length | undefined = barSideMarginTmpBuf
-        const barBottomMarginTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
-        let barBottomMarginTmpBuf: Length | undefined = undefined
-        if ((barBottomMarginTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
-            const barBottomMarginTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
-            let barBottomMarginTmpBufOpt: string | double | arkui_component_units_Resource | undefined
-            if (barBottomMarginTmpBufOptUnionSelector == (0).toByte()) {
-                barBottomMarginTmpBufOpt = (valueDeserializer.readString() as string)
-            } else if (barBottomMarginTmpBufOptUnionSelector == (1).toByte()) {
-                barBottomMarginTmpBufOpt = valueDeserializer.readFloat64()
-            } else if (barBottomMarginTmpBufOptUnionSelector == (2).toByte()) {
-                barBottomMarginTmpBufOpt = global_resource_Resource_serializer.read(valueDeserializer)
+        const smallBarWidthTmpResult: Length | undefined = smallBarWidthTmpBuf
+        const mediumBarWidthTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let mediumBarWidthTmpBuf: Length | undefined = undefined
+        if ((mediumBarWidthTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const mediumBarWidthTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
+            let mediumBarWidthTmpBufOpt: string | double | arkui_component_units_Resource | undefined
+            if (mediumBarWidthTmpBufOptUnionSelector == (0).toByte()) {
+                mediumBarWidthTmpBufOpt = (valueDeserializer.readString() as string)
+            } else if (mediumBarWidthTmpBufOptUnionSelector == (1).toByte()) {
+                mediumBarWidthTmpBufOpt = valueDeserializer.readFloat64()
+            } else if (mediumBarWidthTmpBufOptUnionSelector == (2).toByte()) {
+                mediumBarWidthTmpBufOpt = global_resource_Resource_serializer.read(valueDeserializer)
             } else {
-                throw new Error('One of the branches for barBottomMarginTmpBufOpt has to be chosen through deserialisation.')
+                throw new Error('One of the branches for mediumBarWidthTmpBufOpt has to be chosen through deserialisation.')
             }
-            barBottomMarginTmpBuf = (barBottomMarginTmpBufOpt as string | double | arkui_component_units_Resource)
+            mediumBarWidthTmpBuf = (mediumBarWidthTmpBufOpt as string | double | arkui_component_units_Resource)
         }
-        const barBottomMarginTmpResult: Length | undefined = barBottomMarginTmpBuf
-        const maskColorTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
-        let maskColorTmpBuf: ResourceColor | undefined = undefined
-        if ((maskColorTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
-            const maskColorTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
-            let maskColorTmpBufOpt: arkui_component_enums_Color | int32 | string | arkui_component_units_Resource | undefined
-            if (maskColorTmpBufOptUnionSelector == (0).toByte()) {
-                maskColorTmpBufOpt = arkui_component_enums_Color.values()[valueDeserializer.readInt32()]
-            } else if (maskColorTmpBufOptUnionSelector == (1).toByte()) {
-                maskColorTmpBufOpt = valueDeserializer.readInt32()
-            } else if (maskColorTmpBufOptUnionSelector == (2).toByte()) {
-                maskColorTmpBufOpt = (valueDeserializer.readString() as string)
-            } else if (maskColorTmpBufOptUnionSelector == (3).toByte()) {
-                maskColorTmpBufOpt = global_resource_Resource_serializer.read(valueDeserializer)
+        const mediumBarWidthTmpResult: Length | undefined = mediumBarWidthTmpBuf
+        const largeBarWidthTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let largeBarWidthTmpBuf: Length | undefined = undefined
+        if ((largeBarWidthTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const largeBarWidthTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
+            let largeBarWidthTmpBufOpt: string | double | arkui_component_units_Resource | undefined
+            if (largeBarWidthTmpBufOptUnionSelector == (0).toByte()) {
+                largeBarWidthTmpBufOpt = (valueDeserializer.readString() as string)
+            } else if (largeBarWidthTmpBufOptUnionSelector == (1).toByte()) {
+                largeBarWidthTmpBufOpt = valueDeserializer.readFloat64()
+            } else if (largeBarWidthTmpBufOptUnionSelector == (2).toByte()) {
+                largeBarWidthTmpBufOpt = global_resource_Resource_serializer.read(valueDeserializer)
             } else {
-                throw new Error('One of the branches for maskColorTmpBufOpt has to be chosen through deserialisation.')
+                throw new Error('One of the branches for largeBarWidthTmpBufOpt has to be chosen through deserialisation.')
             }
-            maskColorTmpBuf = (maskColorTmpBufOpt as arkui_component_enums_Color | int32 | string | arkui_component_units_Resource)
+            largeBarWidthTmpBuf = (largeBarWidthTmpBufOpt as string | double | arkui_component_units_Resource)
         }
-        const maskColorTmpResult: ResourceColor | undefined = maskColorTmpBuf
-        const maskHeightTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
-        let maskHeightTmpBuf: Length | undefined = undefined
-        if ((maskHeightTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
-            const maskHeightTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
-            let maskHeightTmpBufOpt: string | double | arkui_component_units_Resource | undefined
-            if (maskHeightTmpBufOptUnionSelector == (0).toByte()) {
-                maskHeightTmpBufOpt = (valueDeserializer.readString() as string)
-            } else if (maskHeightTmpBufOptUnionSelector == (1).toByte()) {
-                maskHeightTmpBufOpt = valueDeserializer.readFloat64()
-            } else if (maskHeightTmpBufOptUnionSelector == (2).toByte()) {
-                maskHeightTmpBufOpt = global_resource_Resource_serializer.read(valueDeserializer)
-            } else {
-                throw new Error('One of the branches for maskHeightTmpBufOpt has to be chosen through deserialisation.')
+        const largeBarWidthTmpResult: Length | undefined = largeBarWidthTmpBuf
+        let value: TabsMiniBarWidth = ({smallBarWidth: smallBarWidthTmpResult, mediumBarWidth: mediumBarWidthTmpResult, largeBarWidth: largeBarWidthTmpResult} as TabsMiniBarWidth)
+        return value
+    }
+}
+export class TabsMiniBar_serializer {
+    public static write(buffer: SerializerBase, value: TabsMiniBar): void {
+        let valueSerializer: SerializerBase = buffer
+        const valueHolderForBuilder = value.builder
+        if (valueHolderForBuilder !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForBuilderTmpValue = valueHolderForBuilder!
+            ComponentContentBase_serializer.write(valueSerializer, valueHolderForBuilderTmpValue)
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForMiniBarWidth = value.miniBarWidth
+        if (valueHolderForMiniBarWidth !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForMiniBarWidthTmpValue = valueHolderForMiniBarWidth!
+            TabsMiniBarWidth_serializer.write(valueSerializer, valueHolderForMiniBarWidthTmpValue)
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForMiniBarStyle = value.miniBarStyle
+        if (valueHolderForMiniBarStyle !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForMiniBarStyleTmpValue = (valueHolderForMiniBarStyle as TabsMiniBarStyle)
+            valueSerializer.writeInt32(valueHolderForMiniBarStyleTmpValue.valueOf())
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForBarLayoutMode = value.barLayoutMode
+        if (valueHolderForBarLayoutMode !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForBarLayoutModeTmpValue = (valueHolderForBarLayoutMode as TabsMiniBarLayoutMode)
+            valueSerializer.writeInt32(valueHolderForBarLayoutModeTmpValue.valueOf())
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForOnBarStyleChange = value.onBarStyleChange
+        if (valueHolderForOnBarStyleChange !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForOnBarStyleChangeTmpValue = valueHolderForOnBarStyleChange!
+            valueSerializer.holdAndWriteCallback(valueHolderForOnBarStyleChangeTmpValue)
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForOnMiniBarAnimationStart = value.onMiniBarAnimationStart
+        if (valueHolderForOnMiniBarAnimationStart !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForOnMiniBarAnimationStartTmpValue = valueHolderForOnMiniBarAnimationStart!
+            valueSerializer.holdAndWriteCallback(valueHolderForOnMiniBarAnimationStartTmpValue)
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForOnMiniBarAnimationEnd = value.onMiniBarAnimationEnd
+        if (valueHolderForOnMiniBarAnimationEnd !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForOnMiniBarAnimationEndTmpValue = valueHolderForOnMiniBarAnimationEnd!
+            valueSerializer.holdAndWriteCallback(valueHolderForOnMiniBarAnimationEndTmpValue)
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForOnTabBarAnimationStart = value.onTabBarAnimationStart
+        if (valueHolderForOnTabBarAnimationStart !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForOnTabBarAnimationStartTmpValue = valueHolderForOnTabBarAnimationStart!
+            valueSerializer.holdAndWriteCallback(valueHolderForOnTabBarAnimationStartTmpValue)
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+    }
+    public static read(buffer: DeserializerBase): TabsMiniBar {
+        let valueDeserializer: DeserializerBase = buffer
+        const builderTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let builderTmpBuf: ComponentContentBase | undefined = undefined
+        if ((builderTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            builderTmpBuf = (ComponentContentBase_serializer.read(valueDeserializer) as ComponentContentBase)
+        }
+        const builderTmpResult: ComponentContentBase | undefined = builderTmpBuf
+        const miniBarWidthTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let miniBarWidthTmpBuf: TabsMiniBarWidth | undefined = undefined
+        if ((miniBarWidthTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            miniBarWidthTmpBuf = TabsMiniBarWidth_serializer.read(valueDeserializer)
+        }
+        const miniBarWidthTmpResult: TabsMiniBarWidth | undefined = miniBarWidthTmpBuf
+        const miniBarStyleTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let miniBarStyleTmpBuf: TabsMiniBarStyle | undefined = undefined
+        if ((miniBarStyleTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            miniBarStyleTmpBuf = TabsMiniBarStyle.fromValue(valueDeserializer.readInt32())
+        }
+        const miniBarStyleTmpResult: TabsMiniBarStyle | undefined = miniBarStyleTmpBuf
+        const barLayoutModeTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let barLayoutModeTmpBuf: TabsMiniBarLayoutMode | undefined = undefined
+        if ((barLayoutModeTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            barLayoutModeTmpBuf = TabsMiniBarLayoutMode.fromValue(valueDeserializer.readInt32())
+        }
+        const barLayoutModeTmpResult: TabsMiniBarLayoutMode | undefined = barLayoutModeTmpBuf
+        const onBarStyleChangeTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let onBarStyleChangeTmpBuf: BarStyleChangeCallback | undefined = undefined
+        if ((onBarStyleChangeTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const onBarStyleChangeTmpBufOptBufResource: CallbackResource = valueDeserializer.readCallbackResource()
+            const onBarStyleChangeTmpBufOptBufCall: KPointer = valueDeserializer.readPointer()
+            const onBarStyleChangeTmpBufOptBufCallSync: KPointer = valueDeserializer.readPointer()
+            const onBarStyleChangeTmpBufOptClosure = (miniBarStyle: TabsMiniBarStyle, tabBarStyle: TabsMiniBarStyle, miniBarWidth: double, tabBarWidth: double, mode: TabsMiniBarChangeMode):void => {
+                const onBarStyleChangeTmpBufOptBufArgsSerializer: SerializerBase = SerializerBase.hold();
+                onBarStyleChangeTmpBufOptBufArgsSerializer.writeInt32(onBarStyleChangeTmpBufOptBufResource.resourceId);
+                onBarStyleChangeTmpBufOptBufArgsSerializer.writePointer(onBarStyleChangeTmpBufOptBufCall);
+                onBarStyleChangeTmpBufOptBufArgsSerializer.writePointer(onBarStyleChangeTmpBufOptBufCallSync);
+                onBarStyleChangeTmpBufOptBufArgsSerializer.writeInt32(miniBarStyle.valueOf());
+                onBarStyleChangeTmpBufOptBufArgsSerializer.writeInt32(tabBarStyle.valueOf());
+                onBarStyleChangeTmpBufOptBufArgsSerializer.writeFloat64(miniBarWidth);
+                onBarStyleChangeTmpBufOptBufArgsSerializer.writeFloat64(tabBarWidth);
+                onBarStyleChangeTmpBufOptBufArgsSerializer.writeInt32(mode.valueOf());
+                InteropNativeModule._CallCallbackSync(10, -1004786885, onBarStyleChangeTmpBufOptBufArgsSerializer.asBuffer(), onBarStyleChangeTmpBufOptBufArgsSerializer.length());
+                onBarStyleChangeTmpBufOptBufArgsSerializer.release();
+                return;
             }
-            maskHeightTmpBuf = (maskHeightTmpBufOpt as string | double | arkui_component_units_Resource)
+            resourceFinalizerRegister(onBarStyleChangeTmpBufOptClosure, onBarStyleChangeTmpBufOptBufResource)
+            onBarStyleChangeTmpBuf = onBarStyleChangeTmpBufOptClosure
         }
-        const maskHeightTmpResult: Length | undefined = maskHeightTmpBuf
-        const adaptToHandednessTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
-        let adaptToHandednessTmpBuf: boolean | undefined = undefined
-        if ((adaptToHandednessTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
-            adaptToHandednessTmpBuf = valueDeserializer.readBoolean()
-        }
-        const adaptToHandednessTmpResult: boolean | undefined = adaptToHandednessTmpBuf
-        const systemMaterialTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
-        let systemMaterialTmpBuf: uiMaterial.ImmersiveMaterial | undefined = undefined
-        if ((systemMaterialTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
-            systemMaterialTmpBuf = (uiMaterial_ImmersiveMaterial_serializer.read(valueDeserializer) as uiMaterial.ImmersiveMaterial)
-        }
-        const systemMaterialTmpResult: uiMaterial.ImmersiveMaterial | undefined = systemMaterialTmpBuf
-        const maxWidthTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
-        let maxWidthTmpBuf: Length | undefined = undefined
-        if ((maxWidthTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
-            const maxWidthTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
-            let maxWidthTmpBufOpt: string | double | arkui_component_units_Resource | undefined
-            if (maxWidthTmpBufOptUnionSelector == (0).toByte()) {
-                maxWidthTmpBufOpt = (valueDeserializer.readString() as string)
-            } else if (maxWidthTmpBufOptUnionSelector == (1).toByte()) {
-                maxWidthTmpBufOpt = valueDeserializer.readFloat64()
-            } else if (maxWidthTmpBufOptUnionSelector == (2).toByte()) {
-                maxWidthTmpBufOpt = global_resource_Resource_serializer.read(valueDeserializer)
-            } else {
-                throw new Error('One of the branches for maxWidthTmpBufOpt has to be chosen through deserialisation.')
+        const onBarStyleChangeTmpResult: BarStyleChangeCallback | undefined = onBarStyleChangeTmpBuf
+        const onMiniBarAnimationStartTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let onMiniBarAnimationStartTmpBuf: MiniBarAnimationStartCallback | undefined = undefined
+        if ((onMiniBarAnimationStartTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const onMiniBarAnimationStartTmpBufOptBufResource: CallbackResource = valueDeserializer.readCallbackResource()
+            const onMiniBarAnimationStartTmpBufOptBufCall: KPointer = valueDeserializer.readPointer()
+            const onMiniBarAnimationStartTmpBufOptBufCallSync: KPointer = valueDeserializer.readPointer()
+            const onMiniBarAnimationStartTmpBufOptClosure = (barStyle: TabsMiniBarStyle, miniBarWidth: double):void => {
+                const onMiniBarAnimationStartTmpBufOptBufArgsSerializer: SerializerBase = SerializerBase.hold();
+                onMiniBarAnimationStartTmpBufOptBufArgsSerializer.writeInt32(onMiniBarAnimationStartTmpBufOptBufResource.resourceId);
+                onMiniBarAnimationStartTmpBufOptBufArgsSerializer.writePointer(onMiniBarAnimationStartTmpBufOptBufCall);
+                onMiniBarAnimationStartTmpBufOptBufArgsSerializer.writePointer(onMiniBarAnimationStartTmpBufOptBufCallSync);
+                onMiniBarAnimationStartTmpBufOptBufArgsSerializer.writeInt32(barStyle.valueOf());
+                onMiniBarAnimationStartTmpBufOptBufArgsSerializer.writeFloat64(miniBarWidth);
+                InteropNativeModule._CallCallbackSync(10, 1168883583, onMiniBarAnimationStartTmpBufOptBufArgsSerializer.asBuffer(), onMiniBarAnimationStartTmpBufOptBufArgsSerializer.length());
+                onMiniBarAnimationStartTmpBufOptBufArgsSerializer.release();
+                return;
             }
-            maxWidthTmpBuf = (maxWidthTmpBufOpt as string | double | arkui_component_units_Resource)
+            resourceFinalizerRegister(onMiniBarAnimationStartTmpBufOptClosure, onMiniBarAnimationStartTmpBufOptBufResource)
+            onMiniBarAnimationStartTmpBuf = onMiniBarAnimationStartTmpBufOptClosure
         }
-        const maxWidthTmpResult: Length | undefined = maxWidthTmpBuf
-        const offsetTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
-        let offsetTmpBuf: Position | Edges | LocalizedEdges | undefined = undefined
-        if ((offsetTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
-            const offsetTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
-            let offsetTmpBufOpt: Position | Edges | LocalizedEdges | undefined
-            if (offsetTmpBufOptUnionSelector == (0).toByte()) {
-                offsetTmpBufOpt = Position_serializer.read(valueDeserializer)
-            } else if (offsetTmpBufOptUnionSelector == (1).toByte()) {
-                offsetTmpBufOpt = Edges_serializer.read(valueDeserializer)
-            } else if (offsetTmpBufOptUnionSelector == (2).toByte()) {
-                offsetTmpBufOpt = LocalizedEdges_serializer.read(valueDeserializer)
-            } else {
-                throw new Error('One of the branches for offsetTmpBufOpt has to be chosen through deserialisation.')
+        const onMiniBarAnimationStartTmpResult: MiniBarAnimationStartCallback | undefined = onMiniBarAnimationStartTmpBuf
+        const onMiniBarAnimationEndTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let onMiniBarAnimationEndTmpBuf: arkui_component_common_Callback<TabsMiniBarStyle, void> | undefined = undefined
+        if ((onMiniBarAnimationEndTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const onMiniBarAnimationEndTmpBufOptBufResource: CallbackResource = valueDeserializer.readCallbackResource()
+            const onMiniBarAnimationEndTmpBufOptBufCall: KPointer = valueDeserializer.readPointer()
+            const onMiniBarAnimationEndTmpBufOptBufCallSync: KPointer = valueDeserializer.readPointer()
+            const onMiniBarAnimationEndTmpBufOptClosure = (data: TabsMiniBarStyle):void => {
+                const onMiniBarAnimationEndTmpBufOptBufArgsSerializer: SerializerBase = SerializerBase.hold();
+                onMiniBarAnimationEndTmpBufOptBufArgsSerializer.writeInt32(onMiniBarAnimationEndTmpBufOptBufResource.resourceId);
+                onMiniBarAnimationEndTmpBufOptBufArgsSerializer.writePointer(onMiniBarAnimationEndTmpBufOptBufCall);
+                onMiniBarAnimationEndTmpBufOptBufArgsSerializer.writePointer(onMiniBarAnimationEndTmpBufOptBufCallSync);
+                onMiniBarAnimationEndTmpBufOptBufArgsSerializer.writeInt32(data.valueOf());
+                InteropNativeModule._CallCallbackSync(10, -624035058, onMiniBarAnimationEndTmpBufOptBufArgsSerializer.asBuffer(), onMiniBarAnimationEndTmpBufOptBufArgsSerializer.length());
+                onMiniBarAnimationEndTmpBufOptBufArgsSerializer.release();
+                return;
             }
-            offsetTmpBuf = (offsetTmpBufOpt as Position | Edges | LocalizedEdges)
+            resourceFinalizerRegister(onMiniBarAnimationEndTmpBufOptClosure, onMiniBarAnimationEndTmpBufOptBufResource)
+            onMiniBarAnimationEndTmpBuf = onMiniBarAnimationEndTmpBufOptClosure
         }
-        const offsetTmpResult: Position | Edges | LocalizedEdges | undefined = offsetTmpBuf
-        const vibrancyModeTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
-        let vibrancyModeTmpBuf: VibrancyMode | undefined = undefined
-        if ((vibrancyModeTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
-            vibrancyModeTmpBuf = VibrancyMode.fromValue(valueDeserializer.readInt32())
+        const onMiniBarAnimationEndTmpResult: arkui_component_common_Callback<TabsMiniBarStyle, void> | undefined = onMiniBarAnimationEndTmpBuf
+        const onTabBarAnimationStartTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let onTabBarAnimationStartTmpBuf: TabBarAnimationStartCallback | undefined = undefined
+        if ((onTabBarAnimationStartTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const onTabBarAnimationStartTmpBufOptBufResource: CallbackResource = valueDeserializer.readCallbackResource()
+            const onTabBarAnimationStartTmpBufOptBufCall: KPointer = valueDeserializer.readPointer()
+            const onTabBarAnimationStartTmpBufOptBufCallSync: KPointer = valueDeserializer.readPointer()
+            const onTabBarAnimationStartTmpBufOptClosure = (barStyle: TabsMiniBarStyle, tabBarWidth: double):void => {
+                const onTabBarAnimationStartTmpBufOptBufArgsSerializer: SerializerBase = SerializerBase.hold();
+                onTabBarAnimationStartTmpBufOptBufArgsSerializer.writeInt32(onTabBarAnimationStartTmpBufOptBufResource.resourceId);
+                onTabBarAnimationStartTmpBufOptBufArgsSerializer.writePointer(onTabBarAnimationStartTmpBufOptBufCall);
+                onTabBarAnimationStartTmpBufOptBufArgsSerializer.writePointer(onTabBarAnimationStartTmpBufOptBufCallSync);
+                onTabBarAnimationStartTmpBufOptBufArgsSerializer.writeInt32(barStyle.valueOf());
+                onTabBarAnimationStartTmpBufOptBufArgsSerializer.writeFloat64(tabBarWidth);
+                InteropNativeModule._CallCallbackSync(10, -553829205, onTabBarAnimationStartTmpBufOptBufArgsSerializer.asBuffer(), onTabBarAnimationStartTmpBufOptBufArgsSerializer.length());
+                onTabBarAnimationStartTmpBufOptBufArgsSerializer.release();
+                return;
+            }
+            resourceFinalizerRegister(onTabBarAnimationStartTmpBufOptClosure, onTabBarAnimationStartTmpBufOptBufResource)
+            onTabBarAnimationStartTmpBuf = onTabBarAnimationStartTmpBufOptClosure
         }
-        const vibrancyModeTmpResult: VibrancyMode | undefined = vibrancyModeTmpBuf
-        const adaptiveTabItemLayoutTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
-        let adaptiveTabItemLayoutTmpBuf: boolean | undefined = undefined
-        if ((adaptiveTabItemLayoutTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
-            adaptiveTabItemLayoutTmpBuf = valueDeserializer.readBoolean()
-        }
-        const adaptiveTabItemLayoutTmpResult: boolean | undefined = adaptiveTabItemLayoutTmpBuf
-        let value: FloatingTabBarStyle = ({barWidth: barWidthTmpResult, barSideMargin: barSideMarginTmpResult, barBottomMargin: barBottomMarginTmpResult, maskColor: maskColorTmpResult, maskHeight: maskHeightTmpResult, adaptToHandedness: adaptToHandednessTmpResult, systemMaterial: systemMaterialTmpResult, maxWidth: maxWidthTmpResult, offset: offsetTmpResult, vibrancyMode: vibrancyModeTmpResult, adaptiveTabItemLayout: adaptiveTabItemLayoutTmpResult} as FloatingTabBarStyle)
+        const onTabBarAnimationStartTmpResult: TabBarAnimationStartCallback | undefined = onTabBarAnimationStartTmpBuf
+        let value: TabsMiniBar = ({builder: builderTmpResult, miniBarWidth: miniBarWidthTmpResult, miniBarStyle: miniBarStyleTmpResult, barLayoutMode: barLayoutModeTmpResult, onBarStyleChange: onBarStyleChangeTmpResult, onMiniBarAnimationStart: onMiniBarAnimationStartTmpResult, onMiniBarAnimationEnd: onMiniBarAnimationEndTmpResult, onTabBarAnimationStart: onTabBarAnimationStartTmpResult} as TabsMiniBar)
         return value
     }
 }
@@ -3351,6 +3390,328 @@ export class TopFloatingTabBarStyle_serializer {
         }
         const offsetTmpResult: Position | Edges | LocalizedEdges | undefined = offsetTmpBuf
         let value: TopFloatingTabBarStyle = ({barWidth: barWidthTmpResult, barSideMargin: barSideMarginTmpResult, barTopMargin: barTopMarginTmpResult, maskColor: maskColorTmpResult, maskHeight: maskHeightTmpResult, maxWidth: maxWidthTmpResult, offset: offsetTmpResult} as TopFloatingTabBarStyle)
+        return value
+    }
+}
+export class FloatingTabBarStyle_serializer {
+    public static write(buffer: SerializerBase, value: FloatingTabBarStyle): void {
+        let valueSerializer: SerializerBase = buffer
+        const valueHolderForBarWidth = value.barWidth
+        if (valueHolderForBarWidth !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForBarWidthTmpValue = valueHolderForBarWidth!
+            FloatingTabBarWidth_serializer.write(valueSerializer, valueHolderForBarWidthTmpValue)
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForBarSideMargin = value.barSideMargin
+        if (valueHolderForBarSideMargin !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForBarSideMarginTmpValue = valueHolderForBarSideMargin!
+            if (valueHolderForBarSideMarginTmpValue instanceof string) {
+                valueSerializer.writeInt8((0).toByte())
+                const valueHolderForBarSideMarginTmpValueForIdx0 = valueHolderForBarSideMarginTmpValue as string
+                valueSerializer.writeString(valueHolderForBarSideMarginTmpValueForIdx0)
+            } else if (valueHolderForBarSideMarginTmpValue instanceof double) {
+                valueSerializer.writeInt8((1).toByte())
+                const valueHolderForBarSideMarginTmpValueForIdx1 = valueHolderForBarSideMarginTmpValue as double
+                valueSerializer.writeFloat64(valueHolderForBarSideMarginTmpValueForIdx1)
+            } else if (valueHolderForBarSideMarginTmpValue instanceof arkui_component_units_Resource) {
+                valueSerializer.writeInt8((2).toByte())
+                const valueHolderForBarSideMarginTmpValueForIdx2 = valueHolderForBarSideMarginTmpValue as arkui_component_units_Resource
+                global_resource_Resource_serializer.write(valueSerializer, valueHolderForBarSideMarginTmpValueForIdx2)
+            }
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForBarBottomMargin = value.barBottomMargin
+        if (valueHolderForBarBottomMargin !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForBarBottomMarginTmpValue = valueHolderForBarBottomMargin!
+            if (valueHolderForBarBottomMarginTmpValue instanceof string) {
+                valueSerializer.writeInt8((0).toByte())
+                const valueHolderForBarBottomMarginTmpValueForIdx0 = valueHolderForBarBottomMarginTmpValue as string
+                valueSerializer.writeString(valueHolderForBarBottomMarginTmpValueForIdx0)
+            } else if (valueHolderForBarBottomMarginTmpValue instanceof double) {
+                valueSerializer.writeInt8((1).toByte())
+                const valueHolderForBarBottomMarginTmpValueForIdx1 = valueHolderForBarBottomMarginTmpValue as double
+                valueSerializer.writeFloat64(valueHolderForBarBottomMarginTmpValueForIdx1)
+            } else if (valueHolderForBarBottomMarginTmpValue instanceof arkui_component_units_Resource) {
+                valueSerializer.writeInt8((2).toByte())
+                const valueHolderForBarBottomMarginTmpValueForIdx2 = valueHolderForBarBottomMarginTmpValue as arkui_component_units_Resource
+                global_resource_Resource_serializer.write(valueSerializer, valueHolderForBarBottomMarginTmpValueForIdx2)
+            }
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForMaskColor = value.maskColor
+        if (valueHolderForMaskColor !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForMaskColorTmpValue = valueHolderForMaskColor!
+            if (valueHolderForMaskColorTmpValue instanceof arkui_component_enums_Color) {
+                valueSerializer.writeInt8((0).toByte())
+                const valueHolderForMaskColorTmpValueForIdx0 = valueHolderForMaskColorTmpValue as arkui_component_enums_Color
+                valueSerializer.writeInt32((valueHolderForMaskColorTmpValueForIdx0.getOrdinal()) % (12))
+            } else if (valueHolderForMaskColorTmpValue instanceof int32) {
+                valueSerializer.writeInt8((1).toByte())
+                const valueHolderForMaskColorTmpValueForIdx1 = valueHolderForMaskColorTmpValue as int32
+                valueSerializer.writeInt32(valueHolderForMaskColorTmpValueForIdx1)
+            } else if (valueHolderForMaskColorTmpValue instanceof string) {
+                valueSerializer.writeInt8((2).toByte())
+                const valueHolderForMaskColorTmpValueForIdx2 = valueHolderForMaskColorTmpValue as string
+                valueSerializer.writeString(valueHolderForMaskColorTmpValueForIdx2)
+            } else if (valueHolderForMaskColorTmpValue instanceof arkui_component_units_Resource) {
+                valueSerializer.writeInt8((3).toByte())
+                const valueHolderForMaskColorTmpValueForIdx3 = valueHolderForMaskColorTmpValue as arkui_component_units_Resource
+                global_resource_Resource_serializer.write(valueSerializer, valueHolderForMaskColorTmpValueForIdx3)
+            }
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForMaskHeight = value.maskHeight
+        if (valueHolderForMaskHeight !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForMaskHeightTmpValue = valueHolderForMaskHeight!
+            if (valueHolderForMaskHeightTmpValue instanceof string) {
+                valueSerializer.writeInt8((0).toByte())
+                const valueHolderForMaskHeightTmpValueForIdx0 = valueHolderForMaskHeightTmpValue as string
+                valueSerializer.writeString(valueHolderForMaskHeightTmpValueForIdx0)
+            } else if (valueHolderForMaskHeightTmpValue instanceof double) {
+                valueSerializer.writeInt8((1).toByte())
+                const valueHolderForMaskHeightTmpValueForIdx1 = valueHolderForMaskHeightTmpValue as double
+                valueSerializer.writeFloat64(valueHolderForMaskHeightTmpValueForIdx1)
+            } else if (valueHolderForMaskHeightTmpValue instanceof arkui_component_units_Resource) {
+                valueSerializer.writeInt8((2).toByte())
+                const valueHolderForMaskHeightTmpValueForIdx2 = valueHolderForMaskHeightTmpValue as arkui_component_units_Resource
+                global_resource_Resource_serializer.write(valueSerializer, valueHolderForMaskHeightTmpValueForIdx2)
+            }
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForAdaptToHandedness = value.adaptToHandedness
+        if (valueHolderForAdaptToHandedness !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForAdaptToHandednessTmpValue = valueHolderForAdaptToHandedness!
+            valueSerializer.writeBoolean(valueHolderForAdaptToHandednessTmpValue)
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForSystemMaterial = value.systemMaterial
+        if (valueHolderForSystemMaterial !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForSystemMaterialTmpValue = valueHolderForSystemMaterial!
+            uiMaterial_ImmersiveMaterial_serializer.write(valueSerializer, valueHolderForSystemMaterialTmpValue)
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForMaxWidth = value.maxWidth
+        if (valueHolderForMaxWidth !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForMaxWidthTmpValue = valueHolderForMaxWidth!
+            if (valueHolderForMaxWidthTmpValue instanceof string) {
+                valueSerializer.writeInt8((0).toByte())
+                const valueHolderForMaxWidthTmpValueForIdx0 = valueHolderForMaxWidthTmpValue as string
+                valueSerializer.writeString(valueHolderForMaxWidthTmpValueForIdx0)
+            } else if (valueHolderForMaxWidthTmpValue instanceof double) {
+                valueSerializer.writeInt8((1).toByte())
+                const valueHolderForMaxWidthTmpValueForIdx1 = valueHolderForMaxWidthTmpValue as double
+                valueSerializer.writeFloat64(valueHolderForMaxWidthTmpValueForIdx1)
+            } else if (valueHolderForMaxWidthTmpValue instanceof arkui_component_units_Resource) {
+                valueSerializer.writeInt8((2).toByte())
+                const valueHolderForMaxWidthTmpValueForIdx2 = valueHolderForMaxWidthTmpValue as arkui_component_units_Resource
+                global_resource_Resource_serializer.write(valueSerializer, valueHolderForMaxWidthTmpValueForIdx2)
+            }
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForOffset = value.offset
+        if (valueHolderForOffset !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForOffsetTmpValue = valueHolderForOffset!
+            if (valueHolderForOffsetTmpValue instanceof Position) {
+                valueSerializer.writeInt8((0).toByte())
+                const valueHolderForOffsetTmpValueForIdx0 = valueHolderForOffsetTmpValue as Position
+                Position_serializer.write(valueSerializer, valueHolderForOffsetTmpValueForIdx0)
+            } else if (valueHolderForOffsetTmpValue instanceof Edges) {
+                valueSerializer.writeInt8((1).toByte())
+                const valueHolderForOffsetTmpValueForIdx1 = valueHolderForOffsetTmpValue as Edges
+                Edges_serializer.write(valueSerializer, valueHolderForOffsetTmpValueForIdx1)
+            } else if (valueHolderForOffsetTmpValue instanceof LocalizedEdges) {
+                valueSerializer.writeInt8((2).toByte())
+                const valueHolderForOffsetTmpValueForIdx2 = valueHolderForOffsetTmpValue as LocalizedEdges
+                LocalizedEdges_serializer.write(valueSerializer, valueHolderForOffsetTmpValueForIdx2)
+            }
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForVibrancyMode = value.vibrancyMode
+        if (valueHolderForVibrancyMode !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForVibrancyModeTmpValue = (valueHolderForVibrancyMode as VibrancyMode)
+            valueSerializer.writeInt32(valueHolderForVibrancyModeTmpValue.valueOf())
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForAdaptiveTabItemLayout = value.adaptiveTabItemLayout
+        if (valueHolderForAdaptiveTabItemLayout !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForAdaptiveTabItemLayoutTmpValue = valueHolderForAdaptiveTabItemLayout!
+            valueSerializer.writeBoolean(valueHolderForAdaptiveTabItemLayoutTmpValue)
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForMiniBar = value.miniBar
+        if (valueHolderForMiniBar !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForMiniBarTmpValue = valueHolderForMiniBar!
+            TabsMiniBar_serializer.write(valueSerializer, valueHolderForMiniBarTmpValue)
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+    }
+    public static read(buffer: DeserializerBase): FloatingTabBarStyle {
+        let valueDeserializer: DeserializerBase = buffer
+        const barWidthTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let barWidthTmpBuf: FloatingTabBarWidth | undefined = undefined
+        if ((barWidthTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            barWidthTmpBuf = FloatingTabBarWidth_serializer.read(valueDeserializer)
+        }
+        const barWidthTmpResult: FloatingTabBarWidth | undefined = barWidthTmpBuf
+        const barSideMarginTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let barSideMarginTmpBuf: Length | undefined = undefined
+        if ((barSideMarginTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const barSideMarginTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
+            let barSideMarginTmpBufOpt: string | double | arkui_component_units_Resource | undefined
+            if (barSideMarginTmpBufOptUnionSelector == (0).toByte()) {
+                barSideMarginTmpBufOpt = (valueDeserializer.readString() as string)
+            } else if (barSideMarginTmpBufOptUnionSelector == (1).toByte()) {
+                barSideMarginTmpBufOpt = valueDeserializer.readFloat64()
+            } else if (barSideMarginTmpBufOptUnionSelector == (2).toByte()) {
+                barSideMarginTmpBufOpt = global_resource_Resource_serializer.read(valueDeserializer)
+            } else {
+                throw new Error('One of the branches for barSideMarginTmpBufOpt has to be chosen through deserialisation.')
+            }
+            barSideMarginTmpBuf = (barSideMarginTmpBufOpt as string | double | arkui_component_units_Resource)
+        }
+        const barSideMarginTmpResult: Length | undefined = barSideMarginTmpBuf
+        const barBottomMarginTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let barBottomMarginTmpBuf: Length | undefined = undefined
+        if ((barBottomMarginTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const barBottomMarginTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
+            let barBottomMarginTmpBufOpt: string | double | arkui_component_units_Resource | undefined
+            if (barBottomMarginTmpBufOptUnionSelector == (0).toByte()) {
+                barBottomMarginTmpBufOpt = (valueDeserializer.readString() as string)
+            } else if (barBottomMarginTmpBufOptUnionSelector == (1).toByte()) {
+                barBottomMarginTmpBufOpt = valueDeserializer.readFloat64()
+            } else if (barBottomMarginTmpBufOptUnionSelector == (2).toByte()) {
+                barBottomMarginTmpBufOpt = global_resource_Resource_serializer.read(valueDeserializer)
+            } else {
+                throw new Error('One of the branches for barBottomMarginTmpBufOpt has to be chosen through deserialisation.')
+            }
+            barBottomMarginTmpBuf = (barBottomMarginTmpBufOpt as string | double | arkui_component_units_Resource)
+        }
+        const barBottomMarginTmpResult: Length | undefined = barBottomMarginTmpBuf
+        const maskColorTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let maskColorTmpBuf: ResourceColor | undefined = undefined
+        if ((maskColorTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const maskColorTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
+            let maskColorTmpBufOpt: arkui_component_enums_Color | int32 | string | arkui_component_units_Resource | undefined
+            if (maskColorTmpBufOptUnionSelector == (0).toByte()) {
+                maskColorTmpBufOpt = arkui_component_enums_Color.values()[valueDeserializer.readInt32()]
+            } else if (maskColorTmpBufOptUnionSelector == (1).toByte()) {
+                maskColorTmpBufOpt = valueDeserializer.readInt32()
+            } else if (maskColorTmpBufOptUnionSelector == (2).toByte()) {
+                maskColorTmpBufOpt = (valueDeserializer.readString() as string)
+            } else if (maskColorTmpBufOptUnionSelector == (3).toByte()) {
+                maskColorTmpBufOpt = global_resource_Resource_serializer.read(valueDeserializer)
+            } else {
+                throw new Error('One of the branches for maskColorTmpBufOpt has to be chosen through deserialisation.')
+            }
+            maskColorTmpBuf = (maskColorTmpBufOpt as arkui_component_enums_Color | int32 | string | arkui_component_units_Resource)
+        }
+        const maskColorTmpResult: ResourceColor | undefined = maskColorTmpBuf
+        const maskHeightTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let maskHeightTmpBuf: Length | undefined = undefined
+        if ((maskHeightTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const maskHeightTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
+            let maskHeightTmpBufOpt: string | double | arkui_component_units_Resource | undefined
+            if (maskHeightTmpBufOptUnionSelector == (0).toByte()) {
+                maskHeightTmpBufOpt = (valueDeserializer.readString() as string)
+            } else if (maskHeightTmpBufOptUnionSelector == (1).toByte()) {
+                maskHeightTmpBufOpt = valueDeserializer.readFloat64()
+            } else if (maskHeightTmpBufOptUnionSelector == (2).toByte()) {
+                maskHeightTmpBufOpt = global_resource_Resource_serializer.read(valueDeserializer)
+            } else {
+                throw new Error('One of the branches for maskHeightTmpBufOpt has to be chosen through deserialisation.')
+            }
+            maskHeightTmpBuf = (maskHeightTmpBufOpt as string | double | arkui_component_units_Resource)
+        }
+        const maskHeightTmpResult: Length | undefined = maskHeightTmpBuf
+        const adaptToHandednessTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let adaptToHandednessTmpBuf: boolean | undefined = undefined
+        if ((adaptToHandednessTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            adaptToHandednessTmpBuf = valueDeserializer.readBoolean()
+        }
+        const adaptToHandednessTmpResult: boolean | undefined = adaptToHandednessTmpBuf
+        const systemMaterialTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let systemMaterialTmpBuf: uiMaterial.ImmersiveMaterial | undefined = undefined
+        if ((systemMaterialTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            systemMaterialTmpBuf = (uiMaterial_ImmersiveMaterial_serializer.read(valueDeserializer) as uiMaterial.ImmersiveMaterial)
+        }
+        const systemMaterialTmpResult: uiMaterial.ImmersiveMaterial | undefined = systemMaterialTmpBuf
+        const maxWidthTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let maxWidthTmpBuf: Length | undefined = undefined
+        if ((maxWidthTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const maxWidthTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
+            let maxWidthTmpBufOpt: string | double | arkui_component_units_Resource | undefined
+            if (maxWidthTmpBufOptUnionSelector == (0).toByte()) {
+                maxWidthTmpBufOpt = (valueDeserializer.readString() as string)
+            } else if (maxWidthTmpBufOptUnionSelector == (1).toByte()) {
+                maxWidthTmpBufOpt = valueDeserializer.readFloat64()
+            } else if (maxWidthTmpBufOptUnionSelector == (2).toByte()) {
+                maxWidthTmpBufOpt = global_resource_Resource_serializer.read(valueDeserializer)
+            } else {
+                throw new Error('One of the branches for maxWidthTmpBufOpt has to be chosen through deserialisation.')
+            }
+            maxWidthTmpBuf = (maxWidthTmpBufOpt as string | double | arkui_component_units_Resource)
+        }
+        const maxWidthTmpResult: Length | undefined = maxWidthTmpBuf
+        const offsetTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let offsetTmpBuf: Position | Edges | LocalizedEdges | undefined = undefined
+        if ((offsetTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const offsetTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
+            let offsetTmpBufOpt: Position | Edges | LocalizedEdges | undefined
+            if (offsetTmpBufOptUnionSelector == (0).toByte()) {
+                offsetTmpBufOpt = Position_serializer.read(valueDeserializer)
+            } else if (offsetTmpBufOptUnionSelector == (1).toByte()) {
+                offsetTmpBufOpt = Edges_serializer.read(valueDeserializer)
+            } else if (offsetTmpBufOptUnionSelector == (2).toByte()) {
+                offsetTmpBufOpt = LocalizedEdges_serializer.read(valueDeserializer)
+            } else {
+                throw new Error('One of the branches for offsetTmpBufOpt has to be chosen through deserialisation.')
+            }
+            offsetTmpBuf = (offsetTmpBufOpt as Position | Edges | LocalizedEdges)
+        }
+        const offsetTmpResult: Position | Edges | LocalizedEdges | undefined = offsetTmpBuf
+        const vibrancyModeTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let vibrancyModeTmpBuf: VibrancyMode | undefined = undefined
+        if ((vibrancyModeTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            vibrancyModeTmpBuf = VibrancyMode.fromValue(valueDeserializer.readInt32())
+        }
+        const vibrancyModeTmpResult: VibrancyMode | undefined = vibrancyModeTmpBuf
+        const adaptiveTabItemLayoutTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let adaptiveTabItemLayoutTmpBuf: boolean | undefined = undefined
+        if ((adaptiveTabItemLayoutTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            adaptiveTabItemLayoutTmpBuf = valueDeserializer.readBoolean()
+        }
+        const adaptiveTabItemLayoutTmpResult: boolean | undefined = adaptiveTabItemLayoutTmpBuf
+        const miniBarTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let miniBarTmpBuf: TabsMiniBar | undefined = undefined
+        if ((miniBarTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            miniBarTmpBuf = TabsMiniBar_serializer.read(valueDeserializer)
+        }
+        const miniBarTmpResult: TabsMiniBar | undefined = miniBarTmpBuf
+        let value: FloatingTabBarStyle = ({barWidth: barWidthTmpResult, barSideMargin: barSideMarginTmpResult, barBottomMargin: barBottomMarginTmpResult, maskColor: maskColorTmpResult, maskHeight: maskHeightTmpResult, adaptToHandedness: adaptToHandednessTmpResult, systemMaterial: systemMaterialTmpResult, maxWidth: maxWidthTmpResult, offset: offsetTmpResult, vibrancyMode: vibrancyModeTmpResult, adaptiveTabItemLayout: adaptiveTabItemLayoutTmpResult, miniBar: miniBarTmpResult} as FloatingTabBarStyle)
         return value
     }
 }
