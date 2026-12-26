@@ -106,6 +106,7 @@ public:
     }
 
     void OnColorConfigurationUpdate() override;
+    void OnSkinConfigurationUpdate() override;
     void OnLanguageConfigurationUpdate() override;
     void UpdateFirstDayOfWeek(const RefPtr<FrameNode>& calendarNode);
     void OnFontScaleConfigurationUpdate() override;

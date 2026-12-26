@@ -750,6 +750,9 @@ RefPtr<FrameNode> TimePickerDialogView::CreateConfirmNode(const RefPtr<FrameNode
     UpdateConfirmButtonTextLayoutProperty(textLayoutProperty, pickerTheme, buttonConfirmLayoutProperty);
     auto columnPattern = timePickerNode->GetPattern<TimePickerRowPattern>();
     columnPattern->SetConfirmNode(buttonConfirmNode);
+    if (buttonInfos.size() > ACCEPT_BUTTON_INDEX) {
+        columnPattern->SetConfirmButtonFontColorByUser(buttonInfos[ACCEPT_BUTTON_INDEX].fontColor);
+    }
     auto* confirmBtnModifier = NodeModifier::GetButtonCustomModifier();
     CHECK_NULL_RETURN(confirmBtnModifier, nullptr);
     auto nodeHandle = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(buttonConfirmNode));
@@ -904,6 +907,9 @@ RefPtr<FrameNode> TimePickerDialogView::CreateCancelNode(NG::DialogGestureEvent&
     UpdateCancelButtonTextLayoutProperty(textCancelLayoutProperty, pickerTheme, buttonCancelLayoutProperty);
     auto columnPattern = timePickerNode->GetPattern<TimePickerRowPattern>();
     columnPattern->SetCancelNode(buttonCancelNode);
+    if (buttonInfos.size() > CANCEL_BUTTON_INDEX) {
+        columnPattern->SetCancelButtonFontColorByUser(buttonInfos[CANCEL_BUTTON_INDEX].fontColor);
+    }
     textCancelNode->MountToParent(buttonCancelNode);
     auto eventCancelHub = buttonCancelNode->GetOrCreateGestureEventHub();
     CHECK_NULL_RETURN(eventCancelHub, nullptr);

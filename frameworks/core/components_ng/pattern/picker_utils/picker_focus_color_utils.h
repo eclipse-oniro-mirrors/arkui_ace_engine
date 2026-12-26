@@ -16,6 +16,7 @@
 #ifndef FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERN_PICKER_UTILS_PICKER_FOCUS_COLOR_UTILS_H
 #define FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERN_PICKER_UTILS_PICKER_FOCUS_COLOR_UTILS_H
 
+#include "core/components_ng/event/focus_hub.h"
 #include "core/components_ng/pattern/date_picker/picker_theme.h"
 #include "core/components_ng/token_theme/token_theme_storage.h"
 #include "core/pipeline_ng/pipeline_context.h"
@@ -40,6 +41,26 @@ public:
         }
         auto fallbackTheme = context->GetTheme<PickerTheme>(themeScopeId);
         return fallbackTheme ? fallbackTheme->GetFocusColor() : Color();
+    }
+
+    static void RefreshFocusColorIfNeeded(const RefPtr<FrameNode>& host)
+    {
+        CHECK_NULL_VOID(host);
+        auto context = host->GetContext();
+        CHECK_NULL_VOID(context);
+        auto focusColor = ResolvePickerFocusColor(context, host->GetThemeScopeId());
+        if (focusColor == Color()) {
+            return;
+        }
+        auto focusHub = host->GetFocusHub();
+        CHECK_NULL_VOID(focusHub);
+        if (focusHub->GetPaintColor() == focusColor) {
+            return;
+        }
+        focusHub->SetPaintColor(focusColor);
+        if (focusHub->IsCurrentFocus()) {
+            focusHub->PaintFocusState();
+        }
     }
 };
 

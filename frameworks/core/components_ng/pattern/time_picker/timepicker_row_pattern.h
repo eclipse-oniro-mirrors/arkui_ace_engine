@@ -91,6 +91,16 @@ public:
         weakButtonConfirm_ = buttonConfirmNode;
     }
 
+    void SetConfirmButtonFontColorByUser(const std::optional<Color>& fontColor)
+    {
+        confirmButtonFontColorByUser_ = fontColor;
+    }
+
+    void SetCancelButtonFontColorByUser(const std::optional<Color>& fontColor)
+    {
+        cancelButtonFontColorByUser_ = fontColor;
+    }
+
     void SetNextPrevButtonNode(WeakPtr<FrameNode> nextPrevButtonNode)
     {
         nextPrevButtonNode_ = nextPrevButtonNode;
@@ -778,6 +788,9 @@ private:
     void UpdateDialogAgingButton(const RefPtr<FrameNode>& buttonNode, bool isNext);
     void HandleAmPmReorder();
     void UpdateDialogButtons();
+    void UpdatePickerTextColor(const RefPtr<TimePickerLayoutProperty>& pickerProperty,
+        const RefPtr<PickerTheme>& pickerTheme);
+    void UpdateDialogDecorationColor(PipelineContext* context, const RefPtr<PickerTheme>& pickerTheme);
     Dimension ConvertFontScaleValue(const Dimension& fontSizeValue);
     bool OnThemeScopeUpdateMultiThread();
 
@@ -831,6 +844,8 @@ private:
     std::optional<int32_t> DividerId_;
     WeakPtr<FrameNode> weakButtonConfirm_;
     WeakPtr<FrameNode> weakButtonCancel_;
+    std::optional<Color> confirmButtonFontColorByUser_;
+    std::optional<Color> cancelButtonFontColorByUser_;
     WeakPtr<FrameNode> nextPrevButtonNode_;
     bool isNext_ = true;
     std::function<void()> closeDialogEvent_;

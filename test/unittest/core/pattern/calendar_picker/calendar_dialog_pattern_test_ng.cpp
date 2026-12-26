@@ -66,6 +66,7 @@
 #include "core/components_ng/pattern/date_picker/date_time_animation_controller.h"
 #include "core/components_ng/pattern/date_picker/datepicker_pattern.h"
 #include "core/components_ng/pattern/date_picker/datepicker_row_layout_property.h"
+#include "core/components_ng/pattern/picker_utils/picker_focus_color_utils.h"
 #include "core/components_ng/pattern/stack/stack_pattern.h"
 #include "core/components_ng/pattern/swiper/swiper_pattern.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
@@ -145,7 +146,6 @@ RefPtr<FrameNode> BuildTitleRowWithArrowButtons(
     if (!titleNode || !dialogNode || !pattern) {
         return nullptr;
     }
-    pattern->SetTitleNode(titleNode);
     dialogNode->AddChild(titleNode);
 
     for (int32_t titleChildIndex = 0; titleChildIndex < TITLE_ROW_CHILD_COUNT; titleChildIndex++) {
@@ -155,6 +155,7 @@ RefPtr<FrameNode> BuildTitleRowWithArrowButtons(
             if (!textNode) {
                 return nullptr;
             }
+            pattern->SetTitleNode(textNode);
             titleNode->AddChild(textNode);
             continue;
         }
@@ -280,6 +281,7 @@ public:
     static void SetUpTestCase();
     static void TearDownTestCase();
     void MockPipelineContextGetTheme();
+    void SetUp() override;
 
 protected:
     static void CreateCalendarPicker();
@@ -308,7 +310,9 @@ void CalendarDialogPatternTestNg::SetUpTestCase()
         } else if (type == DialogTheme::TypeId()) {
             return AceType::MakeRefPtr<DialogTheme>();
         } else {
-            return AceType::MakeRefPtr<PickerTheme>();
+            auto pickerTheme = AceType::MakeRefPtr<PickerTheme>();
+            pickerTheme->SetFocusColor(Color(0xff0a59f7));
+            return pickerTheme;
         }
     };
     EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Invoke(getThemeByType));
@@ -324,6 +328,31 @@ void CalendarDialogPatternTestNg::TearDownTestCase()
 {
     MockPipelineContext::GetCurrent()->SetThemeManager(nullptr);
     MockPipelineContext::TearDown();
+}
+
+void CalendarDialogPatternTestNg::SetUp()
+{
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    auto getThemeByType = [](ThemeType type) -> RefPtr<Theme> {
+        if (type == CalendarTheme::TypeId()) {
+            return AceType::MakeRefPtr<CalendarTheme>();
+        } else if (type == IconTheme::TypeId()) {
+            return AceType::MakeRefPtr<IconTheme>();
+        } else if (type == DialogTheme::TypeId()) {
+            return AceType::MakeRefPtr<DialogTheme>();
+        } else {
+            auto pickerTheme = AceType::MakeRefPtr<PickerTheme>();
+            pickerTheme->SetFocusColor(Color(0xff0a59f7));
+            return pickerTheme;
+        }
+    };
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Invoke(getThemeByType));
+    EXPECT_CALL(*themeManager, GetTheme(_, _))
+        .WillRepeatedly([getThemeByType](ThemeType type, int32_t themeScopeId) -> RefPtr<Theme> {
+            (void)themeScopeId;
+            return getThemeByType(type);
+        });
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
 }
 
 void CalendarDialogPatternTestNg::CreateCalendarPicker()
@@ -2800,6 +2829,58 @@ HWTEST_F(CalendarDialogPatternTestNg, HandleEntryLayoutChangeSkipsWhenEntryNotOn
     pipeline->taskScheduler_->FlushAfterRenderTask();
 
     EXPECT_EQ(pattern->dialogOffset_, initialOffset);
+}
+
+/**
+ * @tc.name: CalendarDialogOnSkinConfigurationUpdate001
+ * @tc.desc: OnSkinConfigurationUpdate refreshes focus color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarDialogPatternTestNg, CalendarDialogOnSkinConfigurationUpdate001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    RefPtr<CalendarDialogPattern> pattern;
+    auto dialogNode = CreateMountedCalendarDialogHost(
+        static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX), pattern);
+    ASSERT_NE(dialogNode, nullptr);
+    ASSERT_NE(pattern, nullptr);
+    ASSERT_TRUE(AttachCalendarPickerEntry(pattern));
+    auto titleNode = BuildTitleRowWithArrowButtons(dialogNode, pattern);
+    ASSERT_NE(titleNode, nullptr);
+    ASSERT_TRUE(AppendDividerSwiperAndOptions(dialogNode));
+    dialogNode->AttachContext(AceType::RawPtr(pipeline), true);
+    auto focusHub = dialogNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    focusHub->SetPaintColor(Color::BLACK);
+    pattern->OnSkinConfigurationUpdate();
+    EXPECT_NE(focusHub->GetPaintColor(), Color::BLACK);
+}
+
+/**
+ * @tc.name: CalendarDialogOnColorConfigurationUpdateFocusColor001
+ * @tc.desc: OnColorConfigurationUpdate refreshes focus color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarDialogPatternTestNg, CalendarDialogOnColorConfigurationUpdateFocusColor001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    RefPtr<CalendarDialogPattern> pattern;
+    auto dialogNode = CreateMountedCalendarDialogHost(
+        static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX), pattern);
+    ASSERT_NE(dialogNode, nullptr);
+    ASSERT_NE(pattern, nullptr);
+    ASSERT_TRUE(AttachCalendarPickerEntry(pattern));
+    auto titleNode = BuildTitleRowWithArrowButtons(dialogNode, pattern);
+    ASSERT_NE(titleNode, nullptr);
+    ASSERT_TRUE(AppendDividerSwiperAndOptions(dialogNode));
+    dialogNode->AttachContext(AceType::RawPtr(pipeline), true);
+    auto focusHub = dialogNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    focusHub->SetPaintColor(Color::BLACK);
+    pattern->OnColorConfigurationUpdate();
+    EXPECT_NE(focusHub->GetPaintColor(), Color::BLACK);
 }
 
 } // namespace OHOS::Ace::NG

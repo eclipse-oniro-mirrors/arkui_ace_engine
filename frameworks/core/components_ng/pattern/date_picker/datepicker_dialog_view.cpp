@@ -867,6 +867,9 @@ RefPtr<FrameNode> DatePickerDialogView::CreateConfirmNode(const RefPtr<FrameNode
     UpdateConfirmButtonTextLayoutProperty(textLayoutProperty, pickerTheme, buttonConfirmLayoutProperty);
     auto datePickerPattern = datePickerNode->GetPattern<DatePickerPattern>();
     datePickerPattern->SetConfirmNode(buttonConfirmNode);
+    if (buttonInfos.size() > ACCEPT_BUTTON_INDEX) {
+        datePickerPattern->SetConfirmButtonFontColorByUser(buttonInfos[ACCEPT_BUTTON_INDEX].fontColor);
+    }
     auto* buttonConfirmModifier = NodeModifier::GetButtonCustomModifier();
     CHECK_NULL_RETURN(buttonConfirmModifier, nullptr);
     auto nodeHandle = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(buttonConfirmNode));
@@ -1365,6 +1368,9 @@ RefPtr<FrameNode> DatePickerDialogView::CreateCancelNode(NG::DialogGestureEvent&
     UpdateCancelButtonTextLayoutProperty(textCancelLayoutProperty, pickerTheme, buttonCancelLayoutProperty);
     auto datePickerPattern = datePickerNode->GetPattern<DatePickerPattern>();
     datePickerPattern->SetCancelNode(buttonCancelNode);
+    if (buttonInfos.size() > CANCEL_BUTTON_INDEX) {
+        datePickerPattern->SetCancelButtonFontColorByUser(buttonInfos[CANCEL_BUTTON_INDEX].fontColor);
+    }
     textCancelNode->MountToParent(buttonCancelNode);
     auto eventCancelHub = buttonCancelNode->GetOrCreateGestureEventHub();
     CHECK_NULL_RETURN(eventCancelHub, nullptr);
@@ -1479,6 +1485,7 @@ void DatePickerDialogView::CreateLunarswitchNode(const RefPtr<FrameNode>& conten
     auto datePickerPattern = dateNode->GetPattern<DatePickerPattern>();
     CHECK_NULL_VOID(datePickerPattern);
     datePickerPattern->SetLunarSwitchCheckbox(checkbox);
+    datePickerPattern->SetLunarSwitchSettingData(checkboxSettingData);
 
     auto textNode = CreateLunarSwitchTextNode();
     CHECK_NULL_VOID(textNode);

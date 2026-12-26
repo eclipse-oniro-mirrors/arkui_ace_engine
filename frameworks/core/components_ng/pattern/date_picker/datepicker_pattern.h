@@ -23,6 +23,7 @@
 #include "core/components/common/layout/constants.h"
 #include "core/components_ng/pattern/date_picker/picker_date.h"
 #include "core/components_ng/pattern/date_picker/picker_date_f.h"
+#include "core/components_ng/pattern/date_picker/picker_checkbox_setting.h"
 #include "core/components_ng/pattern/date_picker/picker_string_formatter.h"
 #include "core/components_ng/pattern/date_picker/picker_text_style.h"
 #include "core/components_ng/pattern/date_picker/picker_types.h"
@@ -110,6 +111,16 @@ public:
         weakButtonCancel_ = buttonCancelNode;
     }
 
+    void SetConfirmButtonFontColorByUser(const std::optional<Color>& fontColor)
+    {
+        confirmButtonFontColorByUser_ = fontColor;
+    }
+
+    void SetCancelButtonFontColorByUser(const std::optional<Color>& fontColor)
+    {
+        cancelButtonFontColorByUser_ = fontColor;
+    }
+
     void SetNextPrevButtonNode(WeakPtr<FrameNode> nextPrevButtonNode)
     {
         nextPrevButtonNode_ = nextPrevButtonNode;
@@ -128,6 +139,11 @@ public:
     void SetLunarSwitchCheckbox(WeakPtr<FrameNode> lunarSwitchCheckbox)
     {
         weakLunarSwitchCheckbox_ = lunarSwitchCheckbox;
+    }
+
+    void SetLunarSwitchSettingData(const CheckboxSettingData& settingData)
+    {
+        lunarSwitchSettingData_ = settingData;
     }
 
     void OnFontConfigurationUpdate() override;
@@ -869,6 +885,10 @@ private:
         RefPtr<FrameNode>& stackYear, RefPtr<FrameNode>& stackMonth, RefPtr<FrameNode>& stackDay) const;
     void FillSolarYearOptions(const PickerDate& current, RefPtr<FrameNode>& yearColumn);
     void UpdateTitleTextColor(const RefPtr<FrameNode>& buttonTitleNode, const RefPtr<PickerTheme>& pickerTheme);
+    void UpdatePickerTextColor(const RefPtr<DataPickerRowLayoutProperty>& pickerProperty,
+        const RefPtr<PickerTheme>& pickerTheme);
+    void UpdateDialogDecorationColor(PipelineContext* context, const RefPtr<PickerTheme>& pickerTheme);
+    void UpdateLunarSwitchCheckboxColor();
     void FillLunarMonthDaysOptions(const LunarDate& current, RefPtr<FrameNode>& monthDaysColumn);
     void AdjustSolarStartEndDate();
     void AdjustLunarStartEndDate();
@@ -942,8 +962,11 @@ private:
     EventMarker OnDialogChange_;
     WeakPtr<FrameNode> weakButtonConfirm_;
     WeakPtr<FrameNode> weakButtonCancel_;
+    std::optional<Color> confirmButtonFontColorByUser_;
+    std::optional<Color> cancelButtonFontColorByUser_;
     WeakPtr<FrameNode> weakLunarSwitchText_;
     WeakPtr<FrameNode> weakLunarSwitchCheckbox_;
+    CheckboxSettingData lunarSwitchSettingData_;
     WeakPtr<FrameNode> nextPrevButtonNode_;
     bool isNext_ = true;
     PickerDate startDateSolar_ = PickerDate(1970, 1, 1); // default start date is 1970-1-1 from FA document.

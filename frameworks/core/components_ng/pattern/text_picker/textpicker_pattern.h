@@ -262,6 +262,16 @@ public:
         weakButtonConfirm_ = buttonConfirmNode;
     }
 
+    void SetConfirmButtonFontColorByUser(const std::optional<Color>& fontColor)
+    {
+        confirmButtonFontColorByUser_ = fontColor;
+    }
+
+    void SetCancelButtonFontColorByUser(const std::optional<Color>& fontColor)
+    {
+        cancelButtonFontColorByUser_ = fontColor;
+    }
+
     void SetCancelNode(WeakPtr<FrameNode> buttonCancelNode)
     {
         weakButtonCancel_ = buttonCancelNode;
@@ -654,6 +664,9 @@ private:
         std::function<void(const Dimension&)> updateMaxFontSizeFunc);
 
     bool OnThemeScopeUpdateMultiThread();
+    void UpdatePickerTextColor(const RefPtr<TextPickerLayoutProperty>& pickerProperty,
+        const RefPtr<PickerTheme>& pickerTheme, PipelineContext* context, int32_t themeScopeId);
+    void UpdateDialogDecorationColor(PipelineContext* context);
     void ParseRangeResult(NG::TextCascadePickerOptions& option);
     void GetRealSelectedIndex(const std::vector<NG::TextCascadePickerOptions>& rangeOptions,
         const std::vector<std::string>& valueArr, uint32_t depth, std::vector<uint32_t>& selectedArray);
@@ -677,6 +690,8 @@ private:
     bool isHasSelectAttr_ = false;
     WeakPtr<FrameNode> weakButtonConfirm_;
     WeakPtr<FrameNode> weakButtonCancel_;
+    std::optional<Color> confirmButtonFontColorByUser_;
+    std::optional<Color> cancelButtonFontColorByUser_;
     WeakPtr<FrameNode> weakButtonForward_;
     WeakPtr<FrameNode> weakButtonBackward_;
     std::vector<std::string> values_;
