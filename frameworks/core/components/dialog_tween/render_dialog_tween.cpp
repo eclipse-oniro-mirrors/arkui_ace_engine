@@ -144,12 +144,14 @@ void RenderDialogTween::Update(const RefPtr<Component>& component)
                 BackEndEventManager<void(const ClickInfo&)>::GetInstance().BindBackendEvent(
                     menuSuccessId[index], [weak = WeakClaim(this), index](const ClickInfo& info) {
                         auto dialog = weak.Upgrade();
+                        CHECK_NULL_VOID(dialog);
                         dialog->CallOnSuccess(index);
                     });
             } else {
                 BackEndEventManager<void()>::GetInstance().BindBackendEvent(
                     menuSuccessId[index], [weak = WeakClaim(this), index]() {
                         auto dialog = weak.Upgrade();
+                        CHECK_NULL_VOID(dialog);
                         dialog->CallOnSuccess(index);
                     });
             }
@@ -166,18 +168,21 @@ void RenderDialogTween::BindButtonEvent(const RefPtr<DialogTweenComponent>& dial
         BackEndEventManager<void(const ClickInfo&)>::GetInstance().BindBackendEvent(
             dialog->GetOnPositiveSuccessId(), [weak = WeakClaim(this)](const ClickInfo& info) {
                 auto dialog = weak.Upgrade();
+                CHECK_NULL_VOID(dialog);
                 dialog->CallOnSuccess(POSITIVE_SUCCESS_ID);
             });
 
         BackEndEventManager<void(const ClickInfo&)>::GetInstance().BindBackendEvent(
             dialog->GetOnNegativeSuccessId(), [weak = WeakClaim(this)](const ClickInfo& info) {
                 auto dialog = weak.Upgrade();
+                CHECK_NULL_VOID(dialog);
                 dialog->CallOnSuccess(NEGATIVE_SUCCESS_ID);
             });
 
         BackEndEventManager<void(const ClickInfo&)>::GetInstance().BindBackendEvent(
             dialog->GetOnNeutralSuccessId(), [weak = WeakClaim(this)](const ClickInfo& info) {
                 auto dialog = weak.Upgrade();
+                CHECK_NULL_VOID(dialog);
                 dialog->CallOnSuccess(NEUTRAL_SUCCESS_ID);
             });
         return;
@@ -186,18 +191,21 @@ void RenderDialogTween::BindButtonEvent(const RefPtr<DialogTweenComponent>& dial
     BackEndEventManager<void()>::GetInstance().BindBackendEvent(
         dialog->GetOnPositiveSuccessId(), [weak = WeakClaim(this)]() {
             auto dialog = weak.Upgrade();
+            CHECK_NULL_VOID(dialog);
             dialog->CallOnSuccess(POSITIVE_SUCCESS_ID);
         });
 
     BackEndEventManager<void()>::GetInstance().BindBackendEvent(
         dialog->GetOnNegativeSuccessId(), [weak = WeakClaim(this)]() {
             auto dialog = weak.Upgrade();
+            CHECK_NULL_VOID(dialog);
             dialog->CallOnSuccess(NEGATIVE_SUCCESS_ID);
         });
 
     BackEndEventManager<void()>::GetInstance().BindBackendEvent(
         dialog->GetOnNeutralSuccessId(), [weak = WeakClaim(this)]() {
             auto dialog = weak.Upgrade();
+            CHECK_NULL_VOID(dialog);
             dialog->CallOnSuccess(NEUTRAL_SUCCESS_ID);
         });
 }

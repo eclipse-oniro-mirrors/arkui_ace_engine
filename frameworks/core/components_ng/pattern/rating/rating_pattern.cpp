@@ -539,6 +539,7 @@ void RatingPattern::InitClickEvent(const RefPtr<GestureEventHub>& gestureHub)
     CHECK_NULL_VOID(!clickEvent_);
     clickEvent_ = MakeRefPtr<ClickEvent>([weak = WeakClaim(this)](const GestureEvent& info) {
         auto pattern = weak.Upgrade();
+        CHECK_NULL_VOID(pattern);
         TAG_LOGD(AceLogTag::ACE_SELECT_COMPONENT, "rating handle click");
         pattern->HandleClick(info);
     });

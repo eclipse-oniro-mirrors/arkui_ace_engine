@@ -579,12 +579,19 @@ HWTEST_F(RatingThreeTestNg, OnInjectionEventTest001, TestSize.Level1)
  */
 HWTEST_F(RatingThreeTestNg, OnInjectionEventTest002, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Create Rating and get RatingPattern.
+     */
     RatingModelNG rating;
     rating.Create();
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<RatingPattern>();
     ASSERT_NE(pattern, nullptr);
+    /**
+     * @tc.steps: step2. Call OnInjectionEvent with invalid JSON format command.
+     * @tc.expected: The return value is RET_FAILED.
+     */
     EXPECT_EQ(pattern->OnInjectionEvent(ONRATINGCHANGE_INVALID_JSON_FORMAT_COMMAND), RET_FAILED);
 }
 
