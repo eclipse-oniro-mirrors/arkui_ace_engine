@@ -326,7 +326,7 @@ int32_t UiContentStub::GetUIExtensionPersistentIdInner(MessageParcel& data, Mess
         return PARAM_INVALID;
     }
     int32_t persistentId = -1;
-    int32_t result = GetUIExtensionPersistentId(componentNodeId, persistentId);
+    int32_t result = GetUIExtensionPersistentId(componentNodeId, persistentId, ReadWindowId(data));
     if (result != NO_ERROR) {
         persistentId = -1;
     }

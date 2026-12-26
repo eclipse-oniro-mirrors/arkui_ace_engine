@@ -21,9 +21,10 @@
 
 namespace OHOS::Ace {
 
-int32_t UIContentServiceStubImpl::GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId)
+int32_t UIContentServiceStubImpl::GetUIExtensionPersistentId(
+    int32_t componentNodeId, int32_t& persistentId, int32_t windowId)
 {
-    return UiSessionManager::GetInstance()->GetUIExtensionPersistentId(componentNodeId, persistentId);
+    return UiSessionManager::GetInstance()->GetUIExtensionPersistentId(componentNodeId, windowId, persistentId);
 }
 
 int32_t UIContentServiceStubImpl::GetInspectorTree(

@@ -26,7 +26,8 @@
 namespace OHOS::Ace {
 class ACE_FORCE_EXPORT UIContentServiceStubImpl : public UiContentStub {
 public:
-    int32_t GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId) override;
+    int32_t GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId,
+        int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID) override;
     using IUiContentService::ExeAppAIFunction;
 
     int32_t Connect(const EventCallback& eventCallback,

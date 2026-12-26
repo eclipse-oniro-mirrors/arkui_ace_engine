@@ -7271,11 +7271,19 @@ void UIContentImpl::InitInspectorWindowSnapshotCallback()
 void UIContentImpl::InitUIExtensionPersistentIdQuery()
 {
     UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(
-        [](int32_t componentNodeId, int32_t& persistentId) -> int32_t {
+        [](int32_t componentNodeId, int32_t windowId, int32_t& persistentId) -> int32_t {
             persistentId = -1;
-            auto container = Container::GetFocused();
-            CHECK_NULL_RETURN(container, FAILED);
-            auto pipeline = AceType::DynamicCast<NG::PipelineContext>(container->GetPipelineContext());
+            RefPtr<NG::PipelineContext> pipeline;
+            if (windowId == -1) {
+                pipeline = NG::PipelineContext::GetCurrentContextSafely();
+            } else {
+                auto container = Container::GetByWindowId(static_cast<uint32_t>(windowId));
+                if (!container) {
+                    LOGW("GetUIExtensionPersistentId: window not found, windowId=%{public}d", windowId);
+                    return FAILED;
+                }
+                pipeline = AceType::DynamicCast<NG::PipelineContext>(container->GetPipelineContext());
+            }
             CHECK_NULL_RETURN(pipeline, FAILED);
             auto executor = pipeline->GetTaskExecutor();
             CHECK_NULL_RETURN(executor, FAILED);
