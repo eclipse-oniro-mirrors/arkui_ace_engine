@@ -274,11 +274,17 @@ void OH_ArkUI_UnregisterSystemFontStyleChangeEvent(ArkUI_NodeHandle node)
 
 float OH_ArkUI_SystemFontStyleEvent_GetFontSizeScale(const ArkUI_SystemFontStyleEvent* event)
 {
+    if (event == nullptr) {
+        LOGF_ABORT("GetFontSizeScale input param event is nullptr");
+    }
     return event->fontSize;
 }
 
 float OH_ArkUI_SystemFontStyleEvent_GetFontWeightScale(const ArkUI_SystemFontStyleEvent* event)
 {
+    if (event == nullptr) {
+        LOGF_ABORT("GetFontWeightScale input param event is nullptr");
+    }
     return event->fontWeight;
 }
 

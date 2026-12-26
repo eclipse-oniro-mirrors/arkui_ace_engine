@@ -290,6 +290,7 @@ RefPtr<Subwindow> SubwindowManager::ShowPreviewNG(bool isStartDraggingFromSubWin
     auto subwindow = GetSubwindowByType(containerId, SubwindowType::TYPE_MENU);
     if (!IsSubwindowExist(subwindow)) {
         subwindow = Subwindow::CreateSubwindow(containerId);
+        CHECK_NULL_RETURN(subwindow, nullptr);
         subwindow->InitContainer();
         CHECK_NULL_RETURN(subwindow->GetIsRosenWindowCreate(), nullptr);
         AddSubwindow(containerId, SubwindowType::TYPE_MENU, subwindow);
@@ -502,6 +503,7 @@ void SubwindowManager::ShowPopupNG(const RefPtr<NG::FrameNode>& targetNode, cons
     auto subwindow = GetSubwindowBySearchkey(containerId, searchKey);
     if (!IsSubwindowExist(subwindow)) {
         subwindow = Subwindow::CreateSubwindow(containerId);
+        CHECK_NULL_VOID(subwindow);
         subwindow->InitContainer();
         CHECK_NULL_VOID(subwindow->GetIsRosenWindowCreate());
         manager->AddSubwindowBySearchKey(searchKey, subwindow);
@@ -546,6 +548,7 @@ void SubwindowManager::ShowPopup(const RefPtr<Component>& newComponent, bool dis
             auto subwindow = manager->GetSubwindowByType(containerId, SubwindowType::TYPE_POPUP);
             if (!manager->IsSubwindowExist(subwindow)) {
                 subwindow = Subwindow::CreateSubwindow(containerId);
+                CHECK_NULL_VOID(subwindow);
                 subwindow->InitContainer();
                 CHECK_NULL_VOID(subwindow->GetIsRosenWindowCreate());
                 manager->AddSubwindow(containerId, SubwindowType::TYPE_POPUP, subwindow);
@@ -579,6 +582,7 @@ void SubwindowManager::ShowTipsNG(const RefPtr<NG::FrameNode>& targetNode, const
     auto subwindow = GetSubwindowBySearchkey(containerId, searchKey);
     if (!IsSubwindowExist(subwindow)) {
         subwindow = Subwindow::CreateSubwindow(containerId);
+        CHECK_NULL_VOID(subwindow);
         subwindow->InitContainer();
         CHECK_NULL_VOID(subwindow->GetIsRosenWindowCreate());
         manager->AddSubwindowBySearchKey(searchKey, subwindow);
@@ -1271,6 +1275,7 @@ RefPtr<Subwindow> SubwindowManager::GetOrCreateToastWindow(int32_t containerId, 
                                                                             : GetSubwindow(containerId);
     if (!IsSubwindowExist(subwindow)) {
         subwindow = Subwindow::CreateSubwindow(containerId);
+        CHECK_NULL_RETURN(subwindow, nullptr);
         subwindow->SetIsSystemTopMost(isSystemTopMost);
         subwindow->SetAboveApps(showMode == NG::ToastShowMode::TOP_MOST);
         subwindow->InitContainer();

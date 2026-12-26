@@ -197,9 +197,6 @@ RefPtr<FrameNode> SelectTestNg::CreateSelect(const std::vector<SelectParam>& val
  */
 HWTEST_F(SelectTestNg, SelectLayoutPropertyTest001, TestSize.Level1)
 {
-    /**
-     * @tc.steps: step1. Create Select with multiple options.
-     */
     SelectModelNG selectModelInstance;
 
     std::vector<SelectParam> params = { { OPTION_TEXT, FILE_SOURCE }, { OPTION_TEXT, INTERNAL_SOURCE },
@@ -207,10 +204,6 @@ HWTEST_F(SelectTestNg, SelectLayoutPropertyTest001, TestSize.Level1)
     selectModelInstance.Create(params);
     auto select = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     EXPECT_TRUE(select && select->GetTag() == V2::SELECT_ETS_TAG);
-    /**
-     * @tc.steps: step2. Get pattern and verify options match params.
-     * @tc.expected: Options count and text match the input params.
-     */
     auto pattern = select->GetPattern<SelectPattern>();
     EXPECT_TRUE(pattern);
 
@@ -230,6 +223,9 @@ HWTEST_F(SelectTestNg, SelectLayoutPropertyTest001, TestSize.Level1)
  */
 HWTEST_F(SelectTestNg, SelectLayoutPropertyTest002, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Create Select and get pattern.
+     */
     SelectModelNG selectModelInstance;
 
     std::vector<SelectParam> params = { { OPTION_TEXT, FILE_SOURCE }, { OPTION_TEXT, INTERNAL_SOURCE },
@@ -239,7 +235,10 @@ HWTEST_F(SelectTestNg, SelectLayoutPropertyTest002, TestSize.Level1)
     EXPECT_TRUE(select && select->GetTag() == V2::SELECT_ETS_TAG);
     auto pattern = select->GetPattern<SelectPattern>();
     ASSERT_NE(pattern, nullptr);
-
+    /**
+     * @tc.steps: step2. Create layoutWrapper with skipMeasure and call OnDirtyLayoutWrapperSwap.
+     * @tc.expected: Returns false when skipMeasure is true.
+     */
     DirtySwapConfig config;
     config.skipMeasure = true;
     auto layoutWrapper = select->CreateLayoutWrapper();
