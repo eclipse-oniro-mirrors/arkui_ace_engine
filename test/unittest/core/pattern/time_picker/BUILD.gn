@@ -40,6 +40,7 @@ time_picker_dialog_test_sources = [
   "time_picker_row_pattern_test.cpp",
   "time_picker_row_pattern_test_ng.cpp",
   "time_picker_test_dialog_view.cpp",
+  "time_picker_animation_supplement_test_ng.cpp",
 ]
 
 if (is_host_product) {
