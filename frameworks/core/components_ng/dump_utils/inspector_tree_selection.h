@@ -1,0 +1,56 @@
+/*
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_DUMP_UTILS_INSPECTOR_TREE_SELECTION_H
+#define FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_DUMP_UTILS_INSPECTOR_TREE_SELECTION_H
+
+#include <cstddef>
+#include <cstdint>
+#include <unordered_set>
+
+#include "core/components_ng/dump_utils/dump_util.h"
+
+namespace OHOS::Ace::NG {
+// Request-local filtering metadata for Inspector-selected roots. It is kept
+// separate from DumpStartNodeSet because PageScene only consumes traversal roots.
+struct InspectorTreeSelectionContext {
+    size_t neighborBegin = SIZE_MAX;
+    std::unordered_set<int32_t> excludedIds;
+    std::unordered_set<int32_t> occludedNeighborIds;
+
+    bool IsNeighborRoot(size_t rootIndex) const
+    {
+        return neighborBegin != SIZE_MAX && rootIndex >= neighborBegin;
+    }
+
+    bool HasNodeFilter(bool isNeighbor) const
+    {
+        return !excludedIds.empty() || (isNeighbor && !occludedNeighborIds.empty());
+    }
+
+    bool IncludesNode(int32_t nodeId, bool isNeighbor) const
+    {
+        return !excludedIds.count(nodeId) && (!isNeighbor || !occludedNeighborIds.count(nodeId));
+    }
+};
+
+struct InspectorTreeStartNodes {
+    DumpStartNodeSet startNodes;
+    InspectorTreeSelectionContext selection;
+};
+
+} // namespace OHOS::Ace::NG
+
+#endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_DUMP_UTILS_INSPECTOR_TREE_SELECTION_H

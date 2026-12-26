@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "base/geometry/ng/rect_t.h"
@@ -54,6 +55,9 @@ public:
     static Decisions Evaluate(const std::vector<OcclusionPaintSnapshot>& paintOrder, double threshold);
 
     // Must run on the UI thread. Never rebuilds the render tree or retains UI pointers.
+    // Query bounded subtrees before adding any of their own paint to the covered area.
+    static void CollectOccludedNeighbors(const RefPtr<FrameNode>& root, std::unordered_set<int32_t>& excludedIds);
+
     static Decisions Collect(const RefPtr<FrameNode>& startNode, double threshold, int32_t domainId);
 };
 

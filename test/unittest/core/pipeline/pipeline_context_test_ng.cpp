@@ -15,6 +15,7 @@
 
 #include "test/unittest/core/pipeline/pipeline_context_test_ng.h"
 #include "core/common/font_loader.h"
+#include "core/components_ng/dump_utils/inspector_tree_selection.h"
 // Add the following two macro definitions to test the private and protected method.
 #define private public
 #define protected public
@@ -3211,7 +3212,7 @@ HWTEST_F(PipelineContextTestNg, PipelineContextDumpSimplifyTreeJsonFromTopNavNod
     auto root = JsonUtil::CreateSharedPtrJson(true);
     ParamConfig config = { true, true, true, true };
 
-    context_->DumpSimplifyTreeJsonFromTopNavNode(root, navNodeList, config);
+    context_->DumpSimplifyTreeJsonFromTopNavNode(root, navNodeList, config, {});
 
     // Verify that root has $children array
     auto childrenJson = root->GetValue("$children");
@@ -3253,7 +3254,7 @@ HWTEST_F(PipelineContextTestNg, PipelineContextDumpSimplifyTreeJsonFromTopNavNod
     auto root = JsonUtil::CreateSharedPtrJson(true);
     ParamConfig config = { true, true, true, true };
 
-    context_->DumpSimplifyTreeJsonFromTopNavNode(root, navNodeList, config);
+    context_->DumpSimplifyTreeJsonFromTopNavNode(root, navNodeList, config, {});
 
     // Verify that root has $children array (created even though list is empty/null)
     auto childrenJson = root->GetValue("$children");
@@ -3293,7 +3294,7 @@ HWTEST_F(PipelineContextTestNg, PipelineContextDumpSimplifyTreeJsonFromTopNavNod
     auto root = JsonUtil::CreateSharedPtrJson(true);
     ParamConfig config = { true, true, true, true };
 
-    context_->DumpSimplifyTreeJsonFromTopNavNode(root, navNodeList, config);
+    context_->DumpSimplifyTreeJsonFromTopNavNode(root, navNodeList, config, {});
 
     // Verify that root has $children array
     auto childrenJson = root->GetValue("$children");
@@ -3339,7 +3340,7 @@ HWTEST_F(PipelineContextTestNg, PipelineContextDumpSimplifyTreeJsonFromTopNavNod
     EXPECT_FALSE(root->Contains("$children"));
 
     ParamConfig config = { true, true, true, true };
-    context_->DumpSimplifyTreeJsonFromTopNavNode(root, navNodeList, config);
+    context_->DumpSimplifyTreeJsonFromTopNavNode(root, navNodeList, config, {});
 
     // Verify that $children was created
     EXPECT_TRUE(root->Contains("$children"));
@@ -3389,7 +3390,7 @@ HWTEST_F(PipelineContextTestNg, PipelineContextDumpSimplifyTreeJsonFromTopNavNod
     EXPECT_TRUE(root->Contains("$children"));
 
     ParamConfig config = { true, true, true, true };
-    context_->DumpSimplifyTreeJsonFromTopNavNode(root, navNodeList, config);
+    context_->DumpSimplifyTreeJsonFromTopNavNode(root, navNodeList, config, {});
 
     // Verify that navNode was added to existing $children
     auto childrenJson = root->GetValue("$children");

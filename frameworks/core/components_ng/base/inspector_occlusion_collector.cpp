@@ -30,6 +30,9 @@
 namespace OHOS::Ace::NG {
 namespace {
 constexpr size_t MAX_SNAPSHOTS = 4096;
+// The subtree has one snapshot for the candidate node and one for its only child.
+// This identifies the un-clipped button-with-label case whose child may paint outside the frame.
+constexpr size_t NODE_AND_CHILD_SNAPSHOT_COUNT = 2;
 constexpr size_t MAX_DOMAINS = 16;
 constexpr size_t MAX_DEPTH = 128;
 constexpr double MAX_COLOR_ALPHA = 255.0;
@@ -48,20 +51,21 @@ bool IsExternalOrScrollable(const std::string& tag)
            tag == V2::UI_EXTENSION_COMPONENT_ETS_TAG;
 }
 
-bool HasUnsupportedGeometry(const RefPtr<RenderContext>& context)
+bool HasUnsupportedGeometry(const RefPtr<RenderContext>& context, bool allowRadius = false)
 {
     // Axis-aligned translate/scale are already baked into GetTransformRectRelativeToWindow().
     return !context || context->GetTransformMatrix().has_value() || context->GetTransform3DMatrix().has_value() ||
            context->GetTransformRotate().has_value() || context->GetTransformRotateAngle().has_value() ||
            context->GetClipShape().has_value() || context->GetClipMask().has_value() ||
-           context->GetBorderRadius().has_value() || context->GetProgressMask().has_value();
+           (!allowRadius && context->GetBorderRadius().has_value()) || context->GetProgressMask().has_value();
 }
 
-bool HasUnsupportedPaint(const RefPtr<RenderContext>& context)
+bool HasUnsupportedPaint(const RefPtr<RenderContext>& context, bool candidate = false)
 {
     return context->GetAnimationsCount() != 0 || context->HasTransitionOutAnimation() ||
            context->IsGeometryTransitionAnimating() || context->GetForeground() || context->GetBackground() ||
-           context->GetCustomBackground() || context->GetGraphics() || context->GetBorder() ||
+           context->GetCustomBackground() || context->GetGraphics() ||
+           (!candidate && context->GetBorder()) ||
            context->GetOuterBorder() || context->GetPreBorderWidth().has_value() ||
            context->GetPreBorderColor().has_value() || context->GetPreBackShadow().has_value() ||
            context->GetGradient() || context->GetOverlay() || context->GetMotion() || context->GetUnionEffect() ||
@@ -88,9 +92,54 @@ void ApplyBlankColorEvidence(const RefPtr<FrameNode>& node, bool trusted, bool s
                                snapshot.finalOpacity > 0.0 && !evidenceRect.IsEmpty();
 }
 
+struct NeighborCandidate {
+    size_t index;
+    size_t subtreeEnd;
+};
+
+using NeighborCandidates = std::vector<NeighborCandidate>;
+
+bool IsBoundedNeighbor(const RefPtr<FrameNode>& node, const RefPtr<RenderContext>& context)
+{
+    if (context->GetClipEdge().value_or(false) || node->GetTag() == V2::BLANK_ETS_TAG) {
+        return true;
+    }
+    if (node->GetTag() != V2::BUTTON_ETS_TAG || node->GetChildren().size() > 1 ||
+        node->GetFrameChildren().size() != node->GetChildren().size()) {
+        return false;
+    }
+    if (node->GetChildren().empty()) {
+        return true;
+    }
+    auto label = node->GetFrameChildren().begin()->Upgrade();
+    return label && label->IsInternal() && label->GetTag() == V2::TEXT_ETS_TAG &&
+           label->GetChildren().empty() && label->GetFrameChildren().empty();
+}
+
+bool IsNeighborCandidate(const RefPtr<FrameNode>& node, const RefPtr<RenderContext>& context, bool supportedDomain)
+{
+    // The frame still bounds rounded corners, but its transparent corners cannot prove opaque coverage.
+    return !HasUnsupportedPaint(context, true) && supportedDomain && !HasUnsupportedGeometry(context, true) &&
+           !node->GetIsGeometryTransitionIn() && !node->GetIsUseTransitionAnimator() &&
+           IsBoundedNeighbor(node, context);
+}
+
+void RecordNeighborCandidate(const RefPtr<RenderContext>& context, size_t index,
+    std::vector<OcclusionPaintSnapshot>& snapshots, NeighborCandidates& neighbors)
+{
+    const auto subtreeEnd = snapshots.size();
+    // An unclipped child can paint outside the frame, for example a button's internal label.
+    if (!context->GetClipEdge().value_or(false) && subtreeEnd == index + NODE_AND_CHILD_SNAPSHOT_COUNT) {
+        auto& envelope = snapshots[index].candidateEnvelope;
+        envelope = envelope.CombineRectT(snapshots.back().candidateEnvelope);
+    }
+    // Exclude the subtree [index, subtreeEnd) from the paint used to test its own occlusion.
+    neighbors.push_back({ index, subtreeEnd });
+}
+
 bool CollectSnapshots(const RefPtr<FrameNode>& node, int32_t domainId, double parentOpacity,
     const std::optional<RectF>& parentClip, bool ancestorTrusted, size_t depth,
-    std::vector<OcclusionPaintSnapshot>& snapshots)
+    std::vector<OcclusionPaintSnapshot>& snapshots, NeighborCandidates* neighbors = nullptr)
 {
     if (InspectorTreeInputGuard::Checkpoint()) {
         return false;
@@ -143,6 +192,7 @@ bool CollectSnapshots(const RefPtr<FrameNode>& node, int32_t domainId, double pa
     }
     // Blank paints through BlankPaintProperty, not through RenderContext background color.
     ApplyBlankColorEvidence(node, trusted, supportedPaint, inheritedOpacity, evidenceRect, snapshot);
+    const auto index = snapshots.size();
     snapshots.emplace_back(snapshot);
 
     if (context->GetClipEdge().value_or(false)) {
@@ -152,9 +202,12 @@ bool CollectSnapshots(const RefPtr<FrameNode>& node, int32_t domainId, double pa
         auto child = weakChild.Upgrade();
         // An ancestor's unsupported paint disqualifies that node only, not its descendants.
         if (!CollectSnapshots(
-            child, domainId, inheritedOpacity, effectiveClip, trusted, depth + 1, snapshots)) {
+            child, domainId, inheritedOpacity, effectiveClip, trusted, depth + 1, snapshots, neighbors)) {
             return false;
         }
+    }
+    if (neighbors && ancestorTrusted && IsNeighborCandidate(node, context, supportedDomain)) {
+        RecordNeighborCandidate(context, index, snapshots, *neighbors);
     }
     return true;
 }
@@ -252,6 +305,43 @@ InspectorOcclusionCollector::Decisions InspectorOcclusionCollector::Evaluate(
         }
     }
     return decisions;
+}
+
+void InspectorOcclusionCollector::CollectOccludedNeighbors(
+    const RefPtr<FrameNode>& root, std::unordered_set<int32_t>& excludedIds)
+{
+    CHECK_NULL_VOID(root);
+    double opacity = 1.0;
+    std::optional<RectF> clip;
+    std::vector<OcclusionPaintSnapshot> snapshots;
+    NeighborCandidates candidates;
+    if (!CollectAncestorState(root, opacity, clip) ||
+        !CollectSnapshots(root, root->GetId(), opacity, clip, true, 0, snapshots, &candidates)) {
+        return;
+    }
+    std::unordered_set<int32_t> seen;
+    for (const auto& snapshot : snapshots) {
+        if (!seen.emplace(snapshot.nodeId).second) {
+            return;
+        }
+    }
+    OcclusionRegionSet coverage;
+    size_t cursor = snapshots.size();
+    for (auto it = candidates.rbegin(); it != candidates.rend(); ++it) {
+        if (InspectorTreeInputGuard::Checkpoint() || coverage.IsLimitReached()) {
+            return;
+        }
+        while (cursor > it->subtreeEnd) {
+            const auto& paint = snapshots[--cursor];
+            if (paint.evidenceTrusted && paint.finalOpacity == 1.0) {
+                coverage.Add(paint.opaqueEvidence);
+            }
+        }
+        const auto& candidate = snapshots[it->index];
+        if (coverage.Covers(candidate.candidateEnvelope)) {
+            excludedIds.emplace(candidate.nodeId);
+        }
+    }
 }
 
 InspectorOcclusionCollector::Decisions InspectorOcclusionCollector::Collect(

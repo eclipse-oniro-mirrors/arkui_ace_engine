@@ -95,6 +95,8 @@ ace_unittest("simplified_inspector_test_ng") {
   sources = [
     "$ace_root/frameworks/core/components_ng/base/inspector_occlusion_collector.cpp",
     "$ace_root/frameworks/core/components_ng/base/inspector_occlusion_region.cpp",
+    "$ace_root/frameworks/core/components_ng/dump_utils/dump_util.cpp",
+    "$ace_root/frameworks/core/components_ng/dump_utils/inspector_tree_selection.cpp",
     "simplified_inspector_test_ng.cpp",
     "ui_node_occlusion_test.cpp",
   ]

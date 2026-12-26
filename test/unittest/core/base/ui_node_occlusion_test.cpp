@@ -714,6 +714,85 @@ void SyncNode(const RefPtr<FrameNode>& node)
     }
 }
 
+TEST(OcclusionCollectorTest, NeighborButtonAcrossStackLayers)
+{
+    auto root = MakeNode("root");
+    auto button = MakeNode(V2::BUTTON_ETS_TAG);
+    auto label = MakeNode(V2::TEXT_ETS_TAG);
+    auto stack = MakeNode("stack");
+    auto nav = MakeNode(V2::NAVIGATION_VIEW_ETS_TAG);
+    auto front = MakeNode(V2::BUTTON_ETS_TAG);
+    for (auto node : { root, button, label, stack, nav, front }) {
+        node->SetActive(true);
+        auto render = AceType::DynamicCast<MockRenderContext>(node->GetRenderContext());
+        ASSERT_NE(render, nullptr);
+        render->SetPaintRectWithTransform(RectF(0, 0, 10, 10));
+    }
+    label->SetInternal();
+    label->GetRenderContext()->UpdateBackgroundColor(Color::BLUE);
+    button->GetRenderContext()->UpdateBorderRadius(BorderRadiusProperty(Dimension(4)));
+    button->AddChild(label);
+    stack->AddChild(nav);
+    root->AddChild(button);
+    root->AddChild(stack);
+    root->AddChild(front);
+    SyncNode(root);
+    auto context = AceType::DynamicCast<MockRenderContext>(nav->GetRenderContext());
+    auto check = [&context, &root, &button, &front](Color background, float width, bool hidden) {
+        context->SetPaintRectWithTransform(RectF(0, 0, width, 10));
+        context->UpdateBackgroundColor(background);
+        std::unordered_set<int32_t> excluded;
+        InspectorOcclusionCollector::CollectOccludedNeighbors(root, excluded);
+        EXPECT_EQ(excluded.count(button->GetId()), hidden ? 1U : 0U);
+        EXPECT_EQ(excluded.count(front->GetId()), 0U);
+    };
+    check(Color::BLUE, 10, true);
+    check(Color::BLUE, 5, false);
+    check(Color(0x800000FF), 10, false);
+    check(Color::TRANSPARENT, 10, false);
+    stack->GetRenderContext()->UpdateBackgroundColor(Color::BLUE);
+    check(Color::TRANSPARENT, 10, true);
+    stack->GetRenderContext()->UpdateOpacity(0.5);
+    check(Color::BLUE, 10, false);
+    front->GetRenderContext()->UpdateBackgroundColor(Color::BLUE);
+    check(Color::TRANSPARENT, 10, true);
+    auto legacy = InspectorOcclusionCollector::Collect(root, 1.0, 1);
+    EXPECT_EQ(legacy.at(button->GetId()), OcclusionDecision::UNKNOWN);
+}
+
+TEST(OcclusionCollectorTest, NeighborBoundsAndUntrustedTree)
+{
+    auto root = MakeNode("root");
+    auto clipped = MakeNode("column");
+    auto custom = MakeNode(V2::BUTTON_ETS_TAG);
+    auto foreground = MakeNode();
+    auto blank = MakeNode();
+    auto child = MakeNode("custom");
+    for (auto node : { root, clipped, custom, foreground, blank, child }) {
+        node->SetActive(true);
+        auto render = AceType::DynamicCast<MockRenderContext>(node->GetRenderContext());
+        ASSERT_NE(render, nullptr);
+        render->SetPaintRectWithTransform(RectF(0, 0, 10, 10));
+    }
+    root->AddChild(clipped);
+    root->AddChild(custom);
+    root->AddChild(foreground);
+    clipped->AddChild(blank);
+    clipped->GetRenderContext()->UpdateClipEdge(true);
+    custom->AddChild(child);
+    foreground->GetRenderContext()->UpdateBackgroundColor(Color::BLUE);
+    std::unordered_set<int32_t> excluded;
+    InspectorOcclusionCollector::CollectOccludedNeighbors(nullptr, excluded);
+    InspectorOcclusionCollector::CollectOccludedNeighbors(root, excluded);
+    EXPECT_TRUE(excluded.empty());
+    SyncNode(root);
+    InspectorOcclusionCollector::CollectOccludedNeighbors(root, excluded);
+    EXPECT_EQ(excluded.count(clipped->GetId()), 1U);
+    EXPECT_EQ(excluded.count(blank->GetId()), 1U);
+    EXPECT_EQ(excluded.count(custom->GetId()), 0U);
+    EXPECT_EQ(excluded.count(foreground->GetId()), 0U);
+}
+
 OcclusionPaintSnapshot TrustedSnapshot(int32_t nodeId, int32_t domainId, double finalOpacity = 1.0)
 {
     OcclusionPaintSnapshot snapshot;

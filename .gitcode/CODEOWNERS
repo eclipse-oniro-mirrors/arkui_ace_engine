@@ -2767,6 +2767,8 @@ frameworks/core/components_ng/base/view_stack_processor.cpp @arkui_statemgmt
 frameworks/core/components_ng/base/view_stack_processor.h @arkui_statemgmt
 frameworks/core/components_ng/common_napi_utils/ @arkui_framework_xnode
 frameworks/core/components_ng/dump_utils/ @arkui_framework_xnode
+frameworks/core/components_ng/dump_utils/inspector_tree_selection.cpp @arkui_framework_xnode
+frameworks/core/components_ng/dump_utils/inspector_tree_selection.h @arkui_framework_xnode
 frameworks/core/components_ng/event/ @ArkUI_Event
 frameworks/core/components_ng/event/developer_response_publisher.cpp @arkui_framework_xnode
 frameworks/core/components_ng/event/developer_response_publisher.h @arkui_framework_xnode

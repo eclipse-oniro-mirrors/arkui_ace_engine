@@ -43,6 +43,7 @@ GetInspectorTreeConfigImpl::GetInspectorTreeConfigImpl(const ParamConfig& config
     config_.withResponseRegion = config.withResponseRegion;
     config_.withCustomContent = config.withCustomContent;
     config_.inputCheckInterval = config.inputCheckInterval;
+    config_.navigationScope = config.navigationScope;
 }
 bool GetInspectorTreeConfigImpl::Marshalling(Parcel& parcel) const
 {
@@ -70,7 +71,10 @@ bool GetInspectorTreeConfigImpl::Marshalling(Parcel& parcel) const
     if (!parcel.WriteBool(config_.withResponseRegion) || !parcel.WriteBool(config_.withCustomContent)) {
         return false;
     }
-    return parcel.WriteUint32(config_.inputCheckInterval);
+    if (!parcel.WriteUint32(config_.inputCheckInterval)) {
+        return false;
+    }
+    return parcel.WriteUint32(config_.navigationScope);
 }
 GetInspectorTreeConfigImpl* GetInspectorTreeConfigImpl::Unmarshalling(Parcel& parcel)
 {
@@ -108,15 +112,20 @@ GetInspectorTreeConfigImpl* GetInspectorTreeConfigImpl::Unmarshalling(Parcel& pa
         return nullptr;
     }
     uint32_t inputCheckInterval = UINT32_MAX;
+    uint32_t navigationScope = INSPECTOR_TREE_SCOPE_DEFAULT;
     if (parcel.GetReadableBytes() > 0) {
         if (parcel.GetReadableBytes() < sizeof(uint32_t) || !parcel.ReadUint32(inputCheckInterval)) {
             return nullptr;
         }
     }
-    GetInspectorTreeConfigImpl* configImpl =
-        new GetInspectorTreeConfigImpl(
-            interactionInfo, accessibilityInfo, cacheNodes, withWeb, withUIExtension, rectCulling, minOpacity,
-            withResponseRegion, withCustomContent, inputCheckInterval);
+    if (parcel.GetReadableBytes() > 0) {
+        if (parcel.GetReadableBytes() < sizeof(uint32_t) || !parcel.ReadUint32(navigationScope)) {
+            return nullptr;
+        }
+    }
+    auto* configImpl = new GetInspectorTreeConfigImpl(interactionInfo, accessibilityInfo, cacheNodes, withWeb,
+        withUIExtension, rectCulling, minOpacity, withResponseRegion, withCustomContent, inputCheckInterval);
+    configImpl->config_.navigationScope = navigationScope;
     return configImpl;
 }
 ParamConfig GetInspectorTreeConfigImpl::GetConfig() const
