@@ -701,6 +701,25 @@ try {
     verifyGlobals(runtime.sandbox, runtime.nativeCalls);
   });
 
+  check('base component attributes stay silent while entries warn', () => {
+    const { sandbox, warnings } = createRuntime(fs.readFileSync(lazyOutputPath, 'utf8'));
+    sandbox.FolderStack.create({});
+    assert.strictEqual(sandbox.FolderStack.width(10), sandbox.FolderStack);
+    assert.strictEqual(sandbox.FolderStack.alignContent(1), sandbox.FolderStack);
+    sandbox.FolderStack.pop();
+    sandbox.CalendarPicker.create({});
+    assert.strictEqual(sandbox.CalendarPicker.width(10), sandbox.CalendarPicker);
+    sandbox.CalendarPicker.pop();
+    sandbox.CalendarPickerDialog.show();
+    assert.deepStrictEqual(warnings, [
+      '[UnsupportedOnWearable] FolderStack is not supported on Wearable devices',
+      '[UnsupportedOnWearable] FolderStack is not supported on Wearable devices',
+      '[UnsupportedOnWearable] CalendarPicker is not supported on Wearable devices',
+      '[UnsupportedOnWearable] CalendarPicker is not supported on Wearable devices',
+      '[UnsupportedOnWearable] CalendarPickerDialog.show is not supported on Wearable devices'
+    ]);
+  });
+
   check('native-first fallback and existing globals are preserved', () => {
     const artifacts = generator.generateMockArtifacts(specs, sourceRoot, lazyOutputPath, lazyDepfilePath);
     const { sandbox } = createLazyRuntime(artifacts, true);

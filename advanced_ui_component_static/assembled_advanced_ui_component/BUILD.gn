@@ -15,6 +15,103 @@ import("//build/config/components/ets_frontend/ets2abc_config.gni")
 import("//foundation/arkui/ace_engine/ace_config.gni")
 import("//build/ohos.gni")
 
+if (ace_engine_feature_wearable) {
+  wearable_advanced_mock_dir = "$target_gen_dir/wearable_static_advanced"
+  wearable_advanced_generated_dir = "$target_gen_dir/wearable_static_generated"
+  wearable_component_manifest = "$ace_root/build/tools/wearable_component_mock/components.json"
+  wearable_manifest = read_file(wearable_component_manifest, "json")
+  wearable_advanced_mock_files = [
+    "$wearable_advanced_mock_dir/@ohos.arkui.advanced.Dialog.ets",
+    "$wearable_advanced_mock_dir/@ohos.arkui.advanced.DialogV2.ets",
+    "$wearable_advanced_mock_dir/@ohos.arkui.advanced.DatePickerComponent.ets",
+  ]
+  wearable_advanced_mock_inputs = [
+    "./@ohos.arkui.advanced.Dialog.ets",
+    "./@ohos.arkui.advanced.DialogV2.ets",
+    "./@ohos.arkui.advanced.DatePickerComponent.ets",
+  ]
+  wearable_advanced_generated_files = []
+  wearable_advanced_declaration_inputs = []
+  foreach(entry, wearable_manifest) {
+    if (defined(entry.output)) {
+      wearable_module_file = string_replace(
+          get_path_info(entry.path, "file"), ".d.ets", ".ets")
+      wearable_advanced_mock_files += [ "$wearable_advanced_mock_dir/$wearable_module_file" ]
+      wearable_advanced_generated_files += [ "$wearable_advanced_generated_dir/$wearable_module_file" ]
+      wearable_declaration_file = string_replace(
+          get_path_info(entry.path, "file"), ".d.ets", ".static.d.ets")
+      wearable_advanced_declaration_inputs +=
+          [ "//interface/sdk-js/api/$wearable_declaration_file" ]
+    }
+  }
+
+  action("generate_wearable_static_advanced_mock") {
+    script = "$ace_root/build/tools/build_wearable_component_mock.py"
+    inputs = wearable_advanced_declaration_inputs + [
+      wearable_component_manifest,
+      "$ace_root/build/tools/wearable_component_mock/package.json",
+      "$ace_root/build/tools/wearable_component_mock/tsconfig.json",
+      "$ace_root/build/tools/wearable_component_mock/src/main.ts",
+      "$ace_root/build/tools/wearable_component_mock/src/static-main.ts",
+      "$ace_root/build/tools/wearable_component_mock/src/common/commonUtils.ts",
+      "$ace_root/build/tools/wearable_component_mock/src/common/tsNodeUtils.ts",
+      "$ace_root/build/tools/wearable_component_mock/src/types/index.ts",
+      "$ace_root/build/tools/wearable_component_mock/src/declaration-node/sourceFileElementsAssembly.ts",
+      "$ace_root/build/tools/wearable_component_mock/src/generate/generateContent.ts",
+      "$ace_root/build/tools/wearable_component_mock/src/generate/generateIndex.ts",
+      "$ace_root/build/tools/wearable_component_mock/src/generate/generateLazy.ts",
+      "$ace_root/build/tools/wearable_component_mock/src/generate/generateStatic.ts",
+      "$ace_root/build/tools/wearable_component_mock/src/generate/static/adapters.ts",
+      "$ace_root/build/tools/wearable_component_mock/src/generate/static/astUtils.ts",
+      "$ace_root/build/tools/wearable_component_mock/src/generate/static/context.ts",
+      "$ace_root/build/tools/wearable_component_mock/src/generate/static/emit.ts",
+      "$ace_root/build/tools/wearable_component_mock/src/generate/static/imports.ts",
+      "$ace_root/build/tools/wearable_component_mock/src/generate/static/log.ts",
+      "$ace_root/build/tools/wearable_component_mock/src/generate/static/types.ts",
+      "$ace_root/build/tools/wearable_component_mock/src/generate/static/values.ts",
+    ]
+    outputs = wearable_advanced_generated_files
+    depfile = "$target_out_dir/wearable_static_generated.d"
+    args = [
+      "--node-home",
+      rebase_path("//prebuilts/build-tools/common/nodejs/current"),
+      "--node-modules",
+      rebase_path("//prebuilts/build-tools/common/js-framework/node_modules"),
+      "--generator-dir",
+      rebase_path("$ace_root/build/tools/wearable_component_mock"),
+      "--component-manifest",
+      rebase_path(wearable_component_manifest),
+      "--output-dir",
+      rebase_path(wearable_advanced_generated_dir),
+      "--depfile",
+      rebase_path(depfile),
+      "--source-root",
+      rebase_path("//"),
+      "--work-dir",
+      rebase_path("$target_out_dir/wearable_static_generator", root_build_dir),
+      "--entry",
+      "static-main.js",
+    ]
+  }
+
+  action("stage_wearable_static_advanced_mock") {
+    script = "$ace_root/build/tools/wearable_static_component_mock.py"
+    inputs = wearable_advanced_mock_inputs + wearable_advanced_generated_files +
+        [ wearable_component_manifest ]
+    outputs = wearable_advanced_mock_files
+    deps = [ ":generate_wearable_static_advanced_mock" ]
+    args = [
+      "stage-advanced",
+      "--source-dir",
+      rebase_path("."),
+      "--output-dir",
+      rebase_path(wearable_advanced_mock_dir),
+      "--mock-dir",
+      rebase_path(wearable_advanced_generated_dir),
+    ]
+  }
+}
+
 generate_static_abc("assembled_advanced_ets_abc") {
   base_url = "./"
   files = [
@@ -68,6 +165,13 @@ generate_static_abc("assembled_advanced_ets_abc") {
       "./@ohos.arkui.advanced.SegmentButtonV2.ets",
       "./@ohos.arkui.advanced.SelectionMenu.ets"
     ]
+  }
+  if (ace_engine_feature_wearable) {
+    base_url = wearable_advanced_mock_dir
+    files = []
+    files = wearable_advanced_mock_files
+    dependencies = [ ":stage_wearable_static_advanced_mock" ]
+    in_puts = wearable_advanced_mock_files
   }
   ui_enable = "True"
   is_boot_abc = "True"
