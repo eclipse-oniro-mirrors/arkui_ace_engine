@@ -55,6 +55,9 @@
             "@ohos/arkui/dialog": [
                 "./@ohos.arkui.dialog.ts"
             ],
+            "@ohos/arkui/colorPickerController": [
+                "./@ohos.arkui.colorPickerController.ts"
+            ],
             "@ohos/arkui/inspector": [
                 "./@ohos.arkui.inspector.ts"
             ],
@@ -115,6 +118,7 @@
         "./@ohos.arkui.componentSnapshot.ts",
         "./@ohos.arkui.dragController.ts",
         "./@ohos.arkui.dialog.ts",
+        "./@ohos.arkui.colorPickerController.ts",
         "./@ohos.arkui.inspector.ts",
         "./global/**/*.ts",
         "./@ohos.router.ts",

@@ -158,6 +158,12 @@ ohos_shared_library("arkoala_native_ani") {
   if (pixel_map_support) {
     defines += [ "PIXEL_MAP_SUPPORTED" ]
   }
+  if (!build_ohos_sdk && !(defined(is_arkui_x) && is_arkui_x)) {
+    sources += [ "colorPickerController/color_picker_controller_module.cpp" ]
+    deps += [ "$ace_root/interfaces/inner_api/ui_service_manager:ui_service_mgr" ]
+    external_deps += [ "window_manager:libdm" ]
+    defines += [ "COLOR_PICKER_SUPPORTED" ]
+  }
   if (!build_ohos_sdk) {
     defines += [ "MODAL_UI_EXTENSION_SUPPORTED" ]
   }

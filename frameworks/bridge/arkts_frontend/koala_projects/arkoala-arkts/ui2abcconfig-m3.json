@@ -107,6 +107,9 @@
             "@ohos/arkui/dialog": [
                 "@ohos.arkui.dialog.ets"
             ],
+            "@ohos/arkui/colorPickerController": [
+                "@ohos.arkui.colorPickerController.ets"
+            ],
             "#stateMgmtTool": [
                 "./arkui/stateManagement/tools/arkts"
             ],

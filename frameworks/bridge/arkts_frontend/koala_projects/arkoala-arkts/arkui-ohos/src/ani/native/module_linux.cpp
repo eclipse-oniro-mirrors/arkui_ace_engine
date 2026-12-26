@@ -34,6 +34,7 @@
 #include "xcomponent/xcomponent_module_methods.h"
 #include "condition_scope/condition_scope.h"
 #include "with_env/with_env_module.h"
+#include "colorPickerController/color_picker_controller_module.h"
 
 namespace {
 namespace Stubs {
@@ -580,10 +581,15 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm* vm, uint32_t* result)
             reinterpret_cast<void*>(OHOS::Ace::Ani::EnableTouchPadEvent)
         },
         ani_native_function {
-             "_DetachedFreeRoot_Construct",
+            "_DetachedFreeRoot_Construct",
             nullptr,
             reinterpret_cast<void*>(OHOS::Ace::Ani::ConstructDetachedFreeRoot)
-       }
+        },
+        ani_native_function {
+            "_ColorPickerController_pickForResult",
+            nullptr,
+            reinterpret_cast<void*>(OHOS::Ace::Ani::ANIColorPickerControllerPickForResultStub)
+        }
     };
 
     auto bindRst = env->Class_BindStaticNativeMethods(cls, staticMethods.data(), staticMethods.size());

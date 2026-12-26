@@ -350,6 +350,11 @@ export class ArkUIAniModule {
     native static _DragController_cleanDragPreview(dragPreviewptr: KPointer): void
     native static _DragController_cleanSpringLoadingContext(springLoadingContextPtr: KPointer) : void
 
+    // for colorPickerController
+    native static _ColorPickerController_pickForResult(x: KInt, y: KInt, showValue: KBoolean,
+        onPicked: (colorValue: KLong, colorSpace: KInt, timestamp: KLong, brightness: KDouble) => void,
+        onError: (errCode: KInt, message: string) => void): void
+
     native static _Animation_SetOrCreateAnimatableProperty<T>(ptr: KPointer, propertyName: string, property: number | AnimatableArithmetic<T>,
         callback: (value: number | AnimatableArithmetic<T>) => void): void
     native static _Animation_CreatePageTransitionEnter(options: PageTransitionOptions): void
