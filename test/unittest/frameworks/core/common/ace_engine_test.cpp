@@ -85,7 +85,7 @@ public:
             aceEngine_->RemoveContainer(TEST_INSTANCE_ID_2);
             aceEngine_->RemoveContainer(TEST_INSTANCE_ID_3);
             // Reset the watcher state so watcher tests cannot leak into other suites.
-            aceEngine_->debugBoundaryWatcherAdded_ = false;
+            aceEngine_->systemParameterWatcherAdded_ = false;
         }
     }
 

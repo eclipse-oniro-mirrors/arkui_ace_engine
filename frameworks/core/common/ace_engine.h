@@ -90,11 +90,11 @@ private:
     // Sync registers and unregisters the process-wide system parameter watchers — the
     // debug layout boundary switch plus the five global flag switches — through
     // SystemProperties, inline on the creating (0 -> 1) and destroying (1 -> 0) threads.
-    // Lock order: debugBoundaryMutex_ -> mutex_ (shared, momentary re-validation only,
+    // Lock order: systemParameterMutex_ -> mutex_ (shared, momentary re-validation only,
     // never held during the watcher calls). The flag plus the re-validation converge the
     // watcher state to "registered iff the map is non-empty" regardless of interleaves.
-    std::mutex debugBoundaryMutex_;
-    bool debugBoundaryWatcherAdded_ = false;
+    std::mutex systemParameterMutex_;
+    bool systemParameterWatcherAdded_ = false;
 
     RefPtr<WatchDog> watchDog_;
     ACE_DISALLOW_COPY_AND_MOVE(AceEngine);

@@ -230,13 +230,13 @@ void EnableSystemParameterDebugBoundaryCallback(const char* key, const char* val
 // or duplicate invocations converge to the invariant; extras are idempotent no-ops.
 void AceEngine::SyncSysParamWatcher()
 {
-    std::lock_guard<std::mutex> lock(debugBoundaryMutex_);
+    std::lock_guard<std::mutex> lock(systemParameterMutex_);
     bool mapEmpty = false;
     {
         std::shared_lock<std::shared_mutex> mapLock(mutex_);
         mapEmpty = containerMap_.empty();
     }
-    if (!mapEmpty && !debugBoundaryWatcherAdded_) {
+    if (!mapEmpty && !systemParameterWatcherAdded_) {
         SystemProperties::AddWatchSystemParameter(
             ENABLE_DEBUG_BOUNDARY_KEY, nullptr, EnableSystemParameterDebugBoundaryCallback);
         SystemProperties::AddWatchSystemParameter(
@@ -249,8 +249,8 @@ void AceEngine::SyncSysParamWatcher()
             ENABLE_DEBUG_STATEMGR_KEY, nullptr, SystemProperties::EnableSystemParameterDebugStatemgrCallback);
         SystemProperties::AddWatchSystemParameter(ENABLE_PERFORMANCE_MONITOR_KEY, nullptr,
             SystemProperties::EnableSystemParameterPerformanceMonitorCallback);
-        debugBoundaryWatcherAdded_ = true;
-    } else if (mapEmpty && debugBoundaryWatcherAdded_) {
+        systemParameterWatcherAdded_ = true;
+    } else if (mapEmpty && systemParameterWatcherAdded_) {
         SystemProperties::RemoveWatchSystemParameter(
             ENABLE_DEBUG_BOUNDARY_KEY, nullptr, EnableSystemParameterDebugBoundaryCallback);
         SystemProperties::RemoveWatchSystemParameter(
@@ -263,7 +263,7 @@ void AceEngine::SyncSysParamWatcher()
             ENABLE_DEBUG_STATEMGR_KEY, nullptr, SystemProperties::EnableSystemParameterDebugStatemgrCallback);
         SystemProperties::RemoveWatchSystemParameter(
             ENABLE_PERFORMANCE_MONITOR_KEY, nullptr, SystemProperties::EnableSystemParameterPerformanceMonitorCallback);
-        debugBoundaryWatcherAdded_ = false;
+        systemParameterWatcherAdded_ = false;
     }
 }
 
