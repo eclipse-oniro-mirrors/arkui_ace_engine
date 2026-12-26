@@ -369,7 +369,7 @@ HWTEST_F(TabBarTwoTestNg, SetEffectNodeOption003, TestSize.Level1)
      * @tc.steps: step2. Get tabs pattern to create layoutAlgorithm, and call measure and layout functions.
      * @tc.expected: step2. related function is called.
      */
-    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode_);
+    auto tabsNode = frameNode_;
     ASSERT_NE(tabsNode, nullptr);
     auto pattern = AceType::MakeRefPtr<SwiperPattern>();
     auto frameNodeSwipe = FrameNode::CreateFrameNode(V2::SWIPER_ETS_TAG, 1, pattern);
@@ -405,7 +405,7 @@ HWTEST_F(TabBarTwoTestNg, SetEffectNodeOption004, TestSize.Level1)
      * @tc.steps: step2. Get tabs pattern to create layoutAlgorithm, and call measure and layout functions.
      * @tc.expected: step1. related function is called.
      */
-    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode_);
+    auto tabsNode = frameNode_;
     ASSERT_NE(tabsNode, nullptr);
     tabsNode->children_ = {};
     auto effectNode = AceType::DynamicCast<FrameNode>(tabsNode->GetEffectNode());
@@ -468,7 +468,7 @@ HWTEST_F(TabBarTwoTestNg, SetBarBackgroundColor001, TestSize.Level1)
      * @tc.steps: step3 Calling the SetBarBackgroundColor function.
      * @tc.expected: tabBarRenderContext->GetBackgroundColor() is backgroundColor.
      */
-    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode_);
+    auto tabsNode = frameNode_;
     ASSERT_NE(tabsNode, nullptr);
     auto tabBarNode = AceType::DynamicCast<FrameNode>(tabsNode->GetTabBar());
     ASSERT_NE(tabBarNode, nullptr);
@@ -527,7 +527,7 @@ HWTEST_F(TabBarTwoTestNg, BarPosition001, TestSize.Level1)
      * @tc.steps: step4. Set BarPosition::END and Vertical:true
      * @tc.expected: The tabBar would at the right of tabs
      */
-    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode_);
+    auto tabsNode = frameNode_;
     ASSERT_NE(tabsNode, nullptr);
     auto tabsFocusNode = tabsNode->GetFocusHub();
     ASSERT_NE(tabsFocusNode, nullptr);
@@ -649,7 +649,7 @@ HWTEST_F(TabBarTwoTestNg, SetClipEdge001, TestSize.Level1)
      * @tc.steps: step4 Calling the SetClipEdge function.
      * @tc.expected: dividerRenderContext->GetClipEdge() is true.
      */
-    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode_);
+    auto tabsNode = frameNode_;
     ASSERT_NE(tabsNode, nullptr);
     auto dividerNode = AceType::DynamicCast<FrameNode>(tabsNode->GetDivider());
     ASSERT_NE(dividerNode, nullptr);
@@ -667,7 +667,7 @@ HWTEST_F(TabBarTwoTestNg, SetClipEdge001, TestSize.Level1)
      * @tc.steps: step6 Calling the SetClipEdge function.
      * @tc.expected: dividerRenderContext->GetClipEdge() is false.
      */
-    auto tabsNode2 = AceType::DynamicCast<TabsNode>(frameNode_);
+    auto tabsNode2 = frameNode_;
     ASSERT_NE(tabsNode2, nullptr);
     auto dividerNode2 = AceType::DynamicCast<FrameNode>(tabsNode2->GetDivider());
     ASSERT_NE(dividerNode2, nullptr);
@@ -735,7 +735,7 @@ HWTEST_F(TabBarTwoTestNg, SetAnimateMode002, TestSize.Level1)
      * @tc.expected: tabPattern->GetAnimateMode() is animateMode.
      */
     ASSERT_NE(frameNode_, nullptr);
-    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode_);
+    auto tabsNode = frameNode_;
     ASSERT_NE(tabsNode, nullptr);
     auto tabPattern = tabsNode->GetPattern<TabsPattern>();
     ASSERT_NE(tabPattern, nullptr);
@@ -904,7 +904,7 @@ HWTEST_F(TabBarTwoTestNg, SetPageFlipMode002, TestSize.Level1)
      * @tc.expected: swiperPattern->GetPageFlipMode() is pageFlipMode.
      */
     ASSERT_NE(frameNode_, nullptr);
-    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode_);
+    auto tabsNode = frameNode_;
     ASSERT_NE(tabsNode, nullptr);
     auto swiperNode = AceType::DynamicCast<FrameNode>(tabsNode->GetTabs());
     ASSERT_NE(swiperNode, nullptr);

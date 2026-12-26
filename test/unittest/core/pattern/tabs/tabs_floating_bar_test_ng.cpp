@@ -332,7 +332,7 @@ HWTEST_F(TabsFloatingBarTestNg, UpdateBgMaskNode001, TestSize.Level1)
     pattern_->UpdateBgMaskNode();
 
     // Verify background mask node exists
-    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode_);
+    auto tabsNode = frameNode_;
     ASSERT_NE(tabsNode, nullptr);
     EXPECT_TRUE(tabsNode->HasBackgroundMaskNode());
 }
@@ -357,7 +357,7 @@ HWTEST_F(TabsFloatingBarTestNg, UpdateBgMaskNode002, TestSize.Level1)
     ASSERT_NE(layoutProperty_, nullptr);
     ASSERT_NE(frameNode_, nullptr);
 
-    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode_);
+    auto tabsNode = frameNode_;
     ASSERT_NE(tabsNode, nullptr);
 
     /**
@@ -392,7 +392,7 @@ HWTEST_F(TabsFloatingBarTestNg, UpdateBgMaskNode003, TestSize.Level1)
     ASSERT_NE(layoutProperty_, nullptr);
     ASSERT_NE(frameNode_, nullptr);
 
-    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode_);
+    auto tabsNode = frameNode_;
     ASSERT_NE(tabsNode, nullptr);
 
     /**

@@ -253,8 +253,7 @@ group("core_pattern_unittest") {
       "stepper:stepper_test_ng",
       "swiper:swiper_test_ng",
       "symbol:symbol_test_ng",
-
-      #"tabs:tabs_test_ng",
+      "tabs:tabs_test_ng",
       "text:span_test_ng",
       "text:text_tests_ng",
 

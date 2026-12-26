@@ -659,7 +659,7 @@ HWTEST_F(TabsCommonTestNg, TabBarItemAccessibilityProperty001, TestSize.Level1)
      * @tc.steps: step1. Call ToJsonValue function.
      * @tc.expected: label is default tab bar name.
      */
-    auto tabBarItem = AceType::DynamicCast<FrameNode>(GetChildFrameNode(tabBarNode_, 0));
+    auto tabBarItem = GetChildFrameNode(tabBarNode_, 0);
     auto accessibilityProperty = tabBarItem->GetAccessibilityProperty<TabBarItemAccessibilityProperty>();
     auto json = JsonUtil::Create(true);
     InspectorFilter filter;
@@ -697,7 +697,7 @@ HWTEST_F(TabsCommonTestNg, TabBarItemAccessibilityProperty002, TestSize.Level1)
      * @tc.steps: step1. Call ToJsonValue function.
      * @tc.expected: check label value.
      */
-    auto tabBarItem = AceType::DynamicCast<FrameNode>(GetChildFrameNode(tabBarNode_, 0));
+    auto tabBarItem = GetChildFrameNode(tabBarNode_, 0);
     auto accessibilityProperty = tabBarItem->GetAccessibilityProperty<TabBarItemAccessibilityProperty>();
     auto json = JsonUtil::Create(true);
     InspectorFilter filter;

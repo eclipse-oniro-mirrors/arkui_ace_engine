@@ -13,8 +13,33 @@
  * limitations under the License.
  */
 #include "core/interfaces/native/node/divider_modifier.h"
+#include "base/geometry/dimension.h"
 #include "core/components_ng/pattern/divider/divider_model_ng.h"
 namespace OHOS::Ace::NG {
+namespace {
+void SetDividerStrokeWidthImpl(ArkUINodeHandle node, ArkUI_Float32 value, ArkUI_Int32 unit)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    DividerModelNG::StrokeWidth(frameNode, CalcDimension(value, static_cast<DimensionUnit>(unit)));
+}
+
+void SetDividerColorImpl(ArkUINodeHandle node, ArkUI_Uint32 color, void* colorRawPtr)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    Color result = colorRawPtr != nullptr ? *static_cast<const Color*>(colorRawPtr) : Color(color);
+    DividerModelNG::SetDividerColor(frameNode, result, true);
+}
+
+void SetDividerVerticalImpl(ArkUINodeHandle node, ArkUI_Bool value)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    DividerModelNG::SetVertical(frameNode, value);
+}
+} // namespace
+
 ArkUINodeHandle CreateDivider(ArkUI_Int32 nodeId)
 {
     auto frameNode = DividerModelNG::CreateFrameNode(nodeId);
@@ -25,6 +50,9 @@ namespace NodeModifier {
 const ArkUIDividerModifier* GetDividerModifier()
 {
     static const ArkUIDividerModifier modifier = {
+        .setDividerStrokeWidth = SetDividerStrokeWidthImpl,
+        .setDividerColor = SetDividerColorImpl,
+        .setDividerVertical = SetDividerVerticalImpl,
         .createFrameNode = CreateDivider,
     };
     return &modifier;

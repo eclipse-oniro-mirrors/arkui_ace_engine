@@ -23,6 +23,7 @@
 #include "core/components_ng/pattern/tabs/tabs_model_ng.h"
 #include "core/components_ng/pattern/tabs/tabs_pattern.h"
 #include "core/components_ng/pattern/tabs/tabs_layout_property.h"
+#include "core/components_v2/inspector/inspector_constants.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -531,5 +532,100 @@ HWTEST_F(TabsResObjTest, SetDividerColorByUser, TestSize.Level1)
     auto layoutProp = tabsNode->GetLayoutProperty<NG::TabsLayoutProperty>();
     ASSERT_NE(layoutProp, nullptr);
     EXPECT_EQ(layoutProp->GetDividerColorSetByUserValue(), true);
+}
+
+/**
+ * @tc.name: SetTabBarActiveItemVibrancy001
+ * @tc.desc: Test Tabs::SetTabBarActiveItemVibrancy applies mode to tabs layout property
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsResObjTest, SetTabBarActiveItemVibrancy001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Call SetTabBarActiveItemVibrancy with DARKEN
+     */
+    tabs_->SetTabBarActiveItemVibrancy(VibrancyMode::DARKEN);
+
+    /**
+     * @tc.steps: step2. Verify ActivedVibrancyMode stored in tabs layout property
+     * @tc.expected: step2. property is DARKEN
+     */
+    auto tabsNode = GetAceTabsNode();
+    ASSERT_NE(tabsNode, nullptr);
+    auto layoutProp = tabsNode->GetLayoutProperty<NG::TabsLayoutProperty>();
+    ASSERT_NE(layoutProp, nullptr);
+    ASSERT_TRUE(layoutProp->GetActivedVibrancyMode().has_value());
+    EXPECT_EQ(layoutProp->GetActivedVibrancyMode().value(), VibrancyMode::DARKEN);
+}
+
+/**
+ * @tc.name: SetTabBarActiveItemVibrancy002
+ * @tc.desc: Test Tabs::SetTabBarActiveItemVibrancy with non-tabs node
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsResObjTest, SetTabBarActiveItemVibrancy002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: Wrap a plain column node with Tabs and call SetTabBarActiveItemVibrancy
+     * @tc.expected: no crash because GetTabsNode returns null
+     */
+    auto plainNode = NG::FrameNode::GetOrCreateFrameNode(V2::COLUMN_ETS_TAG, TEST_NODE_ID + 1,
+        []() { return AceType::MakeRefPtr<NG::Pattern>(); });
+    ASSERT_NE(plainNode, nullptr);
+    auto frameNodeImpl = AceType::MakeRefPtr<FrameNodeImpl>(plainNode);
+    RefPtr<Kit::FrameNode> baseNode = frameNodeImpl;
+    auto tabs = AceType::MakeRefPtr<Tabs>(baseNode);
+    ASSERT_NE(tabs, nullptr);
+    tabs->SetTabBarActiveItemVibrancy(VibrancyMode::DARKEN);
+}
+
+/**
+ * @tc.name: SetDividerVibrancy001
+ * @tc.desc: Test Tabs::SetDividerVibrancy applies mode to the divider node
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsResObjTest, SetDividerVibrancy001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Call SetDividerVibrancy with BRIGHTEN
+     * @tc.steps: vibrancy only takes effect on non-SMOOTH material level devices
+     */
+    auto backupLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    tabs_->SetDividerVibrancy(VibrancyMode::BRIGHTEN);
+    g_uiMaterialLevel = backupLevel;
+
+    /**
+     * @tc.steps: step2. Verify vibrancy mode stored on the divider node
+     * @tc.expected: step2. divider render context holds BRIGHTEN
+     */
+    auto tabsNode = GetAceTabsNode();
+    ASSERT_NE(tabsNode, nullptr);
+    auto divider = AceType::DynamicCast<NG::FrameNode>(tabsNode->GetDivider());
+    ASSERT_NE(divider, nullptr);
+    auto rc = divider->GetRenderContext();
+    ASSERT_NE(rc, nullptr);
+    EXPECT_EQ(rc->GetVibrancyModeValue(VibrancyMode::DISABLED), VibrancyMode::BRIGHTEN);
+}
+
+/**
+ * @tc.name: SetDividerVibrancy002
+ * @tc.desc: Test Tabs::SetDividerVibrancy with non-tabs node
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsResObjTest, SetDividerVibrancy002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: Wrap a plain column node with Tabs and call SetDividerVibrancy
+     * @tc.expected: no crash because GetTabsNode returns null
+     */
+    auto plainNode = NG::FrameNode::GetOrCreateFrameNode(V2::COLUMN_ETS_TAG, TEST_NODE_ID + 1,
+        []() { return AceType::MakeRefPtr<NG::Pattern>(); });
+    ASSERT_NE(plainNode, nullptr);
+    auto frameNodeImpl = AceType::MakeRefPtr<FrameNodeImpl>(plainNode);
+    RefPtr<Kit::FrameNode> baseNode = frameNodeImpl;
+    auto tabs = AceType::MakeRefPtr<Tabs>(baseNode);
+    ASSERT_NE(tabs, nullptr);
+    tabs->SetDividerVibrancy(VibrancyMode::DARKEN);
 }
 } // namespace OHOS::Ace::Kit
