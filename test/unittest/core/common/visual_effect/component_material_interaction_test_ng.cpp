@@ -31,8 +31,6 @@ using namespace testing::ext;
 
 namespace OHOS::Ace::NG {
 namespace {
-constexpr float LIGHT_EFFECT_DEFAULT_POS_Z = 80.0f;
-constexpr float LIGHT_EFFECT_DEFAULT_INTENSITY = 3.0f;
 constexpr uint32_t LIGHT_ILLUMINATED_TYPE = 3;
 constexpr float LARGE_COMPONENT_WIDTH = 500.0f;
 constexpr float LARGE_COMPONENT_HEIGHT = 800.0f;
@@ -230,31 +228,6 @@ HWTEST_F(ComponentMaterialInteractionTestNg, GetLightEffectParamsBySize010, Test
 }
 
 /**
- * @tc.name: PointLightDisablesLightEffect001
- * @tc.desc: Once a point light is set (PointLight property group exists), the material interaction light
- *   effect is disabled.
- * @tc.type: FUNC
- */
-HWTEST_F(ComponentMaterialInteractionTestNg, PointLightDisablesLightEffect001, TestSize.Level1)
-{
-    auto node = AceType::MakeRefPtr<FrameNode>("pointLightMaterialNode", -1, AceType::MakeRefPtr<Pattern>());
-    auto renderContext = node->GetRenderContext();
-    ASSERT_NE(renderContext, nullptr);
-    EXPECT_FALSE(renderContext->GetPointLight());
-
-    ImmersiveMaterialConfig config;
-    config.interactive = true;
-    config.lightEffectOptions = std::make_shared<LightEffectOptions>();
-    renderContext->SetImmersiveMaterialConfig(config);
-    EXPECT_TRUE(ControlInteractionBase::IsLightEffectEnabled(node));
-
-    renderContext->UpdateLightIntensity(3.0f);
-
-    EXPECT_TRUE(renderContext->GetPointLight());
-    EXPECT_FALSE(ControlInteractionBase::IsLightEffectEnabled(node));
-}
-
-/**
  * @tc.name: GetLightEffectParamsBySize011
  * @tc.desc: Branch 11: height>=56 (not LARGE_TALL) && width>=360 -> LARGE_TALL
  * @tc.type: FUNC
@@ -342,7 +315,7 @@ HWTEST_F(ComponentMaterialInteractionTestNg, IsLightEffectEnabled001, TestSize.L
 
 /**
  * @tc.name: InitLightEffect001
- * @tc.desc: Test InitLightEffect sets illuminated type and border width
+ * @tc.desc: Test InitLightEffect applies light via background shader, PointLight property group untouched
  * @tc.type: FUNC
  */
 HWTEST_F(ComponentMaterialInteractionTestNg, InitLightEffect001, TestSize.Level1)
@@ -351,12 +324,12 @@ HWTEST_F(ComponentMaterialInteractionTestNg, InitLightEffect001, TestSize.Level1
     ControlInteractionBase::InitLightEffect(node);
     auto renderContext = node->GetRenderContext();
     ASSERT_NE(renderContext, nullptr);
-    auto illuminated = renderContext->GetLightIlluminated();
-    ASSERT_TRUE(illuminated.has_value());
-    EXPECT_EQ(illuminated.value(), LIGHT_ILLUMINATED_TYPE);
-    auto borderWidth = renderContext->GetIlluminatedBorderWidth();
-    ASSERT_TRUE(borderWidth.has_value());
-    EXPECT_EQ(borderWidth.value(), Dimension(0.5f, DimensionUnit::VP));
+    // Since the inner-interface change, the illuminated type and border width are applied to the
+    // background point light shader (RS level, covered by rosen_render_context_test_two), so the
+    // PointLight property group must stay untouched.
+    EXPECT_FALSE(renderContext->GetLightIlluminated().has_value());
+    EXPECT_FALSE(renderContext->GetIlluminatedBorderWidth().has_value());
+    EXPECT_FALSE(renderContext->GetPointLight());
 }
 
 /**
@@ -399,22 +372,24 @@ HWTEST_F(ComponentMaterialInteractionTestNg, UninitLightEffect002, TestSize.Leve
 
 /**
  * @tc.name: UninitLightEffect003
- * @tc.desc: Test UninitLightEffect resets all light properties when set
+ * @tc.desc: Test UninitLightEffect preserves user point light properties (clears background shader only)
  * @tc.type: FUNC
  */
 HWTEST_F(ComponentMaterialInteractionTestNg, UninitLightEffect003, TestSize.Level1)
 {
     auto node = CreateMaterialNode(false, true);
     auto renderContext = node->GetRenderContext();
+    // User-owned point light properties must be preserved: UninitLightEffect only clears the
+    // material background point light shader and must not reset the PointLight property group.
     renderContext->UpdateLightColor(Color::RED);
     renderContext->UpdateLightIlluminated(LIGHT_ILLUMINATED_TYPE);
     renderContext->UpdateLightIntensity(2.0f);
     renderContext->UpdateLightPosition(TranslateOptions(Dimension(1.0f), Dimension(1.0f), Dimension(1.0f)));
     ControlInteractionBase::UninitLightEffect(AceType::RawPtr(node));
-    EXPECT_FALSE(renderContext->GetLightColor().has_value());
-    EXPECT_FALSE(renderContext->GetLightIlluminated().has_value());
-    EXPECT_FALSE(renderContext->GetLightIntensity().has_value());
-    EXPECT_FALSE(renderContext->GetLightPosition().has_value());
+    EXPECT_TRUE(renderContext->GetLightColor().has_value());
+    EXPECT_TRUE(renderContext->GetLightIlluminated().has_value());
+    EXPECT_TRUE(renderContext->GetLightIntensity().has_value());
+    EXPECT_TRUE(renderContext->GetLightPosition().has_value());
 }
 
 /**
@@ -458,12 +433,11 @@ HWTEST_F(ComponentMaterialInteractionTestNg, UpdateLightPositionAndColor002, Tes
     auto node = CreateMaterialNode(false, true);
     ControlInteractionBase::UpdateLightPositionAndColor(node, 10.0f, 20.0f);
     auto renderContext = node->GetRenderContext();
-    auto intensity = renderContext->GetLightIntensity();
-    ASSERT_TRUE(intensity.has_value());
-    EXPECT_FLOAT_EQ(intensity.value(), LIGHT_EFFECT_DEFAULT_INTENSITY);
-    auto position = renderContext->GetLightPosition();
-    ASSERT_TRUE(position.has_value());
-    EXPECT_FLOAT_EQ(position->z.ConvertToPx(), LIGHT_EFFECT_DEFAULT_POS_Z);
+    // Position/intensity are applied to the background point light shader (RS level), the
+    // PointLight property group must stay untouched.
+    EXPECT_FALSE(renderContext->GetLightIntensity().has_value());
+    EXPECT_FALSE(renderContext->GetLightPosition().has_value());
+    EXPECT_FALSE(renderContext->GetPointLight());
 }
 
 /**
@@ -479,12 +453,11 @@ HWTEST_F(ComponentMaterialInteractionTestNg, UpdateLightPositionAndColor003, Tes
     ASSERT_NE(renderContext, nullptr);
     renderContext->UpdatePaintRect(RectF(0.0f, 0.0f, LARGE_COMPONENT_WIDTH, LARGE_COMPONENT_HEIGHT));
     ControlInteractionBase::UpdateLightPositionAndColor(node, 10.0f, 20.0f);
-    auto intensity = renderContext->GetLightIntensity();
-    ASSERT_TRUE(intensity.has_value());
-    EXPECT_FLOAT_EQ(intensity.value(), LIGHT_INTENSITY_LARGE_TALL);
-    auto position = renderContext->GetLightPosition();
-    ASSERT_TRUE(position.has_value());
-    EXPECT_FLOAT_EQ(position->z.ConvertToPx(), LIGHT_POSITION_Z_LARGE_TALL);
+    // LARGE_TALL params are applied to the background point light shader (RS level), the
+    // PointLight property group must stay untouched.
+    EXPECT_FALSE(renderContext->GetLightIntensity().has_value());
+    EXPECT_FALSE(renderContext->GetLightPosition().has_value());
+    EXPECT_FALSE(renderContext->GetPointLight());
 }
 
 /**
@@ -501,9 +474,10 @@ HWTEST_F(ComponentMaterialInteractionTestNg, UpdateLightPositionAndColor004, Tes
     ASSERT_NE(config->lightEffectOptions, nullptr);
     config->lightEffectOptions->color = Color::BLUE;
     ControlInteractionBase::UpdateLightPositionAndColor(node, 10.0f, 20.0f);
-    auto lightColor = renderContext->GetLightColor();
-    ASSERT_TRUE(lightColor.has_value());
-    EXPECT_EQ(lightColor.value(), Color::BLUE);
+    // User color is applied to the background point light shader (RS level), the PointLight
+    // property group must stay untouched.
+    EXPECT_FALSE(renderContext->GetLightColor().has_value());
+    EXPECT_FALSE(renderContext->GetPointLight());
 }
 
 /**
@@ -523,22 +497,24 @@ HWTEST_F(ComponentMaterialInteractionTestNg, ResetLightPositionAndColor001, Test
 
 /**
  * @tc.name: ResetLightPositionAndColor002
- * @tc.desc: Test ResetLightPositionAndColor resets light position and intensity
+ * @tc.desc: Test ResetLightPositionAndColor preserves user point light properties (shader-only reset)
  * @tc.type: FUNC
  */
 HWTEST_F(ComponentMaterialInteractionTestNg, ResetLightPositionAndColor002, TestSize.Level1)
 {
     auto node = CreateMaterialNode(false, true);
     auto renderContext = node->GetRenderContext();
+    // User-owned point light properties must be preserved: ResetLightPositionAndColor only zeroes
+    // the background point light shader intensity and must not touch the PointLight property group.
     renderContext->UpdateLightColor(Color::RED);
     renderContext->UpdateLightPosition(TranslateOptions(Dimension(1.0f), Dimension(1.0f), Dimension(80.0f)));
     renderContext->UpdateLightIntensity(3.0f);
     ControlInteractionBase::ResetLightPositionAndColor(node);
-    EXPECT_FALSE(renderContext->GetLightColor().has_value());
-    EXPECT_FALSE(renderContext->GetLightPosition().has_value());
+    EXPECT_TRUE(renderContext->GetLightColor().has_value());
+    EXPECT_TRUE(renderContext->GetLightPosition().has_value());
     auto intensity = renderContext->GetLightIntensity();
     ASSERT_TRUE(intensity.has_value());
-    EXPECT_FLOAT_EQ(intensity.value(), 0.0f);
+    EXPECT_FLOAT_EQ(intensity.value(), 3.0f);
 }
 
 /**
@@ -561,13 +537,11 @@ HWTEST_F(ComponentMaterialInteractionTestNg, HandleTouchCancel002, TestSize.Leve
 {
     auto node = CreateMaterialNode(false, true);
     auto renderContext = node->GetRenderContext();
-    renderContext->UpdateLightColor(Color::RED);
-    renderContext->UpdateLightIntensity(3.0f);
+    // Cancel resets the background point light shader only; the PointLight property group must
+    // stay untouched (also: presetting PointLight props would disable the light effect path).
     ControlInteractionBase::HandleTouchCancel(node);
     EXPECT_FALSE(renderContext->GetLightColor().has_value());
-    auto intensity = renderContext->GetLightIntensity();
-    ASSERT_TRUE(intensity.has_value());
-    EXPECT_FLOAT_EQ(intensity.value(), 0.0f);
+    EXPECT_FALSE(renderContext->GetLightIntensity().has_value());
 }
 
 /**
@@ -579,7 +553,8 @@ HWTEST_F(ComponentMaterialInteractionTestNg, HandleTouchCancel003, TestSize.Leve
 {
     auto node = CreateMaterialNode(true, true);
     auto renderContext = node->GetRenderContext();
-    renderContext->UpdateLightPosition(TranslateOptions(Dimension(1.0f), Dimension(1.0f), Dimension(80.0f)));
+    // Cancel resets the background point light shader only; the PointLight property group must
+    // stay untouched (also: presetting PointLight props would disable the light effect path).
     ControlInteractionBase::HandleTouchCancel(node);
     EXPECT_FALSE(renderContext->GetLightPosition().has_value());
 }
@@ -609,7 +584,6 @@ HWTEST_F(ComponentMaterialInteractionTestNg, HandleTouchEvent002, TestSize.Level
 {
     auto node = CreateMaterialNode(true, true);
     auto renderContext = node->GetRenderContext();
-    renderContext->UpdateLightIntensity(3.0f);
     TouchEventInfo info("onTouch");
     TouchLocationInfo touchInfo1(1);
     touchInfo1.SetTouchType(TouchType::DOWN);
@@ -618,9 +592,9 @@ HWTEST_F(ComponentMaterialInteractionTestNg, HandleTouchEvent002, TestSize.Level
     touchInfo2.SetTouchType(TouchType::DOWN);
     info.AddTouchLocationInfo(std::move(touchInfo2));
     ControlInteractionBase::HandleTouchEvent(node, info);
-    auto intensity = renderContext->GetLightIntensity();
-    ASSERT_TRUE(intensity.has_value());
-    EXPECT_FLOAT_EQ(intensity.value(), 0.0f);
+    // Multi-finger triggers cancel: background point light shader is reset only, the PointLight
+    // property group must stay untouched.
+    EXPECT_FALSE(renderContext->GetLightIntensity().has_value());
 }
 
 /**
@@ -639,9 +613,10 @@ HWTEST_F(ComponentMaterialInteractionTestNg, HandleTouchEvent003, TestSize.Level
     touchInfo.SetLocalLocation(Offset(50.0f, 25.0f));
     info.AddTouchLocationInfo(std::move(touchInfo));
     ControlInteractionBase::HandleTouchEvent(node, info);
-    auto intensity = renderContext->GetLightIntensity();
-    ASSERT_TRUE(intensity.has_value());
-    EXPECT_FLOAT_EQ(intensity.value(), LIGHT_EFFECT_DEFAULT_INTENSITY);
+    // DOWN applies the light via the background point light shader (RS level), the PointLight
+    // property group must stay untouched.
+    EXPECT_FALSE(renderContext->GetLightIntensity().has_value());
+    EXPECT_FALSE(renderContext->GetLightPosition().has_value());
 }
 
 /**
@@ -660,9 +635,10 @@ HWTEST_F(ComponentMaterialInteractionTestNg, HandleTouchEvent004, TestSize.Level
     touchInfo.SetLocalLocation(Offset(50.0f, 25.0f));
     info.AddTouchLocationInfo(std::move(touchInfo));
     ControlInteractionBase::HandleTouchEvent(node, info);
-    auto intensity = renderContext->GetLightIntensity();
-    ASSERT_TRUE(intensity.has_value());
-    EXPECT_FLOAT_EQ(intensity.value(), LIGHT_EFFECT_DEFAULT_INTENSITY);
+    // MOVE applies the light via the background point light shader (RS level), the PointLight
+    // property group must stay untouched.
+    EXPECT_FALSE(renderContext->GetLightIntensity().has_value());
+    EXPECT_FALSE(renderContext->GetLightPosition().has_value());
 }
 
 /**
@@ -674,16 +650,15 @@ HWTEST_F(ComponentMaterialInteractionTestNg, HandleTouchEvent005, TestSize.Level
 {
     auto node = CreateMaterialNode(true, true);
     auto renderContext = node->GetRenderContext();
-    renderContext->UpdateLightIntensity(3.0f);
     TouchEventInfo info("onTouch");
     TouchLocationInfo touchInfo(1);
     touchInfo.SetTouchType(TouchType::UP);
     touchInfo.SetLocalLocation(Offset(50.0f, 25.0f));
     info.AddTouchLocationInfo(std::move(touchInfo));
     ControlInteractionBase::HandleTouchEvent(node, info);
-    auto intensity = renderContext->GetLightIntensity();
-    ASSERT_TRUE(intensity.has_value());
-    EXPECT_FLOAT_EQ(intensity.value(), 0.0f);
+    // UP triggers cancel: background point light shader is reset only, the PointLight property
+    // group must stay untouched.
+    EXPECT_FALSE(renderContext->GetLightIntensity().has_value());
 
     TouchEventInfo cancelInfo("onTouch");
     TouchLocationInfo cancelTouchInfo(1);
@@ -703,7 +678,9 @@ HWTEST_F(ComponentMaterialInteractionTestNg, HandleTouchDown001, TestSize.Level1
     auto node = CreateMaterialNode(true, true);
     ControlInteractionInfo info;
     ControlInteractionBase::HandleTouchDown(node, Offset(10.0f, 10.0f), info);
-    EXPECT_TRUE(node->GetRenderContext()->GetLightPosition().has_value());
+    // Light position is applied to the background point light shader (RS level), the PointLight
+    // property group must stay untouched.
+    EXPECT_FALSE(node->GetRenderContext()->GetLightPosition().has_value());
 }
 
 /**
@@ -717,7 +694,9 @@ HWTEST_F(ComponentMaterialInteractionTestNg, HandleTouchDown002, TestSize.Level1
     ControlInteractionInfo info;
     info.curFrameSize = SizeF(100.0f, 50.0f);
     ControlInteractionBase::HandleTouchDown(node, Offset(10.0f, 10.0f), info);
-    EXPECT_TRUE(node->GetRenderContext()->GetLightPosition().has_value());
+    // Light position is applied to the background point light shader (RS level), the PointLight
+    // property group must stay untouched.
+    EXPECT_FALSE(node->GetRenderContext()->GetLightPosition().has_value());
 }
 
 /**
@@ -771,7 +750,9 @@ HWTEST_F(ComponentMaterialInteractionTestNg, HandleTouchMove001, TestSize.Level1
     auto node = CreateMaterialNode(false, true);
     ControlInteractionInfo info;
     ControlInteractionBase::HandleTouchMove(node, Offset(10.0f, 10.0f), info);
-    EXPECT_TRUE(node->GetRenderContext()->GetLightPosition().has_value());
+    // Light position is applied to the background point light shader (RS level), the PointLight
+    // property group must stay untouched.
+    EXPECT_FALSE(node->GetRenderContext()->GetLightPosition().has_value());
 }
 
 /**
@@ -838,9 +819,9 @@ HWTEST_F(ComponentMaterialInteractionTestNg, RegisterMaterialInteractionEvent003
     std::shared_ptr<ImmersiveOptions> options = std::make_shared<ImmersiveOptions>();
     options->lightEffectOptions = LightEffectOptions();
     ControlInteractionBase::RegisterMaterialInteractionEvent(node, options, true);
-    auto illuminated = node->GetRenderContext()->GetLightIlluminated();
-    ASSERT_TRUE(illuminated.has_value());
-    EXPECT_EQ(illuminated.value(), LIGHT_ILLUMINATED_TYPE);
+    // Illuminated type is applied to the background point light shader (RS level), the PointLight
+    // property group must stay untouched.
+    EXPECT_FALSE(node->GetRenderContext()->GetLightIlluminated().has_value());
 }
 
 /**
@@ -872,8 +853,9 @@ HWTEST_F(ComponentMaterialInteractionTestNg, HandleTouchDownTddEdge001, TestSize
     // click far outside the frame so normalized x/y exceed inner threshold
     ControlInteractionBase::HandleTouchDown(node, Offset(-50.0f, 60.0f), info);
     ControlInteractionBase::HandleTouchDown(node, Offset(150.0f, -10.0f), info);
-    // out-of-frame clicks still refresh the light position of a light-effect node
-    EXPECT_TRUE(node->GetRenderContext()->GetLightPosition().has_value());
+    // out-of-frame clicks refresh the background point light shader only; the PointLight
+    // property group must stay untouched
+    EXPECT_FALSE(node->GetRenderContext()->GetLightPosition().has_value());
 }
 
 /**
@@ -908,8 +890,9 @@ HWTEST_F(ComponentMaterialInteractionTestNg, HandleTouchMoveTddEdge001, TestSize
     // move far outside the frame so normalized x/y exceed inner threshold
     ControlInteractionBase::HandleTouchMove(node, Offset(-50.0f, 60.0f), info);
     ControlInteractionBase::HandleTouchMove(node, Offset(150.0f, -10.0f), info);
-    // out-of-frame moves still refresh the light position of a light-effect node
-    EXPECT_TRUE(node->GetRenderContext()->GetLightPosition().has_value());
+    // out-of-frame moves refresh the background point light shader only; the PointLight
+    // property group must stay untouched
+    EXPECT_FALSE(node->GetRenderContext()->GetLightPosition().has_value());
 }
 
 /**
@@ -940,13 +923,35 @@ HWTEST_F(ComponentMaterialInteractionTestNg, RegisterMaterialInteractionEventTdd
     auto options = std::make_shared<ImmersiveOptions>();
     options->lightEffectOptions = LightEffectOptions();
     ControlInteractionBase::RegisterMaterialInteractionEvent(node, options, true);
-    // light-effect options initialized: illuminated state and border width applied
-    auto lightIlluminated = node->GetRenderContext()->GetLightIlluminated();
-    ASSERT_TRUE(lightIlluminated.has_value());
-    EXPECT_EQ(lightIlluminated.value(), 3u); // LIGHT_ILLUMINATED
-    auto illuminatedBorderWidth = node->GetRenderContext()->GetIlluminatedBorderWidth();
-    ASSERT_TRUE(illuminatedBorderWidth.has_value());
-    EXPECT_EQ(illuminatedBorderWidth.value(), Dimension(0.5, DimensionUnit::VP));
+    // light-effect options initialized: illuminated state and border width are applied to the
+    // background point light shader (RS level), the PointLight property group must stay untouched
+    EXPECT_FALSE(node->GetRenderContext()->GetLightIlluminated().has_value());
+    EXPECT_FALSE(node->GetRenderContext()->GetIlluminatedBorderWidth().has_value());
     ControlInteractionBase::RegisterMaterialInteractionEvent(nullptr, options, true);
+}
+
+/**
+ * @tc.name: PointLightDisablesLightEffect001
+ * @tc.desc: Once a point light is set (PointLight property group exists), the material interaction light
+ *   effect is disabled.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ComponentMaterialInteractionTestNg, PointLightDisablesLightEffect001, TestSize.Level1)
+{
+    auto node = AceType::MakeRefPtr<FrameNode>("pointLightMaterialNode", -1, AceType::MakeRefPtr<Pattern>());
+    auto renderContext = node->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    EXPECT_FALSE(renderContext->GetPointLight());
+
+    ImmersiveMaterialConfig config;
+    config.interactive = true;
+    config.lightEffectOptions = std::make_shared<LightEffectOptions>();
+    renderContext->SetImmersiveMaterialConfig(config);
+    EXPECT_TRUE(ControlInteractionBase::IsLightEffectEnabled(node));
+
+    renderContext->UpdateLightIntensity(3.0f);
+
+    EXPECT_TRUE(renderContext->GetPointLight());
+    EXPECT_FALSE(ControlInteractionBase::IsLightEffectEnabled(node));
 }
 } // namespace OHOS::Ace::NG

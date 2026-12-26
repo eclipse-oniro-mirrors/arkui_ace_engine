@@ -748,6 +748,15 @@ public:
     static void SetLightIlluminated(FrameNode* frameNode, uint32_t value);
     static void SetIlluminatedBorderWidth(FrameNode* frameNode, const Dimension& value);
     static void SetBloom(FrameNode* frameNode, float value);
+    // background point light (material touch light)
+    static void SetBackgroundLightPosition(FrameNode* frameNode, const TranslateOptions& options);
+    static void SetBackgroundLightIntensity(FrameNode* frameNode, float value);
+    static void SetBackgroundLightColor(FrameNode* frameNode, const Color& value);
+    static void SetBackgroundLightIlluminated(FrameNode* frameNode, uint32_t value);
+    static void SetBackgroundLightBorderWidth(FrameNode* frameNode, const Dimension& value);
+    static void SubmitBackgroundPointLight(FrameNode* frameNode);
+    static void ClearBackgroundPointLight(FrameNode* frameNode);
+    static bool HasPointLight(FrameNode* frameNode);
 
     static void SetBackgroundColor(FrameNode* frameNode, const Color& color);
     static void SetBackgroundColor(FrameNode* frameNode, const Color& color, const RefPtr<ResourceObject>& resObj);

@@ -9235,6 +9235,70 @@ void ViewAbstract::SetBloom(FrameNode* frameNode, const float value)
     ACE_UPDATE_NODE_RENDER_CONTEXT(Bloom, value, frameNode);
 }
 
+void ViewAbstract::SetBackgroundLightPosition(FrameNode* frameNode, const TranslateOptions& options)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto renderContext = frameNode->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+    renderContext->SetBackgroundLightPosition(options);
+}
+
+void ViewAbstract::SetBackgroundLightIntensity(FrameNode* frameNode, float value)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto renderContext = frameNode->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+    renderContext->SetBackgroundLightIntensity(value);
+}
+
+void ViewAbstract::SetBackgroundLightColor(FrameNode* frameNode, const Color& value)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto renderContext = frameNode->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+    renderContext->SetBackgroundLightColor(value);
+}
+
+void ViewAbstract::SetBackgroundLightIlluminated(FrameNode* frameNode, uint32_t value)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto renderContext = frameNode->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+    renderContext->SetBackgroundLightIlluminated(value);
+}
+
+void ViewAbstract::SetBackgroundLightBorderWidth(FrameNode* frameNode, const Dimension& value)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto renderContext = frameNode->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+    renderContext->SetBackgroundLightBorderWidth(value);
+}
+
+void ViewAbstract::SubmitBackgroundPointLight(FrameNode* frameNode)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto renderContext = frameNode->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+    renderContext->SubmitBackgroundPointLight();
+}
+
+void ViewAbstract::ClearBackgroundPointLight(FrameNode* frameNode)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto renderContext = frameNode->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+    renderContext->ClearBackgroundPointLight();
+}
+
+bool ViewAbstract::HasPointLight(FrameNode* frameNode)
+{
+    CHECK_NULL_RETURN(frameNode, false);
+    auto renderContext = frameNode->GetRenderContext();
+    CHECK_NULL_RETURN(renderContext, false);
+    return renderContext->GetPointLight() != nullptr;
+}
+
 void ViewAbstract::SetMotionPath(FrameNode* frameNode, const MotionPathOption& motionPath)
 {
     ACE_UPDATE_NODE_RENDER_CONTEXT(MotionPath, motionPath, frameNode);

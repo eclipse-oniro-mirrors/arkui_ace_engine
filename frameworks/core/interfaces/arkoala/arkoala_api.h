@@ -3974,6 +3974,15 @@ struct ArkUICommonModifier {
     ArkUI_Bool (*getLinearGradientBlur)(ArkUINodeHandle node, OH_ArkUI_LinearGradientBlurOptions* options);
     void (*setShadowClipMode)(ArkUINodeHandle node, ArkUI_Int32 clipMode);
     void (*resetShadowClipMode)(ArkUINodeHandle node);
+    void (*setBackgroundLightPositionPx)(
+        ArkUINodeHandle node, ArkUI_Float32 positionX, ArkUI_Float32 positionY, ArkUI_Float32 positionZ);
+    void (*setBackgroundLightIntensity)(ArkUINodeHandle node, ArkUI_Float32 intensity);
+    void (*setBackgroundLightColor)(ArkUINodeHandle node, ArkUI_Uint32 color);
+    void (*setBackgroundLightIlluminated)(ArkUINodeHandle node, ArkUI_Uint32 illuminated);
+    void (*setBackgroundLightBorderWidthPx)(ArkUINodeHandle node, ArkUI_Float32 borderWidth);
+    void (*submitBackgroundPointLight)(ArkUINodeHandle node);
+    void (*clearBackgroundPointLight)(ArkUINodeHandle node);
+    ArkUI_Bool (*hasPointLight)(ArkUINodeHandle node);
     void (*setAgentControlMode)(ArkUINodeHandle node, ArkUI_Int32 value);
     ArkUI_Int32 (*registerApplicationShortcut)(const std::string& value, uint8_t keys,
         std::function<void(ArkUI_Int32)>&& callback);

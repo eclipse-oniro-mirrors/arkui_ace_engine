@@ -2141,6 +2141,59 @@ void ResetShadowClipMode(ArkUINodeHandle node)
     ViewAbstract::ResetShadowClipMode(frameNode);
 }
 
+void SetBackgroundLightPositionPx(
+    ArkUINodeHandle node, ArkUI_Float32 positionX, ArkUI_Float32 positionY, ArkUI_Float32 positionZ)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    TranslateOptions options(Dimension(static_cast<float>(positionX), DimensionUnit::PX),
+        Dimension(static_cast<float>(positionY), DimensionUnit::PX),
+        Dimension(static_cast<float>(positionZ), DimensionUnit::PX));
+    ViewAbstract::SetBackgroundLightPosition(frameNode, options);
+}
+
+void SetBackgroundLightIntensity(ArkUINodeHandle node, ArkUI_Float32 intensity)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    ViewAbstract::SetBackgroundLightIntensity(frameNode, static_cast<float>(intensity));
+}
+
+void SetBackgroundLightColor(ArkUINodeHandle node, ArkUI_Uint32 color)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    ViewAbstract::SetBackgroundLightColor(frameNode, Color(color));
+}
+
+void SetBackgroundLightIlluminated(ArkUINodeHandle node, ArkUI_Uint32 illuminated)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    ViewAbstract::SetBackgroundLightIlluminated(frameNode, static_cast<uint32_t>(illuminated));
+}
+
+void SetBackgroundLightBorderWidthPx(ArkUINodeHandle node, ArkUI_Float32 borderWidth)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    ViewAbstract::SetBackgroundLightBorderWidth(
+        frameNode, Dimension(static_cast<float>(borderWidth), DimensionUnit::PX));
+}
+
+void SubmitBackgroundPointLight(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    ViewAbstract::SubmitBackgroundPointLight(frameNode);
+}
+
+void ClearBackgroundPointLight(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    ViewAbstract::ClearBackgroundPointLight(frameNode);
+}
+
+ArkUI_Bool HasPointLight(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    return ViewAbstract::HasPointLight(frameNode) ? 1 : 0;
+}
+
 void SetHitTestBehavior(ArkUINodeHandle node, uint32_t value)
 {
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
@@ -12230,6 +12283,14 @@ const ArkUICommonModifier* GetCommonModifier()
         .getLinearGradientBlur = GetLinearGradientBlur,
         .setShadowClipMode = SetShadowClipMode,
         .resetShadowClipMode = ResetShadowClipMode,
+        .setBackgroundLightPositionPx = SetBackgroundLightPositionPx,
+        .setBackgroundLightIntensity = SetBackgroundLightIntensity,
+        .setBackgroundLightColor = SetBackgroundLightColor,
+        .setBackgroundLightIlluminated = SetBackgroundLightIlluminated,
+        .setBackgroundLightBorderWidthPx = SetBackgroundLightBorderWidthPx,
+        .submitBackgroundPointLight = SubmitBackgroundPointLight,
+        .clearBackgroundPointLight = ClearBackgroundPointLight,
+        .hasPointLight = HasPointLight,
         .setAgentControlMode = SetAgentControlMode,
         .registerApplicationShortcut = RegisterApplicationShortcut,
         .unregisterApplicationShortcut = UnregisterApplicationShortcut,
