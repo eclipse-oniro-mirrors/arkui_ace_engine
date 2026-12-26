@@ -105,7 +105,6 @@ void CustomNode::OnDetachFromMainTree(bool recursive, PipelineContext* context)
             environmentManager->UnregisterExplicitReader(this);
         }
     }
-    callback(false);
 }
 
 bool CustomNode::Render(int64_t deadline)

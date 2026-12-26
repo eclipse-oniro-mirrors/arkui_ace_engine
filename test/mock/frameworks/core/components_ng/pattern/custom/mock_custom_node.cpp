@@ -48,7 +48,6 @@ void CustomNode::OnDetachFromMainTree(bool recursive, PipelineContext* context)
             environmentManager->UnregisterExplicitReader(this);
         }
     }
-    callback(false);
 }
 
 void CustomNode::Build(std::shared_ptr<std::list<ExtraInfo>> extraInfos)

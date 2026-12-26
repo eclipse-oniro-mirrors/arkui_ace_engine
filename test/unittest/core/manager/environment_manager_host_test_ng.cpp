@@ -555,7 +555,7 @@ HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostReaderReparent001, 
     EXPECT_EQ(systemResult.GetDirection().value(), TextDirection::LTR);
 
     ownerA->RemoveChild(reader, true);
-    EXPECT_EQ(*detachCount, 1);
+    EXPECT_EQ(*detachCount, 0);
     ownerB->AddChild(reader);
 
     ASSERT_EQ(*attachCount, 2);
@@ -567,7 +567,7 @@ HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostReaderReparent001, 
     ExpectAnyString(customResult, CUSTOM_ENV_TEST_VALUE_UPDATED);
 
     ownerB->RemoveChild(reader, true);
-    EXPECT_EQ(*detachCount, 2);
+    EXPECT_EQ(*detachCount, 0);
     reader->SetOnEnvTreeStateChangeFunc(std::function<void(bool)>());
 }
 

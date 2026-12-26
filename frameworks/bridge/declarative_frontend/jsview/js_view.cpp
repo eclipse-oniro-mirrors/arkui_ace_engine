@@ -1582,8 +1582,16 @@ void JSViewPartialUpdate::JSGetDialogController(const JSCallbackInfo& info)
     info.SetReturnValue(jsVal);
 }
 
+// Keep this flag in sync with ObserveV2.ENV_TREE_STATE_NOTIFY_ENABLED in v2_change_observation.ts.
+constexpr bool ENV_TREE_STATE_NOTIFY_ENABLED = false;
+
 void JSViewPartialUpdate::EnsureEnvTreeStateChangeCallback()
 {
+    // Preserve the original reader bindings while reparenting support is disabled.
+    // Unregistering on detach alone would lose updates because attach cannot bind the reader again.
+    if (!ENV_TREE_STATE_NOTIFY_ENABLED) {
+        return;
+    }
     auto customNode = AceType::DynamicCast<NG::CustomNode>(this->GetViewNode());
     if (!customNode || customNode->HasOnEnvTreeStateChangeFunc()) {
         return;
