@@ -280,10 +280,6 @@ HWTEST_F(DragDropManagerTestNgPlus, DragDropManagerTestNgPlus006, TestSize.Level
     manager->DispatchLastDragEventVoluntarily(true);
     EXPECT_NE(manager->preDragPointerEvent_.pointerEventId, manager->lastDragPointerEvent_.pointerEventId);
     manager->lastDragPointerEvent_.action = PointerAction::PULL_MOVE;
-    auto frameNode = FrameNode::CreateFrameNode(
-        "dragRoot", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
-    ASSERT_NE(frameNode, nullptr);
-    manager->SetLastDragPointerEvent(manager->lastDragPointerEvent_, frameNode);
     manager->DispatchLastDragEventVoluntarily(true);
     EXPECT_EQ(manager->preDragPointerEvent_.pointerEventId, manager->lastDragPointerEvent_.pointerEventId);
 }
@@ -324,6 +320,18 @@ HWTEST_F(DragDropManagerTestNgPlus, DragDropManagerTestNgPlusLastRootNodeWeakRef
 
     manager->DoDragReset();
     EXPECT_TRUE(manager->lastRootNode_.Invalid());
+    EXPECT_FALSE(manager->lastRootNodeProvided_);
+
+    // A null root (never provided) keeps replaying with the pipeline-root fallback in OnDragMove.
+    manager->SetLastDragPointerEvent(pointerEvent);
+    EXPECT_TRUE(manager->lastRootNode_.Invalid());
+    EXPECT_FALSE(manager->lastRootNodeProvided_);
+    manager->preDragPointerEvent_ = DragPointerEvent();
+    const int32_t noRootPreEventId = manager->preDragPointerEvent_.pointerEventId;
+    ASSERT_NE(Container::Current(), nullptr);
+    manager->DispatchLastDragEventVoluntarily(true);
+    EXPECT_NE(manager->preDragPointerEvent_.pointerEventId, noRootPreEventId);
+    EXPECT_EQ(manager->preDragPointerEvent_.pointerEventId, pointerEvent.pointerEventId);
 }
 
 /**
