@@ -348,7 +348,6 @@ void UIExtensionManager::UpdateSessionViewportConfig(const ViewportConfig& confi
             displayId = container->GetCurrentDisplayId();
         }
         SessionViewportConfig newConfig = {
-            .dpiFollowStrategy_ = uiExtension->GetEffectiveDpiFollowStrategy(),
             .density_ = config.Density(),
             .displayId_ = displayId,
             .orientation_ = config.Orientation(),
@@ -361,6 +360,7 @@ void UIExtensionManager::UpdateSessionViewportConfig(const ViewportConfig& confi
             oldConfig.displayId_ == newConfig.displayId_) {
             continue;
         }
+        newConfig.dpiFollowStrategy_ = uiExtension->GetEffectiveDpiFollowStrategy();
         uiExtension->SetSessionViewportConfig(newConfig);
         if (uiExtension->IsForeground()) {
             auto sessionWrapper = uiExtension->GetSessionWrapper();

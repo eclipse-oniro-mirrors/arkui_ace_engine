@@ -29,6 +29,7 @@
 #include "core/components_ng/pattern/ui_extension/ui_extension_component/ui_extension_pattern.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_component/ui_extension_proxy.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_config.h"
+#include "core/components_ng/pattern/ui_extension/ui_extension_manager.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_model_ng.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_utils.h"
 #include "core/components_ng/property/accessibility_property.h"
@@ -2877,6 +2878,141 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionUpdateViewportConfigFromContextT
     pattern->UpdateSessionViewportConfigFromContext();
     pattern->UpdateSessionViewportConfigFromContext();
     EXPECT_EQ(pattern->sessionViewportConfig_.density_, sessionViewportConfig.density_);
+}
+
+class ViewportRecordingSessionWrapper : public SessionWrapperImpl {
+public:
+    ViewportRecordingSessionWrapper(const WeakPtr<UIExtensionPattern>& hostPattern, int32_t instanceId)
+        : SessionWrapperImpl(hostPattern, instanceId, true, SessionType::UI_EXTENSION_ABILITY)
+    {
+    }
+    ~ViewportRecordingSessionWrapper() override = default;
+
+    bool IsSessionValid() override
+    {
+        return isSessionValid_;
+    }
+
+    void UpdateSessionViewportConfig() override
+    {
+        updateViewportConfigCount_++;
+    }
+
+    int32_t updateViewportConfigCount_ = 0;
+    bool isSessionValid_ = true;
+};
+
+/**
+ * @tc.name: UIExtensionManagerUpdateSessionViewportConfigTest001
+ * @tc.desc: Test UpdateSessionViewportConfig skips dispatch when the viewport config is unchanged
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionManagerUpdateSessionViewportConfigTest001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto pipeline = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto wrapper = AceType::MakeRefPtr<ViewportRecordingSessionWrapper>(pattern, pattern->instanceId_);
+    pattern->sessionWrapper_ = wrapper;
+    pattern->state_ = UIExtensionPattern::AbilityState::FOREGROUND;
+    auto manager = AceType::MakeRefPtr<UIExtensionManager>();
+    WeakPtr<UIExtensionPattern> weakPattern = pattern;
+    manager->AddAliveUIExtension(1, weakPattern);
+
+    /**
+     * @tc.steps: step1. viewport update with a changed density
+     * @tc.expected: the config is stored and the session wrapper is notified once
+     */
+    ViewportConfig config;
+    config.SetDensity(2.0f);
+    manager->UpdateSessionViewportConfig(config);
+    EXPECT_EQ(pattern->sessionViewportConfig_.density_, 2.0f);
+    EXPECT_EQ(wrapper->updateViewportConfigCount_, 1);
+    EXPECT_FALSE(pattern->viewportConfigChanged_);
+
+    /**
+     * @tc.steps: step2. viewport update with the same values again
+     * @tc.expected: nothing is re-stored, the wrapper is not notified and the pending flag is untouched
+     */
+    ViewportConfig unchangedConfig;
+    unchangedConfig.SetDensity(2.0f);
+    manager->UpdateSessionViewportConfig(unchangedConfig);
+    EXPECT_EQ(pattern->sessionViewportConfig_.density_, 2.0f);
+    EXPECT_EQ(wrapper->updateViewportConfigCount_, 1);
+    EXPECT_FALSE(pattern->viewportConfigChanged_);
+}
+
+/**
+ * @tc.name: UIExtensionManagerUpdateSessionViewportConfigTest002
+ * @tc.desc: Test UpdateSessionViewportConfig stores the current effective dpi follow strategy on dispatch
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionManagerUpdateSessionViewportConfigTest002, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto pipeline = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto wrapper = AceType::MakeRefPtr<ViewportRecordingSessionWrapper>(pattern, pattern->instanceId_);
+    pattern->sessionWrapper_ = wrapper;
+    pattern->state_ = UIExtensionPattern::AbilityState::FOREGROUND;
+    auto manager = AceType::MakeRefPtr<UIExtensionManager>();
+    WeakPtr<UIExtensionPattern> weakPattern = pattern;
+    manager->AddAliveUIExtension(1, weakPattern);
+
+    /**
+     * @tc.steps: step1. developer strategy not set, host strategy FOLLOW_HOST_DPI_ALL (whitelist)
+     * @tc.expected: the stored config carries the inherited host strategy
+     */
+    pipeline->SetUIExtensionDensityFollowHost(DpiFollowStrategy::FOLLOW_HOST_DPI_ALL);
+    pattern->SetDpiFollowStrategy(DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI, false);
+    ViewportConfig config;
+    config.SetDensity(2.0f);
+    manager->UpdateSessionViewportConfig(config);
+    EXPECT_EQ(pattern->sessionViewportConfig_.dpiFollowStrategy_, DpiFollowStrategy::FOLLOW_HOST_DPI_ALL);
+    EXPECT_EQ(wrapper->updateViewportConfigCount_, 1);
+
+    /**
+     * @tc.steps: step2. density changes again while the developer overrides the strategy
+     * @tc.expected: the stored strategy is re-resolved and follows the developer configuration
+     */
+    pattern->SetDpiFollowStrategy(DpiFollowStrategy::FOLLOW_HOST_DPI);
+    ViewportConfig changedConfig;
+    changedConfig.SetDensity(3.0f);
+    manager->UpdateSessionViewportConfig(changedConfig);
+    EXPECT_EQ(pattern->sessionViewportConfig_.dpiFollowStrategy_, DpiFollowStrategy::FOLLOW_HOST_DPI);
+    EXPECT_EQ(wrapper->updateViewportConfigCount_, 2);
+}
+
+/**
+ * @tc.name: UIExtensionManagerUpdateSessionViewportConfigTest003
+ * @tc.desc: Test UpdateSessionViewportConfig defers dispatch for a background component
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionManagerUpdateSessionViewportConfigTest003, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto pipeline = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto wrapper = AceType::MakeRefPtr<ViewportRecordingSessionWrapper>(pattern, pattern->instanceId_);
+    pattern->sessionWrapper_ = wrapper;
+    pattern->state_ = UIExtensionPattern::AbilityState::BACKGROUND;
+    auto manager = AceType::MakeRefPtr<UIExtensionManager>();
+    WeakPtr<UIExtensionPattern> weakPattern = pattern;
+    manager->AddAliveUIExtension(1, weakPattern);
+
+    /**
+     * @tc.steps: step1. viewport update with a changed density while the component is background
+     * @tc.expected: the config is stored, the wrapper is not notified and the pending flag is set
+     */
+    ViewportConfig config;
+    config.SetDensity(2.0f);
+    manager->UpdateSessionViewportConfig(config);
+    EXPECT_EQ(pattern->sessionViewportConfig_.density_, 2.0f);
+    EXPECT_EQ(wrapper->updateViewportConfigCount_, 0);
+    EXPECT_TRUE(pattern->viewportConfigChanged_);
 }
 
 /**
