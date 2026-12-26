@@ -3519,6 +3519,7 @@ void TabsPattern::ClampSideBarWidthToRange()
             realSideBarWidthPx_ = std::nullopt;
             preSideBarWidthPx_ = 0.0f;
             host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+            ScheduleSideBarBreakpointUpdate();
         }
         return;
     }

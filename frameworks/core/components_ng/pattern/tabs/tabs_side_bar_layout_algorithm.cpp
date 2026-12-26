@@ -101,7 +101,22 @@ float TabsSideBarLayoutAlgorithm::MeasureHeaderContainer(LayoutWrapper* layoutWr
     childConstraint.percentReference.SetWidth(contentWidth);
     childConstraint.percentReference.SetHeight(contentHeight);
     headerContainerWrapper->Measure(childConstraint);
-    return headerContainerWrapper->GetGeometryNode()->GetFrameSize().Height();
+    float occupiedHeight = headerContainerWrapper->GetGeometryNode()->GetFrameSize().Height();
+    float childrenHeight = 0.0f;
+    for (const auto& child : headerContainerWrapper->GetAllChildrenWithBuild()) {
+        if (!child || !child->GetGeometryNode()) {
+            continue;
+        }
+        auto childHost = child->GetHostNode();
+        auto childProperty = childHost ? childHost->GetLayoutProperty() : nullptr;
+        // Mirror FlexLayoutAlgorithm::PlaceChildren: only GONE children are skipped,
+        // INVISIBLE children still occupy layout space.
+        if (childProperty && childProperty->GetVisibilityValue(VisibleType::VISIBLE) == VisibleType::GONE) {
+            continue;
+        }
+        childrenHeight += child->GetGeometryNode()->GetMarginFrameSize().Height();
+    }
+    return std::max(occupiedHeight, childrenHeight);
 }
 
 void TabsSideBarLayoutAlgorithm::MeasureHeaderContainerMaskNode(
@@ -254,7 +269,7 @@ void TabsSideBarLayoutAlgorithm::MeasureTabList(
 
     float padding = SIDEBAR_PADDING.ConvertToPx();
     float contentWidth = std::max(0.0f, size.Width() - padding - padding);
-    float contentHeight = size.Height();
+    float contentHeight = std::max(size.Height(), totalFixedHeight + bottomFixedHeight);
     // Build child constraint manually with content area (padding subtracted)
     LayoutConstraintF tabBarConstraint;
     tabBarConstraint.selfIdealSize.SetWidth(contentWidth);

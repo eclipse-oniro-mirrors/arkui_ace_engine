@@ -75,6 +75,8 @@ public:
     void SetId(const std::string& id) override;
     static void AddTabBarItem(
         const RefPtr<UINode>& tabContent, int32_t position = DEFAULT_NODE_SLOT, bool update = false);
+    static void AddSideBarAdaptableStyleTabBarItem(
+        const RefPtr<UINode>& tabContent, int32_t position, bool update);
     static void CreateTabContent();
     static void CreateTabContent(std::function<void()>&& deepRenderFunc);
     static void PopTabContent();
@@ -153,7 +155,6 @@ public:
 private:
     static RefPtr<TabContentPattern> GetTabContentPattern(FrameNode* node);
     static void AddBottomStyleTabBarItem(const RefPtr<UINode>& tabContent, int32_t position, bool update);
-    static void AddSideBarAdaptableStyleTabBarItem(const RefPtr<UINode>& tabContent, int32_t position, bool update);
     static void RemoveBottomStyleTabBarItem(const RefPtr<TabContentNode>& tabContentNode);
     static void RemoveSideBarAdaptableStyleTabBarItem(const RefPtr<TabContentNode>& tabContentNode);
     static BadgeParameters BuildBadgeParameters(const TabBarBadgeParam& badgeParam, bool& isDefaultFontSize,

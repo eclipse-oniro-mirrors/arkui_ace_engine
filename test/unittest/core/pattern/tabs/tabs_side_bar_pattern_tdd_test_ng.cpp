@@ -132,24 +132,24 @@ HWTEST_F(TabsSideBarPatternTddTestNg, BreakpointTransitionMatrix001, TestSize.Le
     sb->UpdateLayoutModeByWidth();
     EXPECT_FALSE(sb->IsCollapsedLayoutMode());
 
-    // Narrow width: both breakpoints flip, title bar hides, divider appears, search shrinks.
+    // Narrow width: both breakpoints flip, title bar hides, divider appears, search hides.
     pattern_->realSideBarWidthPx_ = CollapseBreakpointPx() * 0.5f;
     sb->UpdateLayoutModeByWidth();
     EXPECT_TRUE(sb->IsCollapsedLayoutMode());
     EXPECT_EQ(sb->titleBarIconNode_->GetLayoutProperty()->GetVisibility(),
         std::optional(VisibleType::GONE));
     EXPECT_NE(sb->GetHeaderTabListDividerNode(), nullptr);
-    EXPECT_TRUE(sb->searchContainerOriginalWidth_.has_value());
+    EXPECT_EQ(searchNode->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::GONE));
 
     // Intermediate width: only the collapse breakpoint flips back.
     pattern_->realSideBarWidthPx_ = (CollapseBreakpointPx() + IconHideBreakpointPx()) / 2.0f;
     sb->UpdateLayoutModeByWidth();
     EXPECT_FALSE(sb->IsCollapsedLayoutMode());
 
-    // Expanded again: the divider flips back to GONE and the search width is restored.
+    // Expanded again: the divider flips back to GONE and the search area is restored.
     pattern_->realSideBarWidthPx_ = IconHideBreakpointPx() * 2.0f;
     sb->UpdateLayoutModeByWidth();
-    EXPECT_FALSE(sb->searchContainerOriginalWidth_.has_value());
+    EXPECT_EQ(searchNode->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::VISIBLE));
     EXPECT_EQ(sb->titleBarIconNode_->GetLayoutProperty()->GetVisibility(),
         std::optional(VisibleType::VISIBLE));
 }
@@ -206,6 +206,9 @@ HWTEST_F(TabsSideBarPatternTddTestNg, TitleBarContentVariants002, TestSize.Level
     // Collapsed layout mode tail: the breakpoint state is re-applied to the nodes.
     pattern_->realSideBarWidthPx_ = CollapseBreakpointPx() * 0.5f;
     sb->isCollapsedLayoutMode_ = true;
+    // 48px is below the 116vp icon-hide breakpoint too, so both flags are set
+    // (UpdateTitleBarByWidth now takes the two breakpoint states, not the width).
+    sb->isTitleBarContentHidden_ = true;
     sb->SetSidebarTitleBarOptions(both);
     sb->UpdateTitleBarContent();
     EXPECT_EQ(sb->titleBarIconNode_->GetLayoutProperty()->GetVisibility(),
@@ -329,7 +332,7 @@ HWTEST_F(TabsSideBarPatternTddTestNg, SearchNodeMatrix004, TestSize.Level1)
 
 /**
  * @tc.name: SearchNodeByWidthArms005
- * @tc.desc: UpdateSearchNodeByWidth saves, constrains and restores the search container width
+ * @tc.desc: UpdateSearchNodeByWidth hides (GONE) and restores (VISIBLE) the search container
  * @tc.type: FUNC
  */
 HWTEST_F(TabsSideBarPatternTddTestNg, SearchNodeByWidthArms005, TestSize.Level1)
@@ -341,20 +344,23 @@ HWTEST_F(TabsSideBarPatternTddTestNg, SearchNodeByWidthArms005, TestSize.Level1)
     auto searchNode = MakeStackNode();
     searchNode->MountToParent(sb->headerContainerNode_);
     sb->searchContainerNode_ = searchNode;
+    auto headerProp = sb->headerContainerNode_->GetLayoutProperty<LinearLayoutProperty>();
+    ASSERT_NE(headerProp, nullptr);
 
-    // No header layout property or no user size: the original width stays empty.
+    // Collapsed layout: the search container becomes GONE and the header centers.
     sb->UpdateSearchNodeByWidth(true);
-    EXPECT_FALSE(sb->searchContainerOriginalWidth_.has_value());
-    sb->UpdateSearchNodeByWidth(false);
-    EXPECT_FALSE(sb->searchContainerOriginalWidth_.has_value());
+    EXPECT_EQ(searchNode->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::GONE));
+    EXPECT_EQ(headerProp->GetCrossAxisAlignValue(FlexAlign::FLEX_START), FlexAlign::CENTER);
 
-    // With a user-defined size the original width is saved and then restored.
-    searchNode->GetLayoutProperty()->UpdateUserDefinedIdealSize(
-        CalcSize(CalcLength(120.0_vp), CalcLength(40.0_vp)));
-    sb->UpdateSearchNodeByWidth(true);
-    EXPECT_TRUE(sb->searchContainerOriginalWidth_.has_value());
+    // Expanded layout: the search container is restored and the header re-aligns to start.
     sb->UpdateSearchNodeByWidth(false);
-    EXPECT_FALSE(sb->searchContainerOriginalWidth_.has_value());
+    EXPECT_EQ(searchNode->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::VISIBLE));
+    EXPECT_EQ(headerProp->GetCrossAxisAlignValue(FlexAlign::CENTER), FlexAlign::FLEX_START);
+
+    // A missing search container is guarded.
+    sb->searchContainerNode_ = nullptr;
+    sb->UpdateSearchNodeByWidth(true);
+    sb->UpdateSearchNodeByWidth(false);
 }
 
 /**
@@ -603,20 +609,25 @@ HWTEST_F(TabsSideBarPatternTddTestNg, TitleBarByWidthVariantArms012, TestSize.Le
     sb->SetSidebarTitleBarOptions(textOnly);
     sb->UpdateTitleBarContent();
     ASSERT_NE(sb->titleBarTextNode_, nullptr);
-    sb->UpdateTitleBarByWidth(CollapseBreakpointPx() * 0.5f, true);
+    sb->UpdateTitleBarByWidth(true, false);
     EXPECT_EQ(sb->titleBarTextNode_->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::GONE));
-    sb->UpdateTitleBarByWidth(CollapseBreakpointPx() * 2.0f, false);
+    sb->UpdateTitleBarByWidth(false, false);
+    EXPECT_EQ(sb->titleBarTextNode_->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::VISIBLE));
+    // Text-only: the icon-hide flag alone does not drive the text rule.
+    sb->UpdateTitleBarByWidth(true, true);
+    EXPECT_EQ(sb->titleBarTextNode_->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::GONE));
+    sb->UpdateTitleBarByWidth(false, true);
     EXPECT_EQ(sb->titleBarTextNode_->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::VISIBLE));
 
     // Node-less pass: both icon and text nodes are absent.
     sb->titleBarIconNode_ = nullptr;
     sb->titleBarTextNode_ = nullptr;
-    sb->UpdateTitleBarByWidth(CollapseBreakpointPx() * 0.5f, true);
+    sb->UpdateTitleBarByWidth(true, true);
 
     // Empty options: neither icon nor text drives the hide rule.
     TabsSidebarTitleBarOptions empty;
     sb->SetSidebarTitleBarOptions(empty);
-    sb->UpdateTitleBarByWidth(CollapseBreakpointPx() * 0.5f, true);
+    sb->UpdateTitleBarByWidth(true, true);
 
     // Icon options with control button hidden: the whole row is gone when content hides.
     TabsSidebarTitleBarOptions iconOnly;
@@ -624,17 +635,17 @@ HWTEST_F(TabsSideBarPatternTddTestNg, TitleBarByWidthVariantArms012, TestSize.Le
     iconOnly.icon = "icon.png";
     sb->SetSidebarTitleBarOptions(iconOnly);
     sb->SetShowSidebarControlButton(false);
-    sb->UpdateTitleBarByWidth(IconHideBreakpointPx() * 0.5f, true);
+    sb->UpdateTitleBarByWidth(false, true);
     EXPECT_EQ(sb->titleBarRowNode_->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::GONE));
     // No control button and no hidden content: neither branch touches the row.
-    sb->UpdateTitleBarByWidth(IconHideBreakpointPx() * 2.0f, false);
+    sb->UpdateTitleBarByWidth(false, false);
     EXPECT_EQ(sb->titleBarRowNode_->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::GONE));
 
     // Control button shown: the row stays visible even when the content hides.
     sb->SetShowSidebarControlButton(true);
-    sb->UpdateTitleBarByWidth(IconHideBreakpointPx() * 0.5f, true);
+    sb->UpdateTitleBarByWidth(true, true);
     EXPECT_EQ(sb->titleBarRowNode_->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::VISIBLE));
-    sb->UpdateTitleBarByWidth(IconHideBreakpointPx() * 2.0f, false);
+    sb->UpdateTitleBarByWidth(false, false);
     EXPECT_EQ(sb->titleBarRowNode_->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::VISIBLE));
 
     // Tab list without the tab list pattern: the layout mode switch is skipped.
@@ -645,23 +656,20 @@ HWTEST_F(TabsSideBarPatternTddTestNg, TitleBarByWidthVariantArms012, TestSize.Le
     sb->UpdateTabListLayoutByWidth(true);
     sb->tabListNode_ = savedTabList;
 
-    // Missing header container: the search width update is skipped.
+    // Missing header container: the search node update is skipped.
     auto savedHeader = sb->headerContainerNode_;
     sb->headerContainerNode_ = nullptr;
     sb->UpdateSearchNodeByWidth(true);
     sb->headerContainerNode_ = savedHeader;
 
-    // Second collapsed pass: the saved width is reused without re-reading the constraint.
+    // Collapsed pass hides the search area; expanded pass restores it.
     auto searchNode = MakeStackNode();
-    searchNode->GetLayoutProperty()->UpdateUserDefinedIdealSize(
-        CalcSize(CalcLength(120.0_vp), CalcLength(40.0_vp)));
     searchNode->MountToParent(sb->headerContainerNode_);
     sb->searchContainerNode_ = searchNode;
     sb->UpdateSearchNodeByWidth(true);
-    EXPECT_TRUE(sb->searchContainerOriginalWidth_.has_value());
-    sb->UpdateSearchNodeByWidth(true);
-    EXPECT_TRUE(sb->searchContainerOriginalWidth_.has_value());
+    EXPECT_EQ(searchNode->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::GONE));
     sb->UpdateSearchNodeByWidth(false);
+    EXPECT_EQ(searchNode->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::VISIBLE));
 }
 
 /**
@@ -742,6 +750,31 @@ HWTEST_F(TabsSideBarPatternTddTestNg, MiscGuardArms013, TestSize.Level1)
     sb->isTitleBarContentHidden_ = true;
     pattern_->realSideBarWidthPx_.reset();
     sb->UpdateTitleBarContent();
+}
+
+/**
+ * @tc.name: LayoutModeNoResizableGate015
+ * @tc.desc: Without sidebarResizable a narrow width does not collapse the sidebar layout
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsSideBarPatternTddTestNg, LayoutModeNoResizableGate015, TestSize.Level1)
+{
+    auto sb = CreateRealSideBar();
+    ASSERT_NE(sb, nullptr);
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(layoutProperty_, nullptr);
+
+    // sidebarResizable off: even a narrow width keeps the layout expanded.
+    layoutProperty_->UpdateSidebarResizable(false);
+    pattern_->realSideBarWidthPx_ = CollapseBreakpointPx() * 0.5f;
+    sb->UpdateLayoutModeByWidth();
+    EXPECT_FALSE(sb->IsCollapsedLayoutMode());
+    EXPECT_FALSE(sb->isTitleBarContentHidden_);
+
+    // The same narrow width collapses the layout once sidebarResizable is on.
+    layoutProperty_->UpdateSidebarResizable(true);
+    sb->UpdateLayoutModeByWidth();
+    EXPECT_TRUE(sb->IsCollapsedLayoutMode());
 }
 
 } // namespace OHOS::Ace::NG

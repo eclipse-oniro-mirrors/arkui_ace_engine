@@ -161,6 +161,19 @@ enum class TabBarParamType {
     SUB_COMPONENT_CONTENT
 };
 
+// Adaptive tab item layout mode for the bottom floating bar: the horizontal
+// tier currently applied (derived from the tabs width breakpoints 600/840/1140vp
+// in TabBarPattern::UpdateAdaptiveTabItemLayout), or the vertical default.
+// Kept in sync with the tier size constants (ADAPTIVE_ICON_SIZE_TIER*) in
+// tab_bar_pattern.cpp and the bar-height tiers in tabs_layout_algorithm.cpp.
+enum class AdaptiveTabItemLayoutMode : int32_t {
+    UNCOMPUTED = -1, // UpdateAdaptiveTabItemLayout has not produced a tier yet
+    VERTICAL = 0,    // vertical (icon-over-text) default, adaptive layout disabled
+    TIER0 = 1,      // 600-840vp: 20vp icon, CaptionL text
+    TIER1 = 2,      // 840-1140vp: 24vp icon, BodyM text
+    TIER2 = 3,      // >1140vp: TIER1 sizes scaled by ADAPTIVE_TIER2_SCALE
+};
+
 class TabBarPattern : public Pattern {
     DECLARE_ACE_TYPE(TabBarPattern, Pattern);
 
@@ -739,14 +752,14 @@ public:
         return isFloatingBar_;
     }
     // Returns true when the bottom floating bar has adaptiveTabItemLayout
-    // enabled AND a horizontal tier (1/2/3) is currently applied — i.e. the
+    // enabled AND a horizontal tier (TIER0/TIER1/TIER2) is currently applied — i.e. the
     // adaptive horizontal icon-left-text layout is in effect. Used to pick the
     // new-material icon color tokens (icon_emphasize/icon_primary) instead of
     // the legacy bottom-tab tokens (bottomTabIconOn/bottomTabIconOff) so the
     // icon color doesn't jump when UpdateImageColor runs after a click.
     bool IsAdaptiveTabItemLayoutActive() const
     {
-        return isFloatingBar_ && adaptiveTabItemLayoutMode_ > 0;
+        return isFloatingBar_ && adaptiveTabItemLayoutMode_ > AdaptiveTabItemLayoutMode::VERTICAL;
     }
     void SetIsFloatingTopBar(bool isFloatingTopBar)
     {
@@ -1042,8 +1055,8 @@ private:
     bool useNewMaterial_ = false;
     bool isFloatingBar_ = false;
     bool isFloatingTopBar_ = false;
-    // Adaptive tab item layout: current applied tier (-1 = none, 0 = vertical, 1/2/3 = horizontal tiers).
-    int32_t adaptiveTabItemLayoutMode_ = -1;
+    // Adaptive tab item layout: the tier currently applied to the tab bar items.
+    AdaptiveTabItemLayoutMode adaptiveTabItemLayoutMode_ = AdaptiveTabItemLayoutMode::UNCOMPUTED;
     bool hasSetVibrancyMode_ = false;
     ColorMode colorInvertColorMode_ = ColorMode::COLOR_MODE_UNDEFINED;
     bool tabBarClickHandled_ = false;
@@ -1056,6 +1069,7 @@ public:
     // Returns the flex container holding icon/text: the badge's contentChild when
     // the column is badge-wrapped (column > badge > contentChild), else the column.
     static RefPtr<FrameNode> GetFlexContainerFromColumn(const RefPtr<FrameNode>& columnNode);
+    void ApplyAdaptiveItemLayoutToItem(const RefPtr<FrameNode>& columnNode, int32_t childIndex);
     void TapToHandle(int32_t index, bool skipInterceptGuard = false);
 };
 } // namespace OHOS::Ace::NG

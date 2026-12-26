@@ -955,6 +955,43 @@ HWTEST_F(TabsPatternSidebarTddTestNg, ClampSideBarWidthToRangeSidebarDraggableWi
     EXPECT_FLOAT_EQ(pattern_->GetRealSideBarWidthPx().value(), 200.0f);
 }
 
+/**
+ * @tc.name: ClampSideBarWidthToRangeSchedulesBreakpointUpdate001
+ * @tc.desc: The not-draggable clamp resets the recorded width and schedules the deferred
+ *           breakpoint update, which collapses a narrow real sidebar on the next flush
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsPatternSidebarTddTestNg, ClampSideBarWidthToRangeSchedulesBreakpointUpdate001, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    model.SetBarLayoutStyle(TabBarLayoutStyle::SIDEBAR);
+    CreateTabsDone(model);
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(layoutProperty_, nullptr);
+    auto sideBarNode = pattern_->sideBarNode_;
+    ASSERT_NE(sideBarNode, nullptr);
+    auto sideBarPattern = sideBarNode->GetPattern<TabsSideBarPattern>();
+    ASSERT_NE(sideBarPattern, nullptr);
+
+    layoutProperty_->UpdateSidebarResizable(true);
+    pattern_->SetCurrentBarDisplayMode(TabBarDisplayMode::SIDEBAR);
+    // A narrow user width: after the clamp resets the drag width, the deferred
+    // breakpoint update falls back to this property width (50vp < 96vp breakpoint).
+    pattern_->hasSidebarWidth_ = true;
+    layoutProperty_->UpdateSidebarWidth(50.0_vp);
+
+    // No divider set → not draggable → the recorded width resets and the
+    // breakpoint update is scheduled as a deferred after-layout task.
+    pattern_->SetRealSideBarWidthPx(50.0f);
+    pattern_->ClampSideBarWidthToRange();
+    EXPECT_FALSE(pattern_->GetRealSideBarWidthPx().has_value());
+
+    // The deferred breakpoint update runs on the next task flush and collapses the layout.
+    FlushUITasks();
+    EXPECT_TRUE(sideBarPattern->IsCollapsedLayoutMode());
+}
+
 // ===================== CalcSideBarDragRange additional branches =====================
 
 /**
@@ -1502,8 +1539,7 @@ HWTEST_F(TabsPatternSidebarTddTestNg, IsDividerDraggableSidebarResizableNonSideb
 
 /**
  * @tc.name: UpdateLayoutModeByWidthNoSidebarResizable001
- * @tc.desc: Without sidebarResizable, UpdateLayoutModeByWidth is guarded out
- *           and leaves isCollapsedLayoutMode_ at its default (false).
+ * @tc.desc: Without sidebarResizable, narrow width no longer collapses the sidebar layout
  * @tc.type: FUNC
  */
 HWTEST_F(TabsPatternSidebarTddTestNg, UpdateLayoutModeByWidthNoSidebarResizable001, TestSize.Level1)
@@ -1516,11 +1552,13 @@ HWTEST_F(TabsPatternSidebarTddTestNg, UpdateLayoutModeByWidthNoSidebarResizable0
 
     auto sideBarPattern = CreateSideBarPattern();
     ASSERT_NE(sideBarPattern, nullptr);
-    // sidebarResizable unset (defaults to false) → guard returns early.
+    // sidebarResizable unset (defaults to false) → the collapse breakpoints are gated off.
     EXPECT_FALSE(sideBarPattern->IsCollapsedLayoutMode());
+    // Narrow width: still no collapse without sidebarResizable.
+    pattern_->realSideBarWidthPx_ = 50.0f;
     sideBarPattern->UpdateLayoutModeByWidth();
-    // Guarded: layout mode must not switch.
     EXPECT_FALSE(sideBarPattern->IsCollapsedLayoutMode());
+    EXPECT_FALSE(sideBarPattern->isTitleBarContentHidden_);
 }
 
 /**

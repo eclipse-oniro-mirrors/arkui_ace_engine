@@ -2169,6 +2169,7 @@ void TabsSideBarTabListPattern::PlaySectionExpandCollapseAnimation(
         // transform reset after the re-layout completes to avoid visual jumps.
         [animInfosForFinish = std::move(animInfosForFinish),
             weakPattern = AceType::WeakClaim(this)]() {
+            bool contentShrunk = false;
             for (const auto& info : animInfosForFinish) {
                 if (info.needHideAfterAnim) {
                     auto prop = info.node->GetLayoutProperty();
@@ -2176,7 +2177,14 @@ void TabsSideBarTabListPattern::PlaySectionExpandCollapseAnimation(
                         prop->UpdateVisibility(VisibleType::GONE);
                     }
                     info.node->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+                    contentShrunk = true;
                 }
+            }
+            // Hiding items shrinks the list content: refresh the scroll-driven
+            // masks after the re-layout (see NotifySideBarScrollEffectRefresh).
+            auto hidePattern = weakPattern.Upgrade();
+            if (hidePattern && contentShrunk) {
+                hidePattern->NotifySideBarScrollEffectRefresh();
             }
             // Reset transforms after the re-layout so pushed items don't jump.
             auto pipeline = PipelineContext::GetCurrentContext();
@@ -2200,6 +2208,30 @@ void TabsSideBarTabListPattern::PlaySectionExpandCollapseAnimation(
             }
         },
         nullptr, pipeline);
+}
+
+void TabsSideBarTabListPattern::NotifySideBarScrollEffectRefresh()
+{
+    // The tab list's parent is the sidebar host node.
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto sideBarNode = AceType::DynamicCast<FrameNode>(host->GetParent());
+    CHECK_NULL_VOID(sideBarNode);
+    auto sideBarPattern = sideBarNode->GetPattern<TabsSideBarPattern>();
+    CHECK_NULL_VOID(sideBarPattern);
+    sideBarPattern->RefreshScrollEffect();
+}
+
+void NotifyTabsSideBarTabListScrollEffect(const RefPtr<FrameNode>& hostNode)
+{
+    // Declared on the tab list layout algorithm header (see
+    // tabs_side_bar_tab_list_layout_algorithm.h): the layout algorithm must
+    // not include this pattern header directly (HDF include-closure gate), so
+    // it dispatches through this free function.
+    CHECK_NULL_VOID(hostNode);
+    auto tabListPattern = hostNode->GetPattern<TabsSideBarTabListPattern>();
+    CHECK_NULL_VOID(tabListPattern);
+    tabListPattern->NotifySideBarScrollEffectRefresh();
 }
 
 void TabsSideBarTabListPattern::RefreshSidebarTabVisibilityAndLayout()

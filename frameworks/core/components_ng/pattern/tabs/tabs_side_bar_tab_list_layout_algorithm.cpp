@@ -65,6 +65,13 @@ void TabsSideBarTabListLayoutAlgorithm::Layout(LayoutWrapper* layoutWrapper)
     float offsetY = padding.top.value_or(0.0f);
     geometry->SetMarginFrameOffset(OffsetF(0.0f, offsetY));
     scrollWrapper->Layout();
+
+    // Scroll metrics (scrollableDistance/currentOffset) are fresh only after
+    // this layout pass, so the sidebar can now refresh its scroll-driven
+    // effects. Dispatched through NotifyTabsSideBarTabListScrollEffect (see
+    // tabs_side_bar_tab_list_layout_algorithm.h) to keep the heavy pattern
+    // header out of this TU's dependency closure.
+    NotifyTabsSideBarTabListScrollEffect(layoutWrapper->GetHostNode());
 }
 
 } // namespace OHOS::Ace::NG

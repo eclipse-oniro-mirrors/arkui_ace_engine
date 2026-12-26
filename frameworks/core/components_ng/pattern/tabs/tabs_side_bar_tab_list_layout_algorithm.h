@@ -22,6 +22,8 @@
 
 namespace OHOS::Ace::NG {
 
+class FrameNode;
+
 class ACE_EXPORT TabsSideBarTabListLayoutAlgorithm : public LayoutAlgorithm {
     DECLARE_ACE_TYPE(TabsSideBarTabListLayoutAlgorithm, LayoutAlgorithm);
 
@@ -32,6 +34,14 @@ public:
     void Measure(LayoutWrapper* layoutWrapper) override;
     void Layout(LayoutWrapper* layoutWrapper) override;
 };
+
+// Post-layout notification for the tab list: scroll metrics are fresh only
+// after the layout pass, so the sidebar refreshes its scroll-driven effects
+// here. Declared on the algorithm header (and defined in
+// tabs_side_bar_tab_list_pattern.cpp) so the algorithm cpp does not need the
+// heavy pattern header whose dependency closure must stay out of its
+// include graph.
+void NotifyTabsSideBarTabListScrollEffect(const RefPtr<FrameNode>& hostNode);
 
 } // namespace OHOS::Ace::NG
 #endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERN_TABS_TABS_SIDE_BAR_TAB_BAR_LAYOUT_ALGORITHM_H

@@ -24,6 +24,7 @@
 #include "core/components_ng/pattern/tabs/tabs_model_ng.h"
 #include "core/components_ng/pattern/tabs/tabs_pattern.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
+#include "core/components_ng/property/flex_property.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -255,5 +256,233 @@ HWTEST_F(TabBarPatternTddTestNg, CheckFloatingStylePlain012, TestSize.Level1)
 {
     tabBarPattern_->CheckFloatingStyle(0);
     EXPECT_TRUE(true);
+}
+
+// ===================== ApplyAdaptiveItemLayoutToItem =====================
+
+/**
+ * @tc.name: AddBottomStyleTabItemSkipsAdaptiveLayout013
+ * @tc.desc: The call-site guard skips the adaptive item layout when the adaptive mode is inactive
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabBarPatternTddTestNg, AddBottomStyleTabItemSkipsAdaptiveLayout013, TestSize.Level1)
+{
+    // Same bottom floating-bar setup as the positive case; only the adaptive
+    // activation differs.
+    TabsModelNG model = CreateTabs(BarPosition::END);
+    model.SetBarOverlap(true);
+    CreateTabContentTabBarStyle(TabBarStyle::BOTTOMTABBATSTYLE);
+    CreateTabContentTabBarStyle(TabBarStyle::BOTTOMTABBATSTYLE);
+    CreateTabsDone(model);
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(layoutProperty_, nullptr);
+    ASSERT_NE(swiperNode_, nullptr);
+    ASSERT_NE(tabBarPattern_, nullptr);
+
+    BarFloatingStyleParameters floatingStyle;
+    floatingStyle.adaptiveTabItemLayout = true;
+    layoutProperty_->UpdateBarFloatingStyle(floatingStyle);
+
+    auto tabContentNode = AceType::DynamicCast<TabContentNode>(swiperNode_->GetChildAtIndex(0));
+    ASSERT_NE(tabContentNode, nullptr);
+    ASSERT_TRUE(tabContentNode->HasTabBarItemId());
+    auto column = AceType::DynamicCast<FrameNode>(tabBarNode_->GetChildAtIndex(0));
+    ASSERT_NE(column, nullptr);
+    auto linear = column->GetLayoutProperty<LinearLayoutProperty>();
+    ASSERT_NE(linear, nullptr);
+    auto tabTheme = tabBarNode_->GetTheme<TabTheme>(true);
+    ASSERT_NE(tabTheme, nullptr);
+
+    // Guard arm 1: floating bar flag not set → inactive → the item stays vertical.
+    TabContentModelNG::AddBottomStyleTabBarItem(tabContentNode, DEFAULT_NODE_SLOT, true);
+    EXPECT_EQ(linear->GetFlexDirectionValue(FlexDirection::ROW), FlexDirection::COLUMN);
+
+    // Guard arm 2: floating bar without an applied tier (VERTICAL) → inactive →
+    // the item keeps the vertical layout and the default bottom icon size.
+    tabBarPattern_->isFloatingBar_ = true;
+    tabBarPattern_->adaptiveTabItemLayoutMode_ = AdaptiveTabItemLayoutMode::VERTICAL;
+    TabContentModelNG::AddBottomStyleTabBarItem(tabContentNode, DEFAULT_NODE_SLOT, true);
+    EXPECT_EQ(linear->GetFlexDirectionValue(FlexDirection::ROW), FlexDirection::COLUMN);
+    auto iconNode = TabBarPattern::GetIconNodeFromColumn(column);
+    ASSERT_NE(iconNode, nullptr);
+    const auto& constraint = iconNode->GetLayoutProperty()->GetCalcLayoutConstraint();
+    ASSERT_NE(constraint, nullptr);
+    ASSERT_TRUE(constraint->selfIdealSize.has_value());
+    ASSERT_TRUE(constraint->selfIdealSize->Width().has_value());
+    EXPECT_EQ(constraint->selfIdealSize->Width().value(), CalcLength(tabTheme->GetBottomTabImageSize()));
+
+    // The function itself still guards a missing host.
+    auto barePattern = AceType::MakeRefPtr<TabBarPattern>();
+    barePattern->isFloatingBar_ = true;
+    barePattern->adaptiveTabItemLayoutMode_ = AdaptiveTabItemLayoutMode::TIER0;
+    barePattern->ApplyAdaptiveItemLayoutToItem(column, 0);
+    EXPECT_EQ(linear->GetFlexDirectionValue(FlexDirection::ROW), FlexDirection::COLUMN);
+}
+
+/**
+ * @tc.name: ApplyAdaptiveItemLayoutToItemTier014
+ * @tc.desc: Mode 1 applies the tier-0 horizontal adaptive layout to a single item
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabBarPatternTddTestNg, ApplyAdaptiveItemLayoutToItemTier014, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContentTabBarStyle(TabBarStyle::BOTTOMTABBATSTYLE);
+    CreateTabsDone(model);
+    auto column = AceType::DynamicCast<FrameNode>(tabBarNode_->GetChildAtIndex(0));
+    ASSERT_NE(column, nullptr);
+    auto linear = column->GetLayoutProperty<LinearLayoutProperty>();
+    ASSERT_NE(linear, nullptr);
+    linear->UpdateFlexDirection(FlexDirection::COLUMN);
+    auto iconNode = TabBarPattern::GetIconNodeFromColumn(column);
+    auto textNode = TabBarPattern::GetTextNodeFromColumn(column);
+    ASSERT_NE(iconNode, nullptr);
+    ASSERT_NE(textNode, nullptr);
+    auto tabTheme = tabBarNode_->GetTheme<TabTheme>(true);
+    ASSERT_NE(tabTheme, nullptr);
+
+    tabBarPattern_->isFloatingBar_ = true;
+    tabBarPattern_->adaptiveTabItemLayoutMode_ = AdaptiveTabItemLayoutMode::TIER0;
+    tabBarPattern_->ApplyAdaptiveItemLayoutToItem(column, 0);
+
+    // The item column switches to a horizontal layout with the icon-text spacing.
+    float tier0IconPx = Dimension(20.0f, DimensionUnit::VP).ConvertToPx();
+    float captionPx = tabTheme->GetCaptionLFontSize().ConvertToPx();
+    EXPECT_EQ(linear->GetFlexDirectionValue(FlexDirection::COLUMN), FlexDirection::ROW);
+    EXPECT_EQ(linear->GetSpaceValue(Dimension()),
+        Dimension(Dimension(8.0f, DimensionUnit::VP).ConvertToPx(), DimensionUnit::PX));
+
+    // The icon gets the tier-0 ideal size.
+    const auto& constraint = iconNode->GetLayoutProperty()->GetCalcLayoutConstraint();
+    ASSERT_NE(constraint, nullptr);
+    ASSERT_TRUE(constraint->selfIdealSize.has_value());
+    ASSERT_TRUE(constraint->selfIdealSize->Width().has_value());
+    ASSERT_TRUE(constraint->selfIdealSize->Height().has_value());
+    EXPECT_EQ(constraint->selfIdealSize->Width().value(), CalcLength(tier0IconPx, DimensionUnit::PX));
+    EXPECT_EQ(constraint->selfIdealSize->Height().value(), CalcLength(tier0IconPx, DimensionUnit::PX));
+
+    // The text gets the caption font size and the horizontal text rules.
+    auto textProp = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textProp, nullptr);
+    EXPECT_EQ(textProp->GetFontSizeValue(Dimension()), Dimension(captionPx, DimensionUnit::PX));
+    EXPECT_EQ(textProp->GetTextAlignValue(TextAlign::CENTER), TextAlign::LEFT);
+    const auto& flexItem = textNode->GetLayoutProperty()->GetFlexItemProperty();
+    ASSERT_NE(flexItem, nullptr);
+    ASSERT_TRUE(flexItem->GetFlexShrink().has_value());
+    EXPECT_EQ(flexItem->GetFlexShrink().value(), 1.0f);
+    EXPECT_EQ(textProp->GetMaxLinesValue(0), 1);
+    EXPECT_EQ(textProp->GetTextOverflowValue(TextOverflow::NONE), TextOverflow::ELLIPSIS);
+}
+
+/**
+ * @tc.name: ApplyAdaptiveItemLayoutToItemTier215
+ * @tc.desc: Modes 2 and 3 apply the tier-1 sizes and the tier-2 scaling to a single item
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabBarPatternTddTestNg, ApplyAdaptiveItemLayoutToItemTier215, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContentTabBarStyle(TabBarStyle::BOTTOMTABBATSTYLE);
+    CreateTabsDone(model);
+    auto column = AceType::DynamicCast<FrameNode>(tabBarNode_->GetChildAtIndex(0));
+    ASSERT_NE(column, nullptr);
+    auto linear = column->GetLayoutProperty<LinearLayoutProperty>();
+    ASSERT_NE(linear, nullptr);
+    linear->UpdateFlexDirection(FlexDirection::COLUMN);
+    auto iconNode = TabBarPattern::GetIconNodeFromColumn(column);
+    auto textNode = TabBarPattern::GetTextNodeFromColumn(column);
+    ASSERT_NE(iconNode, nullptr);
+    ASSERT_NE(textNode, nullptr);
+    auto tabTheme = tabBarNode_->GetTheme<TabTheme>(true);
+    ASSERT_NE(tabTheme, nullptr);
+
+    tabBarPattern_->isFloatingBar_ = true;
+    constexpr float tier2Scale = 1.15f;
+
+    // TIER1 mode: 24vp icon and body font, no scaling.
+    tabBarPattern_->adaptiveTabItemLayoutMode_ = AdaptiveTabItemLayoutMode::TIER1;
+    tabBarPattern_->ApplyAdaptiveItemLayoutToItem(column, 0);
+    float tier1IconPx = Dimension(24.0f, DimensionUnit::VP).ConvertToPx();
+    float bodyMPx = tabTheme->GetBodyMFontSize().ConvertToPx();
+    EXPECT_EQ(linear->GetFlexDirectionValue(FlexDirection::COLUMN), FlexDirection::ROW);
+    const auto& tier1Constraint = iconNode->GetLayoutProperty()->GetCalcLayoutConstraint();
+    ASSERT_NE(tier1Constraint, nullptr);
+    ASSERT_TRUE(tier1Constraint->selfIdealSize.has_value());
+    ASSERT_TRUE(tier1Constraint->selfIdealSize->Width().has_value());
+    EXPECT_EQ(tier1Constraint->selfIdealSize->Width().value(), CalcLength(tier1IconPx, DimensionUnit::PX));
+    auto textProp = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textProp, nullptr);
+    EXPECT_EQ(textProp->GetFontSizeValue(Dimension()), Dimension(bodyMPx, DimensionUnit::PX));
+
+    // TIER2 mode: the tier-1 sizes scaled by 1.15.
+    linear->UpdateFlexDirection(FlexDirection::COLUMN);
+    tabBarPattern_->adaptiveTabItemLayoutMode_ = AdaptiveTabItemLayoutMode::TIER2;
+    tabBarPattern_->ApplyAdaptiveItemLayoutToItem(column, 0);
+    EXPECT_EQ(linear->GetFlexDirectionValue(FlexDirection::COLUMN), FlexDirection::ROW);
+    const auto& tier2Constraint = iconNode->GetLayoutProperty()->GetCalcLayoutConstraint();
+    ASSERT_NE(tier2Constraint, nullptr);
+    ASSERT_TRUE(tier2Constraint->selfIdealSize.has_value());
+    ASSERT_TRUE(tier2Constraint->selfIdealSize->Width().has_value());
+    EXPECT_EQ(tier2Constraint->selfIdealSize->Width().value(),
+        CalcLength(tier1IconPx * tier2Scale, DimensionUnit::PX));
+    EXPECT_EQ(textProp->GetFontSizeValue(Dimension()), Dimension(bodyMPx * tier2Scale, DimensionUnit::PX));
+}
+
+/**
+ * @tc.name: AddBottomStyleTabItemAppliesAdaptiveLayout016
+ * @tc.desc: AddBottomStyleTabBarItem applies the active adaptive layout to newly created items
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabBarPatternTddTestNg, AddBottomStyleTabItemAppliesAdaptiveLayout016, TestSize.Level1)
+{
+    // BarPosition::END + barOverlap activate the bottom floating bar geometry,
+    // the production home of the adaptive tab item layout.
+    TabsModelNG model = CreateTabs(BarPosition::END);
+    model.SetBarOverlap(true);
+    CreateTabContentTabBarStyle(TabBarStyle::BOTTOMTABBATSTYLE);
+    CreateTabContentTabBarStyle(TabBarStyle::BOTTOMTABBATSTYLE);
+    CreateTabsDone(model);
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(layoutProperty_, nullptr);
+    ASSERT_NE(swiperNode_, nullptr);
+    ASSERT_NE(tabBarPattern_, nullptr);
+
+    // Activate the adaptive item layout after the build flush: isFloatingBar_ is
+    // recomputed by InitFloatingBar during the build, and the tabs property keeps
+    // the adaptive flag that AddBottomStyleTabBarItem reads for direction ownership.
+    BarFloatingStyleParameters floatingStyle;
+    floatingStyle.adaptiveTabItemLayout = true;
+    layoutProperty_->UpdateBarFloatingStyle(floatingStyle);
+    tabBarPattern_->isFloatingBar_ = true;
+    tabBarPattern_->adaptiveTabItemLayoutMode_ = AdaptiveTabItemLayoutMode::TIER1;
+
+    // Re-run the AddBottomStyleTabBarItem call site for the first item: it must
+    // re-apply the active adaptive layout (ROW direction + tier-1 sizes).
+    auto tabContentNode = AceType::DynamicCast<TabContentNode>(swiperNode_->GetChildAtIndex(0));
+    ASSERT_NE(tabContentNode, nullptr);
+    ASSERT_TRUE(tabContentNode->HasTabBarItemId());
+    TabContentModelNG::AddBottomStyleTabBarItem(tabContentNode, DEFAULT_NODE_SLOT, true);
+
+    auto tabTheme = tabBarNode_->GetTheme<TabTheme>(true);
+    ASSERT_NE(tabTheme, nullptr);
+    float tier1IconPx = Dimension(24.0f, DimensionUnit::VP).ConvertToPx();
+    float bodyMPx = tabTheme->GetBodyMFontSize().ConvertToPx();
+    auto column = AceType::DynamicCast<FrameNode>(tabBarNode_->GetChildAtIndex(0));
+    ASSERT_NE(column, nullptr);
+    auto linear = column->GetLayoutProperty<LinearLayoutProperty>();
+    ASSERT_NE(linear, nullptr);
+    EXPECT_EQ(linear->GetFlexDirectionValue(FlexDirection::COLUMN), FlexDirection::ROW);
+    auto iconNode = TabBarPattern::GetIconNodeFromColumn(column);
+    auto textNode = TabBarPattern::GetTextNodeFromColumn(column);
+    ASSERT_NE(iconNode, nullptr);
+    ASSERT_NE(textNode, nullptr);
+    const auto& constraint = iconNode->GetLayoutProperty()->GetCalcLayoutConstraint();
+    ASSERT_NE(constraint, nullptr);
+    ASSERT_TRUE(constraint->selfIdealSize.has_value());
+    ASSERT_TRUE(constraint->selfIdealSize->Width().has_value());
+    EXPECT_EQ(constraint->selfIdealSize->Width().value(), CalcLength(tier1IconPx, DimensionUnit::PX));
+    auto textProp = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textProp, nullptr);
+    EXPECT_EQ(textProp->GetFontSizeValue(Dimension()), Dimension(bodyMPx, DimensionUnit::PX));
 }
 } // namespace OHOS::Ace::NG

@@ -815,4 +815,33 @@ HWTEST_F(TabsModelResTddTestNg, SidebarDividerReloadArms009, TestSize.Level1)
     reload();
 }
 
+/**
+ * @tc.name: SetBarFloatingStyleOffsetMaxWidth001
+ * @tc.desc: SetBarFloatingStyle stores offset and maxWidth in TabsLayoutProperty.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelResTddTestNg, SetBarFloatingStyleOffsetMaxWidth001, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs(BarPosition::END, 0);
+    CreateTabContents(3);
+    CreateTabsDone(model);
+    auto* node = AceType::RawPtr(frameNode_);
+
+    BarFloatingStyleParameters style;
+    style.offsetX = Dimension(10.0, DimensionUnit::VP);
+    style.offsetY = Dimension(20.0, DimensionUnit::VP);
+    style.maxWidth = Dimension(300.0, DimensionUnit::VP);
+    style.isLocalizedOffsetX = true;
+    TabsModelNG::SetBarFloatingStyle(node, style);
+
+    ASSERT_TRUE(layoutProperty_->GetBarFloatingStyle().has_value());
+    const auto& barStyle = layoutProperty_->GetBarFloatingStyleValue();
+    ASSERT_TRUE(barStyle.offsetX.has_value());
+    EXPECT_DOUBLE_EQ(barStyle.offsetX->Value(), 10.0);
+    ASSERT_TRUE(barStyle.offsetY.has_value());
+    EXPECT_DOUBLE_EQ(barStyle.offsetY->Value(), 20.0);
+    ASSERT_TRUE(barStyle.maxWidth.has_value());
+    EXPECT_DOUBLE_EQ(barStyle.maxWidth->Value(), 300.0);
+    EXPECT_TRUE(barStyle.isLocalizedOffsetX);
+}
 } // namespace OHOS::Ace::NG

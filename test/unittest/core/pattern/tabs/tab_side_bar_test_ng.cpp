@@ -20,6 +20,7 @@
 #include "core/components/dialog/dialog_theme.h"
 #include "core/components/tab_bar/tab_theme.h"
 #include "core/components_ng/pattern/linear_layout/linear_layout_pattern.h"
+#include "core/components_ng/pattern/scroll/scroll_pattern.h"
 #include "core/components_ng/pattern/tabs/tab_content_node.h"
 #include "core/components_ng/pattern/tabs/tab_content_pattern.h"
 #include "core/components_ng/pattern/tabs/tabs_layout_property.h"
@@ -868,7 +869,7 @@ HWTEST_F(TabsSidebarTestNg, SidebarBottomBarTest005, TestSize.Level1)
     pattern->isBottomBarScrollEffectEnabled_ = false;
     pattern->bottomBarScrollScale_ = -1.0f;
     pattern->UpdateBottomBarBlurStyle(0.8f);
-    EXPECT_FLOAT_EQ(pattern->bottomBarScrollScale_, 0.8f);
+    EXPECT_FLOAT_EQ(pattern->bottomBarScrollScale_, -1.0f);
 
     /**
      * @tc.steps: step5. OnTabListScroll updates both header and bottomBar blur
@@ -911,6 +912,77 @@ HWTEST_F(TabsSidebarTestNg, SidebarBottomBarTest005, TestSize.Level1)
     pattern->bottomBarScrollScale_ = -1.0f;
     pattern->OnTabListScroll(10000.0f, 50.0f);
     EXPECT_FLOAT_EQ(pattern->scrollScale_, 1.0f);
+    EXPECT_FLOAT_EQ(pattern->bottomBarScrollScale_, 0.0f);
+}
+
+/**
+ * @tc.name: SidebarBottomBarScrollEffectRefreshTest001
+ * @tc.desc: Test RefreshScrollEffect refreshes the masks from the scroll metrics after
+ *           the layout pass (list content changed without scrolling, e.g. sections
+ *           added at runtime), fixing the missing bottom-bar mask until first scroll
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsSidebarTestNg, SidebarBottomBarScrollEffectRefreshTest001, TestSize.Level1)
+{
+    RefPtr<FrameNode> sideBarNode;
+    RefPtr<TabsSideBarPattern> pattern;
+    SetupSideBarPattern(sideBarNode, pattern);
+    ASSERT_NE(pattern, nullptr);
+    ASSERT_NE(pattern->tabListNode_, nullptr);
+
+    // Build the internal subtree: tabList -> Scroll(ScrollPattern) -> content container
+    auto scrollNode = FrameNode::GetOrCreateFrameNode(V2::SCROLL_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<ScrollPattern>(); });
+    auto contentContainer = FrameNode::GetOrCreateFrameNode(V2::COLUMN_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<LinearLayoutPattern>(true); });
+    contentContainer->MountToParent(scrollNode);
+    scrollNode->MountToParent(pattern->tabListNode_);
+    auto scrollPattern = scrollNode->GetPattern<ScrollPattern>();
+    ASSERT_NE(scrollPattern, nullptr);
+
+    pattern->isScrollEffectEnabled_ = true;
+    pattern->isBottomBarScrollEffectEnabled_ = true;
+    // Flush the queued after-layout task directly (hand-built tree, no stage mount).
+    auto flushAfterLayoutTask = []() { MockPipelineContext::GetCurrent()->FlushUITasks(); };
+
+    /**
+     * @tc.steps: step1. Content overflows the viewport at the list top
+     *            (sections just added, no scroll yet) -> full bottom-bar mask
+     */
+    scrollPattern->scrollableDistance_ = 100000.0f;
+    scrollPattern->currentOffset_ = 0.0;
+    pattern->scrollScale_ = -1.0f;
+    pattern->bottomBarScrollScale_ = -1.0f;
+    pattern->RefreshScrollEffect();
+    flushAfterLayoutTask();
+    EXPECT_FLOAT_EQ(pattern->scrollScale_, 0.0f);
+    EXPECT_FLOAT_EQ(pattern->bottomBarScrollScale_, 1.0f);
+
+    /**
+     * @tc.steps: step2. Scrolled to the list bottom -> exceed = 0 -> mask fades out
+     */
+    scrollPattern->currentOffset_ = -100000.0;
+    pattern->bottomBarScrollScale_ = -1.0f;
+    pattern->RefreshScrollEffect();
+    flushAfterLayoutTask();
+    EXPECT_FLOAT_EQ(pattern->bottomBarScrollScale_, 0.0f);
+
+    /**
+     * @tc.steps: step3. Content no longer overflows (e.g. sections removed) -> no mask
+     */
+    scrollPattern->scrollableDistance_ = 0.0f;
+    scrollPattern->currentOffset_ = 0.0;
+    pattern->bottomBarScrollScale_ = -1.0f;
+    pattern->RefreshScrollEffect();
+    flushAfterLayoutTask();
+    EXPECT_FLOAT_EQ(pattern->bottomBarScrollScale_, 0.0f);
+
+    /**
+     * @tc.steps: step4. Without a scroll child the posted task is a safe no-op
+     */
+    pattern->tabListNode_->RemoveChild(scrollNode);
+    pattern->RefreshScrollEffect();
+    flushAfterLayoutTask();
     EXPECT_FLOAT_EQ(pattern->bottomBarScrollScale_, 0.0f);
 }
 
