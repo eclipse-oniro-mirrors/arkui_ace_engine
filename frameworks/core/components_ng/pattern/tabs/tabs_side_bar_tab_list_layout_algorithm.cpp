@@ -17,7 +17,6 @@
 
 #include "base/utils/utils.h"
 #include "core/components_ng/base/frame_node.h"
-#include "core/components_ng/pattern/tabs/tabs_side_bar_tab_list_pattern.h"
 #include "core/components_ng/property/measure_utils.h"
 
 namespace OHOS::Ace::NG {
@@ -67,11 +66,12 @@ void TabsSideBarTabListLayoutAlgorithm::Layout(LayoutWrapper* layoutWrapper)
     geometry->SetMarginFrameOffset(OffsetF(0.0f, offsetY));
     scrollWrapper->Layout();
 
-    auto hostNode = layoutWrapper->GetHostNode();
-    auto tabListPattern = hostNode ? hostNode->GetPattern<TabsSideBarTabListPattern>() : nullptr;
-    if (tabListPattern) {
-        tabListPattern->NotifySideBarScrollEffectRefresh();
-    }
+    // Scroll metrics (scrollableDistance/currentOffset) are fresh only after
+    // this layout pass, so the sidebar can now refresh its scroll-driven
+    // effects. Dispatched through NotifyTabsSideBarTabListScrollEffect (see
+    // tabs_side_bar_tab_list_layout_algorithm.h) to keep the heavy pattern
+    // header out of this TU's dependency closure.
+    NotifyTabsSideBarTabListScrollEffect(layoutWrapper->GetHostNode());
 }
 
 } // namespace OHOS::Ace::NG

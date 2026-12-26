@@ -2222,6 +2222,18 @@ void TabsSideBarTabListPattern::NotifySideBarScrollEffectRefresh()
     sideBarPattern->RefreshScrollEffect();
 }
 
+void NotifyTabsSideBarTabListScrollEffect(const RefPtr<FrameNode>& hostNode)
+{
+    // Declared on the tab list layout algorithm header (see
+    // tabs_side_bar_tab_list_layout_algorithm.h): the layout algorithm must
+    // not include this pattern header directly (HDF include-closure gate), so
+    // it dispatches through this free function.
+    CHECK_NULL_VOID(hostNode);
+    auto tabListPattern = hostNode->GetPattern<TabsSideBarTabListPattern>();
+    CHECK_NULL_VOID(tabListPattern);
+    tabListPattern->NotifySideBarScrollEffectRefresh();
+}
+
 void TabsSideBarTabListPattern::RefreshSidebarTabVisibilityAndLayout()
 {
     auto host = GetHost();

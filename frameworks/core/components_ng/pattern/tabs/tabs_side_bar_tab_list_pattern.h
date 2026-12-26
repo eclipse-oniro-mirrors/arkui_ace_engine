@@ -236,7 +236,7 @@ public:
     void LaunchTabItemSpringAnimation(
         std::vector<TabItemAnimItem> animItems, float textStartScale);
     void NotifySideBarScrollEffectRefresh();
-    
+
 private:
     void OnModifyDone() override;
     void OnFontScaleConfigurationUpdate() override;
