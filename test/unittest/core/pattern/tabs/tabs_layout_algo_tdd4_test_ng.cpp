@@ -26,6 +26,8 @@
 #include "core/components_ng/pattern/tabs/tabs_node.h"
 #include "core/components_ng/pattern/tabs/tabs_pattern.h"
 #include "core/components_ng/pattern/tabs/tabs_side_bar_pattern.h"
+#include "core/components_ng/pattern/tabs/tab_content_node.h"
+#include "core/components_ng/pattern/tabs/tab_content_pattern.h"
 
 namespace OHOS::Ace::NG {
 namespace {
@@ -1909,5 +1911,99 @@ HWTEST_F(TabsLayoutAlgoTdd4TestNg, LastFloatingBarClearPaddingBeforeMeasure060, 
     EXPECT_FLOAT_EQ(barWrapper->paddingDuringMeasure_.right.value_or(-1.0f), 0.0f);
     EXPECT_FLOAT_EQ(barWrapper->paddingDuringMeasure_.bottom.value_or(-1.0f), 0.0f);
     EXPECT_FLOAT_EQ(barWrapper->paddingDuringMeasure_.left.value_or(-1.0f), 0.0f);
+}
+
+// ===================== keepMode per-item defaultVisibility refresh =====================
+
+namespace {
+// Hidden only in the bottom tab bar arrangement; visible in sidebar mode.
+TabContentDefaultVisibility MakeHiddenInBottomVisibility()
+{
+    TabContentDefaultVisibility visibility;
+    visibility.isNull = false;
+    visibility.visibility = TabVisibility::HIDDEN;
+    visibility.displayMode = TabBarDisplayMode::BOTTOMTABBAR;
+    return visibility;
+}
+
+RefPtr<FrameNode> GetBottomTabItemColumn(const RefPtr<FrameNode>& swiperNode, int32_t index)
+{
+    auto tabContentNode = AceType::DynamicCast<TabContentNode>(swiperNode->GetChildAtIndex(index));
+    CHECK_NULL_RETURN(tabContentNode, nullptr);
+    return AceType::DynamicCast<FrameNode>(
+        ElementRegister::GetInstance()->GetUINodeById(tabContentNode->GetTabBarItemId()));
+}
+} // namespace
+
+/**
+ * @tc.name: KeepModeSwitchToBottomRefreshesItems061
+ * @tc.desc: Sidebar->bottom switch with keepTabBarInSidebar still re-applies per-item
+ *           defaultVisibility (non-animate Measure arm). Regresses the case where the
+ *           bottom bar container visibility is owned by keepMode and the per-item
+ *           filtering was skipped, leaving hidden-in-bottom tabs visible.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsLayoutAlgoTdd4TestNg, KeepModeSwitchToBottomRefreshesItems061, TestSize.Level1)
+{
+    CreateSideBarTabs();
+    // Switch the style to bottom while the previous display mode was sidebar;
+    // default START bar position keeps the switch non-animatable (3-3 arm).
+    layoutProperty_->UpdateBarLayoutStyle(TabBarLayoutStyle::BOTTOM);
+    layoutProperty_->UpdateKeepTabBarInSideBar(true);
+    pattern_->SetCurrentBarDisplayMode(TabBarDisplayMode::SIDEBAR);
+
+    auto tabContentNode = AceType::DynamicCast<TabContentNode>(swiperNode_->GetChildAtIndex(1));
+    ASSERT_NE(tabContentNode, nullptr);
+    tabContentNode->GetPattern<TabContentPattern>()->SetDefaultVisibility(MakeHiddenInBottomVisibility());
+
+    AlgoTree tree;
+    BuildTree(tree, TABS_WIDTH, TABS_HEIGHT);
+    MountSideBar(tree, 200.0f);
+    MountSideBarDivider(tree);
+
+    tree.algo->Measure(tree.root.get());
+
+    auto hiddenColumn = GetBottomTabItemColumn(swiperNode_, 1);
+    ASSERT_NE(hiddenColumn, nullptr);
+    // keepMode must not skip the per-item defaultVisibility refresh.
+    EXPECT_EQ(hiddenColumn->GetLayoutProperty()->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::GONE);
+    auto visibleColumn = GetBottomTabItemColumn(swiperNode_, 0);
+    ASSERT_NE(visibleColumn, nullptr);
+    EXPECT_EQ(visibleColumn->GetLayoutProperty()->GetVisibilityValue(VisibleType::GONE), VisibleType::VISIBLE);
+}
+
+/**
+ * @tc.name: KeepModeAnimateToBottomRefreshesItems062
+ * @tc.desc: Sidebar->bottom breakpoint animation with keepTabBarInSidebar still re-applies
+ *           per-item defaultVisibility in the animate Measure arm (3-1).
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsLayoutAlgoTdd4TestNg, KeepModeAnimateToBottomRefreshesItems062, TestSize.Level1)
+{
+    CreateSideBarTabs();
+    layoutProperty_->UpdateBarLayoutStyle(TabBarLayoutStyle::BOTTOM);
+    // END position makes the mode switch animatable (mirror of AnimateBreakpointFromSidebar011).
+    layoutProperty_->UpdateTabBarPosition(BarPosition::END);
+    layoutProperty_->UpdateKeepTabBarInSideBar(true);
+    pattern_->SetCurrentBarDisplayMode(TabBarDisplayMode::SIDEBAR);
+
+    auto tabContentNode = AceType::DynamicCast<TabContentNode>(swiperNode_->GetChildAtIndex(1));
+    ASSERT_NE(tabContentNode, nullptr);
+    tabContentNode->GetPattern<TabContentPattern>()->SetDefaultVisibility(MakeHiddenInBottomVisibility());
+
+    AlgoTree tree;
+    BuildTree(tree, TABS_WIDTH, TABS_HEIGHT);
+    auto sideBarWrapper = MountSideBar(tree, 200.0f);
+    MountSideBarDivider(tree);
+
+    tree.algo->Measure(tree.root.get());
+    // The animate arm reveals the sidebar for the switch (from-mode sidebar).
+    EXPECT_EQ(sideBarWrapper->GetHostNode()->GetLayoutProperty()->GetVisibilityValue(VisibleType::GONE),
+        VisibleType::VISIBLE);
+
+    auto hiddenColumn = GetBottomTabItemColumn(swiperNode_, 1);
+    ASSERT_NE(hiddenColumn, nullptr);
+    // keepMode in the animate arm: container reveal is skipped, per-item refresh is not.
+    EXPECT_EQ(hiddenColumn->GetLayoutProperty()->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::GONE);
 }
 } // namespace OHOS::Ace::NG

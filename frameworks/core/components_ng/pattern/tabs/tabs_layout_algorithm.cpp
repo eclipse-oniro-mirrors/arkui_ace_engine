@@ -175,8 +175,20 @@ void TabsLayoutAlgorithm::UpdateTabBarAndDividerVisibility(LayoutWrapper* layout
         return;
     }
     // When bottom tab bar becomes visible, delegate per-item defaultVisibility filtering to TabBarPattern
+    RefreshTabBarItemsDefaultVisibility(layoutWrapper);
+}
+
+void TabsLayoutAlgorithm::RefreshTabBarItemsDefaultVisibility(LayoutWrapper* layoutWrapper)
+{
+    CHECK_NULL_VOID(layoutWrapper);
+    auto host = AceType::DynamicCast<TabsNode>(layoutWrapper->GetHostNode());
+    CHECK_NULL_VOID(host);
+    auto tabBar = AceType::DynamicCast<FrameNode>(host->GetTabBar());
+    CHECK_NULL_VOID(tabBar);
     auto tabBarPattern = tabBar->GetPattern<TabBarPattern>();
     CHECK_NULL_VOID(tabBarPattern);
+    // Delegates per-item defaultVisibility filtering to TabBarPattern; no-ops in
+    // SIDEBAR bar style (filtered inside ApplyDefaultVisibility).
     tabBarPattern->ApplyDefaultVisibility();
 }
 
@@ -698,6 +710,8 @@ void TabsLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
                     tabsPattern->IsTabBarBottomStyle()) {
                     if (!keepMode) {
                         UpdateTabBarAndDividerVisibility(layoutWrapper, true);
+                    } else {
+                        RefreshTabBarItemsDefaultVisibility(layoutWrapper);
                     }
                     UpdateBgMaskNodeVisibility(layoutWrapper, true);
                 }
@@ -723,6 +737,8 @@ void TabsLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
             UpdateSideBarAndSideBarDividerVisibility(layoutWrapper, true);
             if (!keepMode) {
                 UpdateTabBarAndDividerVisibility(layoutWrapper, true);
+            } else {
+                RefreshTabBarItemsDefaultVisibility(layoutWrapper);
             }
             UpdateBgMaskNodeVisibility(layoutWrapper, true);
             auto context = tabsNode->GetContext();
@@ -754,9 +770,12 @@ void TabsLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
         tabsPattern->SetCurrentBarDisplayMode(curDisplayMode);
         if (needUpdateVisibility) {
             UpdateSideBarAndSideBarDividerVisibility(layoutWrapper, curDisplayMode == TabBarDisplayMode::SIDEBAR);
+            bool isBottomTopMode = curDisplayMode == TabBarDisplayMode::BOTTOMTABBAR ||
+                curDisplayMode == TabBarDisplayMode::TOP_TABBAR;
             if (!keepMode) {
-                UpdateTabBarAndDividerVisibility(layoutWrapper, curDisplayMode == TabBarDisplayMode::BOTTOMTABBAR ||
-                                                                    curDisplayMode == TabBarDisplayMode::TOP_TABBAR);
+                UpdateTabBarAndDividerVisibility(layoutWrapper, isBottomTopMode);
+            } else if (isBottomTopMode) {
+                RefreshTabBarItemsDefaultVisibility(layoutWrapper);
             }
             UpdateBgMaskNodeVisibility(layoutWrapper,
                 curDisplayMode == TabBarDisplayMode::BOTTOMTABBAR || curDisplayMode == TabBarDisplayMode::TOP_TABBAR);

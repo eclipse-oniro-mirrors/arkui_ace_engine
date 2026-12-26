@@ -96,6 +96,29 @@ RefPtr<FrameNode> CreateStandaloneTabContentNode()
     return TabContentNode::GetOrCreateTabContentNode(
         V2::TAB_CONTENT_ITEM_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<TabContentPattern>(nullptr); });
 }
+
+// Build a TabContent on the current CreateTabs() stack without assigning the tab bar item id.
+// Mirrors BuildNgTabContent but deliberately skips GetTabBarItemId() so that the later
+// AddTabBarItem call observers HasTabBarItemId() == false and takes the first-create branch.
+RefPtr<TabContentNode> BuildNgTabContentDeferredId(const std::string& text, TabBarStyle style)
+{
+    auto swiperFrameNode = ViewStackProcessor::GetInstance()->GetMainElementNode();
+    auto weakSwiper = AceType::WeakClaim(AceType::RawPtr(swiperFrameNode));
+    TabContentModelNG tabContentModel;
+    tabContentModel.Create();
+    tabContentModel.SetTabBar(text, "", std::nullopt, nullptr, true);
+    tabContentModel.SetTabBarStyle(style);
+    ViewAbstract::SetWidth(CalcLength(FILL_LENGTH));
+    ViewAbstract::SetHeight(CalcLength(FILL_LENGTH));
+    auto tabContentFrameNode = ViewStackProcessor::GetInstance()->GetMainElementNode();
+    auto tabContentNode = AceType::DynamicCast<TabContentNode>(tabContentFrameNode);
+    if (tabContentNode) {
+        tabContentNode->UpdateRecycleElmtId(0);
+        // Intentionally skip tabContentNode->GetTabBarItemId(): keep the item id unassigned.
+        tabContentNode->SetParent(weakSwiper);
+    }
+    return tabContentNode;
+}
 } // namespace
 
 class TabContentModelNgTddTestNg : public TabsTestNg {
@@ -805,5 +828,47 @@ HWTEST_F(TabContentModelNgTddTestNg, NgAddTabBarItemSwiperIndex022, TestSize.Lev
     ASSERT_NE(textLayoutProperty, nullptr);
     // The swiper index (0) selects this item: the selected color applies.
     EXPECT_EQ(textLayoutProperty->GetTextColorValue(Color::BLACK), Color::RED);
+}
+
+// ===================== AddBottomStyleTabBarItem first-create default visibility =====================
+
+/**
+ * @tc.name: NgAddTabBarItemFirstCreateAppliesDefaultVisibility023
+ * @tc.desc: A TabContent created before its tab bar item id exists (the common first-build case)
+ *           applies the HIDDEN defaultVisibility for BOTTOMTABBAR on first creation, hiding the
+ *           item column and notifying the tab bar that its items changed.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabContentModelNgTddTestNg, NgAddTabBarItemFirstCreateAppliesDefaultVisibility023, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs(BarPosition::END, 0);
+    auto tabContentNode = BuildNgTabContentDeferredId("first", TabBarStyle::NOSTYLE);
+    ASSERT_NE(tabContentNode, nullptr);
+    ASSERT_FALSE(tabContentNode->HasTabBarItemId());
+    auto tabContentPattern = tabContentNode->GetPattern<TabContentPattern>();
+    ASSERT_NE(tabContentPattern, nullptr);
+    TabContentDefaultVisibility visibility;
+    visibility.isNull = false;
+    visibility.visibility = TabVisibility::HIDDEN;
+    visibility.displayMode = TabBarDisplayMode::BOTTOMTABBAR;
+    tabContentPattern->SetDefaultVisibility(visibility);
+    ASSERT_NE(tabBarPattern_, nullptr);
+    bool itemsChanged = false;
+    tabBarPattern_->SetOnTabBarItemsChangeEvent([&itemsChanged]() { itemsChanged = true; });
+
+    // update == false with no tab bar item id yet: the first-create branch runs.
+    TabContentModelNG::AddTabBarItem(tabContentNode, 0, false);
+    ViewStackProcessor::GetInstance()->PopContainer();
+    CreateTabsDone(model);
+
+    ASSERT_EQ(pattern_->GetActiveBarDisplayMode(), TabBarDisplayMode::BOTTOMTABBAR);
+    ASSERT_TRUE(tabContentNode->HasTabBarItemId());
+    auto columnNode = AceType::DynamicCast<FrameNode>(
+        ElementRegister::GetInstance()->GetUINodeById(tabContentNode->GetTabBarItemId()));
+    ASSERT_NE(columnNode, nullptr);
+    auto columnProperty = columnNode->GetLayoutProperty();
+    ASSERT_NE(columnProperty, nullptr);
+    EXPECT_EQ(columnProperty->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::GONE);
+    EXPECT_TRUE(itemsChanged);
 }
 } // namespace OHOS::Ace::NG
