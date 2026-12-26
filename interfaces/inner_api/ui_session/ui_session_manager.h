@@ -115,7 +115,7 @@ public:
      * @return The return value is ui_manager singleton
      */
     static UiSessionManager* GetInstance();
-    using UIExtensionPersistentIdQuery = std::function<int32_t(int32_t, int32_t&)>;
+    using UIExtensionPersistentIdQuery = std::function<int32_t(int32_t, int32_t, int32_t&)>;
 
     void SaveUIExtensionPersistentIdQuery(UIExtensionPersistentIdQuery query)
     {
@@ -123,7 +123,7 @@ public:
         uiExtensionQuery_ = std::move(query);
     }
 
-    int32_t GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId)
+    int32_t GetUIExtensionPersistentId(int32_t componentNodeId, int32_t windowId, int32_t& persistentId)
     {
         persistentId = -1;
         if (componentNodeId < 0) {
@@ -138,7 +138,7 @@ public:
             return FAILED;
         }
         int32_t sessionId = -1;
-        int32_t result = query(componentNodeId, sessionId);
+        int32_t result = query(componentNodeId, windowId, sessionId);
         if (result != NO_ERROR) {
             return result;
         }

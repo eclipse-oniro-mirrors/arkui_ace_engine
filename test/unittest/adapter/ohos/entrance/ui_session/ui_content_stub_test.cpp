@@ -144,10 +144,13 @@ public:
 HWTEST_F(UIContentStubTest, UIExtensionPersistentIdProxyRoundTrip, TestSize.Level1)
 {
     auto stub = std::make_shared<UIContentServiceStubImpl>();
-    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery([](int32_t nodeId, int32_t& id) {
-        id = 321;
-        return nodeId == 10 ? NO_ERROR : PARAM_INVALID;
-    });
+    auto seenWindowId = std::make_shared<int32_t>(-100);
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(
+        [seenWindowId](int32_t nodeId, int32_t windowId, int32_t& id) {
+            *seenWindowId = windowId;
+            id = 321;
+            return nodeId == 10 ? NO_ERROR : PARAM_INVALID;
+        });
     auto remote = std::make_shared<UIExtensionQueryRemote>();
     remote->send = [stub](uint32_t code, MessageParcel& data, MessageParcel& reply, MessageOption& option) {
         EXPECT_EQ(code, IUiContentService::GET_UI_EXTENSION_PERSISTENT_ID);
@@ -161,6 +164,10 @@ HWTEST_F(UIContentStubTest, UIExtensionPersistentIdProxyRoundTrip, TestSize.Leve
     int32_t id = 99;
     EXPECT_EQ(proxy.GetUIExtensionPersistentId(10, id), NO_ERROR);
     EXPECT_EQ(id, 321);
+    EXPECT_EQ(*seenWindowId, -1);
+    EXPECT_EQ(proxy.GetUIExtensionPersistentId(10, id, 4242), NO_ERROR);
+    EXPECT_EQ(id, 321);
+    EXPECT_EQ(*seenWindowId, 4242);
     EXPECT_EQ(proxy.GetUIExtensionPersistentId(20, id), PARAM_INVALID);
     EXPECT_EQ(id, -1);
     MessageParcel::SetDefaultPayloadStorage(false);
@@ -217,13 +224,14 @@ HWTEST_F(UIContentStubTest, UIExtensionPersistentIdProcessQuery, TestSize.Level1
     UIContentServiceStubImpl first;
     UIContentServiceStubImpl second;
     auto selectedNode = std::make_shared<int32_t>(10);
-    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery([selectedNode](int32_t nodeId, int32_t& id) {
-        if (*selectedNode < 0) {
-            return FAILED;
-        }
-        id = *selectedNode == 10 ? 101 : 202;
-        return nodeId == *selectedNode ? NO_ERROR : PARAM_INVALID;
-    });
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(
+        [selectedNode](int32_t nodeId, int32_t windowId, int32_t& id) {
+            if (*selectedNode < 0) {
+                return FAILED;
+            }
+            id = *selectedNode == 10 ? 101 : 202;
+            return nodeId == *selectedNode ? NO_ERROR : PARAM_INVALID;
+        });
     int32_t sessionId = 99;
     // Both stubs query the first target without binding an instance ID.
     EXPECT_EQ(first.GetUIExtensionPersistentId(10, sessionId), NO_ERROR);
@@ -262,7 +270,7 @@ HWTEST_F(UIContentStubTest, UIExtensionPersistentIdQueryReplacement, TestSize.Le
 {
     auto manager = UiSessionManager::GetInstance();
     UIContentServiceStubImpl stub;
-    manager->SaveUIExtensionPersistentIdQuery([manager](int32_t nodeId, int32_t& id) {
+    manager->SaveUIExtensionPersistentIdQuery([manager](int32_t nodeId, int32_t windowId, int32_t& id) {
         manager->SaveUIExtensionPersistentIdQuery(nullptr);
         id = 101;
         return NO_ERROR;
@@ -273,7 +281,7 @@ HWTEST_F(UIContentStubTest, UIExtensionPersistentIdQueryReplacement, TestSize.Le
     EXPECT_EQ(stub.GetUIExtensionPersistentId(10, id), FAILED);
     EXPECT_EQ(id, -1);
     for (int32_t expected : { 202, 303 }) {
-        manager->SaveUIExtensionPersistentIdQuery([expected](int32_t nodeId, int32_t& id) {
+        manager->SaveUIExtensionPersistentIdQuery([expected](int32_t nodeId, int32_t windowId, int32_t& id) {
             id = expected;
             return NO_ERROR;
         });
@@ -294,11 +302,12 @@ HWTEST_F(UIContentStubTest, UIExtensionPersistentIdUnavailable, TestSize.Level1)
     EXPECT_EQ(stub.GetUIExtensionPersistentId(10, sessionId), FAILED);
     EXPECT_EQ(sessionId, -1);
     auto called = std::make_shared<bool>(false);
-    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery([called](int32_t nodeId, int32_t& id) {
-        *called = true;
-        id = 101;
-        return FAILED;
-    });
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(
+        [called](int32_t nodeId, int32_t windowId, int32_t& id) {
+            *called = true;
+            id = 101;
+            return FAILED;
+        });
     EXPECT_EQ(stub.GetUIExtensionPersistentId(-1, sessionId), PARAM_INVALID);
     EXPECT_FALSE(*called);
     EXPECT_EQ(sessionId, -1);
@@ -307,7 +316,7 @@ HWTEST_F(UIContentStubTest, UIExtensionPersistentIdUnavailable, TestSize.Level1)
     EXPECT_EQ(sessionId, -1);
     for (int32_t invalidId : { -1, 0 }) {
         UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(
-            [invalidId](int32_t nodeId, int32_t& id) {
+            [invalidId](int32_t nodeId, int32_t windowId, int32_t& id) {
                 id = invalidId;
                 return NO_ERROR;
             });
@@ -327,10 +336,13 @@ HWTEST_F(UIContentStubTest, UIExtensionPersistentIdUnavailable, TestSize.Level1)
 HWTEST_F(UIContentStubTest, UIExtensionPersistentIdTransaction, TestSize.Level1)
 {
     UIContentServiceStubImpl stub;
-    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery([](int32_t nodeId, int32_t& id) {
-        id = 101;
-        return nodeId == 10 ? NO_ERROR : PARAM_INVALID;
-    });
+    auto seenWindowId = std::make_shared<int32_t>(-100);
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(
+        [seenWindowId](int32_t nodeId, int32_t windowId, int32_t& id) {
+            *seenWindowId = windowId;
+            id = 101;
+            return nodeId == 10 ? NO_ERROR : PARAM_INVALID;
+        });
     MessageOption option;
     for (int32_t nodeId : { 10, 20, -1 }) {
         MessageParcel data;
@@ -350,6 +362,26 @@ HWTEST_F(UIContentStubTest, UIExtensionPersistentIdTransaction, TestSize.Level1)
         EXPECT_EQ(status, nodeId == 10 ? NO_ERROR : PARAM_INVALID);
         EXPECT_EQ(id, nodeId == 10 ? 101 : -1);
     }
+    // Legacy parcels without a trailing windowId keep the default routing (-1).
+    EXPECT_EQ(*seenWindowId, -1);
+    for (int32_t windowId : { 4242, -2 }) {
+        MessageParcel routedData;
+        MessageParcel routedReply;
+        routedData.EnablePayloadStorage();
+        routedReply.EnablePayloadStorage();
+        routedData.WriteInterfaceToken(u"ohos.ace.UIContentService");
+        routedData.WriteInt32(10);
+        routedData.WriteInt32(windowId);
+        EXPECT_EQ(stub.OnRemoteRequest(IUiContentService::GET_UI_EXTENSION_PERSISTENT_ID,
+            routedData, routedReply, option), NO_ERROR);
+        int32_t status = FAILED;
+        int32_t id = 0;
+        ASSERT_TRUE(routedReply.ReadInt32(status));
+        ASSERT_TRUE(routedReply.ReadInt32(id));
+        EXPECT_EQ(status, NO_ERROR);
+        EXPECT_EQ(id, 101);
+        EXPECT_EQ(*seenWindowId, windowId);
+    }
     MessageParcel missingNode;
     MessageParcel reply;
     missingNode.EnablePayloadStorage();
@@ -366,6 +398,32 @@ HWTEST_F(UIContentStubTest, UIExtensionPersistentIdTransaction, TestSize.Level1)
         missingNode, reply, option), -1);
     Security::AccessToken::AccessTokenKit::mockTokenTypeFlag_ =
         Security::AccessToken::ATokenTypeEnum::TOKEN_NATIVE;
+}
+
+/**
+ * @tc.name: UIExtensionPersistentIdWindowIdForwarding
+ * @tc.desc: The stub keeps every windowId verbatim: omitted delivers -1, explicit and
+ *           negative values reach the process query unchanged.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubTest, UIExtensionPersistentIdWindowIdForwarding, TestSize.Level1)
+{
+    UIContentServiceStubImpl stub;
+    auto seenWindowId = std::make_shared<int32_t>(-100);
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(
+        [seenWindowId](int32_t nodeId, int32_t windowId, int32_t& id) {
+            *seenWindowId = windowId;
+            id = 321;
+            return NO_ERROR;
+        });
+    int32_t id = 99;
+    EXPECT_EQ(stub.GetUIExtensionPersistentId(10, id), NO_ERROR);
+    EXPECT_EQ(id, 321);
+    EXPECT_EQ(*seenWindowId, -1);
+    EXPECT_EQ(stub.GetUIExtensionPersistentId(10, id, 4242), NO_ERROR);
+    EXPECT_EQ(*seenWindowId, 4242);
+    EXPECT_EQ(stub.GetUIExtensionPersistentId(10, id, -2), NO_ERROR);
+    EXPECT_EQ(*seenWindowId, -2);
 }
 
 /**

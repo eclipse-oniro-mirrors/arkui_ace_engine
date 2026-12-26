@@ -1260,8 +1260,12 @@ void UiSaService::HandleSendBatchSetTextWithFinishCallback(
 void UiSaService::HandleGetUIExtensionPersistentId(sptr<IUiContentService> service, std::vector<std::string> params)
 {
     CHECK_NULL_VOID(service);
+    int32_t windowId = -1;
+    if (!ParseWindowIdOption(params, windowId)) {
+        return;
+    }
     if (params.size() != GET_UI_EXTENSION_PERSISTENT_ID_PARAM_COUNT) {
-        LOGW("[GetUIExtensionPersistentId] usage: GetUIExtensionPersistentId <componentNodeId>");
+        LOGW("[GetUIExtensionPersistentId] usage: GetUIExtensionPersistentId <componentNodeId> [-w:<windowId>]");
         return;
     }
     const auto& value = params[1];
@@ -1275,7 +1279,7 @@ void UiSaService::HandleGetUIExtensionPersistentId(sptr<IUiContentService> servi
     }
     int32_t componentNodeId = static_cast<int32_t>(parsed);
     int32_t persistentId = -1;
-    int32_t result = service->GetUIExtensionPersistentId(componentNodeId, persistentId);
+    int32_t result = service->GetUIExtensionPersistentId(componentNodeId, persistentId, windowId);
     LOGI("[GetUIExtensionPersistentId] componentNodeId=%{public}d result=%{public}d persistentId=%{public}d",
         componentNodeId, result, persistentId);
 }

@@ -220,6 +220,47 @@ HWTEST_F(UiSessionWindowIdIpcTest, DefaultWindowIdReachesManagerAsMinusOne, Test
 }
 
 /**
+ * @tc.name: UIExtensionPersistentIdWindowIdRoundTrip
+ * @tc.desc: The query forwards the trailing windowId: omitted delivers -1, explicit and
+ *           negative values reach the process query unchanged, and a write failure fails fast.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UiSessionWindowIdIpcTest, UIExtensionPersistentIdWindowIdRoundTrip, TestSize.Level1)
+{
+    auto stub = std::make_shared<UIContentServiceStubImpl>();
+    auto remote = std::make_shared<WindowIdProxyRemote>(stub);
+    UIContentServiceProxy proxy { sptr<IRemoteObject>(remote) };
+    auto seenWindowId = std::make_shared<int32_t>(-100);
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(
+        [seenWindowId](int32_t nodeId, int32_t windowId, int32_t& id) {
+            *seenWindowId = windowId;
+            id = 321;
+            return NO_ERROR;
+        });
+    int32_t id = 99;
+    EXPECT_EQ(proxy.GetUIExtensionPersistentId(10, id), NO_ERROR);
+    EXPECT_EQ(id, 321);
+    EXPECT_EQ(*seenWindowId, -1);
+    EXPECT_EQ(proxy.GetUIExtensionPersistentId(10, id, ROUTE_WINDOW_ID), NO_ERROR);
+    EXPECT_EQ(id, 321);
+    EXPECT_EQ(*seenWindowId, ROUTE_WINDOW_ID);
+    constexpr int32_t NEGATIVE_WINDOW_ID = -2;
+    EXPECT_EQ(proxy.GetUIExtensionPersistentId(10, id, NEGATIVE_WINDOW_ID), NO_ERROR);
+    EXPECT_EQ(id, 321);
+    EXPECT_EQ(*seenWindowId, NEGATIVE_WINDOW_ID);
+    MessageParcel::failedWrite = &ROUTE_WINDOW_ID;
+    EXPECT_EQ(proxy.GetUIExtensionPersistentId(10, id, ROUTE_WINDOW_ID), FAILED);
+    EXPECT_EQ(id, -1);
+    MessageParcel::failedWrite = nullptr;
+    constexpr int32_t QUERY_NODE_ID = 10;
+    MessageParcel::failedWrite = &QUERY_NODE_ID;
+    EXPECT_EQ(proxy.GetUIExtensionPersistentId(QUERY_NODE_ID, id, ROUTE_WINDOW_ID), FAILED);
+    EXPECT_EQ(id, -1);
+    MessageParcel::failedWrite = nullptr;
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(nullptr);
+}
+
+/**
  * @tc.name: SendCommandSyncKeepsLegacyErrorCodes
  * @tc.desc: With a routed window found, SendCommandSync still exposes the legacy
  *           error-code space verbatim (EB-4/AC-2.2).

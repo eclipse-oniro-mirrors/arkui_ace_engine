@@ -539,14 +539,19 @@ public:
     }
 
     /**
-     * Query the live UIExtension session belonging to the focused UIContent in this process.
+     * Query the live UIExtension session in this process.
      * @param componentNodeId UIExtensionComponent node ID from the host inspector tree.
      * @param persistentId Session persistent ID on success; -1 on failure.
+     * @param windowId -1 (default) queries the current UI context of the process;
+     *        any other value queries the UIContent bound to that window and a missing
+     *        window fails with FAILED and persistentId -1.
      * @return NO_ERROR on success, PARAM_INVALID for an invalid/foreign component,
-     *         FAILED if the session or focused UIContent is unavailable, or REPLY_ERROR for IPC failure.
+     *         FAILED if the session, current context or target window is unavailable,
+     *         or REPLY_ERROR for IPC failure.
      * This synchronous SA-only query does not require Connect and never forwards commands.
      */
-    virtual int32_t GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId)
+    virtual int32_t GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId,
+        int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID)
     {
         persistentId = -1;
         return FAILED;

@@ -56,7 +56,8 @@ std::string ExtractPageSceneRuleSetId(const std::string& ruleJson)
     return root->GetString("ruleSetId", "");
 }
 } // namespace
-int32_t UIContentServiceProxy::GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId)
+int32_t UIContentServiceProxy::GetUIExtensionPersistentId(
+    int32_t componentNodeId, int32_t& persistentId, int32_t windowId)
 {
     persistentId = -1;
     if (componentNodeId < 0) {
@@ -65,7 +66,8 @@ int32_t UIContentServiceProxy::GetUIExtensionPersistentId(int32_t componentNodeI
     MessageParcel data;
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
-    if (!data.WriteInterfaceToken(GetDescriptor()) || !data.WriteInt32(componentNodeId)) {
+    if (!data.WriteInterfaceToken(GetDescriptor()) || !data.WriteInt32(componentNodeId) ||
+        !data.WriteInt32(windowId)) {
         return FAILED;
     }
     if (Remote()->SendRequest(GET_UI_EXTENSION_PERSISTENT_ID, data, reply, option) != ERR_NONE) {

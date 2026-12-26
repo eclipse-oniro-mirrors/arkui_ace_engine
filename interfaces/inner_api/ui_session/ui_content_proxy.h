@@ -31,7 +31,8 @@ public:
     using IUiContentService::ExeAppAIFunction;
 
     explicit UIContentServiceProxy(const sptr<IRemoteObject>& impl) : IRemoteProxy<IUiContentService>(impl) {};
-    int32_t GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId) override;
+    int32_t GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId,
+        int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID) override;
     virtual int32_t GetInspectorTree(const std::function<void(std::string, int32_t, bool)>& eventCallback,
         ParamConfig config = ParamConfig(), int32_t timeout = DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS,
         int32_t windowId = DEFAULT_UI_SESSION_WINDOW_ID) override;
