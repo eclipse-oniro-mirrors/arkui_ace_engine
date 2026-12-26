@@ -232,7 +232,7 @@ template("cj_frontend") {
 
     deps += [
       "$ace_root/adapter/ohos/build:arkui_canvas",
-      "$ace_root/adapter/ohos/build:arkui_scrollable_component",
+      "$ace_root/adapter/ohos/build:arkui_scrollablecomponent",
       "$ace_root/build:libace_compatible",
     ]
 
