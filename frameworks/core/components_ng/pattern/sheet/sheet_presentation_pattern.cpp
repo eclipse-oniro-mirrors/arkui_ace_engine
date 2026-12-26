@@ -4532,7 +4532,8 @@ void SheetPresentationPattern::OnWillDisappear()
     isOnDisappearing_ = true;
     TAG_LOGI(AceLogTag::ACE_SHEET, "bindsheet lifecycle change to onWillDisappear state.");
     if (onWillDisappear_) {
-        onWillDisappear_();
+        auto callback = onWillDisappear_;
+        callback();
     }
     SendMessagesBeforeTransitionOut();
     auto hostNode = GetHost();

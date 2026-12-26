@@ -155,9 +155,15 @@ void RatingTestNg::TearDownTestCase()
  */
 HWTEST_F(RatingTestNg, RatingCreateTest001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Create Rating via RatingModelNG.
+     */
     RatingModelNG rating;
     rating.Create();
-
+    /**
+     * @tc.steps: step2. Finish ViewStackProcessor and get FrameNode.
+     * @tc.expected: FrameNode is not null and tag is RATING_ETS_TAG.
+     */
     auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
     EXPECT_TRUE(frameNode != nullptr && frameNode->GetTag() == V2::RATING_ETS_TAG);
 }

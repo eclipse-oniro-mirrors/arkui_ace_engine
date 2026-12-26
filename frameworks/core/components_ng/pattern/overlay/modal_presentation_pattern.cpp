@@ -52,7 +52,8 @@ void ModalPresentationPattern::OnWillDisappear()
 {
     ACE_SCOPED_TRACE("Modal lifecycle OnWillDisappear");
     if (onWillDisappear_) {
-        onWillDisappear_();
+        auto callback = onWillDisappear_;
+        callback();
     }
     auto hostNode = GetHost();
     CHECK_NULL_VOID(hostNode);

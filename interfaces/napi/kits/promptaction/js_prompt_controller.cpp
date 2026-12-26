@@ -98,6 +98,7 @@ napi_value JSPromptController::DialogControllerConstructor(napi_env env, napi_ca
         &PROMPT_DIALOG_CONTROLLER_TYPE_TAG, nullptr);
     if (status != napi_ok) {
         LOGE("Failed to wrap PromptDialogController.");
+        delete controller;
         return nullptr;
     }
     return thisArg;
