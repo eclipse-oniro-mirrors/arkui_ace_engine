@@ -898,6 +898,7 @@
       "OHOS::Ace::DateTimeLocalization::GetMonths(bool, std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
       "OHOS::Ace::DateTimeLocalization::GetRelativeDateTime(double)";
       "OHOS::Ace::DateTimeLocalization::GetWeekdays(bool)";
+      "OHOS::Ace::DateTimeLocalization::GetWeekdaysForPicker()";
       "OHOS::Ace::DateTimeLocalization::HasZeroHour()";
       "OHOS::Ace::DateTimeLocalization::IsAmPmHour()";
       "OHOS::Ace::DateTimeLocalization::TimeUnitFormat(double, OHOS::Ace::TimeUnitStyle, OHOS::Ace::MeasureFormatStyle)";

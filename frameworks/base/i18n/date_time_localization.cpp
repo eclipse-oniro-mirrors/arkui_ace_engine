@@ -37,6 +37,8 @@
 #include "unicode/plurrule.h"
 #include "unicode/reldatefmt.h"
 #include "unicode/smpdtfmt.h"
+#include "unicode/uchar.h"
+#include "unicode/utf16.h"
 
 namespace OHOS::Ace {
 
@@ -75,6 +77,18 @@ const char* g_chineseOneToNine[] = { u8"\u4e00", u8"\u4e8c", u8"\u4e09", u8"\u56
 inline void UnicodeString2String(const UnicodeString& source, std::string& result)
 {
     source.toUTF8String(result);
+}
+
+inline void UpperFirstLetter(UnicodeString& source)
+{
+    if (source.isEmpty()) {
+        return;
+    }
+    UChar32 first = source.char32At(0);
+    UChar32 upper = u_toupper(first);
+    if (upper != first) {
+        source.replace(0, U16_LENGTH(first), upper);
+    }
 }
 
 DateFormat::EStyle DateTimeStyle2EStyle(DateTimeStyle dateTimeStyle)
@@ -497,6 +511,40 @@ std::vector<std::string> DateTimeLocalization::GetWeekdays(bool isShortType)
         for (int32_t i = 0; i < count; i++) {
             weekday.clear();
             UnicodeString2String(weekdaysUniStr[i], weekday);
+            if (!weekday.empty()) {
+                weekdays.push_back(weekday);
+            }
+        }
+    }
+    return weekdays;
+}
+
+std::vector<std::string> DateTimeLocalization::GetWeekdaysForPicker()
+{
+    auto localization = Localization::GetInstance();
+    localization->WaitingForInit();
+    std::vector<std::string> weekdays;
+    UErrorCode status = U_ZERO_ERROR;
+    DateFormatSymbols dateformat(localization->locale_->instance, status);
+    CHECK_RETURN(status, weekdays);
+
+    int32_t count = 0;
+    auto language = localization->locale_->instance.getLanguage();
+    // ABBREVIATED weekday names of these languages overflow the picker's 7-column week header, so use NARROW.
+    auto widthType = (strcmp(language, "zh") == 0 || strcmp(language, "bo") == 0 ||
+                      strcmp(language, "ar") == 0 || strcmp(language, "pl") == 0 ||
+                      strcmp(language, "my") == 0 || strcmp(language, "lo") == 0)
+                         ? DateFormatSymbols::DtWidthType::NARROW
+                         : DateFormatSymbols::DtWidthType::ABBREVIATED;
+    auto weekdaysUniStr = dateformat.getWeekdays(count,
+        DateFormatSymbols::DtContextType::STANDALONE, widthType);
+    if (count > 0) {
+        std::string weekday;
+        for (int32_t i = 0; i < count; i++) {
+            weekday.clear();
+            UnicodeString localized = weekdaysUniStr[i];
+            UpperFirstLetter(localized);
+            UnicodeString2String(localized, weekday);
             if (!weekday.empty()) {
                 weekdays.push_back(weekday);
             }

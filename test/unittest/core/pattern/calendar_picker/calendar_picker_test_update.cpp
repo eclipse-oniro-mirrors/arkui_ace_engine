@@ -51,6 +51,7 @@
 #include "core/components_ng/pattern/calendar_picker/calendar_picker_layout_property.h"
 #include "core/components_ng/pattern/calendar_picker/calendar_picker_model_ng.h"
 #include "core/components_ng/pattern/calendar_picker/calendar_picker_i18n.h"
+#include "base/i18n/date_time_localization.h"
 #include "core/components_ng/pattern/calendar_picker/calendar_picker_pattern.h"
 #include "core/components_ng/pattern/dialog/dialog_view.h"
 #include "core/components_ng/pattern/divider/divider_pattern.h"
@@ -1826,5 +1827,65 @@ HWTEST_F(CalendarPickerTestUpdate, CalendarPickerI18nClearCache002, TestSize.Lev
     auto fdowEn = CalendarPickerI18n::GetFirstDayOfWeek("en");
     EXPECT_GE(fdowEn, 0);
     EXPECT_LE(fdowEn, 6);
+}
+
+/**
+ * @tc.name: GetWeekdaysForPicker001
+ * @tc.desc: Test GetWeekdaysForPicker returns 7 non-empty weekday strings.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarPickerTestUpdate, GetWeekdaysForPicker001, TestSize.Level1)
+{
+    auto weekdays = DateTimeLocalization::GetWeekdaysForPicker();
+    EXPECT_EQ(weekdays.size(), 7);
+    for (const auto& day : weekdays) {
+        EXPECT_FALSE(day.empty());
+    }
+}
+
+/**
+ * @tc.name: GetWeekdaysForPicker002
+ * @tc.desc: Test GetWeekdaysForPicker returns same count as GetWeekdays(true).
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarPickerTestUpdate, GetWeekdaysForPicker002, TestSize.Level1)
+{
+    auto pickerWeekdays = DateTimeLocalization::GetWeekdaysForPicker();
+    auto shortWeekdays = DateTimeLocalization::GetWeekdays(true);
+    EXPECT_EQ(pickerWeekdays.size(), shortWeekdays.size());
+}
+
+/**
+ * @tc.name: GetWeekdaysForPicker003
+ * @tc.desc: Test GetWeekdaysForPicker returns stable results across multiple calls.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarPickerTestUpdate, GetWeekdaysForPicker003, TestSize.Level1)
+{
+    auto first = DateTimeLocalization::GetWeekdaysForPicker();
+    EXPECT_EQ(first.size(), 7);
+    for (int32_t i = 0; i < 10; ++i) {
+        auto subsequent = DateTimeLocalization::GetWeekdaysForPicker();
+        EXPECT_EQ(first.size(), subsequent.size());
+        for (size_t j = 0; j < first.size() && j < subsequent.size(); ++j) {
+            EXPECT_EQ(first[j], subsequent[j]);
+        }
+    }
+}
+
+/**
+ * @tc.name: GetWeekdaysForPicker004
+ * @tc.desc: Test GetWeekdaysForPicker returns values matching GetWeekdays(true) (mock consistency).
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarPickerTestUpdate, GetWeekdaysForPicker004, TestSize.Level1)
+{
+    // Equality holds only under the mock; real ICU may differ in width type (NARROW vs ABBREVIATED).
+    auto pickerWeekdays = DateTimeLocalization::GetWeekdaysForPicker();
+    auto shortWeekdays = DateTimeLocalization::GetWeekdays(true);
+    ASSERT_EQ(pickerWeekdays.size(), shortWeekdays.size());
+    for (size_t i = 0; i < pickerWeekdays.size(); ++i) {
+        EXPECT_EQ(pickerWeekdays[i], shortWeekdays[i]);
+    }
 }
 } // namespace OHOS::Ace::NG

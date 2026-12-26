@@ -2004,4 +2004,30 @@ HWTEST_F(CalendarPickerPatternTestNg, SetFirstDayOfWeek008, TestSize.Level1)
     pickerPattern->SetFirstDayOfWeek(-1);
     EXPECT_EQ(pickerPattern->GetFirstDayOfWeek(), 0);
 }
+
+/**
+ * @tc.name: SetCalendarDataKeepFirstDayOfWeek001
+ * @tc.desc: Test SetCalendarData keeps the firstDayOfWeek set through the attribute.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarPickerPatternTestNg, SetCalendarDataKeepFirstDayOfWeek001, TestSize.Level1)
+{
+    CreateCalendarPicker();
+    auto element = ViewStackProcessor::GetInstance()->Finish();
+    auto frameNode = AceType::DynamicCast<FrameNode>(element);
+    ASSERT_NE(frameNode, nullptr);
+    auto pickerPattern = frameNode->GetPattern<CalendarPickerPattern>();
+    ASSERT_NE(pickerPattern, nullptr);
+
+    pickerPattern->SetFirstDayOfWeek(3);
+    CalendarSettingData data;
+    data.selectedDate = PickerDate(2024, 6, 15);
+    data.firstDayOfWeek = 0;
+    pickerPattern->SetCalendarData(data);
+    EXPECT_EQ(pickerPattern->GetCalendarData().firstDayOfWeek, 3);
+
+    data.firstDayOfWeek = 5;
+    pickerPattern->SetCalendarData(data);
+    EXPECT_EQ(pickerPattern->GetCalendarData().firstDayOfWeek, 3);
+}
 } // namespace OHOS::Ace::NG
