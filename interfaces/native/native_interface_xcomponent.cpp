@@ -22,6 +22,7 @@
 #include "node/node_model.h"
 
 #include "base/error/error_code.h"
+#include "base/log/log_wrapper.h"
 #include "frameworks/core/components/xcomponent/native_interface_xcomponent_impl.h"
 #include "frameworks/core/components_ng/pattern/xcomponent/xcomponent_surface_holder.h"
 #include "frameworks/core/accessibility/native_interface_accessibility_provider.h"
@@ -117,7 +118,7 @@ int32_t OH_NativeXComponent_GetXComponentId(OH_NativeXComponent* component, char
         return ReturnNativeXComponentParamError(__FUNCTION__, "input parameter is null");
     }
     if (((*size) == 0) || ((*size) > (OH_XCOMPONENT_ID_LEN_MAX + 1))) {
-        LOGE("The referenced value of 'size' should be in the range "
+        TAG_LOGE(OHOS::Ace::AceLogTag::ACE_XCOMPONENT, "The referenced value of 'size' should be in the range "
             "(0, OH_XCOMPONENT_ID_LEN_MAX + 1]");
         return ReturnNativeXComponentParamError(__FUNCTION__, "size is out of range");
     }
@@ -476,15 +477,20 @@ OH_NativeXComponent* OH_NativeXComponent_GetNativeXComponent(ArkUI_NodeHandle no
 {
     CHECK_UI_THREAD("OH_NativeXComponent_GetNativeXComponent");
     if (node == nullptr) {
+        TAG_LOGE(OHOS::Ace::AceLogTag::ACE_XCOMPONENT, "%{public}s: node is null", __FUNCTION__);
         return nullptr;
     }
     CHECK_NODE_DISPOSED(node, "Node has been disposed");
     if (node->type != ARKUI_NODE_XCOMPONENT && node->type != ARKUI_NODE_XCOMPONENT_TEXTURE) {
+        TAG_LOGE(OHOS::Ace::AceLogTag::ACE_XCOMPONENT, "%{public}s: invalid node type: %{public}d",
+            __FUNCTION__, node->type);
         return nullptr;
     }
     auto xComponentModifier = GetArkUIXComponentModifierWithFunction(
         __FUNCTION__, &ArkUIXComponentModifier::getNativeXComponent);
     if (xComponentModifier == nullptr) {
+        TAG_LOGE(OHOS::Ace::AceLogTag::ACE_XCOMPONENT, "%{public}s: getNativeXComponent function is not supported",
+            __FUNCTION__);
         return nullptr;
     }
     return reinterpret_cast<OH_NativeXComponent*>(
