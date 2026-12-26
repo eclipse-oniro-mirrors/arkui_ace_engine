@@ -6585,12 +6585,12 @@ void PipelineContext::FlushWindowActivateChangedCallback(bool isActivate)
 
 void PipelineContext::AddWindowSizeChangeCallback(int32_t nodeId)
 {
-    onWindowSizeChangeCallbacks_.emplace_back(nodeId);
+    onWindowSizeChangeCallbacks_.emplace(nodeId);
 }
 
 void PipelineContext::RemoveWindowSizeChangeCallback(int32_t nodeId)
 {
-    onWindowSizeChangeCallbacks_.remove(nodeId);
+    onWindowSizeChangeCallbacks_.erase(nodeId);
 }
 
 void PipelineContext::AddWindowSizeDragEndCallback(std::function<void()>&& callback)
@@ -6647,7 +6647,7 @@ void PipelineContext::FirePageChanged(int32_t pageId, bool isOnShow, bool isFrom
 
 void PipelineContext::FlushWindowSizeChangeCallback(int32_t width, int32_t height, WindowSizeChangeReason type)
 {
-    std::list<int32_t> callbacks;
+    std::unordered_set<int32_t> callbacks;
     std::swap(callbacks, onWindowSizeChangeCallbacks_);
     auto iter = callbacks.begin();
     while (iter != callbacks.end()) {

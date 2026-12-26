@@ -154,9 +154,9 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg038, TestSize.Level1)
      * @tc.expect: the value -1 has been erased.
      */
     ASSERT_NE(context_, nullptr);
-    context_->onWindowSizeChangeCallbacks_.emplace_back(-1);
+    context_->onWindowSizeChangeCallbacks_.emplace(-1);
     ASSERT_NE(frameNode_, nullptr);
-    context_->onWindowSizeChangeCallbacks_.emplace_back(frameNode_->GetId());
+    context_->onWindowSizeChangeCallbacks_.emplace(frameNode_->GetId());
     context_->FlushWindowSizeChangeCallback(0, 0, WindowSizeChangeReason::UNDEFINED);
     EXPECT_EQ(context_->onWindowSizeChangeCallbacks_.size(), 1);
 }
