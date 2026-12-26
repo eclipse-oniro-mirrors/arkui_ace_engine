@@ -120,15 +120,125 @@ ohos_unittest("parse_test_ng") {
   }
 }
 
+ohos_unittest("parse_coverage_test_ng") {
+  module_out_path = svg_test_output_path
+  sources = [
+    "$ace_root/frameworks/bridge/common/dom/dom_type.cpp",
+    "$ace_root/frameworks/bridge/common/utils/utils.cpp",
+    "$ace_root/frameworks/bridge/js_frontend/engine/common/js_constants.cpp",
+    "$ace_root/frameworks/core/animation/svg_animate.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/overlay/dialog_manager.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/sheet/sheet_manager.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_animation.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_attributes_parser.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_circle.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_clip_path.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_constants.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_ellipse.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_fe.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_fe_blend.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_fe_color_matrix.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_fe_composite.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_fe_flood.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_fe_gaussian_blur.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_fe_offset.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_filter.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_g.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_gradient.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_graphic.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_image.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_line.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_linear_gradient.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_mask.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_node.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_path.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_pattern.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_polygon.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_radial_gradient.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_rect.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_stop.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_style.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_svg.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_transform.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_use.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/svg_context.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/svg_dom.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/svg_transform_utils.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/svg_utils.cpp",
+    "$ace_root/test/mock/adapter/ohos/osal/mock_drawing_color_filter_impl.cpp",
+    "$ace_root/test/mock/frameworks/core/animation/mock_shared_transition_effect.cpp",
+    "$ace_root/test/mock/frameworks/core/components/common/painter/mock_rosen_svg_painter.cpp",
+    "$ace_root/test/mock/frameworks/core/components_ng/render/adapter/mock_image_painter_utils.cpp",
+    "$ace_root/test/mock/frameworks/core/components_ng/svg/effect/mock_svg_colorfilter_effect.cpp",
+    "$ace_root/test/mock/frameworks/core/components_ng/svg/mock_svg_fit_convertor.cpp",
+    "parse_test_coverage_ng.cpp",
+    "parse_test_coverage_ng10.cpp",
+    "parse_test_coverage_ng11.cpp",
+    "parse_test_coverage_ng12.cpp",
+    "parse_test_coverage_ng13.cpp",
+    "parse_test_coverage_ng14.cpp",
+    "parse_test_coverage_ng15.cpp",
+    "parse_test_coverage_ng16.cpp",
+    "parse_test_coverage_ng17.cpp",
+    "parse_test_coverage_ng18.cpp",
+    "parse_test_coverage_ng19.cpp",
+    "parse_test_coverage_ng2.cpp",
+    "parse_test_coverage_ng3.cpp",
+    "parse_test_coverage_ng4.cpp",
+    "parse_test_coverage_ng5.cpp",
+    "parse_test_coverage_ng6.cpp",
+    "parse_test_coverage_ng7.cpp",
+    "parse_test_coverage_ng8.cpp",
+    "parse_test_coverage_ng9.cpp",
+  ]
+  defines = [ "USE_ROSEN_DRAWING" ]
+  if (ace_use_rosen_drawing) {
+    defines += [
+      "ACE_ENABLE_GPU",
+      "NEW_SKIA",
+    ]
+  }
+  if (ace_engine_feature_enable_upgrade_skia) {
+    defines += [ "USE_NEW_SKIA" ]
+  }
+
+  # 替代测试源码里的 #define private public 宏 hack(扫描规范 G.NAM.03),仓内多个测试目录已有同样先例
+  cflags_cc = [ "-fno-access-control" ]
+
+  configs = [ "$ace_root/test/unittest:ace_unittest_config" ]
+
+  external_deps = [
+    "bounds_checking_function:libsec_static",
+    "eventhandler:libeventhandler",
+    "googletest:gmock",
+    "googletest:gtest_main",
+    "graphic_2d:librender_service_base",
+    "graphic_2d:librender_service_client",
+    "hilog:libhilog",
+  ]
+
+  deps = [
+    "$ace_root/test/unittest:ace_base",
+    "$ace_root/test/unittest:ace_components_base",
+    "$ace_root/test/unittest:ace_components_mock",
+    "$ace_root/test/unittest:ace_components_render",
+    "$ace_root/test/unittest:ace_core_animation",
+    "$ace_root/test/unittest:ace_core_extra",
+  ]
+
+  if (ability_runtime_graphics) {
+    external_deps += [
+      "ability_runtime:runtime",
+      "image_framework:image_native",
+      "window_manager:libdm",
+    ]
+  }
+}
+
 ohos_unittest("svg_dom_test_ng") {
   module_out_path = svg_test_output_path
 
   sources = [
-    "svg_edge_case_coverage_test_ng.cpp",
-    "svg_graphic_transform_coverage_test_ng.cpp",
-    "svg_node_branch_coverage_test_ng.cpp",
-    "svg_use_image_coverage_test_ng.cpp",
-    "svg_dom_attributes_coverage_test_ng.cpp",
     "$ace_root/frameworks/bridge/common/dom/dom_type.cpp",
     "$ace_root/frameworks/bridge/common/utils/utils.cpp",
     "$ace_root/frameworks/bridge/js_frontend/engine/common/js_constants.cpp",
@@ -177,7 +287,12 @@ ohos_unittest("svg_dom_test_ng") {
     "$ace_root/test/mock/frameworks/core/components/common/painter/mock_rosen_svg_painter.cpp",
     "$ace_root/test/mock/frameworks/core/components_ng/render/adapter/mock_image_painter_utils.cpp",
     "$ace_root/test/mock/frameworks/core/components_ng/svg/mock_svg_fit_convertor.cpp",
+    "svg_dom_attributes_coverage_test_ng.cpp",
     "svg_dom_test_ng.cpp",
+    "svg_edge_case_coverage_test_ng.cpp",
+    "svg_graphic_transform_coverage_test_ng.cpp",
+    "svg_node_branch_coverage_test_ng.cpp",
+    "svg_use_image_coverage_test_ng.cpp",
   ]
 
   defines = [ "USE_ROSEN_DRAWING" ]
@@ -244,7 +359,6 @@ ohos_unittest("svg_context_test_ng") {
   module_out_path = svg_test_output_path
 
   sources = [
-    "svg_transform_utils_coverage_test_ng.cpp",
     "$ace_root/frameworks/bridge/common/dom/dom_type.cpp",
     "$ace_root/frameworks/core/animation/svg_animate.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/overlay/dialog_manager.cpp",
@@ -288,6 +402,7 @@ ohos_unittest("svg_context_test_ng") {
     "$ace_root/test/mock/frameworks/core/components/common/painter/mock_rosen_svg_painter.cpp",
     "$ace_root/test/mock/frameworks/core/components_ng/render/adapter/mock_image_painter_utils.cpp",
     "svg_context_test_ng.cpp",
+    "svg_transform_utils_coverage_test_ng.cpp",
   ]
 
   defines = [ "USE_ROSEN_DRAWING" ]
@@ -322,9 +437,6 @@ ohos_unittest("svg_node_test_ng") {
   module_out_path = svg_test_output_path
 
   sources = [
-    "svg_use_dom_coverage_test_ng.cpp",
-    "svg_graphic_style_coverage_test_ng.cpp",
-    "svg_node_graphic_coverage_test_ng.cpp",
     "$ace_root/frameworks/bridge/common/dom/dom_type.cpp",
     "$ace_root/frameworks/bridge/common/utils/utils.cpp",
     "$ace_root/frameworks/core/animation/svg_animate.cpp",
@@ -341,6 +453,8 @@ ohos_unittest("svg_node_test_ng") {
     "$ace_root/frameworks/core/components_ng/svg/parse/svg_fe_blend.cpp",
     "$ace_root/frameworks/core/components_ng/svg/parse/svg_fe_color_matrix.cpp",
     "$ace_root/frameworks/core/components_ng/svg/parse/svg_fe_composite.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_fe_flood.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_fe_gaussian_blur.cpp",
     "$ace_root/frameworks/core/components_ng/svg/parse/svg_fe_offset.cpp",
     "$ace_root/frameworks/core/components_ng/svg/parse/svg_filter.cpp",
     "$ace_root/frameworks/core/components_ng/svg/parse/svg_g.cpp",
@@ -358,8 +472,6 @@ ohos_unittest("svg_node_test_ng") {
     "$ace_root/frameworks/core/components_ng/svg/parse/svg_rect.cpp",
     "$ace_root/frameworks/core/components_ng/svg/parse/svg_stop.cpp",
     "$ace_root/frameworks/core/components_ng/svg/parse/svg_style.cpp",
-    "$ace_root/frameworks/core/components_ng/svg/parse/svg_fe_gaussian_blur.cpp",
-    "$ace_root/frameworks/core/components_ng/svg/parse/svg_fe_flood.cpp",
     "$ace_root/frameworks/core/components_ng/svg/parse/svg_svg.cpp",
     "$ace_root/frameworks/core/components_ng/svg/parse/svg_transform.cpp",
     "$ace_root/frameworks/core/components_ng/svg/parse/svg_use.cpp",
@@ -372,7 +484,10 @@ ohos_unittest("svg_node_test_ng") {
     "$ace_root/test/mock/frameworks/core/animation/mock_shared_transition_effect.cpp",
     "$ace_root/test/mock/frameworks/core/components/common/painter/mock_rosen_svg_painter.cpp",
     "$ace_root/test/mock/frameworks/core/components_ng/render/adapter/mock_image_painter_utils.cpp",
+    "svg_graphic_style_coverage_test_ng.cpp",
+    "svg_node_graphic_coverage_test_ng.cpp",
     "svg_node_test_ng.cpp",
+    "svg_use_dom_coverage_test_ng.cpp",
   ]
 
   defines = [ "USE_ROSEN_DRAWING" ]
@@ -406,6 +521,7 @@ ohos_unittest("svg_node_test_ng") {
 group("core_svg_unittest") {
   testonly = true
   deps = [
+    ":parse_coverage_test_ng",
     ":parse_test_ng",
     ":svg_context_test_ng",
     ":svg_dom_test_ng",
