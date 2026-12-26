@@ -40,6 +40,7 @@
 #include "core/components_ng/pattern/navigation/tool_bar_node.h"
 #include "core/components_ng/pattern/pattern.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
+#include "core/components_ng/pattern/scrollable/scrollable_pattern.h"
 #include "test/mock/frameworks/core/animation/mock_animation_manager.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
@@ -192,6 +193,50 @@ public:
         : NavDestinationNodeBase(tag, nodeId, pattern) {}
     ~MockNavDestinationNodeBase() override = default;
 };
+
+// Minimal scrollable stub used to drive NavDestinationPatternBase::OnScrollEffectOptionsToggled
+// with a controllable GetTotalOffset() value.
+class StubScrollablePatternForEffect : public ScrollablePattern {
+    DECLARE_ACE_TYPE(StubScrollablePatternForEffect, ScrollablePattern);
+
+public:
+    StubScrollablePatternForEffect() = default;
+    ~StubScrollablePatternForEffect() override = default;
+
+    double GetTotalOffset() const override
+    {
+        return totalOffset_;
+    }
+
+    bool UpdateCurrentOffset(float delta, int32_t source) override
+    {
+        return false;
+    }
+
+    bool IsAtTop() const override
+    {
+        return true;
+    }
+
+    bool IsAtBottom(bool considerRepeat) const override
+    {
+        return true;
+    }
+
+    void UpdateScrollBarOffset() override {}
+
+    double totalOffset_ = 0.0;
+};
+
+RefPtr<FrameNode> CreateScrollableNodeWithOffset(double totalOffset)
+{
+    auto pattern = AceType::MakeRefPtr<StubScrollablePatternForEffect>();
+    pattern->totalOffset_ = totalOffset;
+    auto nodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto node = FrameNode::CreateFrameNode(V2::SCROLL_ETS_TAG, nodeId, pattern);
+    node->InitializePatternAndContext();
+    return node;
+}
 
 class NavDestinationPatternBaseTestNg : public testing::Test {
 public:
@@ -3904,6 +3949,237 @@ HWTEST_F(NavDestinationPatternBaseTestNg, MarkSafeAreaPaddingChangedWithCheckTit
     context.pattern->MarkSafeAreaPaddingChangedWithCheckTitleBar(TITLE_BAR_HEIGHT_LARGE);
 
     EXPECT_FALSE(context.pattern->IsSafeAreaPaddingChanged());
+}
+
+/**
+ * @tc.name: OnScrollEffectOptionsToggled001
+ * @tc.desc: Branch: CHECK_NULL_VOID(scrollableNode) = true
+ *           Condition: scrollableNode_ was never set, toggle handling is a no-op
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, OnScrollEffectOptionsToggled001, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+
+    context.pattern->OnScrollEffectOptionsToggled();
+
+    EXPECT_DOUBLE_EQ(context.pattern->currentScrollOffset_, 0.0);
+    EXPECT_FALSE(context.titleBarPattern->IsScrollEffectEnabled());
+    EXPECT_FALSE(context.titleBarPattern->GetParseStartOffset().has_value());
+    EXPECT_FALSE(context.titleBarPattern->GetParseEndOffset().has_value());
+}
+
+/**
+ * @tc.name: OnScrollEffectOptionsToggled002
+ * @tc.desc: Branch: CHECK_NULL_VOID(scrollablePattern) = true
+ *           Condition: scrollableNode_ points to a node whose pattern is not ScrollablePattern
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, OnScrollEffectOptionsToggled002, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    auto scrollNode = CreatePlainTextNode("NotScrollable");
+    ASSERT_NE(scrollNode, nullptr);
+    context.pattern->SetScrollableNode(WeakPtr<FrameNode>(scrollNode));
+
+    context.pattern->OnScrollEffectOptionsToggled();
+
+    EXPECT_DOUBLE_EQ(context.pattern->currentScrollOffset_, 0.0);
+    EXPECT_FALSE(context.titleBarPattern->IsScrollEffectEnabled());
+    EXPECT_FALSE(context.titleBarPattern->GetParseStartOffset().has_value());
+}
+
+/**
+ * @tc.name: OnScrollEffectOptionsToggled003
+ * @tc.desc: Branch: CHECK_NULL_VOID(scrollablePattern) = false, full re-init path
+ *           Condition: total offset (55px) falls between start (10px) and end (100px)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, OnScrollEffectOptionsToggled003, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    context.node->AddChild(context.titleBarNode);
+    auto scrollNode = CreateScrollableNodeWithOffset(55.0);
+    ASSERT_NE(scrollNode, nullptr);
+    context.pattern->SetScrollableNode(WeakPtr<FrameNode>(scrollNode));
+    SetupScrollEffectOptionsOnTitleBar(context.titleBarPattern, ScrollEffectType::COMMON_BLUR,
+        CalcDimension(10.0, DimensionUnit::PX), CalcDimension(100.0, DimensionUnit::PX));
+
+    context.pattern->OnScrollEffectOptionsToggled();
+
+    EXPECT_DOUBLE_EQ(context.pattern->currentScrollOffset_, 55.0);
+    EXPECT_TRUE(context.titleBarPattern->IsScrollEffectEnabled());
+    ASSERT_TRUE(context.titleBarPattern->GetParseStartOffset().has_value());
+    EXPECT_NEAR(context.titleBarPattern->GetParseStartOffset().value().ConvertToPx(), 10.0, FLOAT_EPSILON);
+    ASSERT_TRUE(context.titleBarPattern->GetParseEndOffset().has_value());
+    EXPECT_NEAR(context.titleBarPattern->GetParseEndOffset().value().ConvertToPx(), 100.0, FLOAT_EPSILON);
+    EXPECT_NEAR(context.titleBarPattern->GetScrollScale(), 0.5, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: OnScrollEffectOptionsToggled004
+ * @tc.desc: Branch: full re-init path with total offset below start offset
+ *           Branch: if (LessOrEqual(currentOffset, startOffset) && !IsTitleBarStyleStartUpdate()) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, OnScrollEffectOptionsToggled004, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    context.node->AddChild(context.titleBarNode);
+    auto scrollNode = CreateScrollableNodeWithOffset(5.0);
+    ASSERT_NE(scrollNode, nullptr);
+    context.pattern->SetScrollableNode(WeakPtr<FrameNode>(scrollNode));
+    SetupScrollEffectOptionsOnTitleBar(context.titleBarPattern, ScrollEffectType::COMMON_BLUR,
+        CalcDimension(10.0, DimensionUnit::PX), CalcDimension(100.0, DimensionUnit::PX));
+
+    context.pattern->OnScrollEffectOptionsToggled();
+
+    EXPECT_DOUBLE_EQ(context.pattern->currentScrollOffset_, 5.0);
+    EXPECT_TRUE(context.titleBarPattern->IsScrollEffectEnabled());
+    EXPECT_NEAR(context.titleBarPattern->GetScrollScale(), 0.0, FLOAT_EPSILON);
+    EXPECT_TRUE(context.titleBarPattern->IsTitleBarStyleStartUpdate());
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleEndUpdate());
+}
+
+/**
+ * @tc.name: OnScrollEffectOptionsToggled005
+ * @tc.desc: Branch: full re-init path with total offset above end offset
+ *           Branch: if (GreatOrEqual(currentOffset, endOffset) && !IsTitleBarStyleEndUpdate()) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, OnScrollEffectOptionsToggled005, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    context.node->AddChild(context.titleBarNode);
+    auto scrollNode = CreateScrollableNodeWithOffset(120.0);
+    ASSERT_NE(scrollNode, nullptr);
+    context.pattern->SetScrollableNode(WeakPtr<FrameNode>(scrollNode));
+    SetupScrollEffectOptionsOnTitleBar(context.titleBarPattern, ScrollEffectType::COMMON_BLUR,
+        CalcDimension(10.0, DimensionUnit::PX), CalcDimension(100.0, DimensionUnit::PX));
+
+    context.pattern->OnScrollEffectOptionsToggled();
+
+    EXPECT_DOUBLE_EQ(context.pattern->currentScrollOffset_, 120.0);
+    EXPECT_TRUE(context.titleBarPattern->IsScrollEffectEnabled());
+    EXPECT_NEAR(context.titleBarPattern->GetScrollScale(), 1.0, FLOAT_EPSILON);
+    EXPECT_TRUE(context.titleBarPattern->IsTitleBarStyleEndUpdate());
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleStartUpdate());
+}
+
+/**
+ * @tc.name: SetTitlebarOptionsScrollEffectToggleOn001
+ * @tc.desc: Branch: scrollEffectOptionsToggled (nullopt -> has_value) via SetTitlebarOptions
+ *           Condition: parent NavDestination base pattern is notified and re-initialized
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, SetTitlebarOptionsScrollEffectToggleOn001, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    context.node->AddChild(context.titleBarNode);
+    auto scrollNode = CreateScrollableNodeWithOffset(55.0);
+    ASSERT_NE(scrollNode, nullptr);
+    context.pattern->SetScrollableNode(WeakPtr<FrameNode>(scrollNode));
+    BlurStyleOption blurStyleOption;
+    context.titleBarPattern->options_.bgOptions.blurStyleOption = blurStyleOption;
+
+    NavigationTitlebarOptions opt;
+    opt.bgOptions.blurStyleOption = blurStyleOption;
+    ScrollEffectOptions scrollEffectOptions;
+    scrollEffectOptions.scrollEffectType = ScrollEffectType::COMMON_BLUR;
+    scrollEffectOptions.blurEffectiveStartOffset = CalcDimension(10.0, DimensionUnit::PX);
+    scrollEffectOptions.blurEffectiveEndOffset = CalcDimension(100.0, DimensionUnit::PX);
+    opt.bgOptions.scrollEffectOptions = scrollEffectOptions;
+
+    context.titleBarPattern->SetTitlebarOptions(opt);
+
+    EXPECT_TRUE(context.titleBarPattern->IsScrollEffectEnabled());
+    EXPECT_DOUBLE_EQ(context.pattern->currentScrollOffset_, 55.0);
+    ASSERT_TRUE(context.titleBarPattern->GetParseStartOffset().has_value());
+    EXPECT_NEAR(context.titleBarPattern->GetParseStartOffset().value().ConvertToPx(), 10.0, FLOAT_EPSILON);
+    EXPECT_NEAR(context.titleBarPattern->GetScrollScale(), 0.5, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: SetTitlebarOptionsScrollEffectToggleOff001
+ * @tc.desc: Branch: scrollEffectOptionsToggled (has_value -> nullopt) via SetTitlebarOptions
+ *           Condition: titlebar scroll effect state is reset
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, SetTitlebarOptionsScrollEffectToggleOff001, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    context.node->AddChild(context.titleBarNode);
+    auto scrollNode = CreateScrollableNodeWithOffset(55.0);
+    ASSERT_NE(scrollNode, nullptr);
+    context.pattern->SetScrollableNode(WeakPtr<FrameNode>(scrollNode));
+    SetupScrollEffectOptionsOnTitleBar(context.titleBarPattern, ScrollEffectType::COMMON_BLUR,
+        CalcDimension(10.0, DimensionUnit::PX), CalcDimension(100.0, DimensionUnit::PX));
+    BlurStyleOption blurStyleOption;
+    context.titleBarPattern->options_.bgOptions.blurStyleOption = blurStyleOption;
+
+    NavigationTitlebarOptions opt;
+    opt.bgOptions.blurStyleOption = blurStyleOption;
+
+    context.titleBarPattern->SetTitlebarOptions(opt);
+
+    EXPECT_FALSE(context.titleBarPattern->IsScrollEffectEnabled());
+    EXPECT_TRUE(context.titleBarPattern->needUpdateBackButtonEffect_);
+    EXPECT_TRUE(context.titleBarPattern->needUpdateMenuBrightness_);
+}
+
+/**
+ * @tc.name: SetTitlebarOptionsScrollEffectNoToggle001
+ * @tc.desc: Branch: scrollEffectOptionsToggled = false (has_value -> has_value) via SetTitlebarOptions
+ *           Condition: parent pattern is not re-notified, offset is not re-synced
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, SetTitlebarOptionsScrollEffectNoToggle001, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    context.node->AddChild(context.titleBarNode);
+    auto scrollNode = CreateScrollableNodeWithOffset(55.0);
+    ASSERT_NE(scrollNode, nullptr);
+    context.pattern->SetScrollableNode(WeakPtr<FrameNode>(scrollNode));
+    BlurStyleOption blurStyleOption;
+    context.titleBarPattern->options_.bgOptions.blurStyleOption = blurStyleOption;
+
+    NavigationTitlebarOptions first;
+    first.bgOptions.blurStyleOption = blurStyleOption;
+    ScrollEffectOptions scrollEffectOptions;
+    scrollEffectOptions.scrollEffectType = ScrollEffectType::COMMON_BLUR;
+    scrollEffectOptions.blurEffectiveStartOffset = CalcDimension(10.0, DimensionUnit::PX);
+    scrollEffectOptions.blurEffectiveEndOffset = CalcDimension(100.0, DimensionUnit::PX);
+    first.bgOptions.scrollEffectOptions = scrollEffectOptions;
+    context.titleBarPattern->SetTitlebarOptions(first);
+    ASSERT_TRUE(context.titleBarPattern->IsScrollEffectEnabled());
+    ASSERT_DOUBLE_EQ(context.pattern->currentScrollOffset_, 55.0);
+
+    auto stubPattern = scrollNode->GetPattern<StubScrollablePatternForEffect>();
+    ASSERT_NE(stubPattern, nullptr);
+    stubPattern->totalOffset_ = 88.0;
+    scrollEffectOptions.blurEffectiveStartOffset = CalcDimension(20.0, DimensionUnit::PX);
+    first.bgOptions.scrollEffectOptions = scrollEffectOptions;
+    context.titleBarPattern->SetTitlebarOptions(first);
+
+    EXPECT_TRUE(context.titleBarPattern->IsScrollEffectEnabled());
+    EXPECT_DOUBLE_EQ(context.pattern->currentScrollOffset_, 55.0);
+    ASSERT_TRUE(context.titleBarPattern->GetParseStartOffset().has_value());
+    EXPECT_NEAR(context.titleBarPattern->GetParseStartOffset().value().ConvertToPx(), 10.0, FLOAT_EPSILON);
 }
 
 } // namespace OHOS::Ace::NG
