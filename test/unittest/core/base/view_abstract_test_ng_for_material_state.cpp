@@ -1034,6 +1034,46 @@ HWTEST_F(ViewAbstractTestNg, LowerGearLevel001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: GetImmersiveMaterialConfigColorBlendMode001
+ * @tc.desc: Test TINTED_GLASS is enabled only for supported components with a visible material color
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewAbstractTestNg, GetImmersiveMaterialConfigColorBlendMode001, TestSize.Level1)
+{
+    UiMaterialLevelGuard guard(UiMaterialLevel::EXQUISITE);
+    auto buttonNode = AceType::MakeRefPtr<FrameNode>(V2::BUTTON_ETS_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    auto toggleNode = AceType::MakeRefPtr<FrameNode>(V2::TOGGLE_ETS_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    auto otherNode = AceType::MakeRefPtr<FrameNode>("test", -1, AceType::MakeRefPtr<Pattern>());
+
+    auto options = std::make_shared<ImmersiveOptions>();
+    options->style = UiMaterialStyle::REGULAR;
+    options->colorBlendMode = MaterialColorBlendMode::TINTED_GLASS;
+    options->materialColor = Color(0xFFFF0000);
+
+    auto buttonConfig = MaterialUtils::GetImmersiveMaterialConfig(options, 1.0f, ColorMode::LIGHT, buttonNode);
+    ASSERT_TRUE(buttonConfig.has_value());
+    EXPECT_EQ(buttonConfig->colorBlendMode, MaterialColorBlendMode::TINTED_GLASS);
+
+    auto toggleConfig = MaterialUtils::GetImmersiveMaterialConfig(options, 1.0f, ColorMode::LIGHT, toggleNode);
+    ASSERT_TRUE(toggleConfig.has_value());
+    EXPECT_EQ(toggleConfig->colorBlendMode, MaterialColorBlendMode::TINTED_GLASS);
+
+    auto otherConfig = MaterialUtils::GetImmersiveMaterialConfig(options, 1.0f, ColorMode::LIGHT, otherNode);
+    ASSERT_TRUE(otherConfig.has_value());
+    EXPECT_EQ(otherConfig->colorBlendMode, MaterialColorBlendMode::LINEAR_MIX);
+
+    options->materialColor = Color(0x00FF0000);
+    auto zeroAlphaConfig = MaterialUtils::GetImmersiveMaterialConfig(options, 1.0f, ColorMode::LIGHT, buttonNode);
+    ASSERT_TRUE(zeroAlphaConfig.has_value());
+    EXPECT_EQ(zeroAlphaConfig->colorBlendMode, MaterialColorBlendMode::LINEAR_MIX);
+
+    options->materialColor = std::nullopt;
+    auto noColorConfig = MaterialUtils::GetImmersiveMaterialConfig(options, 1.0f, ColorMode::LIGHT, buttonNode);
+    ASSERT_TRUE(noColorConfig.has_value());
+    EXPECT_EQ(noColorConfig->colorBlendMode, MaterialColorBlendMode::LINEAR_MIX);
+}
+
+/**
  * @tc.name: SetImmersiveOptionsLightEffectDisable001
  * @tc.desc: Test UninitLightEffect triggers when lightEffect config changes from enabled to disabled
  * @tc.type: FUNC

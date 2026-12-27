@@ -303,42 +303,6 @@ HWTEST_F(UiMaterialFilterCreatorTestNg, TintedGlass_AlphaFull_DarkModeBgEqualsA,
 }
 
 /**
- * @tc.name: TintedGlass_AlphaZero_ModeStillActive
- * @tc.desc: TINTED_GLASS with alpha=0, bg params equal B (same as LINEAR_MIX), but ColorBlendMode/VibrancyStrength
- * still set
- * @tc.type: FUNC
- */
-HWTEST_F(UiMaterialFilterCreatorTestNg, TintedGlass_AlphaZero_ModeStillActive, TestSize.Level1)
-{
-    auto linearConfig = CreateGentleMaterialConfig(COLOR_ZERO_ALPHA);
-    auto linearFilter = UiMaterialFilterCreator::ConvertToUiMaterialFilter(linearConfig);
-    ASSERT_NE(linearFilter, nullptr);
-    auto linearGlass = std::static_pointer_cast<Rosen::RSNGFrostedGlassFilter>(linearFilter);
-    ASSERT_NE(linearGlass, nullptr);
-    auto linearBgRates = linearGlass->Getter<Rosen::FrostedGlassBgRatesTag>()->Get();
-    auto linearBgKBS = linearGlass->Getter<Rosen::FrostedGlassBgKBSTag>()->Get();
-
-    auto tintedConfig = CreateTintedGlassConfig(COLOR_ZERO_ALPHA);
-    auto tintedFilter = UiMaterialFilterCreator::ConvertToUiMaterialFilter(tintedConfig);
-    ASSERT_NE(tintedFilter, nullptr);
-    auto tintedGlass = std::static_pointer_cast<Rosen::RSNGFrostedGlassFilter>(tintedFilter);
-    ASSERT_NE(tintedGlass, nullptr);
-    auto tintedBgRates = tintedGlass->Getter<Rosen::FrostedGlassBgRatesTag>()->Get();
-    auto tintedBgKBS = tintedGlass->Getter<Rosen::FrostedGlassBgKBSTag>()->Get();
-
-    EXPECT_TRUE(NearEqual(tintedBgRates[0], linearBgRates[0]));
-    EXPECT_TRUE(NearEqual(tintedBgRates[1], linearBgRates[1]));
-    EXPECT_TRUE(NearEqual(tintedBgKBS[0], linearBgKBS[0]));
-    EXPECT_TRUE(NearEqual(tintedBgKBS[1], linearBgKBS[1]));
-    EXPECT_TRUE(NearEqual(tintedBgKBS[2], linearBgKBS[2]));
-
-    auto colorBlendMode = tintedGlass->Getter<Rosen::FrostedGlassColorBlendModeTag>()->Get();
-    EXPECT_EQ(colorBlendMode, TINTED_GLASS_COLOR_BLEND_MODE);
-    auto vibrancyStrength = tintedGlass->Getter<Rosen::FrostedGlassVibrancyStrengthTag>()->Get();
-    EXPECT_TRUE(NearEqual(vibrancyStrength, 1.0f));
-}
-
-/**
  * @tc.name: TintedGlass_AlphaHalf_BgInterpolated
  * @tc.desc: TINTED_GLASS with alpha=128/255, bg params should be A*alpha + B*(1-alpha)
  * @tc.type: FUNC

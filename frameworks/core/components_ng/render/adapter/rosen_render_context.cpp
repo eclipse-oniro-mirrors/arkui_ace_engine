@@ -6969,15 +6969,12 @@ void RosenRenderContext::OnLightIntensityUpdate(const float lightIntensity)
     CHECK_NULL_VOID(rsNode_);
     rsNode_->SetLightIntensity(lightIntensity);
     RequestNextFrame();
-    // A point light is being set with positive intensity. Turn off the material background point light
-    // if it is still active, so the material touch light does not render (point light has priority).
-    // ClearBackgroundPointLight zeroes intensity/illuminated, which makes the render service unregister
-    // the stale light source. Zero intensity means the point light is disabled and keeps no priority.
+    // A point light is being set with positive intensity. Detach the material background shader so it
+    // cannot overwrite the coverage point light state (background applies after coverage) or draw a
+    // duplicate illumination layer. Zero intensity means the point light is disabled and keeps no priority.
     if (backgroundPointLightShader_ && Positive(lightIntensity)) {
-        auto shader = std::static_pointer_cast<Rosen::RSNGPointLight>(backgroundPointLightShader_);
-        if (shader && shader->Getter<Rosen::PointLightIlluminatedTypeTag>()->Get() != 0) {
-            ClearBackgroundPointLight();
-        }
+        rsNode_->SetBackgroundNGShader(nullptr);
+        backgroundPointLightShader_.reset();
     }
 }
 

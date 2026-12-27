@@ -357,7 +357,8 @@ std::optional<ImmersiveMaterialConfig> MaterialUtils::GetImmersiveMaterialConfig
         result.materialColor = materialColor;
     }
     result.colorBlendMode =
-        (options->colorBlendMode == MaterialColorBlendMode::TINTED_GLASS && IsTintedGlassSupported(node))
+        (options->colorBlendMode == MaterialColorBlendMode::TINTED_GLASS && IsTintedGlassSupported(node) &&
+            result.materialColor.has_value() && result.materialColor->GetAlpha() > 0)
             ? MaterialColorBlendMode::TINTED_GLASS
             : MaterialColorBlendMode::LINEAR_MIX;
     return result;
