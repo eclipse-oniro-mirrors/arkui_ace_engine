@@ -32,6 +32,7 @@
 namespace OHOS::Ace::NG {
 
 namespace {
+constexpr uint32_t SVG_CACHE_RELEASE_DELAY_MS = 1000;
 void CapToPixelLimit(SizeF& targetSize)
 {
     if (!targetSize.IsPositive()) {
@@ -81,17 +82,52 @@ ImageLoadingContext::~ImageLoadingContext()
             }
         }
     }
-    // clear the cache for SVG (when GetSvgCacheSkipEnabled() is true) or BASE64 images
-    if (imageObj_ && ((SystemProperties::GetSvgCacheSkipEnabled() && imageObj_->GetSVGDom()) ||
-                      src_.GetSrcType() == SrcType::BASE64)) {
-        auto pipelineCtx = PipelineContext::GetCurrentContext();
-        if (pipelineCtx) {
-            auto cache = pipelineCtx->GetImageCache();
-            if (cache) {
-                cache->ClearCacheImgObj(src_.GetKey());
-            }
+    // clear the cache for BASE64 images immediately
+    if (imageObj_ && src_.GetSrcType() == SrcType::BASE64) {
+        ClearCacheImgObjImmediately();
+        return;
+    }
+    // clear the SVG cache immediately in SceneBoard, otherwise release it after a delay so that
+    // frequent component rebuilds can hit the cached SvgImageObject and avoid flickering
+    if (imageObj_ && SystemProperties::GetSvgCacheSkipEnabled() && imageObj_->GetSVGDom()) {
+        if (isSceneBoardWindow_) {
+            ClearCacheImgObjImmediately();
+        } else {
+            ReleaseSvgCacheDelayed();
         }
     }
+}
+
+void ImageLoadingContext::ClearCacheImgObjImmediately()
+{
+    auto pipelineCtx = PipelineContext::GetCurrentContext();
+    if (!pipelineCtx) {
+        return;
+    }
+    auto cache = pipelineCtx->GetImageCache();
+    if (cache) {
+        cache->ClearCacheImgObj(src_.GetKey());
+    }
+}
+
+void ImageLoadingContext::ReleaseSvgCacheDelayed()
+{
+    auto pipelineCtx = PipelineContext::GetCurrentContext();
+    CHECK_NULL_VOID(pipelineCtx);
+    auto cache = pipelineCtx->GetImageCache();
+    CHECK_NULL_VOID(cache);
+    auto taskExecutor = pipelineCtx->GetTaskExecutor();
+    CHECK_NULL_VOID(taskExecutor);
+    auto key = src_.GetKey();
+    auto cachedObj = imageObj_;
+    auto weakCache = AceType::WeakClaim(AceType::RawPtr(cache));
+    taskExecutor->PostDelayedTask(
+        [weakCache, key, cachedObj]() {
+            auto cache = weakCache.Upgrade();
+            CHECK_NULL_VOID(cache);
+            cache->ClearCacheImgObjIfUnused(key, cachedObj);
+        },
+        TaskExecutor::TaskType::UI, SVG_CACHE_RELEASE_DELAY_MS, "ArkUISvgCacheRelease");
 }
 
 SizeF ImageLoadingContext::CalculateTargetSize(const SizeF& srcSize, const SizeF& dstSize, const SizeF& rawImageSize)

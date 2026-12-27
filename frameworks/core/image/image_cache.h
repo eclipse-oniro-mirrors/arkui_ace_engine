@@ -71,6 +71,13 @@ public:
     @param key The unique identifier for the cached image object.
     */
     void ClearCacheImgObj(const std::string& key);
+    /**
+    @brief Clears the cached NG image object for the key only when it is no longer referenced outside the cache.
+    @param key The unique identifier for the cached image object.
+    @param imgObj The cached image object expected to be released.
+    @return true if the cached entry was removed.
+    */
+    bool ClearCacheImgObjIfUnused(const std::string& key, const RefPtr<NG::ImageObject>& imgObj);
 
     void SetCapacity(size_t capacity)
     {

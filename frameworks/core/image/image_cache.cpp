@@ -134,6 +134,27 @@ void ImageCache::ClearCacheImgObj(const std::string& key)
     }
 }
 
+bool ImageCache::ClearCacheImgObjIfUnused(const std::string& key, const RefPtr<NG::ImageObject>& imgObj)
+{
+    if (key.empty() || !imgObj) {
+        return false;
+    }
+    std::scoped_lock lock(imgObjMutex_);
+    auto iter = imgObjCacheNG_.find(key);
+    if (iter == imgObjCacheNG_.end() || iter->second->cacheObj != imgObj) {
+        return false;
+    }
+    // The cache entry and the caller's ref hold two references; extra references mean the object is still in use.
+    constexpr int32_t UNUSED_REF_COUNT = 2;
+    if (imgObj->RefCount() > UNUSED_REF_COUNT) {
+        return false;
+    }
+    ACE_SCOPED_TRACE("ClearCacheImgObjIfUnused key:%s", key.c_str());
+    cacheImgObjListNG_.erase(iter->second);
+    imgObjCacheNG_.erase(iter);
+    return true;
+}
+
 RefPtr<ImageObject> ImageCache::GetCacheImgObj(const std::string& key)
 {
     std::scoped_lock lock(imgObjMutex_);
