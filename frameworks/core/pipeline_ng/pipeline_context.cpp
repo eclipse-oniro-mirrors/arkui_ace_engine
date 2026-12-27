@@ -9014,6 +9014,21 @@ bool PipelineContext::CheckSourceTypeChange(SourceType currentSourceType)
     return ret;
 }
 
+bool PipelineContext::GetMaxGpuBufferSize(uint32_t& maxWidth, uint32_t& maxHeight)
+{
+#ifdef ENABLE_ROSEN_BACKEND
+    auto rsUIDirector = GetRSUIDirector();
+    CHECK_NULL_RETURN(rsUIDirector, false);
+    auto rsUIContext = rsUIDirector->GetRSUIContext();
+    CHECK_NULL_RETURN(rsUIContext, false);
+    auto rsRenderInterface = rsUIContext->GetRSRenderInterface();
+    CHECK_NULL_RETURN(rsRenderInterface, false);
+    return rsRenderInterface->GetMaxGpuBufferSize(maxWidth, maxHeight) == 0;
+#else
+    return false;
+#endif
+}
+
 std::pair<uint32_t, std::string> PipelineContext::ExeAppAIFunctionCallback(const std::string& funcName,
     const std::string& params, const sptr<IRemoteObject>& remoteObj, int32_t nodeId)
 {
