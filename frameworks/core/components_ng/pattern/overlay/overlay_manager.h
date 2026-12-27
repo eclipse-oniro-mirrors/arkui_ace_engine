@@ -55,6 +55,8 @@ class ChainedTransitionEffect;
 class ModalPresentationPattern;
 struct InnerExtraConfig {
     RefPtr<ChainedTransitionEffect> transition;
+    int32_t dpiFollowStrategy = 1;
+    bool isDpiFollowStrategySet = false;
 };
 struct CalendarSettingData;
 struct ContentCoverParam;

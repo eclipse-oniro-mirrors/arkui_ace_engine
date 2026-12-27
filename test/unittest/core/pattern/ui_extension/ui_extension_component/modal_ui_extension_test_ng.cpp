@@ -146,7 +146,8 @@ HWTEST_F(ModalUIExtensionTestNg, ModalUIExtensionCreateTest003, TestSize.Level1)
     InnerModalUIExtensionConfig config;
     config.isModal = true;
     config.isAsyncModalBinding = true;
-    config.isDensityFollowHost = true;
+    config.dpiFollowStrategy = DpiFollowStrategy::FOLLOW_HOST_DPI;
+    config.isDpiFollowStrategySet = true;
     config.isWindowModeFollowHost = true;
     config.isModalRequestFocus = false;
     config.isModalFixFocus = true;
@@ -349,7 +350,8 @@ HWTEST_F(ModalUIExtensionTestNg, ModalUIExtensionConfigTest003, TestSize.Level1)
     InnerModalUIExtensionConfig config;
     EXPECT_FALSE(config.isAsyncModalBinding);
     EXPECT_TRUE(config.isModal);
-    EXPECT_FALSE(config.isDensityFollowHost);
+    EXPECT_EQ(config.dpiFollowStrategy, DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI);
+    EXPECT_FALSE(config.isDpiFollowStrategySet);
     EXPECT_FALSE(config.isWindowModeFollowHost);
     EXPECT_TRUE(config.isModalRequestFocus);
     EXPECT_FALSE(config.isModalFixFocus);
@@ -432,11 +434,115 @@ HWTEST_F(ModalUIExtensionTestNg, ModalUIExtensionDensityDpiTest001, TestSize.Lev
     AAFwk::Want want;
     want.SetElementName("com.test.bundle", "com.test.ability");
     InnerModalUIExtensionConfig config;
-    config.isDensityFollowHost = true;
+    config.dpiFollowStrategy = DpiFollowStrategy::FOLLOW_HOST_DPI;
+    config.isDpiFollowStrategySet = true;
     auto node = UIExtensionModelNG::Create(want, callbacks, config);
     ASSERT_NE(node, nullptr);
     auto pattern = node->GetPattern<UIExtensionPattern>();
     ASSERT_NE(pattern, nullptr);
+#endif
+}
+
+/**
+ * @tc.name: ModalUIExtensionDpiFollowStrategyTest001
+ * @tc.desc: Test the modal component passes each configured dpiFollowStrategy to the pattern as configured
+ * @tc.type: FUNC
+ */
+HWTEST_F(ModalUIExtensionTestNg, ModalUIExtensionDpiFollowStrategyTest001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto callbacks = CreateCallbacks();
+    AAFwk::Want want;
+    want.SetElementName("com.test.bundle", "com.test.ability");
+    auto pipeline = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto savedHostStrategy = pipeline->GetUIExtensionDensityFollowHost();
+    const DpiFollowStrategy strategies[] = { DpiFollowStrategy::FOLLOW_HOST_DPI,
+        DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI, DpiFollowStrategy::FOLLOW_HOST_DPI_ALL };
+    for (const auto strategy : strategies) {
+        InnerModalUIExtensionConfig config;
+        config.dpiFollowStrategy = strategy;
+        config.isDpiFollowStrategySet = true;
+        auto configuredNode = UIExtensionModelNG::Create(want, callbacks, config);
+        ASSERT_NE(configuredNode, nullptr);
+        auto configuredPattern = configuredNode->GetPattern<UIExtensionPattern>();
+        ASSERT_NE(configuredPattern, nullptr);
+        EXPECT_EQ(configuredPattern->GetDpiFollowStrategy(), strategy);
+        EXPECT_TRUE(configuredPattern->IsDpiFollowStrategySet());
+        pipeline->SetUIExtensionDensityFollowHost(DpiFollowStrategy::FOLLOW_HOST_DPI_ALL);
+        EXPECT_EQ(configuredPattern->GetEffectiveDpiFollowStrategy(), strategy);
+    }
+    pipeline->SetUIExtensionDensityFollowHost(savedHostStrategy);
+#endif
+}
+
+/**
+ * @tc.name: ModalUIExtensionDpiFollowStrategyTest002
+ * @tc.desc: Test the modal config written by the createModalUIExtension entries when the option is not configured:
+ *           only FOLLOW_HOST_DPI_ALL of the host is inherited, the other host strategies keep FOLLOW_HOST_DPI
+ * @tc.type: FUNC
+ */
+HWTEST_F(ModalUIExtensionTestNg, ModalUIExtensionDpiFollowStrategyTest002, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto callbacks = CreateCallbacks();
+    AAFwk::Want want;
+    want.SetElementName("com.test.bundle", "com.test.ability");
+    InnerModalUIExtensionConfig config;
+    config.dpiFollowStrategy = DpiFollowStrategy::FOLLOW_HOST_DPI;
+    config.isDpiFollowStrategySet = false;
+    auto node = UIExtensionModelNG::Create(want, callbacks, config);
+    ASSERT_NE(node, nullptr);
+    auto pattern = node->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto pipeline = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto savedHostStrategy = pipeline->GetUIExtensionDensityFollowHost();
+    pipeline->SetUIExtensionDensityFollowHost(DpiFollowStrategy::FOLLOW_HOST_DPI);
+    EXPECT_EQ(pattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_HOST_DPI);
+    pipeline->SetUIExtensionDensityFollowHost(DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI);
+    EXPECT_EQ(pattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_HOST_DPI);
+    pipeline->SetUIExtensionDensityFollowHost(DpiFollowStrategy::FOLLOW_HOST_DPI_ALL);
+    EXPECT_EQ(pattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_HOST_DPI_ALL);
+    pipeline->SetUIExtensionDensityFollowHost(savedHostStrategy);
+#endif
+}
+
+/**
+ * @tc.name: ModalUIExtensionDpiFollowStrategyTest003
+ * @tc.desc: Test the default config keeps the legacy behaviour of the callers that rely on isDensityFollowHost
+ * @tc.type: FUNC
+ */
+HWTEST_F(ModalUIExtensionTestNg, ModalUIExtensionDpiFollowStrategyTest003, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto callbacks = CreateCallbacks();
+    AAFwk::Want want;
+    want.SetElementName("com.test.bundle", "com.test.ability");
+    auto pipeline = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto savedHostStrategy = pipeline->GetUIExtensionDensityFollowHost();
+
+    InnerModalUIExtensionConfig defaultConfig;
+    auto defaultNode = UIExtensionModelNG::Create(want, callbacks, defaultConfig);
+    ASSERT_NE(defaultNode, nullptr);
+    auto defaultPattern = defaultNode->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(defaultPattern, nullptr);
+    pipeline->SetUIExtensionDensityFollowHost(DpiFollowStrategy::FOLLOW_HOST_DPI);
+    EXPECT_EQ(defaultPattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI);
+    pipeline->SetUIExtensionDensityFollowHost(DpiFollowStrategy::FOLLOW_HOST_DPI_ALL);
+    EXPECT_EQ(defaultPattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_HOST_DPI_ALL);
+
+    InnerModalUIExtensionConfig followHostConfig;
+    followHostConfig.dpiFollowStrategy = DpiFollowStrategy::FOLLOW_HOST_DPI;
+    followHostConfig.isDpiFollowStrategySet = true;
+    auto followHostNode = UIExtensionModelNG::Create(want, callbacks, followHostConfig);
+    ASSERT_NE(followHostNode, nullptr);
+    auto followHostPattern = followHostNode->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(followHostPattern, nullptr);
+    pipeline->SetUIExtensionDensityFollowHost(DpiFollowStrategy::FOLLOW_HOST_DPI_ALL);
+    EXPECT_EQ(followHostPattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_HOST_DPI);
+    pipeline->SetUIExtensionDensityFollowHost(savedHostStrategy);
 #endif
 }
 

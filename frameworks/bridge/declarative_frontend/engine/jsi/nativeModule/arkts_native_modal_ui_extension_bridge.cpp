@@ -32,6 +32,7 @@
 #include "core/components_ng/property/transition_property.h"
 #include "core/components_ng/pattern/overlay/overlay_manager.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_component/modal_ui_extension_proxy_impl.h"
+#include "core/components_ng/pattern/ui_extension/ui_extension_utils.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "core/animation/animation_pub.h"
 #include "core/animation/curve.h"
@@ -707,17 +708,22 @@ void ParseModalUIExtensionCallbacks(
         vm, callbackObj->Get(vm, panda::StringRef::NewFromUtf8(vm, "onDrawReady")), instanceId);
 }
 void ParseOptionsFromArg(EcmaVM* vm, const Local<JSValueRef>& optionsArg,
-    bool& isDensityFollowHost, bool& isWindowModeFollowHost, NG::InnerExtraConfig& extraConfig)
+    bool& isWindowModeFollowHost, NG::InnerExtraConfig& extraConfig)
 {
-    isDensityFollowHost = true;
     isWindowModeFollowHost = true;
+    extraConfig.dpiFollowStrategy = static_cast<int32_t>(DpiFollowStrategy::FOLLOW_HOST_DPI);
+    extraConfig.isDpiFollowStrategySet = false;
     if (!optionsArg->IsObject(vm)) {
         return;
     }
     auto optionsObj = optionsArg->ToObject(vm);
     auto dpiArg = optionsObj->Get(vm, panda::StringRef::NewFromUtf8(vm, "dpiFollowStrategy"));
     if (dpiArg->IsNumber()) {
-        isDensityFollowHost = (dpiArg->ToNumber(vm)->Int32Value(vm) == FOLLOW_HOST_STRATEGY);
+        int32_t dpiFollowStrategy = dpiArg->ToNumber(vm)->Int32Value(vm);
+        if (IsValidDtsDpiFollowStrategy(dpiFollowStrategy)) {
+            extraConfig.dpiFollowStrategy = dpiFollowStrategy;
+            extraConfig.isDpiFollowStrategySet = true;
+        }
     }
     auto windowModeArg = optionsObj->Get(vm, panda::StringRef::NewFromUtf8(vm, "windowModeFollowStrategy"));
     if (windowModeArg->IsNumber()) {
@@ -754,17 +760,15 @@ ArkUINativeModuleValue ModalUIExtensionBridge::CreateModalUIExtension(ArkUIRunti
     CHECK_NULL_RETURN(wantWrap, panda::NumberRef::New(vm, 0));
     const AAFwk::Want& want = wantWrap->GetWant();
 
-    bool isDensityFollowHost = false;
     bool isWindowModeFollowHost = false;
     ModalUIExtensionConfig config;
     NG::InnerExtraConfig extraConfig;
     Local<JSValueRef> optionsArg = runtimeCallInfo->GetCallArgRef(ARG_INDEX_OPTIONS);
-    ParseOptionsFromArg(vm, optionsArg, isDensityFollowHost, isWindowModeFollowHost, extraConfig);
+    ParseOptionsFromArg(vm, optionsArg, isWindowModeFollowHost, extraConfig);
     config.isProhibitBack = true;
     config.prohibitedRemoveByRouter = true;
     config.isAllowAddChildBelowModalUec = true;
     config.isModalFixFocus = true;
-    config.isDensityFollowHost = isDensityFollowHost;
     config.isWindowModeFollowHost = isWindowModeFollowHost;
 
     ModalUIExtensionCallbacks callbacks;

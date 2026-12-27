@@ -36,11 +36,12 @@ class UIExtensionProxy;
 struct InnerModalUIExtensionConfig {
     bool isAsyncModalBinding = false;
     bool isModal = true;
-    bool isDensityFollowHost = false;
     bool isWindowModeFollowHost = false;
     bool isModalRequestFocus = true;
     bool isModalFixFocus = false;
     RefPtr<ChainedTransitionEffect> transition;
+    NG::DpiFollowStrategy dpiFollowStrategy = NG::DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI;
+    bool isDpiFollowStrategySet = false;
 };
 
 struct EmbeddedUIExtensionConfig {

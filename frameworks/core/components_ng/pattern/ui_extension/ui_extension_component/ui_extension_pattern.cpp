@@ -1904,7 +1904,7 @@ DpiFollowStrategy UIExtensionPattern::GetEffectiveDpiFollowStrategy()
     UIEXT_LOGI("GetEffectiveDpiFollowStrategy: dpiFollowStrategy=%{public}d, isDpiFollowStrategySet=%{public}d, "
                "fallbackDpiFollowStrategy=%{public}d, effective=%{public}d, instanceId=%{public}d.",
         static_cast<int32_t>(dpiFollowStrategy_), isDpiFollowStrategySet_,
-        static_cast<int32_t>(GetFallbackDpiFollowStrategy(hostDpiFollowStrategy)),
+        static_cast<int32_t>(GetFallbackDpiFollowStrategy(hostDpiFollowStrategy, dpiFollowStrategy_)),
         static_cast<int32_t>(effectiveStrategy), instanceId_);
     return effectiveStrategy;
 }
