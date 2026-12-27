@@ -946,14 +946,16 @@ void GetCustomBuilder(napi_env env, napi_value content, DialogProperties& dialog
     }
 
     auto builderCleaner = Napi::CreateNapiRefCleaner(env, content);
-    dialogProps.customBuilder = [env, builderCleaner]() {
-        if (!builderCleaner || builderCleaner->IsEmpty()) {
+    auto deleted = std::make_shared<bool>(false);
+    dialogProps.customBuilder = [env, builderCleaner, deleted]() {
+        if (!builderCleaner || builderCleaner->IsEmpty() || *deleted) {
             return;
         }
         ScopeRAII scope(env);
         if (!scope) {
             TAG_LOGE(AceLogTag::ACE_DIALOG,
                 "customBuilder of the dialog failed to open the scope of the handle.");
+            *deleted = true;
             builderCleaner->DeleteReference();
             return;
         }
@@ -962,16 +964,18 @@ void GetCustomBuilder(napi_env env, napi_value content, DialogProperties& dialog
         if (builderFunc) {
             napi_call_function(env, nullptr, builderFunc, 0, nullptr, nullptr);
         }
+        *deleted = true;
         builderCleaner->DeleteReference();
     };
-    dialogProps.customBuilderWithId = [env, builderCleaner](const int32_t dialogId) {
-        if (!builderCleaner || builderCleaner->IsEmpty()) {
+    dialogProps.customBuilderWithId = [env, builderCleaner, deleted](const int32_t dialogId) {
+        if (!builderCleaner || builderCleaner->IsEmpty() || *deleted) {
             return;
         }
         ScopeRAII scope(env);
         if (!scope) {
             TAG_LOGE(AceLogTag::ACE_DIALOG,
                 "customBuilderWithId of the dialog failed to open the scope of the handle.");
+            *deleted = true;
             builderCleaner->DeleteReference();
             return;
         }
@@ -982,6 +986,7 @@ void GetCustomBuilder(napi_env env, napi_value content, DialogProperties& dialog
             napi_create_int32(env, dialogId, &dialogIdArg);
             napi_call_function(env, nullptr, builderFunc, 1, &dialogIdArg, nullptr);
         }
+        *deleted = true;
         builderCleaner->DeleteReference();
     };
 }

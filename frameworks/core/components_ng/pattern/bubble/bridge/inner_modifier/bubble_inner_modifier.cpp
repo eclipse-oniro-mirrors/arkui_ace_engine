@@ -396,7 +396,10 @@ void AddBubbleMaskResObj(const RefPtr<BubblePattern>& pattern, const std::string
 {
     CHECK_NULL_VOID(pattern);
     CHECK_NULL_VOID(maskResObj);
-    auto&& updateFunc = [pattern, key](const RefPtr<ResourceObject>& maskResObj) {
+    auto weak = AceType::WeakClaim(AceType::RawPtr(pattern));
+    auto&& updateFunc = [weak, key](const RefPtr<ResourceObject>& maskResObj) {
+        auto pattern = weak.Upgrade();
+        CHECK_NULL_VOID(pattern);
         std::string mask = pattern->GetResCacheMapByKey(key);
         bool result;
         if (mask.empty()) {

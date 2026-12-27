@@ -421,7 +421,12 @@ void SubwindowOhos::InitContainer()
     window_->NapiSetUIContent(url, (napi_env)nullptr, (napi_value)nullptr, Rosen::BackupAndRestoreType::NONE);
     childContainerId_ = SubwindowManager::GetInstance()->GetContainerId(window_->GetWindowId());
     TAG_LOGD(AceLogTag::ACE_SUB_WINDOW, "Window child containerId : %{public}d", childContainerId_);
-    SubwindowManager::GetInstance()->AddParentContainerId(childContainerId_, parentContainerId_);
+    if (childContainerId_ >= 0) {
+        SubwindowManager::GetInstance()->AddParentContainerId(childContainerId_, parentContainerId_);
+    } else {
+        TAG_LOGW(AceLogTag::ACE_SUB_WINDOW,
+            "Invalid childContainerId: %{public}d, skip AddParentContainerId", childContainerId_);
+    }
     // UIExtension cross-window migration: refresh cached host window id and follow the new host
     // window (reparent best-effort, layout fix for modal dialog). Guarded by IsUIExtensionWindow.
     EnableHostWindowMigration();
@@ -673,9 +678,12 @@ void SubwindowOhos::ResizeDialogSubwindow()
         CHECK_NULL_VOID(container);
         auto taskExecutor = container->GetTaskExecutor();
         CHECK_NULL_VOID(taskExecutor);
+        auto weak = AceType::WeakClaim(this);
         taskExecutor->PostTask(
-            [this]() {
-                ResizeWindow();
+            [weak]() {
+                auto self = weak.Upgrade();
+                CHECK_NULL_VOID(self);
+                self->ResizeWindow();
             },
             TaskExecutor::TaskType::UI, "ArkUIResizeDialogSubwindow");
     }

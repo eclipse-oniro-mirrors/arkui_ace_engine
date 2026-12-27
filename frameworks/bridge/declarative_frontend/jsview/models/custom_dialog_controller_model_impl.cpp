@@ -230,7 +230,9 @@ void CustomDialogControllerModelImpl::SetOpenDialog(DialogProperties& dialogProp
     if (customDialog) {
         customDialog = nullptr;
     }
-    buildFunc();
+    if (buildFunc) {
+        buildFunc();
+    }
     customDialog = ViewStackProcessor::GetInstance()->Finish();
     if (!customDialog) {
         LOGE("Builder does not generate view.");

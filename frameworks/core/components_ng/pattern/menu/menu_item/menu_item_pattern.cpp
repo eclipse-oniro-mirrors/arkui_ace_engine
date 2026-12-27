@@ -2450,6 +2450,7 @@ void MenuItemPattern::AddStackSubMenuHeader(RefPtr<FrameNode>& menuNode)
     auto stack = ViewStackProcessor::GetInstance();
 
     auto titleItem = AceType::DynamicCast<FrameNode>(stack->Finish());
+    CHECK_NULL_VOID(titleItem);
     auto pattern = titleItem->GetPattern<MenuItemPattern>();
     CHECK_NULL_VOID(pattern);
     pattern->SetIsStackSubmenuHeader();

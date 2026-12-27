@@ -227,6 +227,9 @@ void CheckTestResult(RefPtr<MenuItemPattern> itemPattern)
  */
 HWTEST_F(MenuPattern2TestNg, ModifyDivider, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Create menu with divider settings and build group-item tree.
+     */
     MenuModelNG MneuModelInstance;
     MenuItemModelNG MneuItemModelInstance;
     MneuModelInstance.Create();
@@ -261,6 +264,10 @@ HWTEST_F(MenuPattern2TestNg, ModifyDivider, TestSize.Level1)
     itemPattern->OnModifyDone();
     itemNode->MountToParent(groupNode);
 
+    /**
+     * @tc.steps: step2. Mount groups to menu and call OnModifyDone to update dividers.
+     * @tc.expected: CheckTestResult verifies divider properties are applied correctly.
+     */
     groupPattern->ModifyDivider();
     itemNode->OnMountToParentDone();
     groupPattern->OnModifyDone();

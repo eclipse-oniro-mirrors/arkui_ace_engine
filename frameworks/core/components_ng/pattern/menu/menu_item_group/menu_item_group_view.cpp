@@ -66,7 +66,10 @@ void MenuItemGroupView::CreateWithStringResourceObj(
     std::string key = "MenuItemGroup" + StringTypeToString(type);
     pattern->RemoveResObj(key);
     CHECK_NULL_VOID(resObj);
-    auto&& updateFunc = [pattern, key, type](const RefPtr<ResourceObject>& resObj) {
+    auto weak = AceType::WeakClaim(AceType::RawPtr(pattern));
+    auto&& updateFunc = [weak, key, type](const RefPtr<ResourceObject>& resObj) {
+        auto pattern = weak.Upgrade();
+        CHECK_NULL_VOID(pattern);
         std::string str = pattern->GetResCacheMapByKey(key);
         if (str.empty()) {
             CHECK_NE_VOID(ResourceParseUtils::ParseResString(resObj, str), true);
