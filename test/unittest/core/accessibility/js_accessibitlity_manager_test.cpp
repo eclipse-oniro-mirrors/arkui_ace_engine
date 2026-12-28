@@ -497,14 +497,14 @@ HWTEST_F(JsAccessibilityManagerTest, JsAccessibilityManager007, TestSize.Level1)
     /**
      * @tc.steps: step4. test SubscribeStateObserver
      */
-    ret = jsAccessibilityManager->SubscribeStateObserver(16);
-    EXPECT_EQ(ret, true);
+    ret = jsAccessibilityManager->SubscribeStateObserver(AccessibilityStateEventType::EVENT_TYPE_MAX);
+    EXPECT_EQ(ret, false);
 
     /**
      * @tc.steps: step5. test UnsubscribeStateObserver
      */
-    ret = jsAccessibilityManager->UnsubscribeStateObserver(16);
-    EXPECT_EQ(ret, true);
+    ret = jsAccessibilityManager->UnsubscribeStateObserver(AccessibilityStateEventType::EVENT_TYPE_MAX);
+    EXPECT_EQ(ret, false);
 }
 
 /**
