@@ -106,10 +106,13 @@ public:
     MediaQueryListener(bool match, const std::string& media) : MediaQueryResult(match, media) {}
     ~MediaQueryListener() override
     {
+        std::vector<ani_ref> callbacks;
         {
             std::lock_guard<std::mutex> lock(mutex_);
             TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "clean:%{public}s", media_.c_str());
             CleanListenerSet();
+            callbacks.assign(cbList_.begin(), cbList_.end());
+            cbList_.clear();
         }
         if (vm_ == nullptr) {
             return;
@@ -118,9 +121,7 @@ public:
         if (ANI_OK != vm_->GetEnv(ANI_VERSION_1, &env) || env == nullptr) {
             return;
         }
-        for (auto& item : cbList_) {
-            env->GlobalReference_Delete(item);
-        }
+        DeleteGlobalReferences(env, callbacks);
     }
 
     static OHOS::Ace::RefPtr<OHOS::Ace::ArktsFrontend> GetFronted()
@@ -140,31 +141,17 @@ public:
 
     static void OnIdlCallback(OHOS::Ace::ArktsFrontend* arktsFrontend)
     {
-        std::set<std::unique_ptr<MediaQueryListener>> delayDeleteListenerSets;
-        std::set<ani_ref> delayDeleteCallbacks;
         std::vector<MediaQueryListener*> copyListeners;
         {
             std::lock_guard<std::mutex> lock(mutex_);
             auto& currentListeners = listenerSets_[OHOS::Ace::AceType::WeakClaim(arktsFrontend)];
             copyListeners.insert(copyListeners.end(), currentListeners.begin(), currentListeners.end());
+            ++dispatchDepth_;
         }
-        struct Leave {
-            ~Leave()
-            {
-                if (delayDeleteEnv_) {
-                    for (auto& cbRef : *delayDeleteCallbacks_) {
-                        delayDeleteEnv_->GlobalReference_Delete(cbRef);
-                    }
-                }
-                delayDeleteCallbacks_ = nullptr;
-                delayDeleteListenerSets_ = nullptr;
-            }
-        } leave;
-
-        delayDeleteCallbacks_ = &delayDeleteCallbacks;
-        delayDeleteListenerSets_ = &delayDeleteListenerSets;
 
         TriggerAllCallbacks(copyListeners);
+
+        DrainDeferredCallbacks();
     }
 
     static void TriggerAllCallbacks(std::vector<MediaQueryListener*>& copyListeners)
@@ -175,51 +162,15 @@ public:
             listener->vm_->GetEnv(ANI_VERSION_1, &env);
             auto json = OHOS::Ace::Framework::MediaQueryInfo::GetMediaQueryJsonInfo();
             listener->matches_ = queryer.MatchCondition(listener->media_, json);
-            std::set<ani_ref> delayDeleteCallbacks;
-            std::vector<ani_ref> copyCallbacks;
-            {
-                std::lock_guard<std::mutex> lock(mutex_);
-                auto& currentCallbacks = listener->cbList_;
-                copyCallbacks.insert(copyCallbacks.end(), currentCallbacks.begin(), currentCallbacks.end());
-            }
-            for (const auto &cbRef : copyCallbacks) {
-                if (delayDeleteCallbacks_->find(cbRef) != delayDeleteCallbacks_->end()) {
-                    continue;
-                }
-                TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "trigger:%{public}s matches:%{public}d",
-                    listener->media_.c_str(), listener->matches_);
-                ani_wref cbWref;
-                if (ANI_OK != env->WeakReference_Create(cbRef, &cbWref)) {
-                    TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "!WeakReference_Create");
-                    return;
-                }
-                ani_ref ref;
-                ani_boolean wasReleased;
-                if (ANI_OK != env->WeakReference_GetReference(cbWref, &wasReleased, &ref)) {
-                    TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "!listener->env_->WeakReference_GetReference");
-                    return;
-                }
-                ani_object result = {};
-                listener->MediaQueryResult::AniResultSerializer(env, result);
-                ani_ref resultRef = static_cast<ani_ref>(result);
-                if (resultRef == nullptr) {
-                    TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "resultRef == nullptr");
-                    return;
-                }
-                ani_ref fnReturnVal;
-                if (ANI_OK != env->FunctionalObject_Call(static_cast<ani_fn_object>(ref), 1,
-                    &resultRef, &fnReturnVal)) {
-                    TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "FunctionalObject_Call fail");
-                }
+            if (!TriggerListenerCallbacks(listener, env)) {
+                return;
             }
         }
     }
 
-    std::list<ani_ref>::iterator FindCbList(ani_object cb)
+    static ani_ref FindCbListInSnapshot(ani_env* env, const std::vector<ani_ref>& snapshot, ani_object cb)
     {
-        return std::find_if(cbList_.begin(), cbList_.end(), [vm = vm_, cb](const ani_ref& item) -> bool {
-            ani_env* env = nullptr;
-            vm->GetEnv(ANI_VERSION_1, &env);
+        for (const auto& item : snapshot) {
             ani_boolean result = false;
             ani_wref cbWref;
             env->WeakReference_Create(item, &cbWref);
@@ -227,8 +178,11 @@ public:
             ani_boolean wasReleased;
             env->WeakReference_GetReference(cbWref, &wasReleased, &ref);
             env->Reference_StrictEquals(ref, cb, &result);
-            return static_cast<bool>(result);
-        });
+            if (static_cast<bool>(result)) {
+                return item;
+            }
+        }
+        return nullptr;
     }
 
     static void On([[maybe_unused]] ani_env *env, [[maybe_unused]] ani_object object, ani_object callback)
@@ -249,23 +203,7 @@ public:
             TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "mediaquery listener");
             return;
         }
-        auto arkTsFrontend = MediaQueryListener::GetFronted();
-        if (!arkTsFrontend) {
-            TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "mediaquery arktsFrontend");
-            return;
-        }
-        arkTsFrontend->RegisterMediaUpdateCallback(MediaQueryListener::IdlCallback);
-        auto iter = listener->FindCbList(callback);
-        if (iter != listener->cbList_.end()) {
-            env->DestroyLocalScope();
-            TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "mediaquery iter != listener->cbList_.end()");
-            return;
-        }
-        ani_ref ref;
-        env->GlobalReference_Create(static_cast<ani_ref>(callback), &ref);
-        listener->cbList_.emplace_back(ref);
-        TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "on:%{public}s num=%{public}d", listener->media_.c_str(),
-            static_cast<int>(listener->cbList_.size()));
+        RegisterCallback(env, listener, callback);
         env->DestroyLocalScope();
     }
 
@@ -279,31 +217,10 @@ public:
         ani_env* env_ = nullptr;
         listener->vm_->GetEnv(ANI_VERSION_1, &env_);
         if (argc == 1) {
-            if (delayDeleteCallbacks_) {
-                delayDeleteEnv_ = env;
-                for (auto& item : listener->cbList_) {
-                    (*delayDeleteCallbacks_).emplace(item);
-                }
-            } else {
-                for (auto& item : listener->cbList_) {
-                    env_->GlobalReference_Delete(item);
-                }
-            }
-            listener->cbList_.clear();
+            OffAllCallbacks(listener, env, env_);
         } else {
-            auto iter = listener->FindCbList(callback);
-            if (iter != listener->cbList_.end()) {
-                if (delayDeleteCallbacks_) {
-                    (*delayDeleteCallbacks_).emplace(*iter);
-                } else {
-                    env_->GlobalReference_Delete(*iter);
-                }
-                listener->cbList_.erase(iter);
-            }
+            OffMatchedCallback(listener, env, env_, callback);
         }
-        TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "off:%{public}s num=%{public}d", listener->media_.c_str(),
-            static_cast<int>(listener->cbList_.size()));
-        return;
     }
 
     static void NativeDestroy([[maybe_unused]] ani_env *env, [[maybe_unused]] ani_class cls, ani_long ptr)
@@ -312,14 +229,228 @@ public:
         if (listener == nullptr) {
             return;
         }
-        if (delayDeleteListenerSets_) {
-            delayDeleteListenerSets_->emplace(listener);
-        } else {
+        bool deferred = false;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (dispatchDepth_ > 0) {
+                delayDeleteListenerSets_.emplace(listener);
+                deferred = true;
+            } else {
+                listener->CleanListenerSet();
+            }
+        }
+        if (!deferred) {
             delete listener;
         }
     }
 
 private:
+    // Deletes the given global references outside any mutex; a null env skips deletion.
+    static void DeleteGlobalReferences(ani_env* env, const std::vector<ani_ref>& callbacks)
+    {
+        if (env == nullptr) {
+            return;
+        }
+        for (auto& item : callbacks) {
+            env->GlobalReference_Delete(item);
+        }
+    }
+
+    // Moves every callback of the listener into the shared defer set; caller must hold mutex_.
+    static void DeferCallbacksUnderLock(MediaQueryListener* listener, ani_env* env)
+    {
+        delayDeleteEnv_ = env;
+        for (auto& item : listener->cbList_) {
+            delayDeleteCallbacks_.insert(item);
+        }
+    }
+
+    // Drain phase of a dispatch round: the last round in flight moves deferred ani_refs and
+    // deferred listeners out under the mutex, then deletes them outside it, so no dispatch
+    // can still use them.
+    static void DrainDeferredCallbacks()
+    {
+        std::vector<ani_ref> callbacks;
+        std::set<std::unique_ptr<MediaQueryListener>> listeners;
+        ani_env* env = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (dispatchDepth_ > 0) {
+                --dispatchDepth_;
+            }
+            if (dispatchDepth_ == 0) {
+                callbacks.assign(delayDeleteCallbacks_.begin(), delayDeleteCallbacks_.end());
+                delayDeleteCallbacks_.clear();
+                env = delayDeleteEnv_;
+                delayDeleteEnv_ = nullptr;
+                for (auto& listener : delayDeleteListenerSets_) {
+                    listener->CleanListenerSet();
+                }
+                listeners = std::move(delayDeleteListenerSets_);
+            }
+        }
+        DeleteGlobalReferences(env, callbacks);
+        listeners.clear();
+    }
+
+    // offChange without a callback: defers deletion while a dispatch round is in flight,
+    // otherwise deletes the references outside the mutex.
+    static void OffAllCallbacks(MediaQueryListener* listener, ani_env* env, ani_env* env_)
+    {
+        std::vector<ani_ref> callbacks;
+        bool deferred = false;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (dispatchDepth_ > 0) {
+                DeferCallbacksUnderLock(listener, env);
+                deferred = true;
+            } else {
+                callbacks.assign(listener->cbList_.begin(), listener->cbList_.end());
+            }
+            listener->cbList_.clear();
+            TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "off:%{public}s num=%{public}d",
+                listener->media_.c_str(), static_cast<int>(listener->cbList_.size()));
+        }
+        if (!deferred) {
+            DeleteGlobalReferences(env_, callbacks);
+        }
+    }
+
+    // Finds and removes the first occurrence of victim; caller must hold mutex_.
+    static ani_ref RemoveCallbackUnderLock(MediaQueryListener* listener, ani_ref victim, ani_env* env, bool& deferred)
+    {
+        auto iter = std::find(listener->cbList_.begin(), listener->cbList_.end(), victim);
+        if (iter == listener->cbList_.end()) {
+            return nullptr;
+        }
+        if (dispatchDepth_ > 0) {
+            delayDeleteCallbacks_.insert(*iter);
+            delayDeleteEnv_ = env;
+            deferred = true;
+        }
+        listener->cbList_.erase(iter);
+        TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "off:%{public}s num=%{public}d",
+            listener->media_.c_str(), static_cast<int>(listener->cbList_.size()));
+        return victim;
+    }
+
+    // offChange with a callback: removes the matched reference, deferring deletion while
+    // a dispatch round is in flight.
+    static void OffMatchedCallback(MediaQueryListener* listener, ani_env* env, ani_env* env_, ani_object callback)
+    {
+        std::vector<ani_ref> snapshot;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            snapshot.assign(listener->cbList_.begin(), listener->cbList_.end());
+        }
+        ani_ref victim = FindCbListInSnapshot(env, snapshot, callback);
+        if (victim == nullptr) {
+            return;
+        }
+        bool deferred = false;
+        ani_ref removed = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            removed = RemoveCallbackUnderLock(listener, victim, env, deferred);
+        }
+        if (removed != nullptr && !deferred) {
+            env_->GlobalReference_Delete(removed);
+        }
+    }
+
+    // Dispatches every live callback of one listener; returns false to abort the whole round.
+    static bool TriggerListenerCallbacks(MediaQueryListener* listener, ani_env* env)
+    {
+        std::set<ani_ref> delayDeleteCallbacks;
+        std::vector<ani_ref> copyCallbacks;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            auto& currentCallbacks = listener->cbList_;
+            copyCallbacks.insert(copyCallbacks.end(), currentCallbacks.begin(), currentCallbacks.end());
+            delayDeleteCallbacks = delayDeleteCallbacks_;
+        }
+        for (const auto &cbRef : copyCallbacks) {
+            if (delayDeleteCallbacks.find(cbRef) != delayDeleteCallbacks.end()) {
+                continue;
+            }
+            TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "trigger:%{public}s matches:%{public}d",
+                listener->media_.c_str(), listener->matches_);
+            if (!InvokeCallback(env, listener, cbRef)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Resolves the strong reference for the callback; returns false on VM failure.
+    static bool GetCallbackRef(ani_env* env, ani_ref cbRef, ani_ref& ref)
+    {
+        ani_wref cbWref;
+        if (ANI_OK != env->WeakReference_Create(cbRef, &cbWref)) {
+            TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "!WeakReference_Create");
+            return false;
+        }
+        ani_boolean wasReleased;
+        if (ANI_OK != env->WeakReference_GetReference(cbWref, &wasReleased, &ref)) {
+            TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "!listener->env_->WeakReference_GetReference");
+            return false;
+        }
+        return true;
+    }
+
+    // Invokes one registered callback; a VM failure before the call aborts the dispatch round.
+    static bool InvokeCallback(ani_env* env, MediaQueryListener* listener, ani_ref cbRef)
+    {
+        ani_ref ref;
+        if (!GetCallbackRef(env, cbRef, ref)) {
+            return false;
+        }
+        ani_object result = {};
+        listener->MediaQueryResult::AniResultSerializer(env, result);
+        ani_ref resultRef = static_cast<ani_ref>(result);
+        if (resultRef == nullptr) {
+            TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "resultRef == nullptr");
+            return false;
+        }
+        ani_ref fnReturnVal;
+        if (ANI_OK != env->FunctionalObject_Call(static_cast<ani_fn_object>(ref), 1,
+            &resultRef, &fnReturnVal)) {
+            TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "FunctionalObject_Call fail");
+        }
+        return true;
+    }
+
+    // Registers the callback on the listener unless it is already registered.
+    static void RegisterCallback(ani_env* env, MediaQueryListener* listener, ani_object callback)
+    {
+        auto arkTsFrontend = MediaQueryListener::GetFronted();
+        if (!arkTsFrontend) {
+            TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "mediaquery arktsFrontend");
+            return;
+        }
+        arkTsFrontend->RegisterMediaUpdateCallback(MediaQueryListener::IdlCallback);
+        std::vector<ani_ref> snapshot;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            snapshot.assign(listener->cbList_.begin(), listener->cbList_.end());
+        }
+        // The duplicate check compares on a snapshot outside the mutex: a callback registered
+        // concurrently through reentry may be registered twice, which only causes one extra
+        // invocation of the callback and is accepted.
+        if (FindCbListInSnapshot(env, snapshot, callback) != nullptr) {
+            TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "mediaquery iter != listener->cbList_.end()");
+            return;
+        }
+        ani_ref ref;
+        env->GlobalReference_Create(static_cast<ani_ref>(callback), &ref);
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            listener->cbList_.emplace_back(ref);
+            TAG_LOGD(OHOS::Ace::AceLogTag::ACE_MEDIA_QUERY, "on:%{public}s num=%{public}d", listener->media_.c_str(),
+                static_cast<int>(listener->cbList_.size()));
+        }
+    }
+
     void CleanListenerSet()
     {
         auto iter = listenerSets_.begin();
@@ -396,15 +527,19 @@ private:
     }
     ani_vm* vm_ = nullptr;
     std::list<ani_ref> cbList_;
-    static std::set<std::unique_ptr<MediaQueryListener>>* delayDeleteListenerSets_;
-    static std::set<ani_ref>* delayDeleteCallbacks_;
+    static std::set<std::unique_ptr<MediaQueryListener>> delayDeleteListenerSets_;
+    static std::set<ani_ref> delayDeleteCallbacks_;
     static ani_env* delayDeleteEnv_;
+    static uint32_t dispatchDepth_;
     static std::map<OHOS::Ace::WeakPtr<OHOS::Ace::ArktsFrontend>, std::set<MediaQueryListener*>> listenerSets_;
     static std::mutex mutex_;
+
+    friend class MediaQueryAniTestPeer;
 };
-std::set<std::unique_ptr<MediaQueryListener>>* MediaQueryListener::delayDeleteListenerSets_;
-ani_env* MediaQueryListener::delayDeleteEnv_;
-std::set<ani_ref>* MediaQueryListener::delayDeleteCallbacks_;
+std::set<std::unique_ptr<MediaQueryListener>> MediaQueryListener::delayDeleteListenerSets_;
+std::set<ani_ref> MediaQueryListener::delayDeleteCallbacks_;
+ani_env* MediaQueryListener::delayDeleteEnv_ = nullptr;
+uint32_t MediaQueryListener::dispatchDepth_ = 0;
 std::map<OHOS::Ace::WeakPtr<OHOS::Ace::ArktsFrontend>, std::set<MediaQueryListener*>>
     MediaQueryListener::listenerSets_;
 std::mutex MediaQueryListener::mutex_;
