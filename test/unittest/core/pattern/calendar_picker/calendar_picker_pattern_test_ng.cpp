@@ -42,6 +42,7 @@
 #include "core/components_ng/base/view_stack_processor.h"
 #include "core/components_ng/event/focus_hub.h"
 #include "core/components_ng/pattern/button/button_pattern.h"
+#include "core/components_ng/pattern/button/button_layout_property.h"
 #include "core/components_ng/pattern/calendar/calendar_month_pattern.h"
 #include "core/components_ng/pattern/calendar/calendar_paint_property.h"
 #include "core/components_ng/pattern/calendar/calendar_pattern.h"
@@ -2029,5 +2030,43 @@ HWTEST_F(CalendarPickerPatternTestNg, SetCalendarDataKeepFirstDayOfWeek001, Test
     data.firstDayOfWeek = 5;
     pickerPattern->SetCalendarData(data);
     EXPECT_EQ(pickerPattern->GetCalendarData().firstDayOfWeek, 3);
+}
+
+/**
+ * @tc.name: CreateButtonChildBackgroundColor001
+ * @tc.desc: Test button child background color is set to TRANSPARENT
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarPickerPatternTestNg, CreateButtonChildBackgroundColor001, TestSize.Level1)
+{
+    CreateCalendarPicker();
+    auto element = ViewStackProcessor::GetInstance()->Finish();
+    auto frameNode = AceType::DynamicCast<FrameNode>(element);
+    ASSERT_NE(frameNode, nullptr);
+
+    auto buttonFlexNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild());
+    ASSERT_NE(buttonFlexNode, nullptr);
+    auto addBtnNode = AceType::DynamicCast<FrameNode>(buttonFlexNode->GetChildAtIndex(0));
+    ASSERT_NE(addBtnNode, nullptr);
+    auto subBtnNode = AceType::DynamicCast<FrameNode>(buttonFlexNode->GetChildAtIndex(1));
+    ASSERT_NE(subBtnNode, nullptr);
+
+    auto addRenderContext = addBtnNode->GetRenderContext();
+    ASSERT_NE(addRenderContext, nullptr);
+    EXPECT_EQ(addRenderContext->GetBackgroundColorValue(Color::TRANSPARENT).ColorToString(),
+        Color::TRANSPARENT.ColorToString());
+
+    auto subRenderContext = subBtnNode->GetRenderContext();
+    ASSERT_NE(subRenderContext, nullptr);
+    EXPECT_EQ(subRenderContext->GetBackgroundColorValue(Color::TRANSPARENT).ColorToString(),
+        Color::TRANSPARENT.ColorToString());
+
+    auto addBtnLayoutProperty = addBtnNode->GetLayoutProperty<ButtonLayoutProperty>();
+    ASSERT_NE(addBtnLayoutProperty, nullptr);
+    EXPECT_TRUE(addBtnLayoutProperty->GetIsUserSetBackgroundColor());
+
+    auto subBtnLayoutProperty = subBtnNode->GetLayoutProperty<ButtonLayoutProperty>();
+    ASSERT_NE(subBtnLayoutProperty, nullptr);
+    EXPECT_TRUE(subBtnLayoutProperty->GetIsUserSetBackgroundColor());
 }
 } // namespace OHOS::Ace::NG
