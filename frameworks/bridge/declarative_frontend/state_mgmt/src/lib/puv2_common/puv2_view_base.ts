@@ -87,13 +87,14 @@ function __resolveAsyncLoadTimeoutMs__Internal(timeout?: number): number {
   return Math.min(2147483647, Math.ceil(timeout));
 }
 
-// Module-level registry of views whose construction window (constructor body
-// incl. @ComponentInit) is still open. Kept outside the instances on purpose:
-// WeakSet add/delete/has never assign to the instance, so an app calling
-// Object.freeze(this) inside @ComponentInit cannot make the window bookkeeping
-// throw. Entries are weak, so a window left open by a view that never runs
-// @ComponentInit (no generated code) does not leak.
-const asyncLoadWindowsOpen: WeakSet<object> = new WeakSet<object>();
+// Module-level registry of the rare views whose construction finished without
+// being able to record that on the instance: an app calling Object.freeze(this)
+// inside @ComponentInit leaves the instance mark unwritable. Membership means
+// "construction window closed" for exactly those views. Kept outside the
+// instances on purpose: WeakSet add/has never assign to the instance, so window
+// bookkeeping cannot throw on a frozen instance. Entries are weak, so the set
+// never retains a destroyed view (no explicit removal needed).
+const frozenDuringConstruction: WeakSet<object> = new WeakSet<object>();
 
 abstract class PUV2ViewBase extends ViewBuildNodeBase {
 
@@ -198,6 +199,11 @@ abstract class PUV2ViewBase extends ViewBuildNodeBase {
   // The first effective request wins; later calls never rewrite the config
   // (recorded as a maintainability warning).
   private __asyncLoadRequested__Internal: boolean = false;
+  // Construction window bookkeeping: flipped at the tail of
+  // __customComponentExecuteInit__Internal (the generated constructor's final
+  // statement, finalizeConstruction). false means "still inside the constructor
+  // body incl. @ComponentInit", which is when enableAsyncLoad takes effect.
+  private __constructionDone__Internal: boolean = false;
   public __isGlobalPoolActive__Internal : boolean = false;
   static __preRenderCounter__Internal: number = 0;
 
@@ -256,12 +262,12 @@ abstract class PUV2ViewBase extends ViewBuildNodeBase {
     // Read the prototype flag set by @Active/@Inactive decorators
     const hasActiveOrInactiveDecorators: string = '__hasActiveOrInactiveDecorators__Internal';
     this.__needToActiveOrInactiveLifecycle__Internal = this[hasActiveOrInactiveDecorators] === true;
-    // enableAsyncLoad only takes effect inside the construction window. The
-    // window opens here and is closed synchronously at the tail of
-    // __customComponentExecuteInit__Internal — which the generated constructor
-    // calls as its final statement (finalizeConstruction) — so it spans exactly
-    // the constructor body incl. @ComponentInit, with no microtask involved.
-    asyncLoadWindowsOpen.add(this);
+    // enableAsyncLoad only takes effect inside the construction window, which
+    // spans the constructor body incl. @ComponentInit and is closed
+    // synchronously at the tail of __customComponentExecuteInit__Internal (the
+    // generated constructor's final statement, finalizeConstruction). The window
+    // is read from the instance mark __constructionDone__Internal, so the
+    // constructor itself does no per-instance registry work.
     stateMgmtConsole.debug(`${this.debugInfo__()}: constructor: done`);
   }
 
@@ -337,9 +343,15 @@ abstract class PUV2ViewBase extends ViewBuildNodeBase {
     } finally {
       // Close the enableAsyncLoad construction window even when @ComponentInit
       // throws: the window is this view's own construction period, which ends
-      // here regardless. The WeakSet delete never assigns to the instance, so
-      // a frozen instance closes cleanly too.
-      asyncLoadWindowsOpen.delete(this);
+      // here regardless.
+      try {
+        this.__constructionDone__Internal = true;
+      } catch (e) {
+        // The instance was frozen inside its own construction (Object.freeze(this)
+        // in @ComponentInit), so the mark cannot be written on it. Remember that
+        // externally instead, so the window still reads as closed. Rare path.
+        frozenDuringConstruction.add(this);
+      }
     }
   }
 
@@ -506,7 +518,10 @@ abstract class PUV2ViewBase extends ViewBuildNodeBase {
    * "unset" on that axis).
    */
   public __enableAsyncLoad__Internal(options?: CustomComponentAsyncLoadOptions): void {
-    if (!asyncLoadWindowsOpen.has(this)) {
+    // Construction window: open only while the constructor body (incl. @ComponentInit)
+    // is running. Normal instances short-circuit on the first operand and never
+    // touch the registry.
+    if (this.__constructionDone__Internal || frozenDuringConstruction.has(this)) {
       // Out-of-window calls are ignored without any observable effect,
       // but are recorded as a maintainability warning log (hilog).
       stateMgmtConsole.warn(`${this.debugInfo__()}: enableAsyncLoad ignored: outside the construction window`);

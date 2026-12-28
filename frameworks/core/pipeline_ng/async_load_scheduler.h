@@ -54,7 +54,10 @@ public:
 
     // Per-frame vsync flush checkpoint: reset the force budget, then transfer
     // expired idle entries into the pipeline's asyncLoadTasks_ force queue.
+    // The no-argument overload reads the clock itself, and only when idle
+    // entries exist.
     void OnVsyncFlush(int64_t now);
+    void OnVsyncFlush();
 
     // OnIdle consumer: build deferred components with the remaining frame budget.
     void FlushIdleBuild(int64_t deadline);

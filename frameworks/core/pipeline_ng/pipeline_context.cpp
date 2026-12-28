@@ -9248,8 +9248,9 @@ void PipelineContext::FlushAsyncLoadTask()
     // runs inside the per-frame vsync handling, the designed timestamp-comparison
     // point. Reset the per-frame force budget first, then transfer expired
     // idle entries into this queue so they execute as forced builds below (timeout
-    // backstop). Existing queue semantics are untouched.
-    GetAsyncLoadScheduler()->OnVsyncFlush(GetSysTimestamp());
+    // backstop). Existing queue semantics are untouched. The scheduler reads
+    // the clock itself, and only when idle entries exist.
+    GetAsyncLoadScheduler()->OnVsyncFlush();
     auto asyncLoadTasks = std::move(asyncLoadTasks_);
     if (asyncLoadTasks.empty()) {
         return; // no forced build this frame: no trace, nothing to run
