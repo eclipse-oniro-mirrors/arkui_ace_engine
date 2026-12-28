@@ -19,6 +19,7 @@
 
 #include "base/log/ace_trace.h"
 #include "base/log/log.h"
+#include "base/utils/time_util.h"
 #include "core/components_ng/base/ui_node.h"
 #include "core/components_ng/pattern/custom/custom_measure_layout_node.h"
 #include "core/components_ng/pattern/custom/custom_node.h"
@@ -165,6 +166,15 @@ std::function<void()> AsyncLoadScheduler::MakeForceTask(const WeakPtr<UINode>& n
             AsyncLoadNodeForce(customNode);
         }
     };
+}
+
+void AsyncLoadScheduler::OnVsyncFlush()
+{
+    forceCount_ = 0;
+    if (idleEntries_.empty()) {
+        return; // nothing to compare against the clock
+    }
+    OnVsyncFlush(GetSysTimestamp());
 }
 
 void AsyncLoadScheduler::OnVsyncFlush(int64_t now)

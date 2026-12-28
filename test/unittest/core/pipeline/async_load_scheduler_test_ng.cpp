@@ -535,6 +535,35 @@ HWTEST_F(AsyncLoadSchedulerTestNg, VsyncFlushResetsForceBudget001, TestSize.Leve
 }
 
 /**
+ * @tc.name: VsyncFlushNoArgResetsForceBudgetAndNoOps009
+ * @tc.desc: the production no-argument entry point resets the per-frame
+ *           force budget itself even when the idle set is empty, and stays
+ *           a no-op there (no queue request, nothing built).
+ */
+HWTEST_F(AsyncLoadSchedulerTestNg, VsyncFlushNoArgResetsForceBudgetAndNoOps009, TestSize.Level1)
+{
+    scheduler_->forceCount_ = 5;
+    scheduler_->OnVsyncFlush();
+    EXPECT_EQ(scheduler_->forceCount_, 0);
+    EXPECT_TRUE(scheduler_->idleEntries_.empty());
+    EXPECT_TRUE(context_->asyncLoadTasks_.empty());
+}
+
+/**
+ * @tc.name: VsyncFlushNoArgTransfersExpiredEntry010
+ * @tc.desc: the production no-argument entry point reads the clock itself:
+ *           a zero-timeout (pre-expired) entry is transferred into the
+ *           pipeline force queue, same semantics as the injected overload.
+ */
+HWTEST_F(AsyncLoadSchedulerTestNg, VsyncFlushNoArgTransfersExpiredEntry010, TestSize.Level1)
+{
+    auto node = MakePendingNode(0);
+    scheduler_->OnVsyncFlush();
+    EXPECT_TRUE(scheduler_->idleEntries_.empty());
+    EXPECT_EQ(context_->asyncLoadTasks_.size(), 1UL);
+}
+
+/**
  * @tc.name: VsyncFlushTransfersExpiredEntry002
  * @tc.desc: timeout backstop boundary: an entry expires exactly when
  *           now - registration >= resolvedTimeoutMs (one ns earlier it does

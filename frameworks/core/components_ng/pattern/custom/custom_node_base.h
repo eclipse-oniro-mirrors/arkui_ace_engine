@@ -152,6 +152,10 @@ public:
     // Descendants created while an ancestor's asynchronous build is executing are
     // suppressed (the ancestor's budget/timeout machinery already covers them).
     bool ShouldStartAsyncLoad(bool onMainTree) const;
+    // Host-free half of the gate: fresh state, not a suppressed descendant and
+    // configured. TryStartAsyncLoad evaluates it first so the synchronous
+    // majority returns before the virtual GetAsyncLoadHost() round trip.
+    bool CanStartAsyncLoad() const;
     // The "ancestor asynchronous build executing" nesting scope lives in
     // AsyncLoadScheduler (the driver side); suppression is checked there.
 

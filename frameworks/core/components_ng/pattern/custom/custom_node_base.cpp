@@ -148,8 +148,15 @@ bool CustomNodeBase::IsAsyncLoadDeferred() const
 // semantics through the on-tree flag .
 bool CustomNodeBase::ShouldStartAsyncLoad(bool onMainTree) const
 {
-    return asyncLoadState_ == AsyncLoadState::NONE && !asyncLoadSuppressed_ && HasAsyncLoadConfig()
-        && onMainTree && HasUnbuiltContent();
+    return CanStartAsyncLoad() && onMainTree && HasUnbuiltContent();
+}
+
+// Host-free half of the gate above: fresh state, not a suppressed descendant and
+// configured. TryStartAsyncLoad evaluates it first so the synchronous majority
+// returns before the virtual GetAsyncLoadHost() round trip.
+bool CustomNodeBase::CanStartAsyncLoad() const
+{
+    return asyncLoadState_ == AsyncLoadState::NONE && !asyncLoadSuppressed_ && HasAsyncLoadConfig();
 }
 
 
@@ -166,6 +173,13 @@ bool CustomNodeBase::TryStartAsyncLoad()
     // re-entries do not take this branch and still pass through to build.
     if (asyncLoadState_ == AsyncLoadState::PENDING) {
         return true;
+    }
+    // Fast exit for the synchronous majority: an unconfigured node (or a
+    // suppressed descendant, or a state past NONE) never engages. Returning here
+    // skips the virtual GetAsyncLoadHost() round trip below, whose RefPtr take
+    // and drop costs an atomic pair on every Render()/Measure() entry.
+    if (!CanStartAsyncLoad()) {
+        return false;
     }
     auto host = GetAsyncLoadHost();
     CHECK_NULL_RETURN(host, false);
