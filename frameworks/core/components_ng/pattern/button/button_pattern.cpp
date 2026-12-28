@@ -1670,6 +1670,20 @@ void ButtonPattern::OnColorConfigurationUpdate()
     UpdateTextVibrancy();
 }
 
+void ButtonPattern::OnFontConfigurationUpdate()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto layoutProperty = GetLayoutProperty<ButtonLayoutProperty>();
+    CHECK_NULL_VOID(layoutProperty);
+    if (!layoutProperty->GetCreateWithLabelValue(true)) {
+        return;
+    }
+    auto textNode = DynamicCast<FrameNode>(host->GetFirstChild());
+    CHECK_NULL_VOID(textNode);
+    textNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+}
+
 void ButtonPattern::UpdateTextVibrancy()
 {
     auto host = GetHost();

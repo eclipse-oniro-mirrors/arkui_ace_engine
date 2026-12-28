@@ -157,6 +157,8 @@ public:
 
     void OnColorConfigurationUpdate() override;
 
+    void OnFontConfigurationUpdate() override;
+
     bool OnThemeScopeUpdate(int32_t themeScopeId) override;
 
     void OnMaterialDisable() override;
