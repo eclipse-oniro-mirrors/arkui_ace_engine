@@ -69,7 +69,6 @@ void ResetManagerState(const RefPtr<HandednessManager>& manager)
     if (!manager) {
         return;
     }
-    manager->operatingHand_ = 0;
     manager->lastFocusNodeId_ = INVALID_NODE_ID;
     manager->touchAnchorNodeId_ = INVALID_NODE_ID;
     manager->touchAnchorPos_ = OffsetF(0.0f, 0.0f);
@@ -237,47 +236,6 @@ void HandednessManagerTestNg::TearDown()
     SetLargeWindowRect();
 }
 
-// ================ SetOperatingHand / GetOperatingHand ================
-
-/**
- * @tc.name: SetOperatingHand001
- * @tc.desc: Test SetOperatingHand with left hand (1)
- * @tc.type: FUNC
- */
-HWTEST_F(HandednessManagerTestNg, SetOperatingHand001, TestSize.Level1)
-{
-    auto manager = GetHandednessManager();
-    ASSERT_NE(manager, nullptr);
-    manager->SetOperatingHand(1);
-    EXPECT_EQ(manager->GetOperatingHand(), 1);
-}
-
-/**
- * @tc.name: SetOperatingHand002
- * @tc.desc: Test SetOperatingHand with right hand (2)
- * @tc.type: FUNC
- */
-HWTEST_F(HandednessManagerTestNg, SetOperatingHand002, TestSize.Level1)
-{
-    auto manager = GetHandednessManager();
-    ASSERT_NE(manager, nullptr);
-    manager->SetOperatingHand(2);
-    EXPECT_EQ(manager->GetOperatingHand(), 2);
-}
-
-/**
- * @tc.name: SetOperatingHand003
- * @tc.desc: Test SetOperatingHand with unknown hand (0)
- * @tc.type: FUNC
- */
-HWTEST_F(HandednessManagerTestNg, SetOperatingHand003, TestSize.Level1)
-{
-    auto manager = GetHandednessManager();
-    ASSERT_NE(manager, nullptr);
-    manager->SetOperatingHand(0);
-    EXPECT_EQ(manager->GetOperatingHand(), 0);
-}
-
 // ================ SetLastFocusNodeId / GetLastFocusNodeId ================
 
 /**
@@ -433,7 +391,7 @@ HWTEST_F(HandednessManagerTestNg, QueryPopupSideByHoldingHand002, TestSize.Level
 
 /**
  * @tc.name: QueryPopupSideByHoldingHand003
- * @tc.desc: Breakpoint met, posture=0, operatingHand=1 => CENTER (posture 0 always CENTER)
+ * @tc.desc: Breakpoint met and posture unavailable in the test environment => CENTER
  * @tc.type: FUNC
  */
 HWTEST_F(HandednessManagerTestNg, QueryPopupSideByHoldingHand003, TestSize.Level1)
@@ -442,7 +400,6 @@ HWTEST_F(HandednessManagerTestNg, QueryPopupSideByHoldingHand003, TestSize.Level
     ASSERT_NE(manager, nullptr);
     ResetManagerState(manager);
     SetLargeWindowRect();
-    manager->SetOperatingHand(1);
     // posture=0 in test env => CENTER
     EXPECT_EQ(manager->QueryPopupSideByHoldingHand(), PopupSide::CENTER);
 }
@@ -451,105 +408,44 @@ HWTEST_F(HandednessManagerTestNg, QueryPopupSideByHoldingHand003, TestSize.Level
 
 /**
  * @tc.name: CalcPopupSide001
- * @tc.desc: posture=1 (left holding), operatingHand=0 (unrecognized) => LEFT (fallback to holding hand)
+ * @tc.desc: Left hand holding: the popup opens on the left
  * @tc.type: FUNC
  */
 HWTEST_F(HandednessManagerTestNg, CalcPopupSide001, TestSize.Level1)
 {
-    EXPECT_EQ(HandednessManager::CalcPopupSide(1, 0), PopupSide::LEFT);
+    EXPECT_EQ(HandednessManager::CalcPopupSide(1), PopupSide::LEFT);
 }
 
 /**
  * @tc.name: CalcPopupSide002
- * @tc.desc: posture=1 (left holding), operatingHand=1 (left) => LEFT
+ * @tc.desc: Right hand holding: the popup opens on the right
  * @tc.type: FUNC
  */
 HWTEST_F(HandednessManagerTestNg, CalcPopupSide002, TestSize.Level1)
 {
-    EXPECT_EQ(HandednessManager::CalcPopupSide(1, 1), PopupSide::LEFT);
+    EXPECT_EQ(HandednessManager::CalcPopupSide(2), PopupSide::RIGHT);
 }
 
 /**
  * @tc.name: CalcPopupSide003
- * @tc.desc: posture=1 (left holding), operatingHand=2 (right, crossed) => CENTER
+ * @tc.desc: Both hands holding: the popup opens on the right
  * @tc.type: FUNC
  */
 HWTEST_F(HandednessManagerTestNg, CalcPopupSide003, TestSize.Level1)
 {
-    EXPECT_EQ(HandednessManager::CalcPopupSide(1, 2), PopupSide::CENTER);
+    EXPECT_EQ(HandednessManager::CalcPopupSide(3), PopupSide::RIGHT);
 }
 
 /**
  * @tc.name: CalcPopupSide004
- * @tc.desc: posture=2 (right holding), operatingHand=0 (unrecognized) => RIGHT (fallback to holding hand)
+ * @tc.desc: Unknown or unavailable posture: the popup stays centered
  * @tc.type: FUNC
  */
 HWTEST_F(HandednessManagerTestNg, CalcPopupSide004, TestSize.Level1)
 {
-    EXPECT_EQ(HandednessManager::CalcPopupSide(2, 0), PopupSide::RIGHT);
-}
-
-/**
- * @tc.name: CalcPopupSide005
- * @tc.desc: posture=2 (right holding), operatingHand=2 (right) => RIGHT
- * @tc.type: FUNC
- */
-HWTEST_F(HandednessManagerTestNg, CalcPopupSide005, TestSize.Level1)
-{
-    EXPECT_EQ(HandednessManager::CalcPopupSide(2, 2), PopupSide::RIGHT);
-}
-
-/**
- * @tc.name: CalcPopupSide006
- * @tc.desc: posture=2 (right holding), operatingHand=1 (left, crossed) => CENTER
- * @tc.type: FUNC
- */
-HWTEST_F(HandednessManagerTestNg, CalcPopupSide006, TestSize.Level1)
-{
-    EXPECT_EQ(HandednessManager::CalcPopupSide(2, 1), PopupSide::CENTER);
-}
-
-/**
- * @tc.name: CalcPopupSide007
- * @tc.desc: posture=3 (both hands holding), operatingHand=1 => LEFT
- * @tc.type: FUNC
- */
-HWTEST_F(HandednessManagerTestNg, CalcPopupSide007, TestSize.Level1)
-{
-    EXPECT_EQ(HandednessManager::CalcPopupSide(3, 1), PopupSide::LEFT);
-}
-
-/**
- * @tc.name: CalcPopupSide008
- * @tc.desc: posture=3 (both hands holding), operatingHand=2 => RIGHT
- * @tc.type: FUNC
- */
-HWTEST_F(HandednessManagerTestNg, CalcPopupSide008, TestSize.Level1)
-{
-    EXPECT_EQ(HandednessManager::CalcPopupSide(3, 2), PopupSide::RIGHT);
-}
-
-/**
- * @tc.name: CalcPopupSide009
- * @tc.desc: posture=3 (both hands holding), operatingHand=0 (unrecognized) => CENTER
- * @tc.type: FUNC
- */
-HWTEST_F(HandednessManagerTestNg, CalcPopupSide009, TestSize.Level1)
-{
-    EXPECT_EQ(HandednessManager::CalcPopupSide(3, 0), PopupSide::CENTER);
-}
-
-/**
- * @tc.name: CalcPopupSide010
- * @tc.desc: posture=0/16/-1 (unknown or invalid) => CENTER
- * @tc.type: FUNC
- */
-HWTEST_F(HandednessManagerTestNg, CalcPopupSide010, TestSize.Level1)
-{
-    EXPECT_EQ(HandednessManager::CalcPopupSide(0, 1), PopupSide::CENTER);
-    EXPECT_EQ(HandednessManager::CalcPopupSide(0, 2), PopupSide::CENTER);
-    EXPECT_EQ(HandednessManager::CalcPopupSide(16, 1), PopupSide::CENTER);
-    EXPECT_EQ(HandednessManager::CalcPopupSide(-1, 0), PopupSide::CENTER);
+    EXPECT_EQ(HandednessManager::CalcPopupSide(0), PopupSide::CENTER);
+    EXPECT_EQ(HandednessManager::CalcPopupSide(16), PopupSide::CENTER);
+    EXPECT_EQ(HandednessManager::CalcPopupSide(-1), PopupSide::CENTER);
 }
 
 // ================ QueryAnchorPosition (no-arg overload) ================
@@ -877,49 +773,6 @@ HWTEST_F(HandednessManagerTestNg, UpdateHandednessOnTouchDown002, TestSize.Level
     EXPECT_EQ(manager->GetLastFocusNodeId(), INVALID_NODE_ID);
 }
 
-// ================ EventManager::UpdateHandednessOnTouchUp ================
-
-/**
- * @tc.name: UpdateHandednessOnTouchUp001
- * @tc.desc: Touch up sets operatingHand on the manager
- * @tc.type: FUNC
- */
-HWTEST_F(HandednessManagerTestNg, UpdateHandednessOnTouchUp001, TestSize.Level1)
-{
-    auto manager = GetHandednessManager();
-    ASSERT_NE(manager, nullptr);
-    ResetManagerState(manager);
-
-    auto eventManager = AceType::MakeRefPtr<EventManager>();
-    ASSERT_NE(eventManager, nullptr);
-    TouchEvent event;
-    event.id = 0;
-    event.type = TouchType::UP;
-    event.operatingHand = 2;
-    eventManager->UpdateHandednessOnTouchUp(event);
-    EXPECT_EQ(manager->GetOperatingHand(), 2);
-}
-
-/**
- * @tc.name: UpdateHandednessOnTouchUp002
- * @tc.desc: Touch up with operatingHand=1 sets left hand
- * @tc.type: FUNC
- */
-HWTEST_F(HandednessManagerTestNg, UpdateHandednessOnTouchUp002, TestSize.Level1)
-{
-    auto manager = GetHandednessManager();
-    ASSERT_NE(manager, nullptr);
-    ResetManagerState(manager);
-
-    auto eventManager = AceType::MakeRefPtr<EventManager>();
-    ASSERT_NE(eventManager, nullptr);
-    TouchEvent event;
-    event.id = 0;
-    event.type = TouchType::UP;
-    event.operatingHand = 1;
-    eventManager->UpdateHandednessOnTouchUp(event);
-    EXPECT_EQ(manager->GetOperatingHand(), 1);
-}
 class FakeTouchEventTarget : public TouchEventTarget {
 public:
     explicit FakeTouchEventTarget(const WeakPtr<NG::FrameNode>& node)

@@ -580,7 +580,6 @@ private:
         const TouchTestResult& result, const ResponseLinkResult& responseLinkRecognizers, bool isPostEvent = false);
     void FalsifyHoverCancelEventAndDispatch(const TouchEvent& touchPoint);
     void UpdateHandednessOnTouchDown(const TouchEvent& event);
-    void UpdateHandednessOnTouchUp(const TouchEvent& event);
     /**
      * @brief Resolve the pipeline that owns the handedness anchor for this EventManager: the main
      * pipeline for subwindow containers (menus / popups), otherwise this manager's own pipeline.

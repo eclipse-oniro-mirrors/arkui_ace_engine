@@ -45,11 +45,6 @@ namespace OHOS::Ace::NG {
 
 HandednessManager::HandednessManager(const WeakPtr<PipelineContext>& context) : context_(context) {}
 
-void HandednessManager::SetOperatingHand(int32_t operatingHand)
-{
-    operatingHand_ = operatingHand;
-}
-
 void HandednessManager::SetLastFocusNodeId(int32_t nodeId, const OffsetF& touchPointDisplay)
 {
     lastFocusNodeId_ = nodeId;
@@ -396,27 +391,14 @@ int32_t HandednessManager::QueryHoldHandPostureFromMsdp()
 #endif
 }
 
-PopupSide HandednessManager::CalcPopupSide(int32_t posture, int32_t operatingHand)
+PopupSide HandednessManager::CalcPopupSide(int32_t posture)
 {
     if (posture == 1) {
-        // Left hand holding: operating hand is left or unrecognized -> LEFT; otherwise CENTER.
-        return (operatingHand == 1 || operatingHand == 0) ? PopupSide::LEFT : PopupSide::CENTER;
+        return PopupSide::LEFT;
     }
-    if (posture == 2) {
-        // Right hand holding: operating hand is right or unrecognized -> RIGHT; otherwise CENTER.
-        return (operatingHand == 2 || operatingHand == 0) ? PopupSide::RIGHT : PopupSide::CENTER;
+    if (posture == 2 || posture == 3) {
+        return PopupSide::RIGHT;
     }
-    if (posture == 3) {
-        // Both hands holding: follow the operating hand.
-        if (operatingHand == 1) {
-            return PopupSide::LEFT;
-        }
-        if (operatingHand == 2) {
-            return PopupSide::RIGHT;
-        }
-        return PopupSide::CENTER;
-    }
-    // posture == 0/16 or query failure: unknown posture, keep CENTER.
     return PopupSide::CENTER;
 }
 
@@ -427,9 +409,8 @@ PopupSide HandednessManager::QueryPopupSideByHoldingHand()
     }
     int32_t posture = QueryHoldHandPostureFromMsdp();
     TAG_LOGI(AceLogTag::ACE_LAYOUT,
-        "Handedness: query, mode=FOLLOW_GRIP_HAND, posture=%{public}d, operatingHand=%{public}d",
-        posture, operatingHand_);
-    return CalcPopupSide(posture, operatingHand_);
+        "Handedness: query, mode=FOLLOW_GRIP_HAND, posture=%{public}d", posture);
+    return CalcPopupSide(posture);
 }
 
 std::pair<int32_t, OffsetF> HandednessManager::QueryAnchorPosition()
