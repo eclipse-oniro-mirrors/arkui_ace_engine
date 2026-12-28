@@ -583,6 +583,19 @@ private:
     RefPtr<FrameNode> GetGridFrameNode() const;
 
     /**
+     * @brief Refreshes cached ForEach total count and start index after data changes during a drag.
+     */
+    void RefreshForEachRange();
+
+    /**
+     * @brief Finds the best swap target using the already refreshed ForEach range.
+     * @param currentIndex The ForEach-local index of the dragged item.
+     * @param delta The offset delta from the item's original position.
+     * @return The ForEach-local index of the best swap target.
+     */
+    int32_t FindSwapTargetWithCurrentRange(int32_t currentIndex, const OffsetF& delta);
+
+    /**
      * @brief Gets the padding offset of the parent Grid.
      * @return The (left, top) padding offset.
      */
