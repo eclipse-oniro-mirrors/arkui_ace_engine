@@ -69,8 +69,9 @@ FormRendererGroup::~FormRendererGroup()
         renderer->Destroy();
         return;
     }
-    // The lambda holds the last reference, so the renderer is destroyed on the JS thread.
-    auto task = [renderer = std::move(renderer)]() { renderer->Destroy(); };
+    // The lambda holds the last reference of the renderer, and a copy of the handler keeps it alive
+    // so the queued task still executes after this group (and possibly its record) is destroyed.
+    auto task = [renderer = std::move(renderer), handler]() { renderer->Destroy(); };
     handler->PostTask(task, "FormRendererGroupRelease");
 }
 

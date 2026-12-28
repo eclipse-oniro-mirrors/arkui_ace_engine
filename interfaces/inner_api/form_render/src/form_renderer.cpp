@@ -545,18 +545,14 @@ void FormRenderer::OnFormLinkInfoUpdate(const std::vector<std::string>& formLink
 
 void FormRenderer::SetRenderDelegate(const sptr<IRemoteObject>& remoteObj)
 {
-    HILOG_INFO("Get renderRemoteObj, add death recipient.");
+    HILOG_INFO("Get renderRemoteObj,add death recipient");
     if (remoteObj == nullptr || remoteObj->IsObjectDead()) {
         HILOG_ERROR("remoteObj is null or dead, refuse to set render delegate");
         return;
     }
     auto renderRemoteObj = iface_cast<IFormRendererDelegate>(remoteObj);
     if (renderRemoteObj == nullptr) {
-        HILOG_ERROR("renderRemoteObj is nullptr.");
-        return;
-    }
-    if (renderRemoteObj->AsObject() == nullptr || renderRemoteObj->AsObject()->IsObjectDead()) {
-        HILOG_ERROR("renderRemoteObj object is null or dead, refuse to set render delegate");
+        HILOG_ERROR("renderRemoteObj is nullptr");
         return;
     }
 
@@ -565,18 +561,17 @@ void FormRenderer::SetRenderDelegate(const sptr<IRemoteObject>& remoteObj)
     } else {
         RemoveFormDeathRecipient();
         auto formRendererDelegate = renderRemoteObj;
-        bool checkFlag = true;
+        // Safe against silent failure: the proxy leaves checkFlag untouched on every early-return path.
+        bool checkFlag = false;
         int32_t checkRet = formRendererDelegate->OnCheckManagerDelegate(checkFlag);
         if (checkRet != ERR_OK) {
-            // SendRequest failed means the peer is already dead; fail-closed instead of binding a dead delegate.
             HILOG_ERROR("EventHandle - SetRenderDelegate OnCheckManagerDelegate failed, ret:%{public}d", checkRet);
-            checkFlag = false;
         }
         if (checkFlag) {
             formRendererDelegate_ = renderRemoteObj;
         } else {
-            // Keep the old delegate; still re-attach the death recipient removed above.
-            HILOG_ERROR("EventHandle - SetRenderDelegate error checkFlag is false");
+            HILOG_ERROR("EventHandle - SetRenderDelegate checkFlag is false, keep old delegate"
+                " and re-attach death recipient");
         }
     }
     AddDeathRecipientToRenderDelegate();
