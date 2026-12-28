@@ -336,6 +336,14 @@ void GridLayoutBaseAlgorithm::CalculateContentClipFixOffset(LayoutWrapper* layou
 RefPtr<LayoutWrapper> GridLayoutBaseAlgorithm::GetGridItem(
     LayoutWrapper* layoutWrapper, int32_t index, bool addToRenderTree, bool isCache)
 {
+    bool isEmptyBranch = false;
+    return GetGridItem(layoutWrapper, index, addToRenderTree, isCache, isEmptyBranch);
+}
+
+RefPtr<LayoutWrapper> GridLayoutBaseAlgorithm::GetGridItem(
+    LayoutWrapper* layoutWrapper, int32_t index, bool addToRenderTree, bool isCache, bool& isEmptyBranch)
+{
+    isEmptyBranch = false;
     const auto& layoutProperty = DynamicCast<GridLayoutProperty>(layoutWrapper->GetLayoutProperty());
     // Scroll placeholder acquisition pre-check (ADR-2/ADR-7, 2026-10-12): the
     // budget decision and shell mounting stay with the pattern (it owns the frame
@@ -364,6 +372,10 @@ RefPtr<LayoutWrapper> GridLayoutBaseAlgorithm::GetGridItem(
             index, addToRenderTree, isCache, allowPlaceholderSubstitution);
         buildScope.SetAcquiredWrapper(wrapper);
         if (!wrapper) {
+            // The item builder produced nothing for this index: hand out the placeholder and
+            // report it, so callers that must not treat it as a real item do not have to guess
+            // from the node itself (a pooled placeholder may still carry a stale parent).
+            isEmptyBranch = true;
             wrapper = CreateDummyGridItemChild();
         }
         return wrapper;

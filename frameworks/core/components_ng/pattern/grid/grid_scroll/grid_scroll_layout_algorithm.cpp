@@ -2625,6 +2625,21 @@ void GridScrollLayoutAlgorithm::FillCacheLineAtEnd(float mainSize, float crossSi
     }
 }
 
+// Step 1 of the cache-line fills: the shared form of the two inline resolutions this file used
+// to carry. It never builds on its own in async mode, so the item builder keeps running in the
+// idle predict task exactly as before.
+RefPtr<LayoutWrapper> GridScrollLayoutAlgorithm::ResolveCacheItemWrapper(
+    LayoutWrapper* layoutWrapper, int32_t currentIndex)
+{
+    auto itemWrapper = layoutWrapper->GetChildByIndex(currentIndex, true);
+    if (!GridUtils::CheckNeedCacheLayout(itemWrapper)) {
+        return itemWrapper;
+    }
+    // Sync-cache-in-layout: build and measure the cache item in the current frame's Layout
+    // instead of deferring it to an idle predict task.
+    return syncCacheBuild_ ? BuildSyncCacheItem(layoutWrapper, currentIndex) : nullptr;
+}
+
 // Sync-cache-in-layout rework of Step 1: resolves the wrapper of the cache item at
 // currentIndex, building and measuring it in the current frame's Layout when
 // syncCacheBuild_ is set, instead of deferring it to an idle predict task. When the item
@@ -2637,12 +2652,7 @@ void GridScrollLayoutAlgorithm::FillCacheLineAtEnd(float mainSize, float crossSi
 RefPtr<LayoutWrapper> GridScrollLayoutAlgorithm::GetSyncCacheItemOrDeferRest(
     LayoutWrapper* layoutWrapper, int32_t currentIndex, int32_t startCross, int32_t currentLine)
 {
-    auto itemWrapper = layoutWrapper->GetChildByIndex(currentIndex, true);
-    if (GridUtils::CheckNeedCacheLayout(itemWrapper)) {
-        // Sync-cache-in-layout: build and measure the cache item in the current
-        // frame's Layout instead of deferring it to an idle predict task.
-        itemWrapper = syncCacheBuild_ ? BuildSyncCacheItem(layoutWrapper, currentIndex) : nullptr;
-    }
+    auto itemWrapper = ResolveCacheItemWrapper(layoutWrapper, currentIndex);
     if (!itemWrapper) {
         for (int32_t i = startCross; i < info_.crossCount_ && currentIndex < cacheEnd_; i++) {
             predictBuildList_.emplace_back(currentIndex++);
@@ -2751,12 +2761,7 @@ float GridScrollLayoutAlgorithm::FillNewCacheLineBackward(
             break;
         }
         // Step1. Get wrapper of [GridItem]
-        auto itemWrapper = layoutWrapper->GetChildByIndex(currentIndex, true);
-        if (GridUtils::CheckNeedCacheLayout(itemWrapper)) {
-            // Sync-cache-in-layout: build and measure the cache item in the current frame's
-            // Layout instead of deferring it to an idle predict task.
-            itemWrapper = syncCacheBuild_ ? BuildSyncCacheItem(layoutWrapper, currentIndex) : nullptr;
-        }
+        auto itemWrapper = ResolveCacheItemWrapper(layoutWrapper, currentIndex);
         if (!itemWrapper) {
             for (int32_t x = i; x < info_.crossCount_ && currentIndex < childrenCount; x++) {
                 predictBuildList_.emplace_back(currentIndex++);
@@ -2966,8 +2971,22 @@ void GridScrollLayoutAlgorithm::SyncPreload(
 bool GridScrollLayoutAlgorithm::PredictBuildItem(FrameNode& host, int32_t itemIdx, const GridPredictLayoutParam& param)
 {
     // build callback
-    auto wrapper = GetGridItem(&host, itemIdx, false, true);
+    bool isEmptyBranch = false;
+    auto wrapper = GetGridItem(&host, itemIdx, false, true, isEmptyBranch);
     CHECK_NULL_RETURN(wrapper, false);
+    if (isEmptyBranch) {
+        // The placeholder has no real content: running it through the offscreen path would make
+        // this callback report "built" and PreloadGridItemsHelper would mark the Grid dirty, while
+        // the empty result is never cached and the same index comes back on every frame.
+        return false;
+    }
+    // A node is created with PROPERTY_UPDATE_MEASURE, so a freshly built item still needs cache
+    // layout; an item a previous predict round already processed does not. Such an item only lands
+    // here because an earlier cell of its line could not be resolved - with empty-branch support
+    // that cell is an empty branch, which is never cached and blocks its line on every frame.
+    // Keep processing it, but do not report it as built: otherwise PreloadGridItemsHelper marks
+    // the Grid dirty on every frame (self-sustaining frame loop).
+    const bool alreadyProcessed = !GridUtils::CheckNeedCacheLayout(wrapper);
     auto itemProperty = DynamicCast<GridItemLayoutProperty>(wrapper->GetLayoutProperty());
     CHECK_NULL_RETURN(itemProperty, false);
     const Axis axis = host.GetPattern<GridPattern>()->GetAxis();
@@ -2978,7 +2997,7 @@ bool GridScrollLayoutAlgorithm::PredictBuildItem(FrameNode& host, int32_t itemId
     CHECK_NULL_RETURN(frameNode, false);
     frameNode->GetGeometryNode()->SetParentLayoutConstraint(constraint);
     FrameNode::ProcessOffscreenNode(frameNode);
-    return true;
+    return !alreadyProcessed;
 }
 
 void GridScrollLayoutAlgorithm::CreateCachedChildConstraint(

@@ -24,6 +24,9 @@
 #include "core/components_ng/pattern/grid/grid_scroll/grid_scroll_layout_algorithm.h"
 #include "core/common/text_field_manager_ng.h"
 #include "core/components_ng/syntax/repeat_virtual_scroll_2_node.h"
+#include "core/components_ng/syntax/lazy_for_each_model_ng.h"
+#include "test/unittest/core/syntax/mock_lazy_for_each_builder.h"
+#include "base/utils/time_util.h"
 
 namespace OHOS::Ace::NG {
 
@@ -965,5 +968,221 @@ HWTEST_F(GridLayoutTestNg, GridLazyEmptyBranchTest001, TestSize.Level1)
     frameNode_->AddChild(repeatNode);
     auto wrapper2 = layoutAlgorithm->GetGridItem(AceType::RawPtr(frameNode_), 0);
     EXPECT_NE(wrapper2, nullptr);
+}
+
+namespace {
+// Deadline for the idle predict task: generous enough that PreloadGridItemsHelper does not
+// bail out on the deadline.
+constexpr int64_t PRELOAD_DEADLINE_NS = 10LL * 1000 * 1000 * 1000;
+
+/**
+ * @brief Mocks an empty if/else branch in LazyForEach: the item builder produces no node for
+ *        the listed indexes.
+ */
+class GridEmptyBranchMockLazy : public Framework::MockLazyForEachBuilder {
+public:
+    GridEmptyBranchMockLazy(int32_t itemCnt, std::vector<int32_t> emptyIndexes)
+        : itemCnt_(itemCnt), emptyIndexes_(std::move(emptyIndexes))
+    {}
+
+    int32_t GetEmptyBuildCount() const
+    {
+        return emptyBuildCount_;
+    }
+
+protected:
+    int32_t OnGetTotalCount() override
+    {
+        return itemCnt_;
+    }
+
+    std::pair<std::string, RefPtr<NG::UINode>> OnGetChildByIndex(
+        int32_t index, std::unordered_map<std::string, NG::LazyForEachCacheChild>& expiringItems) override
+    {
+        if (std::find(emptyIndexes_.begin(), emptyIndexes_.end(), index) != emptyIndexes_.end()) {
+            ++emptyBuildCount_;
+            return { std::to_string(index), nullptr };
+        }
+        GridItemModelNG itemModel;
+        itemModel.Create(GridItemStyle::NONE);
+        ViewAbstract::SetWidth(CalcLength(FILL_LENGTH));
+        ViewAbstract::SetHeight(CalcLength(ITEM_MAIN_SIZE));
+        auto node = ViewStackProcessor::GetInstance()->Finish();
+        return { std::to_string(index), node };
+    }
+
+private:
+    int32_t itemCnt_ = 0;
+    std::vector<int32_t> emptyIndexes_;
+    int32_t emptyBuildCount_ = 0;
+};
+
+} // namespace
+
+/**
+ * @tc.name: GridLazyEmptyBranchFlag001
+ * @tc.desc: GetGridItem reports isEmptyBranch for an index whose item builder produced nothing,
+ *           and leaves it false for a real item
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridLayoutTestNg, GridLazyEmptyBranchFlag001, TestSize.Level1)
+{
+    // Some cases (e.g. GridLazyEmptyBranchTest001) never call CreateDone and leave nodes on the
+    // view stack
+    ViewStackProcessor::GetInstance()->ClearStack();
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    model.SetSupportLazyLoadingEmptyBranch(true);
+    auto mockLazy = AceType::MakeRefPtr<GridEmptyBranchMockLazy>(12, std::vector<int32_t> { 1 });
+    RefPtr<LazyForEachActuator> actuator = mockLazy;
+    ViewStackProcessor::GetInstance()->StartGetAccessRecordingFor(GetElmtId());
+    LazyForEachModelNG lazyForEachModelNG;
+    lazyForEachModelNG.Create(actuator);
+    CreateDone();
+
+    auto layoutAlgorithm = AceType::MakeRefPtr<GridLayoutAlgorithm>(GridLayoutInfo {});
+    bool isEmptyBranch = false;
+    auto emptyWrapper = layoutAlgorithm->GetGridItem(AceType::RawPtr(frameNode_), 1, true, false, isEmptyBranch);
+    ASSERT_NE(emptyWrapper, nullptr);
+    EXPECT_TRUE(isEmptyBranch) << "an index whose item builder produced nothing must be reported";
+
+    isEmptyBranch = true; // the acquisition must reset it
+    auto realWrapper = layoutAlgorithm->GetGridItem(AceType::RawPtr(frameNode_), 0, true, false, isEmptyBranch);
+    ASSERT_NE(realWrapper, nullptr);
+    EXPECT_FALSE(isEmptyBranch) << "a real item must not be reported as an empty branch";
+}
+
+/**
+ * @tc.name: GridLazyEmptyBranchPreloadLoop001
+ * @tc.desc: When the whole cache line is empty branches, preload must not run the placeholder
+ *           through the offscreen path and mark the Grid dirty (PreloadGridItemsHelper marks the
+ *           Grid dirty on a true result, and the empty result is never cached)
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridLayoutTestNg, GridLazyEmptyBranchPreloadLoop001, TestSize.Level1)
+{
+    // Some cases (e.g. GridLazyEmptyBranchTest001) never call CreateDone and leave nodes on the
+    // view stack
+    ViewStackProcessor::GetInstance()->ClearStack();
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    model.SetCachedCount(3);
+    model.SetSupportLazyLoadingEmptyBranch(true);
+    // 30 items in a 240x400 viewport: the first 12 are visible; everything beyond the viewport
+    // (12..29) is an empty branch, so every cell the cache fill defers is an empty branch and no
+    // real item is preloaded
+    std::vector<int32_t> emptyIndexes;
+    for (int32_t index = 12; index < 30; index++) {
+        emptyIndexes.emplace_back(index);
+    }
+    auto mockLazy = AceType::MakeRefPtr<GridEmptyBranchMockLazy>(30, std::move(emptyIndexes));
+    RefPtr<LazyForEachActuator> actuator = mockLazy;
+    ViewStackProcessor::GetInstance()->StartGetAccessRecordingFor(GetElmtId());
+    LazyForEachModelNG lazyForEachModelNG;
+    lazyForEachModelNG.Create(actuator);
+    CreateDone();
+
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    const int64_t deadline = GetSysTimestamp() + PRELOAD_DEADLINE_NS;
+
+    // Force one layout pass, then run the idle predict task once
+    frameNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE_SELF);
+    pipeline->FlushUITasks();
+    pipeline->OnIdle(deadline);
+
+    EXPECT_GT(mockLazy->GetEmptyBuildCount(), 0) << "empty branch was never hit";
+    EXPECT_FALSE(frameNode_->IsLayoutDirtyMarked()) << "preload of empty-branch placeholders marked the grid dirty";
+}
+
+/**
+ * @tc.name: GridLazyEmptyBranchPreloadMixedLine001
+ * @tc.desc: When an empty branch and real items share a cache line, preload must converge: the
+ *           empty branch defers its line on every frame, so already built line-mates must not be
+ *           processed offscreen again and keep marking the Grid dirty
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridLayoutTestNg, GridLazyEmptyBranchPreloadMixedLine001, TestSize.Level1)
+{
+    // Some cases (e.g. GridLazyEmptyBranchTest001) never call CreateDone and leave nodes on the
+    // view stack
+    ViewStackProcessor::GetInstance()->ClearStack();
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    model.SetCachedCount(3);
+    model.SetSupportLazyLoadingEmptyBranch(true);
+    // The cache line: index 12 is an empty branch, 13/14 are real items
+    auto mockLazy = AceType::MakeRefPtr<GridEmptyBranchMockLazy>(30, std::vector<int32_t> { 12 });
+    RefPtr<LazyForEachActuator> actuator = mockLazy;
+    ViewStackProcessor::GetInstance()->StartGetAccessRecordingFor(GetElmtId());
+    LazyForEachModelNG lazyForEachModelNG;
+    lazyForEachModelNG.Create(actuator);
+    CreateDone();
+
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    const int64_t deadline = GetSysTimestamp() + PRELOAD_DEADLINE_NS;
+
+    // After the first forced layout nothing is marked dirty any more: real cache items are built
+    // once and then cached, and preload must not keep marking the Grid dirty
+    frameNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE_SELF);
+    pipeline->FlushUITasks();
+
+    bool converged = false;
+    for (int32_t round = 0; round < 5; ++round) {
+        pipeline->OnIdle(deadline);
+        if (!frameNode_->IsLayoutDirtyMarked()) {
+            converged = true;
+            break;
+        }
+        pipeline->FlushUITasks(); // In the real pipeline a dirty Grid means another frame
+    }
+    // The empty index is built in the predict task, so assert the hit count after the loop
+    EXPECT_GT(mockLazy->GetEmptyBuildCount(), 0) << "empty branch was never hit";
+    EXPECT_TRUE(converged) << "preload keeps marking the grid dirty (self-sustaining frame loop)";
+}
+/**
+ * @tc.name: GridLazyEmptyBranchPreloadWithOptions001
+ * @tc.desc: The with-options (GridLayoutOptions) preload callback must behave like the scroll
+ *           one: an empty-branch placeholder is not reported as built, and an item a previous
+ *           round already processed is not reported again, so preload converges
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridLayoutTestNg, GridLazyEmptyBranchPreloadWithOptions001, TestSize.Level1)
+{
+    // Some cases (e.g. GridLazyEmptyBranchTest001) never call CreateDone and leave nodes on the
+    // view stack
+    ViewStackProcessor::GetInstance()->ClearStack();
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    model.SetLayoutOptions({}); // options without callbacks select GridScrollWithOptionsLayoutAlgorithm
+    model.SetCachedCount(3);
+    model.SetSupportLazyLoadingEmptyBranch(true);
+    // The cache line: index 12 is an empty branch, 13/14 are real items
+    auto mockLazy = AceType::MakeRefPtr<GridEmptyBranchMockLazy>(30, std::vector<int32_t> { 12 });
+    RefPtr<LazyForEachActuator> actuator = mockLazy;
+    ViewStackProcessor::GetInstance()->StartGetAccessRecordingFor(GetElmtId());
+    LazyForEachModelNG lazyForEachModelNG;
+    lazyForEachModelNG.Create(actuator);
+    CreateDone();
+
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    const int64_t deadline = GetSysTimestamp() + PRELOAD_DEADLINE_NS;
+
+    frameNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE_SELF);
+    pipeline->FlushUITasks();
+
+    bool converged = false;
+    for (int32_t round = 0; round < 5; ++round) {
+        pipeline->OnIdle(deadline);
+        if (!frameNode_->IsLayoutDirtyMarked()) {
+            converged = true;
+            break;
+        }
+        pipeline->FlushUITasks(); // In the real pipeline a dirty Grid means another frame
+    }
+    EXPECT_GT(mockLazy->GetEmptyBuildCount(), 0) << "empty branch was never hit";
+    EXPECT_TRUE(converged) << "with-options preload keeps marking the grid dirty";
 }
 } // namespace OHOS::Ace::NG

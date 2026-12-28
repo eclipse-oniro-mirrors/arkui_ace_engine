@@ -22,11 +22,57 @@
 
 #include "core/components_ng/pattern/grid/grid_custom/grid_custom_layout_algorithm.h"
 #include "core/components_ng/pattern/grid/grid_layout_options.h"
+#include "core/components_ng/syntax/lazy_for_each_model_ng.h"
+#include "test/unittest/core/syntax/mock_lazy_for_each_builder.h"
 
 namespace OHOS::ACE {} // namespace OHOS::ACE
 
 namespace OHOS::Ace::NG {
 class GridCustomLayoutAlgorithmTestNg : public GridTestNg {};
+
+namespace {
+/**
+ * @brief Mocks an empty if/else branch in LazyForEach: the item builder produces no node for
+ *        the listed indexes.
+ */
+class CustomEmptyBranchMockLazy : public Framework::MockLazyForEachBuilder {
+public:
+    CustomEmptyBranchMockLazy(int32_t itemCnt, std::vector<int32_t> emptyIndexes)
+        : itemCnt_(itemCnt), emptyIndexes_(std::move(emptyIndexes))
+    {}
+
+    int32_t GetEmptyBuildCount() const
+    {
+        return emptyBuildCount_;
+    }
+
+protected:
+    int32_t OnGetTotalCount() override
+    {
+        return itemCnt_;
+    }
+
+    std::pair<std::string, RefPtr<NG::UINode>> OnGetChildByIndex(
+        int32_t index, std::unordered_map<std::string, NG::LazyForEachCacheChild>& expiringItems) override
+    {
+        if (std::find(emptyIndexes_.begin(), emptyIndexes_.end(), index) != emptyIndexes_.end()) {
+            ++emptyBuildCount_;
+            return { std::to_string(index), nullptr };
+        }
+        GridItemModelNG itemModel;
+        itemModel.Create(GridItemStyle::NONE);
+        ViewAbstract::SetWidth(CalcLength(FILL_LENGTH));
+        ViewAbstract::SetHeight(CalcLength(ITEM_MAIN_SIZE));
+        auto node = ViewStackProcessor::GetInstance()->Finish();
+        return { std::to_string(index), node };
+    }
+
+private:
+    int32_t itemCnt_ = 0;
+    std::vector<int32_t> emptyIndexes_;
+    int32_t emptyBuildCount_ = 0;
+};
+} // namespace
 
 /**
  * @tc.name: ConstructorTestDefault
@@ -1930,4 +1976,42 @@ HWTEST_F(GridCustomLayoutAlgorithmTestNg, PreloadItemsItemNotInMatrix001, TestSi
     EXPECT_EQ(pattern_->info_.startIndex_, 6);
 }
 
+/**
+ * @tc.name: PreloadItemsEmptyBranch001
+ * @tc.desc: The custom-layout preload callback must not report an empty-branch placeholder as
+ *           built, and must not report an item a previous round already processed again, so
+ *           preload converges instead of marking the Grid dirty on every frame.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridCustomLayoutAlgorithmTestNg, PreloadItemsEmptyBranch001, TestSize.Level1)
+{
+    ViewStackProcessor::GetInstance()->ClearStack();
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr");
+    model.SetLayoutOptions(GetRegularDemoOptions(2, ITEM_MAIN_SIZE));
+    model.SetSupportLazyLoadingEmptyBranch(true);
+    layoutProperty_->UpdateCachedCount(2);
+    // 30 items, 2 columns, 240x400 viewport: 0..7 are visible, so the tail cache range is 8..9 -
+    // index 8 is an empty branch, index 9 is a real item.
+    auto mockLazy = AceType::MakeRefPtr<CustomEmptyBranchMockLazy>(30, std::vector<int32_t> { 8 });
+    RefPtr<LazyForEachActuator> actuator = mockLazy;
+    ViewStackProcessor::GetInstance()->StartGetAccessRecordingFor(GetElmtId());
+    LazyForEachModelNG lazyForEachModelNG;
+    lazyForEachModelNG.Create(actuator);
+    CreateDone();
+
+    ASSERT_FALSE(pattern_->preloadItemList_.empty()) << "the cache range never reached the preload list";
+
+    bool converged = false;
+    for (int32_t round = 0; round < 5; ++round) {
+        PipelineContext::GetCurrentContext()->OnIdle(INT64_MAX);
+        if (!frameNode_->IsLayoutDirtyMarked()) {
+            converged = true;
+            break;
+        }
+        FlushUITasks(); // In the real pipeline a dirty Grid means another frame
+    }
+    EXPECT_GT(mockLazy->GetEmptyBuildCount(), 0) << "empty branch was never hit";
+    EXPECT_TRUE(converged) << "custom preload keeps marking the grid dirty";
+}
 } // namespace OHOS::Ace::NG

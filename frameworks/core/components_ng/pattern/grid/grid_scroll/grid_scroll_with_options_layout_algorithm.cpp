@@ -656,8 +656,16 @@ bool GridScrollWithOptionsLayoutAlgorithm::PredictBuildItem(FrameNode& host, int
     const GridPredictLayoutParam& param, std::map<int32_t, std::pair<int32_t, int32_t>> itemCrossMap)
 {
     // build callback
-    auto wrapper = GetGridItem(&host, itemIdx, false, true);
+    bool isEmptyBranch = false;
+    auto wrapper = GetGridItem(&host, itemIdx, false, true, isEmptyBranch);
     CHECK_NULL_RETURN(wrapper, false);
+    if (isEmptyBranch) {
+        // Do not preload the placeholder offscreen; see GridScrollLayoutAlgorithm::PredictBuildItem.
+        return false;
+    }
+    // Already processed items keep being processed but are not reported as built; see
+    // GridScrollLayoutAlgorithm::PredictBuildItem.
+    const bool alreadyProcessed = !GridUtils::CheckNeedCacheLayout(wrapper);
     auto itemCross = itemCrossMap.find(itemIdx);
     if (itemCross == itemCrossMap.end()) {
         return false;
@@ -670,7 +678,7 @@ bool GridScrollWithOptionsLayoutAlgorithm::PredictBuildItem(FrameNode& host, int
     CHECK_NULL_RETURN(frameNode, false);
     frameNode->GetGeometryNode()->SetParentLayoutConstraint(constraint);
     FrameNode::ProcessOffscreenNode(frameNode);
-    return true;
+    return !alreadyProcessed;
 }
 
 int32_t GridScrollWithOptionsLayoutAlgorithm::GetStartingItem(LayoutWrapper* layoutWrapper, int32_t currentIndex)
