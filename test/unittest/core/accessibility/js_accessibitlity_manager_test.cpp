@@ -662,6 +662,72 @@ HWTEST_F(JsAccessibilityManagerTest, GetPipelineByWindowId002, TestSize.Level1)
 }
 
 /**
+ * @tc.name: AddSubPipelineContext001
+ * @tc.desc: AddSubPipelineContext deduplicates the same sub pipeline context
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsAccessibilityManagerTest, AddSubPipelineContext001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. construct JsAccessibilityManager
+     */
+    auto jsAccessibilityManager = AceType::MakeRefPtr<Framework::JsAccessibilityManager>();
+    auto context = NG::PipelineContext::GetCurrentContext();
+    jsAccessibilityManager->SetPipelineContext(context);
+    jsAccessibilityManager->Register(true);
+    jsAccessibilityManager->SetWindowId(1);
+
+    /**
+     * @tc.steps: step2. add the same sub pipeline context twice
+     */
+    auto context2 = AceType::MakeRefPtr<NG::PipelineContext>();
+    context2->SetWindowId(2);
+    jsAccessibilityManager->AddSubPipelineContext(context2);
+    jsAccessibilityManager->AddSubPipelineContext(context2);
+
+    /**
+     * @tc.expected: step3. the same context is stored only once and is still reachable
+     */
+    EXPECT_EQ(jsAccessibilityManager->GetSubPipelineContexts().size(), 1);
+    auto pattern = jsAccessibilityManager->GetPipelineByWindowId(2);
+    EXPECT_NE(pattern, nullptr);
+}
+
+/**
+ * @tc.name: AddSubPipelineContext002
+ * @tc.desc: AddSubPipelineContext purges stale sub pipeline contexts
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsAccessibilityManagerTest, AddSubPipelineContext002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. construct JsAccessibilityManager
+     */
+    auto jsAccessibilityManager = AceType::MakeRefPtr<Framework::JsAccessibilityManager>();
+    auto context = NG::PipelineContext::GetCurrentContext();
+    jsAccessibilityManager->SetPipelineContext(context);
+    jsAccessibilityManager->Register(true);
+    jsAccessibilityManager->SetWindowId(1);
+
+    /**
+     * @tc.steps: step2. add a stale context (its weak ref upgrades to null), then a live one
+     */
+    RefPtr<NG::PipelineContext> context1 = nullptr;
+    jsAccessibilityManager->AddSubPipelineContext(context1);
+
+    auto context2 = AceType::MakeRefPtr<NG::PipelineContext>();
+    context2->SetWindowId(2);
+    jsAccessibilityManager->AddSubPipelineContext(context2);
+
+    /**
+     * @tc.expected: step3. the stale entry is purged, only the live context remains
+     */
+    EXPECT_EQ(jsAccessibilityManager->GetSubPipelineContexts().size(), 1);
+    auto pattern = jsAccessibilityManager->GetPipelineByWindowId(2);
+    EXPECT_NE(pattern, nullptr);
+}
+
+/**
  * @tc.name: AccessibilityDfxTest003
  * @tc.desc: inject SecurityClickAction normal
  * @tc.type: FUNC
