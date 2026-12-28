@@ -134,6 +134,8 @@ RefPtr<FrameNode> CalendarPickerModelNG::CreateButtonChild(
     ArkUINodeHandle buttonHandle = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(buttonNode));
     btnModifier->setStateEffectToEventHub(buttonHandle, true);
     btnModifier->updateTypeToLayoutProp(buttonHandle, ButtonType::NORMAL);
+    buttonNode->GetRenderContext()->UpdateBackgroundColor(Color::TRANSPARENT);
+    btnModifier->updateBackgroundColorFlagByUserToLayoutProp(buttonHandle, true);
     buttonNode->GetLayoutProperty()->UpdateUserDefinedIdealSize(
         CalcSize(CalcLength(theme->GetEntryButtonWidth()), std::nullopt));
     buttonNode->GetLayoutProperty()->UpdateLayoutWeight(1);
