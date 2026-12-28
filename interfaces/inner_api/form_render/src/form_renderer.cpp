@@ -35,6 +35,15 @@ constexpr char TRANSPARENT_COLOR[] = "#00FFFFFF";
 constexpr int32_t DOUBLE = 2;
 // Delay before moving the shared surface so the old host can mount its snapshot first.
 constexpr int64_t SURFACE_HANDOVER_DELAY_TIME = 10;
+void ResetRenderDelegateByWeakPtr(const std::weak_ptr<FormRenderer>& renderer)
+{
+    auto formRender = renderer.lock();
+    if (!formRender) {
+        HILOG_ERROR("formRender is nullptr");
+        return;
+    }
+    formRender->ResetRenderDelegate();
+}
 } // namespace
 
 using EventHandler = OHOS::AppExecFwk::EventHandler;
@@ -592,14 +601,7 @@ void FormRenderer::AddDeathRecipientToRenderDelegate()
                     return;
                 }
 
-                handler->PostTask([weak = renderer]() {
-                    auto formRender = weak.lock();
-                    if (!formRender) {
-                        HILOG_ERROR("formRender is nullptr");
-                        return;
-                    }
-                    formRender->ResetRenderDelegate();
-                });
+                handler->PostTask([weak = renderer]() { ResetRenderDelegateByWeakPtr(weak); });
             });
     }
     auto renderDelegate = formRendererDelegate_->AsObject();
