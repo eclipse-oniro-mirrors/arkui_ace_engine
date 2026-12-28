@@ -106,6 +106,13 @@ Ark_TabBarDisplayMode GetBarDisplayModeImpl(Ark_TabsController peer)
     CHECK_NULL_RETURN(controller, ARK_TAB_BAR_DISPLAY_MODE_BOTTOM_TABBAR);
     return static_cast<Ark_TabBarDisplayMode>(controller->GetBarDisplayMode());
 }
+void ChangeMiniBarStyleImpl(Ark_TabsController peer,
+                            Ark_TabsMiniBarStyle style)
+{
+    auto peerImpl = reinterpret_cast<TabsControllerPeerImpl *>(peer);
+    CHECK_NULL_VOID(peerImpl);
+    peerImpl->TriggerChangeMiniBarStyle(static_cast<NG::TabsMiniBarStyle>(style));
+}
 } // TabsControllerAccessor
 const GENERATED_ArkUITabsControllerAccessor* GetTabsControllerAccessor()
 {
@@ -118,6 +125,7 @@ const GENERATED_ArkUITabsControllerAccessor* GetTabsControllerAccessor()
         TabsControllerAccessor::SetTabBarTranslateImpl,
         TabsControllerAccessor::SetTabBarOpacityImpl,
         TabsControllerAccessor::GetBarDisplayModeImpl,
+        TabsControllerAccessor::ChangeMiniBarStyleImpl,
     };
     return &TabsControllerAccessorImpl;
 }

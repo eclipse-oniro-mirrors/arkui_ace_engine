@@ -1426,6 +1426,8 @@ typedef struct Array_UrlRegexRule Array_UrlRegexRule;
 typedef struct Opt_Array_UrlRegexRule Opt_Array_UrlRegexRule;
 typedef struct Array_VelocityFieldOptionsInner Array_VelocityFieldOptionsInner;
 typedef struct Opt_Array_VelocityFieldOptionsInner Opt_Array_VelocityFieldOptionsInner;
+typedef struct BarStyleChangeCallback BarStyleChangeCallback;
+typedef struct Opt_BarStyleChangeCallback Opt_BarStyleChangeCallback;
 typedef struct ButtonModifierBuilder ButtonModifierBuilder;
 typedef struct Opt_ButtonModifierBuilder Opt_ButtonModifierBuilder;
 typedef struct ButtonTriggerClickCallback ButtonTriggerClickCallback;
@@ -1782,6 +1784,8 @@ typedef struct Callback_TabBarDisplayMode_Void Callback_TabBarDisplayMode_Void;
 typedef struct Opt_Callback_TabBarDisplayMode_Void Opt_Callback_TabBarDisplayMode_Void;
 typedef struct Callback_TabContentTransitionProxy_Void Callback_TabContentTransitionProxy_Void;
 typedef struct Opt_Callback_TabContentTransitionProxy_Void Opt_Callback_TabContentTransitionProxy_Void;
+typedef struct Callback_TabsMiniBarStyle_Void Callback_TabsMiniBarStyle_Void;
+typedef struct Opt_Callback_TabsMiniBarStyle_Void Opt_Callback_TabsMiniBarStyle_Void;
 typedef struct Callback_TerminationInfo Callback_TerminationInfo;
 typedef struct Opt_Callback_TerminationInfo Opt_Callback_TerminationInfo;
 typedef struct Callback_TextPickerResult_Void Callback_TextPickerResult_Void;
@@ -1902,6 +1906,8 @@ typedef struct MenuItemModifierBuilder MenuItemModifierBuilder;
 typedef struct Opt_MenuItemModifierBuilder Opt_MenuItemModifierBuilder;
 typedef struct MenuOnAppearCallback MenuOnAppearCallback;
 typedef struct Opt_MenuOnAppearCallback Opt_MenuOnAppearCallback;
+typedef struct MiniBarAnimationStartCallback MiniBarAnimationStartCallback;
+typedef struct Opt_MiniBarAnimationStartCallback Opt_MiniBarAnimationStartCallback;
 typedef struct ModifierKeyStateGetter ModifierKeyStateGetter;
 typedef struct Opt_ModifierKeyStateGetter Opt_ModifierKeyStateGetter;
 typedef struct MouseInfoCallback MouseInfoCallback;
@@ -2162,6 +2168,8 @@ typedef struct synthetic_Callback_TimePickerResult_Void synthetic_Callback_TimeP
 typedef struct Opt_synthetic_Callback_TimePickerResult_Void Opt_synthetic_Callback_TimePickerResult_Void;
 typedef struct synthetic_Callback_Void synthetic_Callback_Void;
 typedef struct Opt_synthetic_Callback_Void Opt_synthetic_Callback_Void;
+typedef struct TabBarAnimationStartCallback TabBarAnimationStartCallback;
+typedef struct Opt_TabBarAnimationStartCallback Opt_TabBarAnimationStartCallback;
 typedef struct TabsCustomContentTransitionCallback TabsCustomContentTransitionCallback;
 typedef struct Opt_TabsCustomContentTransitionCallback Opt_TabsCustomContentTransitionCallback;
 typedef struct TabsSidebarSearchFilterCallback TabsSidebarSearchFilterCallback;
@@ -3582,6 +3590,8 @@ typedef struct Ark_SwipeActionItem Ark_SwipeActionItem;
 typedef struct Opt_SwipeActionItem Opt_SwipeActionItem;
 typedef struct Ark_TabBarOptions Ark_TabBarOptions;
 typedef struct Opt_TabBarOptions Opt_TabBarOptions;
+typedef struct Ark_TabsMiniBarWidth Ark_TabsMiniBarWidth;
+typedef struct Opt_TabsMiniBarWidth Opt_TabsMiniBarWidth;
 typedef struct Ark_text_TextStyle Ark_text_TextStyle;
 typedef struct Opt_text_TextStyle Opt_text_TextStyle;
 typedef struct Ark_TextAreaOptions Ark_TextAreaOptions;
@@ -3726,8 +3736,6 @@ typedef struct Ark_EmitterParticleOptions Ark_EmitterParticleOptions;
 typedef struct Opt_EmitterParticleOptions Opt_EmitterParticleOptions;
 typedef struct Ark_EventTarget Ark_EventTarget;
 typedef struct Opt_EventTarget Opt_EventTarget;
-typedef struct Ark_FloatingTabBarStyle Ark_FloatingTabBarStyle;
-typedef struct Opt_FloatingTabBarStyle Opt_FloatingTabBarStyle;
 typedef struct Ark_GeometryInfo Ark_GeometryInfo;
 typedef struct Opt_GeometryInfo Opt_GeometryInfo;
 typedef struct Ark_GutterOption Ark_GutterOption;
@@ -3776,6 +3784,8 @@ typedef struct Ark_SwipeActionOptions Ark_SwipeActionOptions;
 typedef struct Opt_SwipeActionOptions Opt_SwipeActionOptions;
 typedef struct Ark_TabBarLabelStyle Ark_TabBarLabelStyle;
 typedef struct Opt_TabBarLabelStyle Opt_TabBarLabelStyle;
+typedef struct Ark_TabsMiniBar Ark_TabsMiniBar;
+typedef struct Opt_TabsMiniBar Opt_TabsMiniBar;
 typedef struct Ark_text_RunMetrics Ark_text_RunMetrics;
 typedef struct Opt_text_RunMetrics Opt_text_RunMetrics;
 typedef struct Ark_TextBackgroundStyle Ark_TextBackgroundStyle;
@@ -3806,6 +3816,8 @@ typedef struct Ark_DatePickerDialogOptions Ark_DatePickerDialogOptions;
 typedef struct Opt_DatePickerDialogOptions Opt_DatePickerDialogOptions;
 typedef struct Ark_EmitterOptionsInner Ark_EmitterOptionsInner;
 typedef struct Opt_EmitterOptionsInner Opt_EmitterOptionsInner;
+typedef struct Ark_FloatingTabBarStyle Ark_FloatingTabBarStyle;
+typedef struct Opt_FloatingTabBarStyle Opt_FloatingTabBarStyle;
 typedef struct Ark_GridRowOptions Ark_GridRowOptions;
 typedef struct Opt_GridRowOptions Opt_GridRowOptions;
 typedef struct Ark_ImageAttachmentInterface Ark_ImageAttachmentInterface;
@@ -7629,6 +7641,31 @@ typedef struct Opt_TabsCacheMode {
     Ark_Tag tag;
     Ark_TabsCacheMode value;
 } Opt_TabsCacheMode;
+typedef enum Ark_TabsMiniBarChangeMode {
+    ARK_TABS_MINI_BAR_CHANGE_MODE_NORMAL = 0,
+    ARK_TABS_MINI_BAR_CHANGE_MODE_USER_CLICK = 1,
+    ARK_TABS_MINI_BAR_CHANGE_MODE_APP_TRIGGER = 2,
+} Ark_TabsMiniBarChangeMode;
+typedef struct Opt_TabsMiniBarChangeMode {
+    Ark_Tag tag;
+    Ark_TabsMiniBarChangeMode value;
+} Opt_TabsMiniBarChangeMode;
+typedef enum Ark_TabsMiniBarLayoutMode {
+    ARK_TABS_MINI_BAR_LAYOUT_MODE_HORIZONTAL = 0,
+    ARK_TABS_MINI_BAR_LAYOUT_MODE_VERTICAL = 1,
+} Ark_TabsMiniBarLayoutMode;
+typedef struct Opt_TabsMiniBarLayoutMode {
+    Ark_Tag tag;
+    Ark_TabsMiniBarLayoutMode value;
+} Opt_TabsMiniBarLayoutMode;
+typedef enum Ark_TabsMiniBarStyle {
+    ARK_TABS_MINI_BAR_STYLE_COLLAPSE = 0,
+    ARK_TABS_MINI_BAR_STYLE_EXPAND = 1,
+} Ark_TabsMiniBarStyle;
+typedef struct Opt_TabsMiniBarStyle {
+    Ark_Tag tag;
+    Ark_TabsMiniBarStyle value;
+} Opt_TabsMiniBarStyle;
 typedef enum Ark_TabsNestedScrollMode {
     ARK_TABS_NESTED_SCROLL_MODE_SELF_ONLY = 0,
     ARK_TABS_NESTED_SCROLL_MODE_SELF_FIRST = 1,
@@ -11716,6 +11753,16 @@ typedef struct Opt_Array_VelocityFieldOptionsInner {
     Ark_Tag tag;
     Array_VelocityFieldOptionsInner value;
 } Opt_Array_VelocityFieldOptionsInner;
+typedef struct BarStyleChangeCallback {
+    /* kind: Callback */
+    Ark_CallbackResource resource;
+    void (*call)(const Ark_Int32 resourceId, Ark_TabsMiniBarStyle miniBarStyle, Ark_TabsMiniBarStyle tabBarStyle, const Ark_Float64 miniBarWidth, const Ark_Float64 tabBarWidth, Ark_TabsMiniBarChangeMode mode);
+    void (*callSync)(Ark_VMContext vmContext, const Ark_Int32 resourceId, Ark_TabsMiniBarStyle miniBarStyle, Ark_TabsMiniBarStyle tabBarStyle, const Ark_Float64 miniBarWidth, const Ark_Float64 tabBarWidth, Ark_TabsMiniBarChangeMode mode);
+} BarStyleChangeCallback;
+typedef struct Opt_BarStyleChangeCallback {
+    Ark_Tag tag;
+    BarStyleChangeCallback value;
+} Opt_BarStyleChangeCallback;
 typedef struct ButtonModifierBuilder {
     /* kind: Callback */
     Ark_CallbackResource resource;
@@ -13496,6 +13543,16 @@ typedef struct Opt_Callback_TabContentTransitionProxy_Void {
     Ark_Tag tag;
     Callback_TabContentTransitionProxy_Void value;
 } Opt_Callback_TabContentTransitionProxy_Void;
+typedef struct Callback_TabsMiniBarStyle_Void {
+    /* kind: Callback */
+    Ark_CallbackResource resource;
+    void (*call)(const Ark_Int32 resourceId, Ark_TabsMiniBarStyle data);
+    void (*callSync)(Ark_VMContext vmContext, const Ark_Int32 resourceId, Ark_TabsMiniBarStyle data);
+} Callback_TabsMiniBarStyle_Void;
+typedef struct Opt_Callback_TabsMiniBarStyle_Void {
+    Ark_Tag tag;
+    Callback_TabsMiniBarStyle_Void value;
+} Opt_Callback_TabsMiniBarStyle_Void;
 typedef struct Callback_TabsSidebarStatus_Void {
     /* kind: Callback */
     Ark_CallbackResource resource;
@@ -14106,6 +14163,16 @@ typedef struct Opt_MenuOnAppearCallback {
     Ark_Tag tag;
     MenuOnAppearCallback value;
 } Opt_MenuOnAppearCallback;
+typedef struct MiniBarAnimationStartCallback {
+    /* kind: Callback */
+    Ark_CallbackResource resource;
+    void (*call)(const Ark_Int32 resourceId, Ark_TabsMiniBarStyle barStyle, const Ark_Float64 miniBarWidth);
+    void (*callSync)(Ark_VMContext vmContext, const Ark_Int32 resourceId, Ark_TabsMiniBarStyle barStyle, const Ark_Float64 miniBarWidth);
+} MiniBarAnimationStartCallback;
+typedef struct Opt_MiniBarAnimationStartCallback {
+    Ark_Tag tag;
+    MiniBarAnimationStartCallback value;
+} Opt_MiniBarAnimationStartCallback;
 typedef struct ModifierKeyStateGetter {
     /* kind: Callback */
     Ark_CallbackResource resource;
@@ -15404,6 +15471,16 @@ typedef struct Opt_synthetic_Callback_Void {
     Ark_Tag tag;
     synthetic_Callback_Void value;
 } Opt_synthetic_Callback_Void;
+typedef struct TabBarAnimationStartCallback {
+    /* kind: Callback */
+    Ark_CallbackResource resource;
+    void (*call)(const Ark_Int32 resourceId, Ark_TabsMiniBarStyle barStyle, const Ark_Float64 tabBarWidth);
+    void (*callSync)(Ark_VMContext vmContext, const Ark_Int32 resourceId, Ark_TabsMiniBarStyle barStyle, const Ark_Float64 tabBarWidth);
+} TabBarAnimationStartCallback;
+typedef struct Opt_TabBarAnimationStartCallback {
+    Ark_Tag tag;
+    TabBarAnimationStartCallback value;
+} Opt_TabBarAnimationStartCallback;
 typedef struct TabsCustomContentTransitionCallback {
     /* kind: Callback */
     Ark_CallbackResource resource;
@@ -22994,6 +23071,16 @@ typedef struct Opt_TabBarOptions {
     Ark_Tag tag;
     Ark_TabBarOptions value;
 } Opt_TabBarOptions;
+typedef struct Ark_TabsMiniBarWidth {
+    /* kind: Interface */
+    Opt_Length smallBarWidth;
+    Opt_Length mediumBarWidth;
+    Opt_Length largeBarWidth;
+} Ark_TabsMiniBarWidth;
+typedef struct Opt_TabsMiniBarWidth {
+    Ark_Tag tag;
+    Ark_TabsMiniBarWidth value;
+} Opt_TabsMiniBarWidth;
 typedef struct Ark_text_TextStyle {
     /* kind: Interface */
     Opt_text_Decoration decoration;
@@ -24192,24 +24279,6 @@ typedef struct Opt_EventTarget {
     Ark_Tag tag;
     Ark_EventTarget value;
 } Opt_EventTarget;
-typedef struct Ark_FloatingTabBarStyle {
-    /* kind: Interface */
-    Opt_FloatingTabBarWidth barWidth;
-    Opt_Length barSideMargin;
-    Opt_Length barBottomMargin;
-    Opt_ResourceColor maskColor;
-    Opt_Length maskHeight;
-    Opt_Boolean adaptToHandedness;
-    Opt_uiMaterial_ImmersiveMaterial systemMaterial;
-    Opt_Length maxWidth;
-    Opt_Union_Position_Edges_LocalizedEdges offset;
-    Opt_VibrancyMode vibrancyMode;
-    Opt_Boolean adaptiveTabItemLayout;
-} Ark_FloatingTabBarStyle;
-typedef struct Opt_FloatingTabBarStyle {
-    Ark_Tag tag;
-    Ark_FloatingTabBarStyle value;
-} Opt_FloatingTabBarStyle;
 typedef struct Ark_GeometryInfo {
     /* kind: Interface */
     Ark_Float64 width;
@@ -24592,6 +24661,21 @@ typedef struct Opt_TabBarLabelStyle {
     Ark_Tag tag;
     Ark_TabBarLabelStyle value;
 } Opt_TabBarLabelStyle;
+typedef struct Ark_TabsMiniBar {
+    /* kind: Interface */
+    Opt_ComponentContentBase builder;
+    Opt_TabsMiniBarWidth miniBarWidth;
+    Opt_TabsMiniBarStyle miniBarStyle;
+    Opt_TabsMiniBarLayoutMode barLayoutMode;
+    Opt_BarStyleChangeCallback onBarStyleChange;
+    Opt_MiniBarAnimationStartCallback onMiniBarAnimationStart;
+    Opt_Callback_TabsMiniBarStyle_Void onMiniBarAnimationEnd;
+    Opt_TabBarAnimationStartCallback onTabBarAnimationStart;
+} Ark_TabsMiniBar;
+typedef struct Opt_TabsMiniBar {
+    Ark_Tag tag;
+    Ark_TabsMiniBar value;
+} Opt_TabsMiniBar;
 typedef struct Ark_text_RunMetrics {
     /* kind: Interface */
     Ark_text_TextStyle textStyle;
@@ -24842,6 +24926,25 @@ typedef struct Opt_EmitterOptionsInner {
     Ark_Tag tag;
     Ark_EmitterOptionsInner value;
 } Opt_EmitterOptionsInner;
+typedef struct Ark_FloatingTabBarStyle {
+    /* kind: Interface */
+    Opt_FloatingTabBarWidth barWidth;
+    Opt_Length barSideMargin;
+    Opt_Length barBottomMargin;
+    Opt_ResourceColor maskColor;
+    Opt_Length maskHeight;
+    Opt_Boolean adaptToHandedness;
+    Opt_uiMaterial_ImmersiveMaterial systemMaterial;
+    Opt_Length maxWidth;
+    Opt_Union_Position_Edges_LocalizedEdges offset;
+    Opt_VibrancyMode vibrancyMode;
+    Opt_Boolean adaptiveTabItemLayout;
+    Opt_TabsMiniBar miniBar;
+} Ark_FloatingTabBarStyle;
+typedef struct Opt_FloatingTabBarStyle {
+    Ark_Tag tag;
+    Ark_FloatingTabBarStyle value;
+} Opt_FloatingTabBarStyle;
 typedef struct Ark_GridRowOptions {
     /* kind: Interface */
     Opt_Union_Length_GutterOption gutter;
@@ -33237,6 +33340,8 @@ typedef struct GENERATED_ArkUITabsControllerAccessor {
     void (*setTabBarOpacity)(Ark_TabsController peer,
                              Ark_Float64 opacity);
     Ark_TabBarDisplayMode (*getBarDisplayMode)(Ark_TabsController peer);
+    void (*changeMiniBarStyle)(Ark_TabsController peer,
+                               Ark_TabsMiniBarStyle style);
 } GENERATED_ArkUITabsControllerAccessor;
 
 typedef struct GENERATED_ArkUITabsExtenderAccessor {

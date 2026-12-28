@@ -44,6 +44,13 @@ RefPtr<Theme> GetMiniBarTddTheme(ThemeType type)
 }
 } // namespace
 
+// Host TDD suite for MiniBarHandler — the fold/unfold state machine and
+// layout-positioning helper extracted from TabsPattern. Each test creates a
+// floating bottom TabBar (3 items by default) and a fresh MiniBarHandler via
+// CreateMiniBarHandler(), then exercises a single public method. Layout-coupled
+// methods (Measure/Position/Layout) that require a live LayoutWrapper tree are
+// covered by the TabsLayoutAlgorithm TDD suite; this file focuses on the
+// handler's own state, geometry helpers, and animation callbacks.
 class MiniBarHandlerTddTestNg : public TabsTestNg {
 public:
     static void SetUpTestSuite()
@@ -78,6 +85,8 @@ public:
 
     void CreateFloatingTabs(int32_t itemCount = 3)
     {
+        // Build a floating bottom tab bar so the MiniBar node is attached and
+        // MiniBarHandler has a valid TabsPattern to reference.
         TabsModelNG model = CreateTabs(BarPosition::END, 0);
         CreateTabContents(itemCount);
         BarFloatingStyleParameters style;
@@ -107,6 +116,8 @@ public:
 
     void FlushLayout()
     {
+        // Flush pending UI tasks so fold animations driven by ChangeStyle settle
+        // before the test reads back fold progress / style.
         auto pipeline = frameNode_->GetContext();
         if (pipeline) {
             pipeline->FlushUITasks();
@@ -115,6 +126,8 @@ public:
 
     void SetTabBarGeometry(float width, float height)
     {
+        // Stub the tab bar geometry so width/height-dependent helpers return
+        // deterministic values without running a full layout pass.
         ASSERT_NE(tabBarNode_, nullptr);
         auto geo = tabBarNode_->GetGeometryNode();
         ASSERT_NE(geo, nullptr);

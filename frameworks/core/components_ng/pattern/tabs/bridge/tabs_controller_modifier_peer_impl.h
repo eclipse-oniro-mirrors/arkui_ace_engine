@@ -83,6 +83,13 @@ public:
         CHECK_NULL_VOID(controller);
         controller->SetPreloadFinishCallback(preloadFinishCallback);
     }
+
+    void TriggerChangeMiniBarStyle(NG::TabsMiniBarStyle style) const
+    {
+        auto controller = controllerWeakPtr_.Upgrade();
+        CHECK_NULL_VOID(controller);
+        controller->ChangeMiniBarStyle(style);
+    }
     Ace::WeakPtr<TabsControllerNG> GetControllerWeakPtr() const
     {
         return controllerWeakPtr_;

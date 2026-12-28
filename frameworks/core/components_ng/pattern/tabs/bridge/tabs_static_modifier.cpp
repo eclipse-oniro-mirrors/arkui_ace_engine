@@ -38,6 +38,11 @@
 #include "frameworks/base/utils/utils.h"
 
 namespace OHOS::Ace::NG {
+namespace Converter {
+template<> void AssignCast(std::optional<TabsMiniBarStyle>& dst, const Ark_TabsMiniBarStyle& src);
+template<> void AssignCast(std::optional<TabsMiniBarLayoutMode>& dst, const Ark_TabsMiniBarLayoutMode& src);
+template<> void AssignCast(std::optional<TabsMiniBarChangeMode>& dst, const Ark_TabsMiniBarChangeMode& src);
+} // namespace Converter
 namespace {
 int32_t GetThemeScopeId(FrameNode* frameNode)
 {
@@ -195,6 +200,85 @@ void ParseOrderMap(const Ark_TabViewCustomization& arkCust, TabViewCustomization
         }
         customization.orderMap[orderMapOpt->keys[i]] = orderMapOpt->values[i];
     }
+}
+
+std::optional<MiniBarParameters> ConvertMiniBar(const Opt_TabsMiniBar& src)
+{
+    if (src.tag == InteropTag::INTEROP_TAG_UNDEFINED) {
+        return std::nullopt;
+    }
+    const auto& miniBarSrc = src.value;
+    MiniBarParameters params;
+
+    if (miniBarSrc.miniBarWidth.tag != InteropTag::INTEROP_TAG_UNDEFINED) {
+        const auto& widths = miniBarSrc.miniBarWidth.value;
+        params.smallWidth = Converter::OptConvert<Dimension>(widths.smallBarWidth);
+        params.mediumWidth = Converter::OptConvert<Dimension>(widths.mediumBarWidth);
+        params.largeWidth = Converter::OptConvert<Dimension>(widths.largeBarWidth);
+        params.smallWidthObject = GetResourceObjectFromOptLength(widths.smallBarWidth);
+        params.mediumWidthObject = GetResourceObjectFromOptLength(widths.mediumBarWidth);
+        params.largeWidthObject = GetResourceObjectFromOptLength(widths.largeBarWidth);
+    }
+
+    if (miniBarSrc.miniBarStyle.tag != InteropTag::INTEROP_TAG_UNDEFINED) {
+        Converter::AssignCast(params.miniBarStyle, miniBarSrc.miniBarStyle.value);
+    }
+    if (miniBarSrc.barLayoutMode.tag != InteropTag::INTEROP_TAG_UNDEFINED) {
+        Converter::AssignCast(params.barLayoutMode, miniBarSrc.barLayoutMode.value);
+    }
+
+    if (miniBarSrc.builder.tag != InteropTag::INTEROP_TAG_UNDEFINED) {
+        auto contentPeer = reinterpret_cast<FrameNodePeer*>(miniBarSrc.builder.value);
+        if (contentPeer) {
+            if (auto contentFrameNode = FrameNodePeer::GetFrameNodeByPeer(contentPeer)) {
+                params.contentNode = contentFrameNode;
+            }
+        }
+    }
+
+    auto onBarStyleChangeOpt = Converter::GetOptPtr(&miniBarSrc.onBarStyleChange);
+    if (onBarStyleChangeOpt) {
+        params.onBarStyleChange = [arkCallback = CallbackHelper(onBarStyleChangeOpt.value())](
+            NG::TabsMiniBarStyle miniBarStyle, NG::TabsMiniBarStyle tabBarStyle,
+            float miniBarWidth, float tabBarWidth, NG::TabsMiniBarChangeMode mode) {
+            arkCallback.InvokeSync(
+                static_cast<Ark_TabsMiniBarStyle>(miniBarStyle),
+                static_cast<Ark_TabsMiniBarStyle>(tabBarStyle),
+                static_cast<Ark_Float64>(miniBarWidth),
+                static_cast<Ark_Float64>(tabBarWidth),
+                static_cast<Ark_TabsMiniBarChangeMode>(mode));
+        };
+    }
+
+    auto onMiniBarAnimationStartOpt = Converter::GetOptPtr(&miniBarSrc.onMiniBarAnimationStart);
+    if (onMiniBarAnimationStartOpt) {
+        params.onMiniBarAnimationStart = [arkCallback = CallbackHelper(onMiniBarAnimationStartOpt.value())](
+            NG::TabsMiniBarStyle style, float width) {
+            arkCallback.InvokeSync(
+                static_cast<Ark_TabsMiniBarStyle>(style),
+                static_cast<Ark_Float64>(width));
+        };
+    }
+
+    auto onMiniBarAnimationEndOpt = Converter::GetOptPtr(&miniBarSrc.onMiniBarAnimationEnd);
+    if (onMiniBarAnimationEndOpt) {
+        params.onMiniBarAnimationEnd = [arkCallback = CallbackHelper(onMiniBarAnimationEndOpt.value())](
+            NG::TabsMiniBarStyle style) {
+            arkCallback.InvokeSync(static_cast<Ark_TabsMiniBarStyle>(style));
+        };
+    }
+
+    auto onTabBarAnimationStartOpt = Converter::GetOptPtr(&miniBarSrc.onTabBarAnimationStart);
+    if (onTabBarAnimationStartOpt) {
+        params.onTabBarAnimationStart = [arkCallback = CallbackHelper(onTabBarAnimationStartOpt.value())](
+            NG::TabsMiniBarStyle style, float width) {
+            arkCallback.InvokeSync(
+                static_cast<Ark_TabsMiniBarStyle>(style),
+                static_cast<Ark_Float64>(width));
+        };
+    }
+
+    return params;
 }
 
 Ark_GestureRecognizer CreateArkGestureRecognizer(const RefPtr<NGGestureRecognizer>& recognizer)
@@ -466,6 +550,37 @@ void ConvertBarFloatingOffset(ParametersType& dst, const Opt_Union_Position_Edge
 }
 
 template<>
+void AssignCast(std::optional<TabsMiniBarStyle>& dst, const Ark_TabsMiniBarStyle& src)
+{
+    switch (src) {
+        case ARK_TABS_MINI_BAR_STYLE_COLLAPSE: dst = TabsMiniBarStyle::COLLAPSE; break;
+        case ARK_TABS_MINI_BAR_STYLE_EXPAND: dst = TabsMiniBarStyle::EXPAND; break;
+        default: LOGE("Unexpected enum value in Ark_TabsMiniBarStyle: %{public}d", src);
+    }
+}
+
+template<>
+void AssignCast(std::optional<TabsMiniBarLayoutMode>& dst, const Ark_TabsMiniBarLayoutMode& src)
+{
+    switch (src) {
+        case ARK_TABS_MINI_BAR_LAYOUT_MODE_HORIZONTAL: dst = TabsMiniBarLayoutMode::HORIZONTAL; break;
+        case ARK_TABS_MINI_BAR_LAYOUT_MODE_VERTICAL: dst = TabsMiniBarLayoutMode::VERTICAL; break;
+        default: LOGE("Unexpected enum value in Ark_TabsMiniBarLayoutMode: %{public}d", src);
+    }
+}
+
+template<>
+void AssignCast(std::optional<TabsMiniBarChangeMode>& dst, const Ark_TabsMiniBarChangeMode& src)
+{
+    switch (src) {
+        case ARK_TABS_MINI_BAR_CHANGE_MODE_NORMAL: dst = TabsMiniBarChangeMode::NORMAL; break;
+        case ARK_TABS_MINI_BAR_CHANGE_MODE_USER_CLICK: dst = TabsMiniBarChangeMode::USER_CLICK; break;
+        case ARK_TABS_MINI_BAR_CHANGE_MODE_APP_TRIGGER: dst = TabsMiniBarChangeMode::APP_TRIGGER; break;
+        default: LOGE("Unexpected enum value in Ark_TabsMiniBarChangeMode: %{public}d", src);
+    }
+}
+
+template<>
 BarFloatingStyleParameters Convert(const Ark_FloatingTabBarStyle& src)
 {
     BarFloatingStyleParameters dst;
@@ -492,6 +607,9 @@ BarFloatingStyleParameters Convert(const Ark_FloatingTabBarStyle& src)
     dst.maxWidth = Converter::OptConvert<Dimension>(src.maxWidth);
     dst.maxWidthObject = GetResourceObjectFromOptLength(src.maxWidth);
     ConvertBarFloatingOffset(dst, src.offset);
+    if (src.miniBar.tag != InteropTag::INTEROP_TAG_UNDEFINED) {
+        dst.miniBar = ConvertMiniBar(src.miniBar);
+    }
     return dst;
 }
 

@@ -23,6 +23,7 @@ import { extractors, TouchEvent, LengthMetrics as arkui_component_units_LengthMe
 import { SwiperAnimationEvent_serializer, SwiperContentTransitionProxy_serializer, ContentDidScrollCallback, ContentWillScrollCallback, SwiperContentWillScrollResult_serializer, OnSwiperAnimationEndCallback, OnSwiperAnimationStartCallback, OnSwiperGestureSwipeCallback, SwiperAnimationEvent, SwiperContentTransitionProxy, SwiperContentWillScrollResult } from './../../component/swiper'
 import { ArcScrollIndexHandler } from '@ohos.arkui.ArcList'
 import { Area_serializer, ConstraintSizeOptions_serializer, SizeOptions_serializer, VoidCallback, Area, ResourceStr, Resource as arkui_component_units_Resource, Length, ConstraintSizeOptions, SizeOptions } from './../../component/units'
+import { BarStyleChangeCallback, TabContentAnimatedTransition_serializer, TabContentTransitionProxy_serializer, MiniBarAnimationStartCallback, OnTabsAnimationEndCallback, TabsAnimationEvent_serializer, OnTabsAnimationStartCallback, OnTabsContentDidScrollCallback, OnTabsContentWillChangeCallback, OnTabsGestureSwipeCallback, TabBarAnimationStartCallback, TabsCustomContentTransitionCallback, TabsSidebarSearchFilterCallback, TabsMiniBarStyle, TabsMiniBarChangeMode, TabContentAnimatedTransition, TabBarDisplayMode, TabContentTransitionProxy, TabsSidebarStatus, TabsAnimationEvent } from './../../component/tabs'
 import { ButtonConfiguration_serializer, ButtonTriggerClickCallback, ButtonConfiguration } from './../../component/button'
 import { ArcSwiperContentTransitionProxy_serializer } from './../ohos.arkui.ArcSwiper'
 import { global_resource_Resource_serializer } from './../resource'
@@ -43,7 +44,6 @@ import { NavigationTransitionProxy_serializer, NavigationAnimatedTransition_seri
 import { OnScrollFrameBeginHandlerResult_serializer, OffsetResult_serializer, OnScrollEdgeCallback, OnScrollFrameBeginCallback, ScrollOnDidZoomCallback, ScrollOnScrollCallback, ScrollOnWillScrollCallback, OnScrollFrameBeginHandlerResult, OffsetResult } from './../../component/scroll'
 import { DrawingRenderingContext_serializer, DrawingRenderingContext } from './../../component/canvas'
 import { PlaceholderOptions_serializer } from './../ohos.arkui.placeholderRegister'
-import { TabContentAnimatedTransition_serializer, TabContentTransitionProxy_serializer, OnTabsAnimationEndCallback, TabsAnimationEvent_serializer, OnTabsAnimationStartCallback, OnTabsContentDidScrollCallback, OnTabsContentWillChangeCallback, OnTabsGestureSwipeCallback, TabsCustomContentTransitionCallback, TabsSidebarSearchFilterCallback, TabContentAnimatedTransition, TabBarDisplayMode, TabContentTransitionProxy, TabsAnimationEvent } from './../../component/tabs'
 import { TextPickerResult_serializer, OnTextPickerChangeCallback, TextPickerEnterSelectedAreaCallback, TextPickerScrollStopCallback, TextPickerResult } from './../../component/textPicker'
 import { TimePickerResult_serializer, OnTimePickerChangeCallback, TimePickerResult } from './../../component/timePicker'
 import { UIExtensionProxy_serializer, UIExtensionProxy } from './../../component/uiExtensionComponent'
@@ -168,6 +168,16 @@ export function deserializeAndCallAreaChangeCallback(thisDeserializer: Deseriali
     let oldValue: Area = Area_serializer.read(thisDeserializer)
     let newValue: Area = Area_serializer.read(thisDeserializer)
     call(oldValue, newValue)
+}
+export function deserializeAndCallBarStyleChangeCallback(thisDeserializer: DeserializerBase): void {
+    const resourceId: int32 = thisDeserializer.readInt32()
+    const call = (ResourceHolder.instance().get(resourceId) as BarStyleChangeCallback)
+    let miniBarStyle: TabsMiniBarStyle = TabsMiniBarStyle.fromValue(thisDeserializer.readInt32())
+    let tabBarStyle: TabsMiniBarStyle = TabsMiniBarStyle.fromValue(thisDeserializer.readInt32())
+    let miniBarWidth: double = thisDeserializer.readFloat64()
+    let tabBarWidth: double = thisDeserializer.readFloat64()
+    let mode: TabsMiniBarChangeMode = TabsMiniBarChangeMode.fromValue(thisDeserializer.readInt32())
+    call(miniBarStyle, tabBarStyle, miniBarWidth, tabBarWidth, mode)
 }
 export function deserializeAndCallButtonModifierBuilder(thisDeserializer: DeserializerBase): void {
     const resourceId: int32 = thisDeserializer.readInt32()
@@ -1988,6 +1998,12 @@ export function deserializeAndCallCallback_TabContentTransitionProxy_Void(thisDe
     let data: TabContentTransitionProxy = (TabContentTransitionProxy_serializer.read(thisDeserializer) as TabContentTransitionProxy)
     call(data)
 }
+export function deserializeAndCallCallback_TabsMiniBarStyle_Void(thisDeserializer: DeserializerBase): void {
+    const resourceId: int32 = thisDeserializer.readInt32()
+    const call = (ResourceHolder.instance().get(resourceId) as arkui_component_common_Callback<TabsMiniBarStyle, void>)
+    let data: TabsMiniBarStyle = TabsMiniBarStyle.fromValue(thisDeserializer.readInt32())
+    call(data)
+}
 export function deserializeAndCallCallback_TerminationInfo(thisDeserializer: DeserializerBase): void {
     const resourceId: int32 = thisDeserializer.readInt32()
     const call = (ResourceHolder.instance().get(resourceId) as ohos_base_Callback<TerminationInfo>)
@@ -2650,6 +2666,13 @@ export function deserializeAndCallMenuOnAppearCallback(thisDeserializer: Deseria
     let start: int32 = thisDeserializer.readInt32()
     let end: int32 = thisDeserializer.readInt32()
     call(start, end)
+}
+export function deserializeAndCallMiniBarAnimationStartCallback(thisDeserializer: DeserializerBase): void {
+    const resourceId: int32 = thisDeserializer.readInt32()
+    const call = (ResourceHolder.instance().get(resourceId) as MiniBarAnimationStartCallback)
+    let barStyle: TabsMiniBarStyle = TabsMiniBarStyle.fromValue(thisDeserializer.readInt32())
+    let miniBarWidth: double = thisDeserializer.readFloat64()
+    call(barStyle, miniBarWidth)
 }
 export function deserializeAndCallModifierKeyStateGetter(thisDeserializer: DeserializerBase): void {
     const resourceId: int32 = thisDeserializer.readInt32()
@@ -4236,6 +4259,13 @@ export function deserializeAndCallsynthetic_Callback_Void(thisDeserializer: Dese
     const call = (ResourceHolder.instance().get(resourceId) as (() => void))
     call()
 }
+export function deserializeAndCallTabBarAnimationStartCallback(thisDeserializer: DeserializerBase): void {
+    const resourceId: int32 = thisDeserializer.readInt32()
+    const call = (ResourceHolder.instance().get(resourceId) as TabBarAnimationStartCallback)
+    let barStyle: TabsMiniBarStyle = TabsMiniBarStyle.fromValue(thisDeserializer.readInt32())
+    let tabBarWidth: double = thisDeserializer.readFloat64()
+    call(barStyle, tabBarWidth)
+}
 export function deserializeAndCallTabsCustomContentTransitionCallback(thisDeserializer: DeserializerBase): void {
     const resourceId: int32 = thisDeserializer.readInt32()
     const call = (ResourceHolder.instance().get(resourceId) as TabsCustomContentTransitionCallback)
@@ -4659,6 +4689,7 @@ export function deserializeAndCallCallback(thisDeserializer: DeserializerBase): 
         case CallbackKind.KIND_ANIMATIONSTARTHANDLER: return deserializeAndCallAnimationStartHandler(thisDeserializer);
         case CallbackKind.KIND_ARCSCROLLINDEXHANDLER: return deserializeAndCallArcScrollIndexHandler(thisDeserializer);
         case CallbackKind.KIND_AREACHANGECALLBACK: return deserializeAndCallAreaChangeCallback(thisDeserializer);
+        case CallbackKind.KIND_BARSTYLECHANGECALLBACK: return deserializeAndCallBarStyleChangeCallback(thisDeserializer);
         case CallbackKind.KIND_BUTTONMODIFIERBUILDER: return deserializeAndCallButtonModifierBuilder(thisDeserializer);
         case CallbackKind.KIND_BUTTONTRIGGERCLICKCALLBACK: return deserializeAndCallButtonTriggerClickCallback(thisDeserializer);
         case CallbackKind.KIND_CALLBACK_ACCESSIBILITYACTIONINTERCEPTRESULT_VOID: return deserializeAndCallCallback_AccessibilityActionInterceptResult_Void(thisDeserializer);
@@ -4841,6 +4872,7 @@ export function deserializeAndCallCallback(thisDeserializer: DeserializerBase): 
         case CallbackKind.KIND_CALLBACK_SWIPERCONTENTTRANSITIONPROXY_VOID: return deserializeAndCallCallback_SwiperContentTransitionProxy_Void(thisDeserializer);
         case CallbackKind.KIND_CALLBACK_TABBARDISPLAYMODE_VOID: return deserializeAndCallCallback_TabBarDisplayMode_Void(thisDeserializer);
         case CallbackKind.KIND_CALLBACK_TABCONTENTTRANSITIONPROXY_VOID: return deserializeAndCallCallback_TabContentTransitionProxy_Void(thisDeserializer);
+        case CallbackKind.KIND_CALLBACK_TABSMINIBARSTYLE_VOID: return deserializeAndCallCallback_TabsMiniBarStyle_Void(thisDeserializer);
         case CallbackKind.KIND_CALLBACK_TERMINATIONINFO: return deserializeAndCallCallback_TerminationInfo(thisDeserializer);
         case CallbackKind.KIND_CALLBACK_TEXTPICKERRESULT_VOID: return deserializeAndCallCallback_TextPickerResult_Void(thisDeserializer);
         case CallbackKind.KIND_CALLBACK_TEXTRANGE_VOID: return deserializeAndCallCallback_TextRange_Void(thisDeserializer);
@@ -4890,6 +4922,7 @@ export function deserializeAndCallCallback(thisDeserializer: DeserializerBase): 
         case CallbackKind.KIND_MENUCALLBACK: return deserializeAndCallMenuCallback(thisDeserializer);
         case CallbackKind.KIND_MENUITEMMODIFIERBUILDER: return deserializeAndCallMenuItemModifierBuilder(thisDeserializer);
         case CallbackKind.KIND_MENUONAPPEARCALLBACK: return deserializeAndCallMenuOnAppearCallback(thisDeserializer);
+        case CallbackKind.KIND_MINIBARANIMATIONSTARTCALLBACK: return deserializeAndCallMiniBarAnimationStartCallback(thisDeserializer);
         case CallbackKind.KIND_MODIFIERKEYSTATEGETTER: return deserializeAndCallModifierKeyStateGetter(thisDeserializer);
         case CallbackKind.KIND_MOUSEINFOCALLBACK: return deserializeAndCallMouseInfoCallback(thisDeserializer);
         case CallbackKind.KIND_NAVDESTINATIONTRANSITIONDELEGATE: return deserializeAndCallNavDestinationTransitionDelegate(thisDeserializer);
@@ -5020,6 +5053,7 @@ export function deserializeAndCallCallback(thisDeserializer: DeserializerBase): 
         case CallbackKind.KIND_SYNTHETIC_CALLBACK_TEXTPICKERRESULT_VOID: return deserializeAndCallsynthetic_Callback_TextPickerResult_Void(thisDeserializer);
         case CallbackKind.KIND_SYNTHETIC_CALLBACK_TIMEPICKERRESULT_VOID: return deserializeAndCallsynthetic_Callback_TimePickerResult_Void(thisDeserializer);
         case CallbackKind.KIND_SYNTHETIC_CALLBACK_VOID: return deserializeAndCallsynthetic_Callback_Void(thisDeserializer);
+        case CallbackKind.KIND_TABBARANIMATIONSTARTCALLBACK: return deserializeAndCallTabBarAnimationStartCallback(thisDeserializer);
         case CallbackKind.KIND_TABSCUSTOMCONTENTTRANSITIONCALLBACK: return deserializeAndCallTabsCustomContentTransitionCallback(thisDeserializer);
         case CallbackKind.KIND_TABSSIDEBARSEARCHFILTERCALLBACK: return deserializeAndCallTabsSidebarSearchFilterCallback(thisDeserializer);
         case CallbackKind.KIND_TEXTAREASUBMITCALLBACK: return deserializeAndCallTextAreaSubmitCallback(thisDeserializer);

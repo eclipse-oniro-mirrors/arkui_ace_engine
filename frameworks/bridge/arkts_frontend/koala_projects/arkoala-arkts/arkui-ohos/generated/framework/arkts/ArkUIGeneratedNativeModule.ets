@@ -6992,6 +6992,8 @@ export class ArkUIGeneratedNativeModule {
     @ani.unsafe.Direct
     native static _TabsController_getBarDisplayMode(ptr: KPointer): KInt
     @ani.unsafe.Direct
+    native static _TabsController_changeMiniBarStyle(ptr: KPointer, style: KInt): void
+    @ani.unsafe.Direct
     native static _TabsExtender_ApplyAttributesFinish(node: KPointer): void
     @ani.unsafe.Direct
     native static _TapGestureEvent_construct(): KPointer
