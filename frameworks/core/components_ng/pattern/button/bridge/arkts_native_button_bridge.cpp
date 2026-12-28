@@ -1561,6 +1561,7 @@ ArkUINativeModuleValue ButtonBridge::SetButtonOnClick(ArkUIRuntimeCallInfo* runt
         auto eventObj = FrameNodeBridge::CreateClickEventInfo(const_cast<EcmaVM*>(vm), info);
         panda::Local<panda::JSValueRef> params[1] = { eventObj };
         auto result = func->Call(vm, func.ToLocal(), params, 1);
+        eventObj->SetNativePointerField(vm, 0, nullptr);
         ArkTSUtils::HandleCallbackJobs(vm, trycatch, result);
 #if !defined(PREVIEW) && defined(OHOS_PLATFORM)
         CommonBridge::ReportClickEvent(node);

@@ -38,7 +38,8 @@ ComponentTestAsyncCtx* CreateAsyncContext(napi_env env)
 ComponentTest::ComponentTestMatcherImpl* GetMatcher(napi_env env, napi_value napiMatcher)
 {
     ComponentTest::ComponentTestMatcherImpl* matcherImpl = nullptr;
-    napi_status status = napi_unwrap(env, napiMatcher, reinterpret_cast<void**>(&matcherImpl));
+    napi_status status = napi_unwrap_s(env, napiMatcher, &COMPONENT_TEST_MATCHER_TYPE_TAG,
+        reinterpret_cast<void**>(&matcherImpl));
     if (status != napi_ok || !matcherImpl) {
         LOGE("%{public}s", "Failed to get unwrap ComponentTestMatcherImpl");
         COMPONENT_TEST_NAPI_THROW(env, ErrCode::RET_ERR_FAILED);

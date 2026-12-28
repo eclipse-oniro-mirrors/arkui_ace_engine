@@ -8996,8 +8996,12 @@ void CommonBridge::SetOnGestureEvent(
                 // It is not allowed to hold this address elsewhere.
                 auto infoPtr = new GestureEvent(info);
                 auto obj = CreateCommonGestureEventInfo(vm, infoPtr);
+                auto originalTapLocation = obj->Get(vm, panda::StringRef::NewFromUtf8(vm, "tapLocation"));
                 panda::Local<panda::JSValueRef> params[1] = { obj };
                 function->Call(vm, function.ToLocal(), params, 1);
+                if (originalTapLocation->IsObject(vm)) {
+                    panda::Local<panda::ObjectRef>(originalTapLocation)->SetNativePointerField(vm, 0, nullptr);
+                }
             }
         };
         auto gesturePtr = Referenced::Claim(reinterpret_cast<Gesture*>(gesture));
@@ -9014,8 +9018,12 @@ void CommonBridge::SetOnGestureEvent(
             // It is not allowed to hold this address elsewhere.
             auto infoPtr = new GestureEvent(info);
             auto obj = CreateCommonGestureEventInfo(vm, infoPtr);
+            auto originalTapLocation = obj->Get(vm, panda::StringRef::NewFromUtf8(vm, "tapLocation"));
             panda::Local<panda::JSValueRef> params[1] = { obj };
             function->Call(vm, function.ToLocal(), params, 1);
+            if (originalTapLocation->IsObject(vm)) {
+                panda::Local<panda::ObjectRef>(originalTapLocation)->SetNativePointerField(vm, 0, nullptr);
+            }
         }
     };
     auto gesturePtr = Referenced::Claim(reinterpret_cast<Gesture*>(gesture));

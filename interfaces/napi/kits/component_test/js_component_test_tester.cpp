@@ -114,7 +114,8 @@ napi_value ComponentTestTester::Constructor(napi_env env, napi_callback_info inf
     ComponentTest::ComponentTestTesterImpl* testerImpl = new (std::nothrow) ComponentTest::ComponentTestTesterImpl();
     COMPONENT_TEST_NAPI_ASSERT_CUSTOM(
         env, testerImpl != nullptr, ErrCode::RET_ERR_FAILED, "Failed to create testerImpl.", NapiGetUndefined(env));
-    NAPI_CALL_BASE(env, napi_wrap(env, thisVar, testerImpl, Destructor, nullptr, nullptr), thisVar);
+    NAPI_CALL_BASE(env, napi_wrap_s(env, thisVar, testerImpl, Destructor, nullptr,
+        &COMPONENT_TEST_TESTER_TYPE_TAG, nullptr), thisVar);
     return thisVar;
 }
 
@@ -759,7 +760,8 @@ ComponentTestAsyncCtx* CreateTesterAsyncContext(napi_env env, napi_value thisVar
         return nullptr;
     }
     ComponentTest::ComponentTestTesterImpl* testerImpl = nullptr;
-    napi_status status = napi_unwrap(env, thisVar, reinterpret_cast<void**>(&testerImpl));
+    napi_status status = napi_unwrap_s(env, thisVar, &COMPONENT_TEST_TESTER_TYPE_TAG,
+        reinterpret_cast<void**>(&testerImpl));
     if (status != napi_ok || !testerImpl) {
         LOGE("%{public}s", "Failed to get unwrap ComponentTestTesterImpl");
         COMPONENT_TEST_NAPI_THROW(env, ErrCode::RET_ERR_FAILED);

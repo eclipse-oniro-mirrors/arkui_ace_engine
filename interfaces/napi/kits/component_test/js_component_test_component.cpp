@@ -99,7 +99,8 @@ napi_value ComponentTestComponent::Constructor(napi_env env, napi_callback_info 
         new (std::nothrow) ComponentTest::ComponentTestComponentImpl();
     COMPONENT_TEST_NAPI_ASSERT_CUSTOM(env, componentImpl != nullptr, ErrCode::RET_ERR_FAILED,
         "Failed to create componentImpl.", NapiGetUndefined(env));
-    NAPI_CALL_BASE(env, napi_wrap(env, thisVar, componentImpl, Destructor, nullptr, nullptr), thisVar);
+    NAPI_CALL_BASE(env, napi_wrap_s(env, thisVar, componentImpl, Destructor, nullptr,
+        &COMPONENT_TEST_COMPONENT_TYPE_TAG, nullptr), thisVar);
     return thisVar;
 }
 
@@ -630,7 +631,8 @@ void ComponentTestComponent::CreateJsComponent(
 {
     napi_create_object(env, result);
     napi_define_properties(env, *result, sizeof(componentDesc_) / sizeof(napi_property_descriptor), componentDesc_);
-    napi_wrap(env, *result, componentImpl, ComponentTestComponent::Destructor, nullptr, nullptr);
+    napi_wrap_s(env, *result, componentImpl, ComponentTestComponent::Destructor, nullptr,
+        &COMPONENT_TEST_COMPONENT_TYPE_TAG, nullptr);
 }
 
 void ComponentTestComponent::AsyncCompleteWork(void* data)
@@ -656,7 +658,8 @@ ComponentTestAsyncCtx* CreateComponentAsyncContext(napi_env env, napi_value this
         return nullptr;
     }
     ComponentTest::ComponentTestComponentImpl* componentImpl = nullptr;
-    napi_status status = napi_unwrap(env, thisVar, reinterpret_cast<void**>(&componentImpl));
+    napi_status status = napi_unwrap_s(env, thisVar, &COMPONENT_TEST_COMPONENT_TYPE_TAG,
+        reinterpret_cast<void**>(&componentImpl));
     if (status != napi_ok || !componentImpl) {
         LOGE("%{public}s", "Failed to get unwrap ComponentTestTesterImpl");
         COMPONENT_TEST_NAPI_THROW(env, ErrCode::RET_ERR_FAILED);
