@@ -37,6 +37,7 @@
 namespace OHOS::Ace::NG {
 namespace {
 constexpr int32_t CHECK_DISABLED = 0;
+constexpr int32_t CHECK_LOG = 1;
 constexpr int32_t CHECK_CRASH = 2;
 std::atomic<int32_t> g_checkMode { -1 };
 std::atomic<uint32_t> g_activeCalls { 0 };
@@ -62,7 +63,7 @@ std::recursive_mutex& GetTreeMutex()
 int32_t GetCheckMode()
 {
     const auto mode = g_checkMode.load(std::memory_order_acquire);
-    return mode < 0 ? (AceApplicationInfo::GetInstance().IsDebugForParallel() ? CHECK_CRASH : CHECK_DISABLED) : mode;
+    return mode < 0 ? (AceApplicationInfo::GetInstance().IsDebugForParallel() ? CHECK_LOG : CHECK_DISABLED) : mode;
 }
 
 struct Conflict {

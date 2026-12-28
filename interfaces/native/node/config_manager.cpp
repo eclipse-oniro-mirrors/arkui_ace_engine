@@ -31,8 +31,8 @@ constexpr char UI_THREAD_CHECK_REASON[] = "C API must be called on the UI thread
 constexpr char ATTRIBUTE_MATCH_CHECK_NAME[] = "ATTRIBUTE_MATCH";
 constexpr char NODE_DISPOSED_CHECK_NAME[] = "NODE_DISPOSED";
 constexpr char NODE_DISPOSED_DEFAULT_REASON[] = "Node has been disposed";
-constexpr const char* DEFAULT_DEBUG_CRASH_HINT =
-    "; This crash is enabled by default in debug builds. To disable it, call "
+constexpr const char* DEFAULT_DEBUG_LOG_HINT =
+    "; Debug builds log this check by default. To change the mode, call "
     "OH_ArkUI_NativeModule_SetRuntimeCheckMode. "
     "For guidance on fixing this issue, visit the official developer website.";
 
@@ -192,7 +192,7 @@ private:
             case CheckType::NODE_DISPOSED:
             case CheckType::ATTRIBUTE_MATCH:
             case CheckType::MULTI_THREAD:
-                return isDebug ? CheckMode::CRASH : CheckMode::DISABLED;
+                return isDebug ? CheckMode::LOG : CheckMode::DISABLED;
             default:
                 return CheckMode::DISABLED;
         }
@@ -217,8 +217,8 @@ private:
     {
         const char* checkName = GetCheckName(type);
         const char* api = (apiName != nullptr) ? apiName : "unknown";
-        const char* hint = (effective.isDefault && effective.mode == CheckMode::CRASH)
-            ? DEFAULT_DEBUG_CRASH_HINT : "";
+        const char* hint = (effective.isDefault && effective.mode == CheckMode::LOG)
+            ? DEFAULT_DEBUG_LOG_HINT : "";
         if (type == CheckType::ATTRIBUTE_MATCH && effective.mode == CheckMode::LOG) {
             TAG_LOGW(AceLogTag::ACE_NATIVE_NODE,
                 "ArkUI runtime check hit. checkName: %{public}s, apiName: %{public}s, reason: %{public}s%{public}s",

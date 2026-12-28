@@ -14,8 +14,10 @@
  */
 
 #include <atomic>
+#include <thread>
 
 #include "gtest/gtest.h"
+#include "core/common/ace_application_info.h"
 #include "core/components_ng/base/native_node_tree_scope.h"
 #include "core/components_ng/base/ui_node.h"
 
@@ -56,6 +58,28 @@ public:
     void SetUp() override { NativeNodeTreeScope::SetCheckMode(CRASH); }
     void TearDown() override { NativeNodeTreeScope::SetCheckMode(-1); }
 };
+
+TEST_F(NativeNodeTreeScopeTest, DebugDefaultContinuesAfterTreeConflict)
+{
+    auto& app = AceApplicationInfo::GetInstance();
+    const bool previousDebug = app.IsDebugForParallel();
+    NativeNodeTreeScope::SetCheckMode(-1);
+    app.SetDebugForParallel(false);
+    EXPECT_FALSE(NativeNodeTreeScope::IsCheckEnabled());
+    app.SetDebugForParallel(true);
+    EXPECT_TRUE(NativeNodeTreeScope::IsCheckEnabled());
+    auto node = MakeNode();
+    {
+        PublicCall owner({ node.GetRawPtr() }, "owner");
+        const auto ownerId = node->GetNativeTreeOperationThreadId();
+        EXPECT_NE(ownerId, 0u);
+        std::thread worker([&node]() { PublicCall overlapping({ node.GetRawPtr() }, "overlapping"); });
+        worker.join();
+        EXPECT_EQ(node->GetNativeTreeOperationThreadId(), ownerId);
+    }
+    EXPECT_EQ(node->GetNativeTreeOperationThreadId(), 0u);
+    app.SetDebugForParallel(previousDebug);
+}
 
 TEST_F(NativeNodeTreeScopeTest, DisabledCallsDoNotRetainNodesOrTakeProtocolLocks)
 {
