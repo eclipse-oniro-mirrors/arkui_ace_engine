@@ -33,7 +33,7 @@ class Pattern;
 class FrameNode;
 
 /**
- * @brief Manages operating hand state, anchor nodes, and holding hand queries
+ * @brief Manages anchor nodes and holding hand queries
  *        for the handedness-follow feature.
  */
 class ACE_FORCE_EXPORT HandednessManager : public virtual AceType {
@@ -57,8 +57,6 @@ public:
 
     explicit HandednessManager(const WeakPtr<PipelineContext>& context);
     ~HandednessManager() override = default;
-
-    void SetOperatingHand(int32_t operatingHand);
 
     /**
      * @brief 触摸 DOWN 记录焦点节点，同时记录物理触点（display 坐标），不做几何计算。
@@ -88,7 +86,6 @@ public:
      */
     void ResetResponseSequence();
 
-    int32_t GetOperatingHand() const { return operatingHand_; }
     int32_t GetLastFocusNodeId() const { return lastFocusNodeId_; }
 
     int32_t QueryHoldHandPosture();
@@ -98,11 +95,11 @@ public:
 
     /**
      * @brief Query which side (LEFT/CENTER/RIGHT) the popup should be placed on for
-     *        FOLLOW_GRIP_HAND mode, based on holding hand posture and operating hand.
+     *        FOLLOW_GRIP_HAND mode, based on holding hand posture.
      */
     PopupSide QueryPopupSideByHoldingHand();
 
-    static PopupSide CalcPopupSide(int32_t posture, int32_t operatingHand);
+    static PopupSide CalcPopupSide(int32_t posture);
 
     std::pair<int32_t, OffsetF> QueryAnchorPosition();
 
@@ -270,7 +267,6 @@ private:
         const Rect& nodeWindowRect, const Rect& managerWindowRect, const OffsetF& center);
 
     WeakPtr<PipelineContext> context_;
-    int32_t operatingHand_ = 0;
     int32_t lastFocusNodeId_ = -1;
     int32_t touchAnchorNodeId_ = -1;
     OffsetF touchAnchorPos_ { 0.0f, 0.0f };

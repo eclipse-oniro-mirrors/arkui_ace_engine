@@ -1482,17 +1482,6 @@ void EventManager::UpdateHandednessOnTouchDown(const TouchEvent& event)
     }
 }
 
-void EventManager::UpdateHandednessOnTouchUp(const TouchEvent& event)
-{
-    auto container = Container::GetContainer(instanceId_);
-    CHECK_NULL_VOID(container);
-    auto pipeline = AceType::DynamicCast<NG::PipelineContext>(container->GetPipelineContext());
-    CHECK_NULL_VOID(pipeline);
-    auto handednessMgr = pipeline->GetHandednessManager();
-    CHECK_NULL_VOID(handednessMgr);
-    handednessMgr->SetOperatingHand(event.operatingHand);
-}
-
 void EventManager::UpdateHandednessOnGestureAccepted(
     const RefPtr<NG::FrameNode>& frameNode, const NG::OffsetF& touchPointDisplay)
 {
@@ -1732,8 +1721,6 @@ bool EventManager::DispatchTouchEvent(const TouchEvent& event, bool sendOnTouch)
 #endif
     if (event.type == TouchType::DOWN) {
         UpdateHandednessOnTouchDown(event);
-    } else if (event.type == TouchType::UP) {
-        UpdateHandednessOnTouchUp(event);
     }
     if (event.sourceType == SourceType::TOUCH) {
         NG::GestureExtraHandler::NotifiyTouchEvent(event);
