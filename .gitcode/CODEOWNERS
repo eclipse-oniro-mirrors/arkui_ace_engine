@@ -313,6 +313,8 @@ advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advance
 advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.Counter.ets @huawei_g_five
 advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.CounterV2.ets @huawei_g_five
 advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.DatePickerComponent.ets @arkui001
+advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.ProgressButton.ets @huawei_g_five
+advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.ProgressButtonV2.ets @huawei_g_five
 advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.SegmentButton.ets @arkuitoolchain
 advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.SegmentButtonV2.ets @arkuitoolchain
 advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.ArcButton.ets @arkuipopupwindow_all
@@ -337,6 +339,7 @@ advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advance
 advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.MultiNavigation.ets @arkui_navigation
 advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.Popup.ets @arkuipopupwindow_all
 advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.PopupV2.ets @arkuipopupwindow_all
+advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.SelectionMenu.ets @huawei_g_five
 advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.SelectTitleBar.ets @arkui_navigation
 advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.SelectTitleBarV2.ets @arkui_navigation
 advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.SplitLayout.ets @arkuilayout1
