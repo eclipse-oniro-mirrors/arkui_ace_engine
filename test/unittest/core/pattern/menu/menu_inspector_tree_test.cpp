@@ -99,9 +99,8 @@ protected:
                     config.interactionInfo = interaction;
                     config.accessibilityInfo = accessibility;
                     InspectorTreeRequestContext context(config, {});
-                    config.inspectorContext = &context;
                     auto json = JsonUtil::CreateSharedPtrJson();
-                    frame->DumpSimplifyTreeWithParamConfig(0, json, visible, config);
+                    frame->DumpSimplifyTreeWithParamConfig(0, json, visible, context.config);
                     const bool present = interaction && expected.has_value();
                     size_t selectedCount = 0;
                     for (auto field = json->GetChild(); field && field->IsValid(); field = field->GetNext()) {
@@ -260,9 +259,8 @@ protected:
                 ParamConfig config;
                 config.interactionInfo = interaction;
                 InspectorTreeRequestContext context(config, {});
-                config.inspectorContext = &context;
                 auto json = JsonUtil::CreateSharedPtrJson();
-                trigger_->DumpSimplifyTreeWithParamConfig(0, json, visible, config);
+                trigger_->DumpSimplifyTreeWithParamConfig(0, json, visible, context.config);
                 auto attrs = json->GetObject("$attrs");
                 if (!expected.has_value()) {
                     EXPECT_FALSE(attrs->Contains("expanded"));

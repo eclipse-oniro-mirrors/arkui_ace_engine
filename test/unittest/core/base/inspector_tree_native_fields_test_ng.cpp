@@ -103,12 +103,11 @@ TEST_F(InspectorTreeTask03, WindowPrivacyFiltersBothEditorsAndRestoresTheCaller)
                 ParamConfig config;
                 config.accessibilityInfo = accessibility;
                 InspectorTreeRequestContext context(config, { !childPrivate, "Main", 42 });
-                config.inspectorContext = &context;
                 auto checkEditors = [&](bool privacy) {
                     auto inputTree = JsonUtil::CreateSharedPtrJson();
                     auto richTree = JsonUtil::CreateSharedPtrJson();
-                    inputNode->DumpSimplifyTreeWithParamConfig(0, inputTree, visible, config);
-                    richNode->DumpSimplifyTreeWithParamConfig(0, richTree, visible, config);
+                    inputNode->DumpSimplifyTreeWithParamConfig(0, inputTree, visible, context.config);
+                    richNode->DumpSimplifyTreeWithParamConfig(0, richTree, visible, context.config);
                     EXPECT_EQ(
                         inputTree->GetObject("$attrs")->GetString("content"), privacy ? "" : "input-private-value");
                     EXPECT_EQ(richTree->GetObject("$attrs")->GetString("content"), privacy ? "" : "rich-private-value");
@@ -140,9 +139,8 @@ TEST_F(InspectorTreeTask03, RichEditorMultiLineFollowsCurrentMode)
                 ParamConfig config;
                 config.accessibilityInfo = accessibility;
                 InspectorTreeRequestContext context(config, {});
-                config.inspectorContext = &context;
                 auto tree = JsonUtil::CreateSharedPtrJson();
-                frame->DumpSimplifyTreeWithParamConfig(0, tree, visible, config);
+                frame->DumpSimplifyTreeWithParamConfig(0, tree, visible, context.config);
                 auto attrs = tree->GetObject("$attrs");
                 if (accessibility) {
                     EXPECT_TRUE(attrs->GetValue("multiLine")->IsBool());
@@ -178,9 +176,8 @@ TEST_F(InspectorTreeTask03, RichEditorPasswordIsProtectedWhenShownOrHidden)
                     ParamConfig config;
                     config.accessibilityInfo = accessibility;
                     InspectorTreeRequestContext context(config, {});
-                    config.inspectorContext = &context;
                     auto tree = JsonUtil::CreateSharedPtrJson();
-                    frame->DumpSimplifyTreeWithParamConfig(0, tree, visible, config);
+                    frame->DumpSimplifyTreeWithParamConfig(0, tree, visible, context.config);
                     auto attrs = tree->GetObject("$attrs");
                     EXPECT_EQ(attrs->GetString("content"), password ? "" : "inspector-password-value");
                     if (accessibility) {
@@ -210,24 +207,23 @@ TEST_F(InspectorTreeTask03, NativeIdsAreLosslessAndGated)
     ParamConfig config;
     config.accessibilityInfo = true;
     InspectorTreeRequestContext context(config, {});
-    config.inspectorContext = &context;
     for (int64_t id : { 0LL, 9007199254740991LL, 9007199254740992LL, 9007199254740993LL, 9223372036854775807LL }) {
         frame->SetInspectorAccessibilityId(id);
         auto json = JsonUtil::CreateSharedPtrJson();
-        frame->DumpSimplifyTreeNode(json, config);
+        frame->DumpSimplifyTreeNode(json, context.config);
         EXPECT_TRUE(json->GetValue("accessibilityId")->IsString());
         EXPECT_EQ(json->GetString("accessibilityId"), std::to_string(id));
         EXPECT_EQ(json->GetInt("$ID"), INSPECTOR_FRAME_ID);
         EXPECT_TRUE(json->GetValue("accessibilityGroup")->IsBool());
     }
-    config.accessibilityInfo = false;
+    auto disabledConfig = context.config;
+    disabledConfig.accessibilityInfo = false;
     auto disabled = JsonUtil::CreateSharedPtrJson();
-    frame->DumpSimplifyTreeNode(disabled, config);
+    frame->DumpSimplifyTreeNode(disabled, disabledConfig);
     EXPECT_FALSE(disabled->Contains("accessibilityId"));
-    config.accessibilityInfo = true;
     frame->SetInspectorAccessibilityId(-1);
     auto invalid = JsonUtil::CreateSharedPtrJson();
-    frame->DumpSimplifyTreeNode(invalid, config);
+    frame->DumpSimplifyTreeNode(invalid, context.config);
     EXPECT_FALSE(invalid->Contains("accessibilityId"));
 }
 
@@ -239,9 +235,8 @@ TEST_F(InspectorTreeTask03, FalseInteractionAndAbsentRegions)
     config.interactionInfo = true;
     config.withResponseRegion = true;
     InspectorTreeRequestContext context(config, {});
-    config.inspectorContext = &context;
     auto json = JsonUtil::CreateSharedPtrJson();
-    frame->DumpSimplifyTreeNode(json, config);
+    frame->DumpSimplifyTreeNode(json, context.config);
     EXPECT_TRUE(json->GetValue("touchable")->IsBool());
     EXPECT_FALSE(json->GetBool("touchable"));
     EXPECT_TRUE(json->GetValue("checkable")->IsBool());
@@ -265,9 +260,8 @@ protected:
                     config.interactionInfo = interaction;
                     config.accessibilityInfo = accessibility;
                     InspectorTreeRequestContext context(config, {});
-                    config.inspectorContext = &context;
                     auto json = JsonUtil::CreateSharedPtrJson();
-                    frame->DumpSimplifyTreeWithParamConfig(0, json, visible, config);
+                    frame->DumpSimplifyTreeWithParamConfig(0, json, visible, context.config);
                     if (!interaction) {
                         EXPECT_FALSE(json->Contains("checkable"));
                         EXPECT_FALSE(json->Contains("checked"));

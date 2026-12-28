@@ -50,10 +50,7 @@ InspectorTreeError MapProviderError(ThirdProviderExportStatus status)
 InspectorTreeRequestContext::InspectorTreeRequestContext(ParamConfig options, InspectorWindowSnapshot snapshot)
     : config(options), window(std::move(snapshot)), providerBudget_(std::make_shared<ThirdProviderTreeExportBudget>())
 {
-    // Self-wire the request context into its own config so downstream dump paths can
-    // report request-scoped errors. The pointer is valid only for the request lifetime
-    // and never escapes this object; callers no longer need to store the address of a
-    // local context into a separate ParamConfig.
+    // Synchronous dump calls may copy config and borrow this address for the duration of the request.
     config.inspectorContext = this;
 }
 
