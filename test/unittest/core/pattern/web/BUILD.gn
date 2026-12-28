@@ -166,6 +166,7 @@ ohos_unittest("web_pattern_unit_test_ohos") {
     "web_delegate_js_script_test.cpp",
     "web_delegate_match_test.cpp",
     "web_delegate_rule_test.cpp",
+    "web_dom_document_test.cpp",
     "web_layout_algorithm_test.cpp",
     "web_model_test_ng.cpp",
     "web_page_scene_manager_test.cpp",

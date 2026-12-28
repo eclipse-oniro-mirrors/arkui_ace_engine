@@ -224,15 +224,26 @@ void WebDomDocument::CreateFromJsonString(const std::string &jsonString)
 {
     TAG_LOGI(AceLogTag::ACE_WEB, "WebDomDocument CreateFromJsonString size:%{public}zu",
         jsonString.size());
-    snapshot_ = JsonUtil::ParseJsonString(jsonString);
-    if (!snapshot_ || !snapshot_->IsValid()) {
-        TAG_LOGE(AceLogTag::ACE_WEB, "CreateFromJsonString snapshot is not valid");
-        root_.reset();
-        idToNodeMap_.clear();
+    CreateFromJsonObject(JsonUtil::ParseJsonString(jsonString));
+}
+
+void WebDomDocument::CreateFromJsonObject(std::unique_ptr<JsonValue> snapshot)
+{
+    auto next = std::move(snapshot);
+    auto child = next && next->IsValid() && next->IsObject() ? next->GetObject(WEB_JSON_CHILD) : nullptr;
+    // Release nodes before the snapshot that owns their attributes.
+    root_.reset();
+    idToNodeMap_.clear();
+    if (!child || !child->IsValid()) {
+        TAG_LOGE(AceLogTag::ACE_WEB, "CreateFromJsonString %{public}s", child ? "no root" : "snapshot is not valid");
+        snapshot_.reset();
+        url_.clear();
+        title_.clear();
         std::unique_lock<std::shared_mutex> lock(activeMutex_);
         active_.reset();
         return;
     }
+    snapshot_ = std::move(next);
     if (snapshot_->Contains(WEB_JSON_ATTRS) && snapshot_->GetValue(WEB_JSON_ATTRS)->IsObject()) {
         url_ = snapshot_->GetValue(WEB_JSON_ATTRS)->GetString(WEB_JSON_URL, WEB_ERROR_STRING);
         title_ = snapshot_->GetValue(WEB_JSON_ATTRS)->GetString(WEB_JSON_TITLE, WEB_ERROR_STRING);
@@ -241,14 +252,8 @@ void WebDomDocument::CreateFromJsonString(const std::string &jsonString)
         url_ = WEB_ERROR_STRING;
         title_ =WEB_ERROR_STRING;
     }
-    if (snapshot_->Contains(WEB_JSON_CHILD) && snapshot_->GetValue(WEB_JSON_CHILD)->IsObject()) {
-        idToNodeMap_.clear();
-        auto child = snapshot_->GetValue(WEB_JSON_CHILD);
-        root_ = CreateNode(child);
-        MarkDirty();
-    } else {
-        TAG_LOGI(AceLogTag::ACE_WEB, "CreateFromJsonString no root");
-    }
+    root_ = CreateNode(child);
+    MarkDirty();
 }
 
 void WebDomDocument::UpdateNodeScrollInfo(WebDomNode* node, const OffsetF& delta)
