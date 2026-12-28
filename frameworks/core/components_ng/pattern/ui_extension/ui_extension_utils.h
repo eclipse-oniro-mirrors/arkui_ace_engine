@@ -59,22 +59,25 @@ inline DpiFollowStrategy ParseDpiFollowStrategy(int32_t value)
     }
 }
 
-// Strategy a component applies when the developer did not configure dpiFollowStrategy: only
-// FOLLOW_HOST_DPI_ALL saved from the host window is inherited, any other host value keeps the default.
-inline DpiFollowStrategy GetFallbackDpiFollowStrategy(DpiFollowStrategy hostDpiFollowStrategy)
+// The strategy a component uses when the developer did not configure dpiFollowStrategy: only
+// FOLLOW_HOST_DPI_ALL saved from the host window is inherited, any other host value keeps the
+// given default strategy.
+inline DpiFollowStrategy GetFallbackDpiFollowStrategy(
+    DpiFollowStrategy hostDpiFollowStrategy, DpiFollowStrategy defaultStrategy)
 {
     if (hostDpiFollowStrategy == DpiFollowStrategy::FOLLOW_HOST_DPI_ALL) {
         return DpiFollowStrategy::FOLLOW_HOST_DPI_ALL;
     }
-    return DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI;
+    return defaultStrategy;
 }
 
-// Effective strategy of a component. The option of the developer wins whenever it was configured,
-// even when it is the default value (an explicit opt-out); otherwise the fallback applies.
+// Effective strategy of a component. The configured option wins whenever it was set; otherwise
+// only FOLLOW_HOST_DPI_ALL of the host is inherited and the given (default) strategy is kept.
 inline DpiFollowStrategy ResolveEffectiveDpiFollowStrategy(
     bool isDpiFollowStrategySet, DpiFollowStrategy dpiFollowStrategy, DpiFollowStrategy hostDpiFollowStrategy)
 {
-    return isDpiFollowStrategySet ? dpiFollowStrategy : GetFallbackDpiFollowStrategy(hostDpiFollowStrategy);
+    return isDpiFollowStrategySet ? dpiFollowStrategy
+                                  : GetFallbackDpiFollowStrategy(hostDpiFollowStrategy, dpiFollowStrategy);
 }
 
 // Mirrors Rosen::DpiFollowStrategy enumerator values (window_manager wm_layout_common.h):

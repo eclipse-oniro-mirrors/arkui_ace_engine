@@ -911,9 +911,11 @@ HWTEST_F(SessionWrapperImplNewTestNg, SessionWrapperImplNewResolveDpiFollowStrat
         auto expectedStrategy = hostStrategy == DpiFollowStrategy::FOLLOW_HOST_DPI_ALL
             ? DpiFollowStrategy::FOLLOW_HOST_DPI_ALL
             : DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI;
-        EXPECT_EQ(GetFallbackDpiFollowStrategy(hostStrategy), expectedStrategy);
-        // The stored strategy is ignored while the option is not configured.
-        EXPECT_EQ(ResolveEffectiveDpiFollowStrategy(false, DpiFollowStrategy::FOLLOW_HOST_DPI_ALL, hostStrategy),
+        EXPECT_EQ(GetFallbackDpiFollowStrategy(hostStrategy, DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI),
+            expectedStrategy);
+        // The default strategy passed in is kept unless the host is FOLLOW_HOST_DPI_ALL.
+        EXPECT_EQ(
+            ResolveEffectiveDpiFollowStrategy(false, DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI, hostStrategy),
             expectedStrategy);
     }
 

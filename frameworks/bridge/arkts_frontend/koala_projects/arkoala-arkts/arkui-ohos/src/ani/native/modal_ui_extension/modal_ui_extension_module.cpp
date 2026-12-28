@@ -29,6 +29,7 @@
 #include "core/components_ng/pattern/ui_extension/ui_extension_component/modal_ui_extension_proxy_impl.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_component/ui_extension_proxy.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_component/ui_extension_pattern.h"
+#include "core/components_ng/pattern/ui_extension/ui_extension_utils.h"
 #include "core/components_ng/pattern/overlay/overlay_manager.h"
 
 namespace OHOS::Ace::Ani {
@@ -237,10 +238,10 @@ void ParseTransitionFromAniOptions(ani_env* env, ani_object options, NG::InnerEx
     }
 }
 
-constexpr int32_t FOLLOW_HOST_STRATEGY = 0;
-
-void ParseDpiFollowStrategy(ani_env* env, ani_object options, ModalUIExtensionConfig& config)
+void ParseDpiFollowStrategy(ani_env* env, ani_object options, NG::InnerExtraConfig& extraConfig)
 {
+    extraConfig.dpiFollowStrategy = static_cast<int32_t>(NG::DpiFollowStrategy::FOLLOW_HOST_DPI);
+    extraConfig.isDpiFollowStrategySet = false;
     ani_ref dpiStrategyRef = nullptr;
     if (ANI_OK != env->Object_GetPropertyByName_Ref(options, "dpiFollowStrategy", &dpiStrategyRef)
         || AniUtils::IsUndefined(env, dpiStrategyRef)) {
@@ -255,7 +256,11 @@ void ParseDpiFollowStrategy(ani_env* env, ani_object options, ModalUIExtensionCo
     if (ANI_OK != env->Object_CallMethodByName_Int(dpiObj, "toInt", ":i", &dpiStrategy)) {
         return;
     }
-    config.isDensityFollowHost = (static_cast<int32_t>(dpiStrategy) == FOLLOW_HOST_STRATEGY);
+    auto dpiFollowStrategy = static_cast<int32_t>(dpiStrategy);
+    if (NG::IsValidDtsDpiFollowStrategy(dpiFollowStrategy)) {
+        extraConfig.dpiFollowStrategy = dpiFollowStrategy;
+        extraConfig.isDpiFollowStrategySet = true;
+    }
 }
 
 void ParseWindowModeFollowStrategy(ani_env* env, ani_object options, ModalUIExtensionConfig& config)
@@ -284,10 +289,9 @@ ModalUIExtensionConfig ParseConfigFromAniOptions(ani_env* env, ani_object option
     config.isProhibitBack = true;
     config.prohibitedRemoveByRouter = true;
     config.isAllowAddChildBelowModalUec = true;
-    config.isDensityFollowHost = true;
     config.isWindowModeFollowHost = true;
     config.isModalFixFocus = true;
-    ParseDpiFollowStrategy(env, options, config);
+    ParseDpiFollowStrategy(env, options, extraConfig);
     ParseWindowModeFollowStrategy(env, options, config);
     ParseTransitionFromAniOptions(env, options, extraConfig);
     return config;

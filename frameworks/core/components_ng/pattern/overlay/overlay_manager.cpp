@@ -5946,9 +5946,16 @@ int32_t OverlayManager::CreateModalUIExtension(
 {
     isProhibitBack_ = config.isProhibitBack;
     NG::InnerModalUIExtensionConfig innerModalUIExtensionConfig = { .isAsyncModalBinding = config.isAsyncModalBinding,
-        .isDensityFollowHost = config.isDensityFollowHost, .isWindowModeFollowHost = config.isWindowModeFollowHost,
-        .isModalRequestFocus = config.isModalRequestFocus, .isModalFixFocus = config.isModalFixFocus };
+        .isWindowModeFollowHost = config.isWindowModeFollowHost,
+        .isModalRequestFocus = config.isModalRequestFocus,
+        .isModalFixFocus = config.isModalFixFocus };
     innerModalUIExtensionConfig.transition = extraConfig.transition;
+    innerModalUIExtensionConfig.dpiFollowStrategy = static_cast<DpiFollowStrategy>(extraConfig.dpiFollowStrategy);
+    innerModalUIExtensionConfig.isDpiFollowStrategySet = extraConfig.isDpiFollowStrategySet;
+    if (!extraConfig.isDpiFollowStrategySet && config.isDensityFollowHost) {
+        innerModalUIExtensionConfig.dpiFollowStrategy = DpiFollowStrategy::FOLLOW_HOST_DPI;
+        innerModalUIExtensionConfig.isDpiFollowStrategySet = true;
+    }
     auto uiExtNode = ModalUIExtension::Create(want, callbacks, innerModalUIExtensionConfig);
     CHECK_NULL_RETURN(uiExtNode, 0);
     if (!HandleUIExtNodeTransform(want, uiExtNode)) {

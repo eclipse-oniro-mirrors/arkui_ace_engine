@@ -58,9 +58,7 @@ RefPtr<FrameNode> UIExtensionModelNG::Create(
     auto pattern = frameNode->GetPattern<UIExtensionPattern>();
     CHECK_NULL_RETURN(pattern, frameNode);
     pattern->SetModalRequestFocus(config.isModalRequestFocus);
-    pattern->SetDpiFollowStrategy(config.isDensityFollowHost ? DpiFollowStrategy::FOLLOW_HOST_DPI
-                                                              : DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI,
-        config.isDensityFollowHost);
+    pattern->SetDpiFollowStrategy(config.dpiFollowStrategy, config.isDpiFollowStrategySet);
     pattern->SetIsWindowModeFollowHost(config.isWindowModeFollowHost);
     pattern->SetIsModalFixFocus(config.isModalFixFocus);
     pattern->UpdateWant(want);
