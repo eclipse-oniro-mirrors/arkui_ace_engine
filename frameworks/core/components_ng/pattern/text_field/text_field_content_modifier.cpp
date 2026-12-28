@@ -150,9 +150,6 @@ void TextFieldContentModifier::SetDefaultPropertyValue()
     contentOffset_ = AceType::MakeRefPtr<PropertyOffsetF>(
         OffsetF(textFieldPattern->GetTextRect().GetX(), textFieldPattern->GetTextRect().GetY()));
     contentSize_ = AceType::MakeRefPtr<PropertySizeF>(SizeF());
-    textValue_ = AceType::MakeRefPtr<PropertyU16String>(u"");
-    errorTextValue_ = AceType::MakeRefPtr<PropertyU16String>(u"");
-    placeholderValue_ = AceType::MakeRefPtr<PropertyU16String>(u"");
     textRectY_ = AceType::MakeRefPtr<PropertyFloat>(textFieldPattern->GetTextRect().GetY());
     textRectX_ = AceType::MakeRefPtr<PropertyFloat>(textFieldPattern->GetTextRect().GetX());
     textAlign_ = AceType::MakeRefPtr<PropertyInt>(static_cast<int32_t>(TextAlign::START));
@@ -162,16 +159,12 @@ void TextFieldContentModifier::SetDefaultPropertyValue()
     contentChange_ = AceType::MakeRefPtr<PropertyBool>(false);
     AttachProperty(contentOffset_);
     AttachProperty(contentSize_);
-    AttachProperty(textValue_);
-    AttachProperty(errorTextValue_);
-    AttachProperty(placeholderValue_);
     AttachProperty(textRectY_);
     AttachProperty(textObscured_);
     AttachProperty(dragStatus_);
     AttachProperty(textRectX_);
     AttachProperty(textAlign_);
     AttachProperty(showErrorState_);
-    AttachProperty(showUnderline_);
     AttachProperty(fontFamilyString_);
     AttachProperty(fontReady_);
     AttachProperty(contentChange_);
@@ -359,27 +352,6 @@ void TextFieldContentModifier::SetContentSize(SizeF& value)
     }
 }
 
-void TextFieldContentModifier::SetTextValue(std::u16string& value)
-{
-    if (textValue_->Get() != value) {
-        textValue_->Set(value);
-    }
-}
-
-void TextFieldContentModifier::SetErrorTextValue(const std::u16string& value)
-{
-    if (errorTextValue_->Get() != value) {
-        errorTextValue_->Set(value);
-    }
-}
-
-void TextFieldContentModifier::SetPlaceholderValue(std::u16string&& value)
-{
-    if (placeholderValue_->Get() != value) {
-        placeholderValue_->Set(value);
-    }
-}
-
 void TextFieldContentModifier::SetTextRectY(const float value)
 {
     if (textRectY_->Get() != value) {
@@ -427,13 +399,6 @@ void TextFieldContentModifier::SetShowErrorState(bool value)
 {
     if (showErrorState_) {
         showErrorState_->Set(value);
-    }
-}
-
-void TextFieldContentModifier::SetShowUnderlineState(bool value)
-{
-    if (showUnderline_) {
-        showUnderline_->Set(value);
     }
 }
 

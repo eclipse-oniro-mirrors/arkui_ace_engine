@@ -316,63 +316,26 @@ HWTEST_F(TextFieldContentModifierTest, TextFieldContentModifierUTSuit001, TestSi
 }
 
 /**
- * @tc.name: TextFieldContentModifierUTSuit002
- * @tc.desc: Test SetShowUnderlineState to update showUnderline_.
+ * @tc.name: ShowUnderlineUpdatesOverlayWidth
+ * @tc.desc: Toggling the underline updates its width on the overlay modifier.
  * @tc.type: FUNC
  */
-HWTEST_F(TextFieldContentModifierTest, TextFieldContentModifierUTSuit002, TestSize.Level1)
+HWTEST_F(TextFieldContentModifierTest, ShowUnderlineUpdatesOverlayWidth, TestSize.Level1)
 {
-    /**
-     * @tc.steps: step1. Initialize textInput and focusHub
-     */
     CreateTextField();
-    GetFocus();
+    auto paint = AceType::DynamicCast<TextFieldPaintMethod>(pattern_->CreateNodePaintMethod());
+    ASSERT_NE(paint, nullptr);
+    auto overlay = pattern_->GetTextFieldOverlayModifier();
+    ASSERT_NE(overlay, nullptr);
 
-    /**
-     * @tc.steps: step2. call CreateNodePaintMethod
-     * tc.expected: step2. Check if the value is created.
-     */
-    auto paint = pattern_->CreateNodePaintMethod();
-    auto textFieldContentModifier = pattern_->GetContentModifier();
-    EXPECT_NE(textFieldContentModifier, nullptr);
+    pattern_->SetUnderlineWidth(2.0f);
+    layoutProperty_->UpdateShowUnderline(true);
+    paint->SetShowUnderlineWidth();
+    EXPECT_FLOAT_EQ(overlay->underlineWidth_->Get(), 2.0f);
 
-    /**
-     * @tc.steps: step3. call SetShowUnderlineState
-     * tc.expected: step3. Check if the showUnderline_ is correct
-     */
-    auto propertyBool = AceType::MakeRefPtr<PropertyBool>(false);
-    textFieldContentModifier->SetShowUnderlineState(propertyBool);
-    EXPECT_EQ(textFieldContentModifier->showUnderline_, nullptr);
-
-    /**
-     * @tc.steps: step4. call SetShowUnderlineState
-     * tc.expected: step4. Check if the showUnderline_ is correct
-     */
-    propertyBool = AceType::MakeRefPtr<PropertyBool>(true);
-    textFieldContentModifier->SetShowUnderlineState(propertyBool);
-    EXPECT_EQ(textFieldContentModifier->showUnderline_, nullptr);
-
-    /**
-     * @tc.steps: step5. call SetShowUnderlineState
-     * tc.expected: step5. Check if the showUnderline_ is correct
-     */
-    textFieldContentModifier->showUnderline_ = AceType::MakeRefPtr<PropertyBool>(false);
-    EXPECT_NE(textFieldContentModifier->showUnderline_, nullptr);
-
-    /**
-     * @tc.steps: step6. call SetShowUnderlineState
-     * tc.expected: step6. Check if the showUnderline_ is correct
-     */
-    textFieldContentModifier->SetShowUnderlineState(propertyBool);
-    EXPECT_EQ(textFieldContentModifier->showUnderline_->Get(), true);
-
-    /**
-     * @tc.steps: step7. call SetShowUnderlineState
-     * tc.expected: step7. Check if the showUnderline_ is correct
-     */
-    propertyBool = AceType::MakeRefPtr<PropertyBool>(true);
-    textFieldContentModifier->SetShowUnderlineState(propertyBool);
-    EXPECT_EQ(textFieldContentModifier->showUnderline_->Get(), true);
+    layoutProperty_->UpdateShowUnderline(false);
+    paint->SetShowUnderlineWidth();
+    EXPECT_FLOAT_EQ(overlay->underlineWidth_->Get(), 0.0f);
 }
 
 /**
