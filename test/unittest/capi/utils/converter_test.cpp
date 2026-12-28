@@ -239,6 +239,27 @@ HWTEST_F(ConvertorTest, blenderBasePeerToBlenderPointerConversionTest, TestSize.
 }
 
 /**
+ * @tc.name: textMenuItemNullIdConversionTest
+ * @tc.desc: Verify that a null menu item ID leaves the ID empty and preserves the other fields.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ConvertorTest, textMenuItemNullIdConversionTest, TestSize.Level1)
+{
+    const Ark_TextMenuItem item {
+        .content = Converter::ArkUnion<Ark_ResourceStr, Ark_String>("Copy"),
+        .icon = Converter::ArkUnion<Opt_ResourceStr, Ark_String>("copy.png"),
+        .id = nullptr,
+        .labelInfo = Converter::ArkUnion<Opt_ResourceStr, Ark_String>("Ctrl+C"),
+    };
+
+    const auto result = Converter::Convert<MenuOptionsParam>(item);
+    EXPECT_TRUE(result.id.empty());
+    EXPECT_EQ(result.content, "Copy");
+    EXPECT_EQ(result.icon, "copy.png");
+    EXPECT_EQ(result.labelInfo, "Ctrl+C");
+}
+
+/**
  * @tc.name: hdrBrightnessBlenderPeerToBlenderPointerConversionTest
  * @tc.desc: test AssignCast of the uiEffect.HdrBrightnessBlender peer to
  *           std::optional<OHOS::Rosen::Blender*>: null peer gives an empty

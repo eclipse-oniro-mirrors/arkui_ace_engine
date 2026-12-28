@@ -2041,6 +2041,7 @@ MenuOptionsParam Convert(const Ark_TextMenuItem& src)
     param.content = OptConvert<std::string>(src.content);
     param.icon = OptConvert<std::string>(src.icon);
     param.labelInfo = OptConvert<std::string>(src.labelInfo);
+    CHECK_NULL_RETURN(src.id, param);
     param.id = src.id->id.value_or(param.id);
     return param;
 }
@@ -3943,8 +3944,7 @@ ACE_FORCE_EXPORT bool Convert(const Ark_LineSpacingOptions& src)
 template<>
 ACE_FORCE_EXPORT OverflowMode Convert(const Ark_MaxLinesOptions& src)
 {
-    auto overflowMode = Converter::OptConvert<OverflowMode>(src.overflowMode);
-    return overflowMode.value();
+    return Converter::OptConvert<OverflowMode>(src.overflowMode).value_or(OverflowMode::CLIP);
 }
 
 template<>
