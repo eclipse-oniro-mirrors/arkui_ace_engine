@@ -165,7 +165,8 @@ if (!is_arkui_x && ace_engine_feature_wearable) {
   wearable_mock_index = 0
 
   foreach(entry, wearable_manifest) {
-    if (defined(entry.output)) {
+    # Keep the original manifest index, including entries selected only for Static.
+    if (defined(entry.output) && (!defined(entry.frontend) || entry.frontend != [ "static" ])) {
       declaration_name = get_path_info(entry.path, "name")
       napi_request_name = string_replace(declaration_name, "@ohos.", "")
       napi_request_name = string_replace(napi_request_name, ".d", "")

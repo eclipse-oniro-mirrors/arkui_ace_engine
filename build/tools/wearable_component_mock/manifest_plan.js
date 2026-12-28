@@ -64,6 +64,14 @@ function createManifestArtifact(entry, index) {
     throw new Error(`Invalid module output path for ${filePath}: expected a string`);
   }
   const kind = typeof entry === 'string' ? inferKind(filePath) : entry.kind || inferKind(filePath);
+  // Object entries feed GN. Standalone string entries are also supported by the host generator.
+  if (typeof entry !== 'string' && path.basename(filePath).startsWith('@ohos.arkui.advanced.') &&
+      output === undefined) {
+    throw new Error(`Missing output for advanced module ${filePath}`);
+  }
+  if (output !== undefined && kind !== 'module') {
+    throw new Error(`Only modules can specify output: ${filePath}`);
+  }
   return {
     ...createArtifact(filePath, kind, index, output),
     kind
@@ -107,11 +115,25 @@ function validateManifestPlan(entries, plan) {
   });
 }
 
+function selectsFrontend(entry, frontend, index) {
+  const selected = entry?.frontend;
+  if (selected === undefined) {
+    return true;
+  }
+  if (!Array.isArray(selected) || !selected.length || new Set(selected).size !== selected.length ||
+      selected.some(name => name !== 'dynamic' && name !== 'static')) {
+    throw new Error(`Invalid frontend at manifest index ${index}: expected unique dynamic or static entries`);
+  }
+  return selected.includes(frontend);
+}
+
 function createManifestPlan(entries) {
   if (!Array.isArray(entries)) {
     throw new Error('Component manifest must be a JSON array');
   }
-  const plan = entries.map((entry, index) => createManifestArtifact(entry, index));
+  // GN numbers payloads by their original position, even across Static-only entries.
+  const plan = entries.flatMap((entry, index) =>
+    selectsFrontend(entry, 'dynamic', index) ? [createManifestArtifact(entry, index)] : []);
   validateManifestPlan(entries, plan);
   return plan;
 }
@@ -129,6 +151,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  selectsFrontend,
   createArtifact,
   createManifestPlan,
   readManifest

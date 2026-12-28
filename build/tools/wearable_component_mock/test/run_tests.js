@@ -28,7 +28,7 @@ const { execFileSync } = require('child_process');
 function publicRuntimeExports(buffer) {
   return Object.values(buffer.contents.members).filter(record => {
     return record.isNeedMock && record.isExport &&
-      !['variable', 'property', 'import', 'typeAlias'].includes(record.type);
+      !['property', 'import', 'typeAlias'].includes(record.type);
   });
 }
 
@@ -38,25 +38,34 @@ function expectedExportNames(buffer) {
   });
 }
 
-const MODULE_NAMES = [
-  'Chip', 'ChipV2', 'ChipGroup', 'ChipGroupV2', 'SegmentButton', 'SegmentButtonV2',
-  'ComposeListItem', 'ComposeListItemV2', 'ComposeTitleBar', 'ComposeTitleBarV2',
-  'EditableTitleBar', 'EditableTitleBarV2', 'ExceptionPrompt', 'ExceptionPromptV2',
-  'Filter', 'GridObjectSortComponent', 'ProgressButton', 'ProgressButtonV2',
-  'SelectTitleBar', 'SelectionMenu', 'SplitLayout', 'SubHeader', 'SubHeaderV2',
-  'SwipeRefresher', 'SwipeRefresherV2', 'TabTitleBar', 'ToolBar', 'ToolBarV2',
-  'TreeView', 'TreeViewV2', 'Popup', 'PopupV2'
-];
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'wearable-ast-test-'));
 const sourceRoot = process.env.OHOS_ROOT || commonUtils.findSourceRoot();
-const manifestPath = path.join(sourceRoot, 'foundation/arkui/ace_engine/build/tools/wearable_component_mock/components.json');
+const manifestPath = process.env.WEARABLE_COMPONENT_MANIFEST ||
+  path.join(sourceRoot, 'foundation/arkui/ace_engine/build/tools/wearable_component_mock/components.json');
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+const dynamic = entry => !entry.frontend || entry.frontend.includes('dynamic');
+const selected = manifest.filter(dynamic);
+const hasFolderStack = generator.loadComponentManifest(manifestPath, sourceRoot)
+  .some(spec => spec.kind === 'global' && spec.component === 'FolderStack');
+const MODULE_NAMES = selected.filter(entry => entry.output).map(entry =>
+  path.basename(entry.path, '.d.ets').replace(/^@ohos\.arkui\.advanced\./, ''));
+const MODULE_REQUESTS = MODULE_NAMES.map(name => `arkui.advanced.${name}`);
+const nativeRequest = MODULE_REQUESTS[1] || 'other.native';
+const fallbackRequest = MODULE_REQUESTS[0];
 const outputPath = path.join(tempRoot, 'arkWearableComponentMock.js');
 const depfilePath = path.join(tempRoot, 'dependencies.d');
 const lazyOutputPath = path.join(tempRoot, 'lazy-bootstrap.js');
 const lazyDepfilePath = path.join(tempRoot, 'lazy-dependencies.d');
 let passed = 0;
+let skipped = 0;
 
-function check(name, action) {
+function check(name, action, requiredModules = []) {
+  const missing = requiredModules.filter(module => !MODULE_NAMES.includes(module));
+  if (missing.length) {
+    skipped++;
+    console.log(`# skip - ${name} (outside manifest: ${missing.join(', ')})`);
+    return;
+  }
   action();
   passed++;
   console.log(`ok ${passed} - ${name}`);
@@ -95,26 +104,17 @@ function installNativeStub(sandbox, nativeMode) {
   if (nativeMode) {
     const nativeError = new Error('native failure');
     sandbox.nativeError = nativeError;
-    sandbox.nativeChip = { native: true };
+    sandbox.nativeModule = { native: true };
     sandbox.nativeModuleCalls = [];
     sandbox.FolderStack = function ExistingFolderStack() {};
     sandbox.requireNapi = name => {
       sandbox.nativeModuleCalls.push(name);
-      if (name === 'arkui.advanced.Chip') return sandbox.nativeChip;
-      if (name === 'arkui.advanced.TreeView') return null;
+      if (name === nativeRequest) return sandbox.nativeModule;
+      if (name === fallbackRequest) return null;
       throw nativeError;
     };
   } else {
     sandbox.requireNapi = name => { throw new Error(`missing native module: ${name}`); };
-  }
-}
-
-function tryNativeModule(originalRequireNapi, requestName) {
-  try {
-    return originalRequireNapi(requestName);
-  } catch (error) {
-    // Continue to a generated module when a real implementation is absent.
-    return undefined;
   }
 }
 
@@ -125,10 +125,10 @@ function installEagerLazyLoader(sandbox) {
   const originalRequireNapi = sandbox.requireNapi;
   sandbox.requireNapi = requestName => {
     if (installedModules.has(requestName)) return installedModules.get(requestName);
-    const index = MODULE_NAMES.indexOf(requestName.split('.').pop());
-    const native = index < 0 ? tryNativeModule(originalRequireNapi, requestName) : undefined;
-    if (native !== undefined && native !== null) return native;
-    const declaration = fs.readFileSync(path.join(tempRoot, `wearable_mock/js/${index + 2}.js`), 'utf8');
+    const index = manifest.findIndex(entry =>
+      dynamic(entry) && entry.output && path.basename(entry.path, '.d.ets') === `@ohos.${requestName}`);
+    if (index < 0) return originalRequireNapi(requestName);
+    const declaration = fs.readFileSync(path.join(tempRoot, `wearable_mock/js/${index}.js`), 'utf8');
     const module = loadLazyMockModule(requestName, declaration, sandbox, []);
     installedModules.set(requestName, module);
     return module;
@@ -214,19 +214,19 @@ function installLazyMockLoader(sandbox, originalRequireNapi, artifacts, lazyLoad
 
 function verifyWikiIndexExecution(artifacts) {
   const sandbox = {
-    nativeChip: { native: true },
+    nativeModule: { native: true },
     nativeError: new Error('missing native module'),
     globalThis: {}
   };
   sandbox.requireNapi = name => {
-    if (name === 'arkui.advanced.Chip') return sandbox.nativeChip;
+    if (name === nativeRequest) return sandbox.nativeModule;
     throw sandbox.nativeError;
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   const indexContent = fs.readFileSync(path.join(tempRoot, 'napi/index.js'), 'utf8');
   const imports = [...indexContent.matchAll(/import \{ (mock\w+) \} from '\.\/(ohos_[\w]+)';/g)];
-  assert.strictEqual(imports.length, 32);
+  assert.strictEqual(imports.length, MODULE_NAMES.length);
   const moduleSources = Object.fromEntries(artifacts.payloads.map(payload => [payload.requestName, payload.content]));
   const factoryCalls = [];
   for (const [, factory, file] of imports) {
@@ -243,14 +243,15 @@ function verifyWikiIndexExecution(artifacts) {
   }
   vm.runInContext(indexContent.replace(/^import .*$/gm, '')
     .replace('export function mockRequireNapiFun()', 'globalThis.mockRequireNapiFun = function()'), sandbox);
-  assert.strictEqual(sandbox.requireNapi('arkui.advanced.Chip'), sandbox.nativeChip);
+  assert.strictEqual(sandbox.requireNapi(nativeRequest), sandbox.nativeModule);
   assert.deepStrictEqual(factoryCalls, []);
-  const first = sandbox.requireNapi('arkui.advanced.TreeView');
-  assert(first.isAutoMock);
-  assert.strictEqual(sandbox.requireNapi('arkui.advanced.TreeView'), first);
-  assert.deepStrictEqual(factoryCalls, ['arkui.advanced.TreeView']);
+  if (fallbackRequest) {
+    const first = sandbox.requireNapi(fallbackRequest);
+    assert(first.isAutoMock);
+    assert.strictEqual(sandbox.requireNapi(fallbackRequest), first);
+  }
   assert.throws(() => sandbox.requireNapi('other.module'), error => error === sandbox.nativeError);
-  assert.deepStrictEqual(factoryCalls, ['arkui.advanced.TreeView']);
+  assert.deepStrictEqual(factoryCalls, MODULE_REQUESTS.slice(0, 1));
 }
 
 function createLazyRuntime(artifacts, nativeMode = false, existingUIContextMethods = undefined) {
@@ -329,14 +330,14 @@ function verifyModuleExport(module, exportName, value, sandbox, name, state) {
   assert.strictEqual(module[exportName], value, `${name}.${exportName} export`);
   if (typeof value === 'function') {
     verifyFunctionValue(value, sandbox, name, exportName, state);
-  } else {
+  } else if (!['number', 'string', 'boolean'].includes(typeof value)) {
     assert(value && typeof value === 'object', `${name}.${exportName} enum`);
     assert(!Object.isFrozen(value), `${name}.${exportName} mutable enum`);
   }
 }
 
 function verifyRuntimeModule(sandbox, name, state, useNativeIndex = true) {
-    const module = useNativeIndex ? vm.runInContext(`requireNapi(${JSON.stringify(`arkui.advanced.${name}`)})`, sandbox) :
+  const module = useNativeIndex ? vm.runInContext(`requireNapi(${JSON.stringify(`arkui.advanced.${name}`)})`, sandbox) :
     vm.runInContext(`mock${name}()`, sandbox);
   assert(module && module.isAutoMock, `${name} module`);
   for (const [exportName, value] of Object.entries(module)) {
@@ -350,9 +351,14 @@ function verifyFullRuntime(content, lazyRuntime = undefined) {
   for (const name of MODULE_NAMES) {
     verifyRuntimeModule(sandbox, name, state, !!lazyRuntime);
   }
-  assert.strictEqual(state.exports, 132);
-  assert(state.invocations >= 129);
-  assert(warnings.length > 0);
+  const expected = generator.loadComponentManifest(manifestPath, sourceRoot)
+    .filter(spec => spec.kind === 'module')
+    .reduce((count, spec) => count + expectedExportNames(generator.initialTypeFile(spec)).length, 0);
+  assert.strictEqual(state.exports, expected);
+  if (MODULE_NAMES.length) {
+    assert(state.invocations > 0);
+    assert(warnings.length > 0);
+  }
   return { sandbox, nativeCalls, state, lazyLoads, infos, warnings };
 }
 
@@ -385,7 +391,6 @@ function verifyArrayDataSemantics(sandbox) {
     assert.strictEqual(empty.flatMap(item => []).length, 0);
     assert.strictEqual(new ArrayType(3).length, 3);
   }
-  return segment;
 }
 
 function verifyClassDataSemantics(sandbox) {
@@ -411,7 +416,6 @@ function verifyClassDataSemantics(sandbox) {
   const toolBar = sandbox.requireNapi('arkui.advanced.ToolBar');
   const modifier = new toolBar.ToolBarModifier();
   assert.strictEqual(modifier.height(10), modifier);
-  return tree;
 }
 
 function verifyEnumDataSemantics(sandbox, segment, tree) {
@@ -427,22 +431,27 @@ function verifyEnumDataSemantics(sandbox, segment, tree) {
 }
 
 function verifyDataSemantics(sandbox) {
-  const segment = verifyArrayDataSemantics(sandbox);
-  const tree = verifyClassDataSemantics(sandbox);
-  verifyEnumDataSemantics(sandbox, segment, tree);
+  const has = (...names) => names.every(name => MODULE_NAMES.includes(name));
+  if (has('SegmentButton', 'SegmentButtonV2', 'ChipGroupV2')) verifyArrayDataSemantics(sandbox);
+  if (has('ChipV2', 'ToolBarV2', 'TreeView', 'ToolBar')) verifyClassDataSemantics(sandbox);
+  if (has('SegmentButton', 'TreeView', 'EditableTitleBar')) {
+    verifyEnumDataSemantics(sandbox, sandbox.requireNapi('arkui.advanced.SegmentButton'),
+      sandbox.requireNapi('arkui.advanced.TreeView'));
+  }
 }
 
 function verifyGlobals(sandbox, nativeCalls) {
-  assert.strictEqual(typeof sandbox.FolderStack, 'function');
-  sandbox.FolderStack.create({});
-  sandbox.FolderStack.width(10);
-  sandbox.FolderStack.pop();
-  assert.deepStrictEqual(nativeCalls, [['create'], ['discard']]);
+  if (hasFolderStack) {
+    assert(sandbox.FolderStack);
+    sandbox.FolderStack.create({});
+    sandbox.FolderStack.width(10);
+    sandbox.FolderStack.pop();
+    assert.deepStrictEqual(nativeCalls, [['create'], ['discard']]);
+  }
   for (const name of ['DatePicker', 'TimePicker', 'TextPicker', 'DatePickerDialog', 'TimePickerDialog', 'TextPickerDialog']) {
     assert.strictEqual(sandbox[name], undefined, name);
   }
-  assert.strictEqual(typeof sandbox.CalendarPickerDialog.show, 'function');
-  sandbox.CalendarPickerDialog.show();
+  sandbox.CalendarPickerDialog?.show();
   const context = sandbox.getUIContext();
   for (const name of ['showDatePickerDialog', 'showTimePickerDialog', 'showTextPickerDialog']) {
     assert.strictEqual(typeof context[name], 'undefined', `${name} must not be mocked`);
@@ -463,6 +472,8 @@ declare class ExportedLater { value: string; }
 export { ExportedLater };
 @ComponentV2
 export declare struct DemoComponent { build(): void; }
+@ComponentV2()
+export declare struct DemoComponentWithCall { build(): void; }
 export declare function run(): Promise<number>;
 `;
   const file = path.join(root, '@ohos.demo.d.ets');
@@ -476,16 +487,311 @@ function verifySyntheticAst() {
   const spec = { kind: 'module', path: declaration, component: 'Demo', options: {} };
   generator.generateMockBundle([spec], sourceRoot, output);
   const content = fs.readFileSync(output, 'utf8');
+  // This fixture independently specifies the exported names.
+  const { sandbox } = createRuntime(content);
+  const exports = sandbox.mockDemo();
+  assert.deepStrictEqual(Object.keys(exports).sort(),
+    ['Base', 'Child', 'DemoComponent', 'DemoComponentWithCall', 'ExportedLater',
+      'NumberEnum', 'StringEnum', 'isAutoMock', 'run'].sort());
   assert(content.includes('class Child extends Base'));
   assert(content.indexOf('class Base') < content.indexOf('class Child extends Base'));
   assert(content.includes('Object.defineProperty(this, "count"'));
   assert(content.includes('Child.create = function(...args)'));
   assert(content.includes('class DemoComponent {'));
+  assert(content.includes('class DemoComponentWithCall {'));
   assert(content.includes('function run(...args)'));
   assert(content.includes('Promise.resolve(0)'));
   for (const text of ['ZERO: 0', '"0": "ZERO"', 'ONE: 3', '"3": "ONE"', 'TWO: 4', '"4": "TWO"']) {
     assert(content.includes(text), text);
   }
+}
+
+function assertStrictFailure(action, pattern) {
+  const previous = process.env.WEARABLE_MOCK_STRICT;
+  process.env.WEARABLE_MOCK_STRICT = '1';
+  try {
+    assert.throws(action, pattern);
+  } finally {
+    if (previous === undefined) {
+      delete process.env.WEARABLE_MOCK_STRICT;
+    } else {
+      process.env.WEARABLE_MOCK_STRICT = previous;
+    }
+  }
+}
+
+function verifyBestEffortModules() {
+  const root = path.join(tempRoot, 'best-effort');
+  fs.mkdirSync(root);
+  const specs = ['Healthy', 'Broken'].map(component => ({
+    kind: 'module', component, options: {},
+    path: path.join(root, '@ohos.arkui.advanced.' + component + '.d.ets')
+  }));
+  specs[1].options.requiredExports = ['First', 'Second'];
+  fs.writeFileSync(specs[0].path, 'export declare function Healthy(): number;');
+  fs.writeFileSync(specs[1].path, 'export declare class Broken {');
+  const output = path.join(root, 'bootstrap.js');
+  const generate = () => generator.generateMockArtifacts(specs, root, output, output + '.d');
+  const artifacts = generate();
+  assert.strictEqual(artifacts.payloads.length, 2);
+  const { sandbox } = createRuntime(artifacts.bootstrap);
+  const modules = artifacts.payloads.map(entry => {
+    assert.strictEqual(fs.readFileSync(path.join(root, entry.jsPath), 'utf8'), entry.content);
+    return loadLazyMockModule(entry.requestName, entry.content, sandbox, []);
+  });
+  assert.strictEqual(modules[0].Healthy(), 0);
+  assert.strictEqual(modules[1].First(), undefined);
+  assert(new modules[1].Second().isAutoMock);
+  assert(fs.readFileSync(output + '.d', 'utf8').includes('Broken.d.ets'));
+  assert(fs.readFileSync(path.join(root, 'napi/index.js'), 'utf8').includes('mockBroken'));
+  assertStrictFailure(generate, /Broken.d.ets:/);
+  assert(!fs.existsSync(output));
+  verifyBrokenModuleDeclarations(specs, generate);
+  fs.writeFileSync(specs[1].path, 'export declare function First(): void; export declare function Second(): void;');
+  assert(generate().payloads[1].content.includes('function First('));
+}
+
+function verifyBrokenModuleDeclarations(specs, generate) {
+  for (const [broken, expected] of [
+    ["export * from './other';", /unsupported re-export/],
+    ["export { X } from './other';", /unsupported re-export/],
+    ['export { Missing };', /missing local declaration/],
+    ['export declare class Duplicate {} export declare class Duplicate {}', /duplicate runtime declaration/],
+    ['export declare const Extra: number; export declare const Extra: string;', /duplicate or invalid variable/],
+    ['export declare const { value }: Options;', /duplicate or invalid variable/],
+    ['declare class Extra {} export { Extra as Alias }; export { Extra as Alias };', /duplicate export/]
+  ]) {
+    fs.writeFileSync(specs[1].path, broken);
+    const result = generate();
+    const runtime = createRuntime(result.bootstrap).sandbox;
+    const healthy = loadLazyMockModule(result.payloads[0].requestName, result.payloads[0].content, runtime, []);
+    const fallback = loadLazyMockModule(result.payloads[1].requestName, result.payloads[1].content, runtime, []);
+    assert.strictEqual(healthy.Healthy(), 0);
+    assert.strictEqual(fallback.First(), undefined);
+    assert(new fallback.Second().isAutoMock);
+    assertStrictFailure(generate, error => {
+      assert(expected.test(error.message));
+      assert.strictEqual(error.message.split(specs[1].path).length - 1, 1);
+      return true;
+    });
+  }
+}
+
+function verifySdkChanges() {
+  const file = path.join(tempRoot, '@ohos.arkui.advanced.Sample.d.ets');
+  const output = path.join(tempRoot, 'sample.js');
+  const spec = { kind: 'module', path: file, component: 'Sample', options: {} };
+  const generate = text => {
+    fs.writeFileSync(file, text);
+    const content = generator.generateMockBundle([spec], sourceRoot, output);
+    return createRuntime(content).sandbox.mockSample();
+  };
+  const component = `
+@Component
+export declare struct Sample {
+  static get enabled(): boolean;
+  static count: number;
+  static available(): boolean;
+  build(): void;
+}
+`;
+  verifyAddedSdkMembers(generate, component);
+  assert(generate(component + 'interface Unused { broken: ; } type UnusedAlias = ; declare const unused: ;').Sample);
+  assertStrictFailure(() => generate(component + 'type Flag = ; export declare const enabled: Flag;'), /Sample.d.ets:/);
+  assert.strictEqual(generate(component + 'type Flag = ; export declare const enabled: Flag;').enabled, undefined);
+  assert.deepStrictEqual(Object.keys(generate(component)).sort(), ['Sample', 'isAutoMock']);
+  assert(generate(component + 'export { Removed };').Sample);
+  assert(generate(component + component).Sample);
+  assertStrictFailure(() => generate(component + 'export { Removed };'), /missing local declaration.*Removed/);
+  assertStrictFailure(() => generate(component + component), /duplicate runtime declaration/);
+  assert.throws(() => generate('export declare class Extra {}'), /missing exported component/);
+  assertStrictFailure(() => generate(component + 'export declare class Broken {'), /Sample.d.ets:/);
+}
+
+function verifyAddedSdkMembers(generate, component) {
+  const added = generate(component + `
+export declare class Extra {
+  constructor(value: number);
+  constructor(value: string);
+  toString(): string;
+  /** @since 25 static */
+  staticOnly(): void;
+}
+export { Extra as Alias };
+export { Extra as Another };
+export declare class Items extends Array<number> {
+  constructor();
+  reset(callback: () => void): boolean;
+}
+`);
+  assert.strictEqual(added.Extra, added.Alias);
+  assert.strictEqual(added.Extra, added.Another);
+  assert.strictEqual(new added.Extra(7).toString(), '');
+  assert.strictEqual(new added.Extra('value').staticOnly, undefined);
+  assert.strictEqual(added.Sample.count, 0);
+  assert.strictEqual(added.Sample.enabled, false);
+  assert.strictEqual(added.Sample.available(), false);
+  assert.strictEqual(new added.Items().reset(() => assert.fail('unexpected callback')), false);
+}
+
+function verifyModuleEvolution() {
+  const file = path.join(tempRoot, '@ohos.arkui.advanced.Variants.d.ets');
+  const manifest = path.join(tempRoot, 'variants.json');
+  const generate = (declaration, requiredExports) => {
+    fs.writeFileSync(file, declaration);
+    fs.writeFileSync(manifest, JSON.stringify([{ path: file, output: "arkui/advanced/variants", requiredExports }]));
+    const specs = generator.loadComponentManifest(manifest, sourceRoot);
+    const content = generator.generateMockBundle(specs, sourceRoot, path.join(tempRoot, 'variants.js'));
+    return createRuntime(content).sandbox.mockVariants();
+  };
+  const variant = 'export declare function Variant(): void;';
+  verifyModuleExports(generate, variant);
+  verifyModuleRecovery(generate, variant);
+}
+
+function verifyConstructorOptions(module) {
+  const options = new module.Options({
+    enabled: true, label: 'custom', isAutoMock: false, readOnly: 'override',
+    run: () => assert.fail('constructor must retain the mock method')
+  });
+  assert.strictEqual(options.enabled, true);
+  assert.strictEqual(options.label, 'custom');
+  assert.strictEqual(options.isAutoMock, true);
+  assert.strictEqual(options.readOnly, '');
+  assert.strictEqual(options.run(), false);
+  const inherited = new module.Options({
+    get inheritedReadOnly() { assert.fail('must not read accessor input'); },
+    get inheritedRun() { assert.fail('must not read method input'); }
+  });
+  assert.strictEqual(inherited.inheritedReadOnly, '');
+  assert.strictEqual(inherited.inheritedRun(), false);
+}
+
+function verifyModuleExports(generate, variant) {
+  const module = generate(variant + `
+type Flag = boolean;
+type Total = number;
+type Result = Promise<Total>;
+export declare class Settings {
+  static defaults: Later;
+  static mode: Mode;
+  fetch(): Result;
+  fetch(callback: () => void): void;
+}
+export declare enum Mode { Default = 4 }
+export declare class Later { next?: Later; }
+export declare class OptionsBase {
+  get inheritedReadOnly(): string;
+  inheritedRun(): boolean;
+}
+export declare class Options extends OptionsBase {
+  enabled: boolean;
+  label: string;
+  get readOnly(): string;
+  run(): boolean;
+}
+export declare const limit = -4, label = 'text';
+declare const count: Total;
+export { count as size };
+export declare let available: Flag;
+export declare class Collection extends Array<number> {
+  static create(): Flag;
+  static make(): Collection;
+  total(): Total;
+}
+`, ['Variant']);
+  verifyConstructorOptions(module);
+  assert.strictEqual(module.Settings.mode, 4);
+  assert(module.Settings.defaults instanceof module.Later);
+  assert.strictEqual(module.Settings.defaults.next, undefined);
+  assert.strictEqual(typeof new module.Settings().fetch().then, 'function');
+  assert.strictEqual(module.size, 0);
+  assert.strictEqual(module.limit, -4);
+  assert.strictEqual(module.label, 'text');
+  assert.strictEqual(module.available, false);
+  assert.strictEqual(module.Collection.create(), false);
+  assert.strictEqual(module.Collection.make().total(), 0);
+  assert.strictEqual('size' in generate(variant, ['Variant']), false);
+  assert.throws(() => generate(variant, ['Removed']), /missing exported component "Removed"/);
+  assert.throws(() => generate(variant, []), /requiredExports/);
+}
+
+function verifyModuleRecovery(generate, variant) {
+  const degraded = generate(variant + [
+    'type Loop = Loop;',
+    'export declare namespace Extension { function ignored(): void; }',
+    'export const unsafe = execute();',
+    'export class A extends B { good(): boolean; bad(): Loop; }',
+    'export class B extends A {}',
+    'export enum Status { Bad = execute(), Pending, Ok = 4 }'
+  ].join('\n'), ['Variant']);
+  assert.strictEqual(degraded.unsafe, undefined);
+  assert.strictEqual(new degraded.A().good(), false);
+  assert.strictEqual(new degraded.A().bad(), undefined);
+  assert.strictEqual(degraded.Status.Pending, undefined);
+  assert.strictEqual(degraded.Status.Ok, 4);
+  assertStrictFailure(() => generate(variant + 'export const unsafe = execute();', ['Variant']),
+    /unsupported initializer/);
+  assertStrictFailure(() => generate(variant + 'type Loop = Loop; export const bad: Loop;', ['Variant']),
+    /Cyclic type alias/);
+}
+
+function verifyDialogScope() {
+  const file = path.join(tempRoot, 'calendar_picker.d.ts');
+  const output = path.join(tempRoot, 'calendar.js');
+  const generate = (component, body, dialog) => {
+    fs.writeFileSync(file, `
+declare interface ${component}Interface { (): ${component}Attribute; }
+declare const ${component}: ${component}Interface;
+declare class ${component}Attribute extends CommonMethod<${component}Attribute> {}
+declare class ${component}Dialog { ${body} }
+`);
+    return generator.generateMockBundle([{ kind: 'global', path: file, component, options: { dialog } }], sourceRoot, output);
+  };
+  const methods = 'static show(): void; static added(): void;';
+  assert(!generate('FolderStack', methods).includes('FolderStackDialog'));
+  assert(!generate('CalendarPicker', methods).includes('CalendarPickerDialog'));
+  assert(generate('Sample', methods, 'SampleDialog').includes('class JSSampleDialog'));
+  const content = generate('CalendarPicker', methods, 'CalendarPickerDialog');
+  assert(content.includes('static show('));
+  assert(!content.includes('static added('));
+  assert.throws(() => generate('CalendarPicker', '', 'CalendarPickerDialog'), /missing CalendarPickerDialog.show/);
+}
+
+function verifyScopedDiagnostics() {
+  const root = path.join(tempRoot, 'scoped');
+  const api = path.join(root, 'interface/sdk-js/api/@internal/component/ets');
+  fs.mkdirSync(api, { recursive: true });
+  const commonPath = path.join(api, 'common.d.ts');
+  const file = path.join(api, 'sample.d.ts');
+  const spec = { kind: 'global', path: file, component: 'Sample', options: {}, inferFromDeclaration: true };
+  const output = path.join(root, 'out.js');
+  const common = 'declare class CommonMethod<T> { width(value: number): T; }';
+  const component = `
+declare interface SampleInterface { (): SampleAttribute; }
+declare const Sample: SampleInterface;
+declare class SampleAttribute extends CommonMethod<SampleAttribute> { reset(): void; }
+`;
+  const generate = (base, entry = component) => {
+    fs.writeFileSync(commonPath, base);
+    fs.writeFileSync(file, entry);
+    return generator.generateMockArtifacts([spec], root, output).bootstrap;
+  };
+  const original = generate(common);
+  assert(original.includes('static width(') && original.includes('static reset('));
+  const broken = 'declare class DynamicNode<T> { onMove(handler: T): T;\n';
+  const next = 'declare interface EdgeEffectOptions { alwaysEnabled: boolean; }';
+  assert.strictEqual(generate(common + '\n' + broken + next), original);
+  assert.strictEqual(generate(broken + common, component + broken + next), original);
+  assert.strictEqual(generate(common + '\ndeclare enum Unused { A = unsupported() }'), original);
+  assert.throws(() => generate(common.slice(0, -1) + '\n' + next), /common\.d\.ts:\d+:\d+/);
+  assert(!fs.existsSync(output));
+  assert.strictEqual(generate(common.replace('number', '')), original);
+  assert.strictEqual(generate(common, component.replace('reset(): void', 'reset(): ')), original);
+  assertStrictFailure(() => generate(common.replace('number', '')), /common\.d\.ts:\d+:\d+/);
+  assertStrictFailure(() => generate(common, component.replace('reset(): void', 'reset(): ')), /sample\.d\.ts:\d+:\d+/);
+  assert.throws(() => generate(broken + next), /Missing CommonMethod/);
+  assert.strictEqual(generate(common), original);
 }
 
 function verifyInvalidGlobal() {
@@ -601,14 +907,12 @@ function verifyOutOfScopeGenericity() {
 try {
   const specs = generator.loadComponentManifest(manifestPath, sourceRoot);
   generator.generateMockArtifacts(specs, sourceRoot, lazyOutputPath, lazyDepfilePath);
-  check('manifest covers the approved Dynamic scope only', () => {
-    assert.strictEqual(specs.length, 34);
-    assert.strictEqual(specs.filter(spec => spec.kind === 'module').length, 32);
-    assert.deepStrictEqual(specs.slice(2).map(spec => spec.component), MODULE_NAMES);
+  check('module declarations match manifest outputs in order', () => {
+    assert.strictEqual(specs.length, selected.length);
+    assert.deepStrictEqual(specs.filter(spec => spec.kind === 'module').map(spec => spec.component), MODULE_NAMES);
     assert(specs.every(spec => fs.existsSync(spec.path)));
     assert(specs.every(spec => !spec.path.includes('.static.d.')));
     for (const excluded of [
-      'ArcButton', 'ArcSlider', 'MultiNavigation', 'FormMenu', 'ImageGenerator',
       'date_picker.d.ts', 'time_picker.d.ts', 'text_picker.d.ts', 'UIContext'
     ]) {
       assert(!specs.some(spec => spec.path.includes(excluded)), excluded);
@@ -621,18 +925,14 @@ try {
     assert.strictEqual(first, second);
     const depfile = fs.readFileSync(depfilePath, 'utf8');
     specs.forEach(spec => assert(depfile.includes(spec.path), spec.path));
-    assert(depfile.includes(path.join(sourceRoot, 'interface/sdk-js/api/@internal/component/ets/common.d.ts')));
+    assert.strictEqual(depfile.includes(path.join(sourceRoot, 'interface/sdk-js/api/@internal/component/ets/common.d.ts')),
+      specs.some(spec => spec.kind === 'global'));
   });
 
   check('generated JavaScript contains all declaration forms and exclusions', () => {
     const content = fs.readFileSync(outputPath, 'utf8');
-    for (const text of [
-      'function Chip(...args)', 'function SelectionMenu(...args)',
-      'class SegmentButton {', 'class TabSegmentButtonV2 {',
-      'class ChipV2PrefixImageIcon extends ChipV2ImageIcon', 'class TreeView {',
-      'class TreeViewV2 {', 'class TreeController', 'Object.defineProperty(this, "hasHybrid"'
-    ]) {
-      assert(content.includes(text), text);
+    for (const name of MODULE_NAMES) {
+      assert(content.includes(`export function mock${name}()`), name);
     }
     for (const excluded of ['DatePicker', 'TimePicker', 'TextPicker']) {
       assert(!content.includes(`globalThis.${excluded} = JS${excluded}`), excluded);
@@ -688,7 +988,7 @@ try {
   });
 
   let runtime;
-  check('all 32 advanced modules and 132 exports execute without exceptions', () => {
+  check('all configured advanced modules and their exports execute without exceptions', () => {
     const content = fs.readFileSync(outputPath, 'utf8');
     runtime = verifyFullRuntime(content);
   });
@@ -703,63 +1003,69 @@ try {
 
   check('base component attributes stay silent while entries warn', () => {
     const { sandbox, warnings } = createRuntime(fs.readFileSync(lazyOutputPath, 'utf8'));
-    sandbox.FolderStack.create({});
-    assert.strictEqual(sandbox.FolderStack.width(10), sandbox.FolderStack);
-    assert.strictEqual(sandbox.FolderStack.alignContent(1), sandbox.FolderStack);
-    sandbox.FolderStack.pop();
-    sandbox.CalendarPicker.create({});
-    assert.strictEqual(sandbox.CalendarPicker.width(10), sandbox.CalendarPicker);
-    sandbox.CalendarPicker.pop();
-    sandbox.CalendarPickerDialog.show();
-    assert.deepStrictEqual(warnings, [
-      '[UnsupportedOnWearable] FolderStack is not supported on Wearable devices',
-      '[UnsupportedOnWearable] FolderStack is not supported on Wearable devices',
-      '[UnsupportedOnWearable] CalendarPicker is not supported on Wearable devices',
-      '[UnsupportedOnWearable] CalendarPicker is not supported on Wearable devices',
-      '[UnsupportedOnWearable] CalendarPickerDialog.show is not supported on Wearable devices'
-    ]);
+    const expected = [];
+    for (const spec of specs.filter(item => item.kind === 'global')) {
+      const component = sandbox[spec.component];
+      component.create({});
+      assert.strictEqual(component.width(10), component);
+      if (spec.component === 'FolderStack') assert.strictEqual(component.alignContent(1), component);
+      component.pop();
+      const message = `[UnsupportedOnWearable] ${spec.component} is not supported on Wearable devices`;
+      expected.push(message, message);
+      if (spec.options.dialog) {
+        sandbox[spec.options.dialog].show();
+        expected.push(`[UnsupportedOnWearable] ${spec.options.dialog}.show is not supported on Wearable devices`);
+      }
+    }
+    assert.deepStrictEqual(warnings, expected);
   });
 
   check('native-first fallback and existing globals are preserved', () => {
     const artifacts = generator.generateMockArtifacts(specs, sourceRoot, lazyOutputPath, lazyDepfilePath);
     const { sandbox } = createLazyRuntime(artifacts, true);
     const existingFolderStack = sandbox.FolderStack;
-    assert.strictEqual(sandbox.requireNapi('arkui.advanced.Chip'), sandbox.nativeChip);
-    assert.strictEqual(sandbox.requireNapi('arkui.advanced.TreeView').isAutoMock, true);
+    assert.strictEqual(sandbox.requireNapi(nativeRequest), sandbox.nativeModule);
+    if (fallbackRequest) {
+      assert.strictEqual(sandbox.requireNapi(fallbackRequest).isAutoMock, true);
+      assert(sandbox.nativeModuleCalls.includes(fallbackRequest));
+    }
     assert.throws(() => sandbox.requireNapi('other.module'), error => error === sandbox.nativeError);
     assert.strictEqual(sandbox.FolderStack, existingFolderStack);
-    assert(sandbox.nativeModuleCalls.includes('arkui.advanced.TreeView'));
   });
 
   let lazyArtifacts;
   check('production bootstrap preloads only the base mocks', () => {
     lazyArtifacts = generator.generateMockArtifacts(specs, sourceRoot, lazyOutputPath, lazyDepfilePath);
-    assert(!lazyArtifacts.bootstrap.includes('class SegmentButton {'));
-    assert(!lazyArtifacts.bootstrap.includes('const __wearableModuleChip'));
-    assert(lazyArtifacts.bootstrap.includes('class JSFolderStack'));
-    assert(lazyArtifacts.bootstrap.includes('class JSCalendarPickerDialog'));
+    for (const name of MODULE_NAMES) {
+      assert(!lazyArtifacts.bootstrap.includes(`function mock${name}()`));
+    }
+    for (const spec of specs.filter(item => item.kind === 'global')) {
+      assert(lazyArtifacts.bootstrap.includes(`class JS${spec.component} `));
+      if (spec.options.dialog) assert(lazyArtifacts.bootstrap.includes(`class JS${spec.options.dialog} `));
+    }
     assert(!lazyArtifacts.bootstrap.includes('class JSDatePickerDialog'));
     assert(!lazyArtifacts.bootstrap.includes('__wearableMockGlobalCall'));
     assert(!lazyArtifacts.bootstrap.includes('globalThis.requireNapi = function'));
     assert(!lazyArtifacts.bootstrap.includes('__wearableLazyPendingModules'));
     assert(!lazyArtifacts.bootstrap.includes('__wearableLazyOriginalRequireNapi'));
     assert(!lazyArtifacts.bootstrap.includes('__wearableOriginalGetUIContext'));
-    for (const index of [0, 1]) {
+    for (const [index, entry] of manifest.entries()) {
+      if (entry.output && dynamic(entry)) continue;
       assert(!fs.existsSync(path.join(tempRoot, `wearable_mock/js/${index}.js`)), `unexpected global payload ${index}`);
     }
   });
 
-  check('production artifacts split 32 lazy modules with matching install paths', () => {
-    assert.strictEqual(lazyArtifacts.payloads.length, 32);
+  check('production artifacts split configured lazy modules with matching install paths', () => {
+    assert.deepStrictEqual(lazyArtifacts.payloads.map(payload => payload.requestName), MODULE_REQUESTS);
     assert.deepStrictEqual(lazyArtifacts.payloads.map(payload => payload.index),
-      specs.map((spec, index) => index).filter(index => specs[index].kind === 'module'));
+      manifest.flatMap((entry, index) => dynamic(entry) && entry.output ? [index] : []));
     assert(lazyArtifacts.payloads.every(payload => payload.requestName.startsWith('arkui.advanced.')));
     const indexContent = fs.readFileSync(path.join(tempRoot, 'napi/index.js'), 'utf8');
     assert(!indexContent.includes("import '../arkWearableBase'"));
-    assert(indexContent.includes("import { mockChip } from './ohos_arkui_advanced_Chip'"));
-    assert(indexContent.includes('mockModules[args[0]] = mockChip();'));
     assert(!indexContent.includes('requireOriginal'));
-    assert(indexContent.includes('case "arkui.advanced.ComposeListItem"'));
+    for (const request of MODULE_REQUESTS) {
+      assert(indexContent.includes(`case "${request}"`));
+    }
     const pathMismatches = lazyArtifacts.payloads.map(payload => {
       const expectedOutputName = payload.requestName.split('.').pop().toLowerCase();
       return {
@@ -780,11 +1086,6 @@ try {
       input: fs.readFileSync(path.join(tempRoot, 'napi/index.js'), 'utf8'),
       stdio: ['pipe', 'pipe', 'pipe']
     });
-    const chip = lazyArtifacts.payloads.find(payload => payload.requestName === 'arkui.advanced.Chip');
-    assert.strictEqual(chip.outputName, 'chip');
-    assert.strictEqual(chip.installDir, 'etc/abc/arkui/advanced');
-    const chipV2 = lazyArtifacts.payloads.find(payload => payload.requestName === 'arkui.advanced.ChipV2');
-    assert.strictEqual(chipV2.outputName, 'chipv2');
   });
 
   check('production generation is deterministic and depfile is complete', () => {
@@ -816,19 +1117,19 @@ try {
     }
     assert.deepStrictEqual(lazyRuntime.lazyLoads, []);
     const popRuntime = createLazyRuntime(lazyArtifacts);
-    popRuntime.sandbox.FolderStack.pop();
+    if (hasFolderStack) {
+      assert(popRuntime.sandbox.FolderStack);
+      popRuntime.sandbox.FolderStack.pop();
+    }
     assert.deepStrictEqual(popRuntime.lazyLoads, []);
-    assert.deepStrictEqual(popRuntime.nativeCalls, [['discard']]);
+    assert.deepStrictEqual(popRuntime.nativeCalls, hasFolderStack ? [['discard']] : []);
   });
 
-  check('all 32 advanced modules execute only through first-use payloads', () => {
+  check('all configured advanced modules execute only through first-use payloads', () => {
     lazyRuntime = verifyFullRuntime('', lazyRuntime);
-    assert.strictEqual(lazyRuntime.lazyLoads.length, 32);
-    assert.strictEqual(new Set(lazyRuntime.lazyLoads).size, 32);
-    assert.strictEqual(lazyRuntime.state.exports, 132);
-    const moduleLogs = [];
-    assert.strictEqual(moduleLogs.length, 0);
-    assert.strictEqual(lazyRuntime.warnings.length > 0, true);
+    assert.deepStrictEqual(lazyRuntime.lazyLoads, MODULE_REQUESTS);
+    assert.strictEqual(lazyRuntime.state.exports, runtime.state.exports);
+    assert.strictEqual(lazyRuntime.warnings.length > 0, MODULE_NAMES.length > 0);
     assert(lazyRuntime.warnings.every(message => message.startsWith('[UnsupportedOnWearable]')));
     assert.strictEqual(lazyRuntime.sandbox.__wearableLazyPendingModules, undefined);
     assert(!lazyRuntime.infos.some(message => message.includes('lazy mock modules pending')));
@@ -836,17 +1137,16 @@ try {
 
   check('eager globals need no lazy loader and advanced modules stay lazy', () => {
     verifyDataSemantics(lazyRuntime.sandbox);
-    assert.strictEqual(lazyRuntime.lazyLoads.length, 32);
+    assert.deepStrictEqual(lazyRuntime.lazyLoads, MODULE_REQUESTS);
     verifyGlobals(lazyRuntime.sandbox, lazyRuntime.nativeCalls);
-    lazyRuntime.sandbox.CalendarPicker.create({});
-    lazyRuntime.sandbox.CalendarPicker.width(10);
-    lazyRuntime.sandbox.CalendarPicker.pop();
-    assert.deepStrictEqual(lazyRuntime.nativeCalls, [
-      ['create'], ['discard'],
-      ['create'], ['discard']
-    ]);
-    assert.strictEqual(lazyRuntime.lazyLoads.length, 32);
-    assert.strictEqual(new Set(lazyRuntime.lazyLoads).size, 32);
+    const before = lazyRuntime.nativeCalls.length;
+    if (lazyRuntime.sandbox.CalendarPicker) {
+      lazyRuntime.sandbox.CalendarPicker.create({});
+      lazyRuntime.sandbox.CalendarPicker.width(10);
+      lazyRuntime.sandbox.CalendarPicker.pop();
+      assert.deepStrictEqual(lazyRuntime.nativeCalls.slice(before), [['create'], ['discard']]);
+    }
+    assert.deepStrictEqual(lazyRuntime.lazyLoads, MODULE_REQUESTS);
     assert.strictEqual(lazyRuntime.sandbox.__wearableLazyPendingModules, undefined);
     assert(!lazyRuntime.infos.some(message => message.includes('lazy mock load start:')));
     assert(!lazyRuntime.infos.some(message => message.includes('lazy mock load succeeded:')));
@@ -854,13 +1154,11 @@ try {
 
   check('lazy loading preserves native-first, existing UIContext and per-runtime caches', () => {
     const nativeLazy = createLazyRuntime(lazyArtifacts, true);
-    assert.strictEqual(nativeLazy.sandbox.requireNapi('arkui.advanced.Chip'), nativeLazy.sandbox.nativeChip);
+    assert.strictEqual(nativeLazy.sandbox.requireNapi(nativeRequest), nativeLazy.sandbox.nativeModule);
+    if (fallbackRequest) assert.strictEqual(nativeLazy.sandbox.requireNapi(fallbackRequest).isAutoMock, true);
     assert.strictEqual(nativeLazy.sandbox.__wearableLazyPendingModules, undefined);
-    assert.strictEqual(nativeLazy.sandbox.requireNapi('arkui.advanced.TreeView').isAutoMock, true);
-    assert.strictEqual(nativeLazy.sandbox.__wearableLazyPendingModules, undefined);
-    assert.strictEqual(nativeLazy.lazyLoads.filter(name => name === 'arkui.advanced.TreeView').length, 1);
-    assert(!nativeLazy.infos.includes('[UnsupportedOnWearable] arkui.advanced.Chip lazy mock module loaded'));
     assert.throws(() => nativeLazy.sandbox.requireNapi('other.module'), error => error === nativeLazy.sandbox.nativeError);
+    assert.deepStrictEqual(nativeLazy.lazyLoads, MODULE_REQUESTS.slice(0, 1));
     assert.strictEqual(nativeLazy.sandbox.FolderStack.name, 'ExistingFolderStack');
     assert(!nativeLazy.lazyLoads.includes('wearable.mock.0'));
 
@@ -882,15 +1180,16 @@ try {
     assert.strictEqual(typeof missingContext.showTextPickerDialog, 'undefined');
     assert.deepStrictEqual(missing.lazyLoads, []);
 
+    if (!fallbackRequest) return;
     const first = createLazyRuntime(lazyArtifacts);
     const second = createLazyRuntime(lazyArtifacts);
-    const firstModule = first.sandbox.requireNapi('arkui.advanced.Chip');
-    const secondModule = second.sandbox.requireNapi('arkui.advanced.Chip');
+    const firstModule = first.sandbox.requireNapi(fallbackRequest);
+    const secondModule = second.sandbox.requireNapi(fallbackRequest);
     assert.notStrictEqual(firstModule, secondModule);
     assert.strictEqual(first.sandbox.__wearableLazyPendingModules, undefined);
     assert.strictEqual(second.sandbox.__wearableLazyPendingModules, undefined);
-    assert.deepStrictEqual(first.lazyLoads, ['arkui.advanced.Chip']);
-    assert.deepStrictEqual(second.lazyLoads, ['arkui.advanced.Chip']);
+    assert.deepStrictEqual(first.lazyLoads, [fallbackRequest]);
+    assert.deepStrictEqual(second.lazyLoads, [fallbackRequest]);
   });
 
   check('manifest rejects mismatched, duplicate or escaping install paths', () => {
@@ -910,6 +1209,7 @@ try {
       path: '//interface/sdk-js/api/@ohos.arkui.advanced.Chip.d.ets',
       output: 'arkui/advanced/chip'
     };
+    assert.throws(() => createManifestPlan([{ path: chip.path }]), /Missing output/);
     assert.throws(() => createManifestPlan([chip, chip]), /[Dd]uplicate/);
     assert.throws(() => createManifestPlan([chip, {
       path: '//interface/sdk-js/api/@ohos.arkui.advanced.ChipV2.d.ets',
@@ -954,7 +1254,7 @@ try {
     assert.strictEqual(icon.size.width, 10);
     assert.strictEqual(typeof icon.modifier, 'object');
     assert(warnings.some(message => message === '[UnsupportedOnWearable] TreeListener.on is not supported on Wearable devices'));
-  });
+  }, ['TreeView', 'SegmentButton', 'ChipV2']);
 
   check('fixed logs exclude sensitive inputs and repeated calls stay lazy', () => {
     const runtime = createLazyRuntime(lazyArtifacts);
@@ -969,11 +1269,77 @@ try {
     for (const message of [...runtime.warnings, ...runtime.infos]) {
       assert(!message.includes(marker), 'sensitive input must not be logged');
     }
-  });
+  }, ['SegmentButtonV2']);
 
   check('out-of-scope declarations use the same generic adapters', verifyOutOfScopeGenericity);
 
+  check('dynamic fallback keeps sibling modules and supports strict retries', verifyBestEffortModules);
+  check('SDK additions, overloads, removals and invalid exports are handled', verifySdkChanges);
+  check('manifest variants, values and aliases follow SDK edits', verifyModuleEvolution);
+  check('global SDK changes leave only CalendarPickerDialog.show in scope', verifyDialogScope);
+  check('only selected SDK declarations block dynamic generation', verifyScopedDiagnostics);
   check('invalid global declarations fail with actionable errors', verifyInvalidGlobal);
+
+  check('frontend scope preserves original indices and rejects invalid filters', () => {
+    const base = { path: '//interface/sdk-js/api/@internal/component/ets/folder_stack.d.ts' };
+    for (const frontend of [[], 'dynamic', ['dynamic', 'dynamic'], ['unknown'], null]) {
+      assert.throws(() => createManifestPlan([{ ...base, frontend }]), /frontend/);
+    }
+    const config = path.join(tempRoot, 'frontend.json');
+    fs.writeFileSync(config, JSON.stringify([{ path: base.path.replace('.d.ts', '.d.ats') }]));
+    assert.strictEqual(generator.loadComponentManifest(config, sourceRoot)[0].component, 'FolderStack');
+    fs.writeFileSync(config, JSON.stringify([
+      { path: 'missing.d.ts', frontend: ['static'] },
+      { ...base, frontend: ['dynamic'] },
+      { path: '//interface/sdk-js/api/@internal/component/ets/calendar_picker.d.ts',
+        frontend: ['static', 'dynamic'], dialog: 'CalendarPickerDialog' }
+    ]));
+    const scoped = generator.loadComponentManifest(config, sourceRoot);
+    assert.deepStrictEqual(scoped.map(spec => spec.artifact.index), [1, 2]);
+    const content = generator.generateMockBundle(scoped, sourceRoot, path.join(tempRoot, 'frontend.js'));
+    assert(content.includes('class JSFolderStack'));
+    assert(content.includes('class JSCalendarPickerDialog'));
+  });
+
+  check('manifest additions, reorder and removal update lazy and NAPI outputs', () => {
+    const dir = path.join(tempRoot, 'resize');
+    const output = path.join(dir, 'bootstrap.js');
+    const config = path.join(tempRoot, 'resize.json');
+    const base = { path: '//interface/sdk-js/api/@internal/component/ets/folder_stack.d.ts' };
+    const moduleEntry = name => ({
+      path: `//interface/sdk-js/api/@ohos.arkui.advanced.${name}.d.ets`,
+      output: `arkui/advanced/${name.toLowerCase()}`
+    });
+    const chip = moduleEntry('Chip');
+    const arc = moduleEntry('ArcButton');
+    const generate = entries => {
+      fs.writeFileSync(config, JSON.stringify(entries));
+      const plan = generator.loadComponentManifest(config, sourceRoot);
+      const result = generator.generateMockArtifacts(plan, sourceRoot, output);
+      const indices = entries.flatMap((entry, index) => dynamic(entry) && entry.output ? [index] : []);
+      assert.deepStrictEqual(result.payloads.map(item => item.index), indices);
+      assert.deepStrictEqual(fs.readdirSync(path.join(dir, 'wearable_mock/js')).sort(), indices.map(i => `${i}.js`));
+      const index = fs.readFileSync(path.join(dir, 'napi/index.js'), 'utf8');
+      for (const entry of [chip, arc]) {
+        const name = path.basename(entry.path, '.d.ets').split('.').pop();
+        const file = path.join(dir, 'napi', `ohos_arkui_advanced_${name}.js`);
+        assert.strictEqual(fs.existsSync(file), entries.includes(entry));
+        assert.strictEqual(index.includes(`case "arkui.advanced.${name}"`), entries.includes(entry));
+        if (entries.includes(entry)) {
+          assert.strictEqual(fs.readFileSync(file, 'utf8'),
+            fs.readFileSync(path.join(dir, 'wearable_mock/js', `${entries.indexOf(entry)}.js`), 'utf8'));
+        }
+      }
+    };
+    generate([base, chip]);
+    generate([arc, base, chip]);
+    generate([base, arc]);
+    generate([base]);
+    const missing = { ...moduleEntry('Missing'), frontend: ['static'] };
+    generate([missing, { ...base, frontend: ['static'] }, chip]);
+    generate([missing]);
+    assert(!fs.readFileSync(output, 'utf8').includes('JSFolderStack'));
+  });
 
   check('failed generation removes stale outputs instead of publishing partial files', () => {
     const output = path.join(tempRoot, 'atomic-output.js');
@@ -983,7 +1349,7 @@ try {
       existingFiles.push(path.join(tempRoot, payload.jsPath));
       existingFiles.push(path.join(tempRoot, `napi/ohos_${payload.requestName.replace(/\./g, '_')}.js`));
     }
-    const invalidSpecs = [...specs];
+    const invalidSpecs = specs.length ? [...specs] : [{ kind: 'global', component: 'Missing', options: {} }];
     invalidSpecs[invalidSpecs.length - 1] = {
       ...invalidSpecs[invalidSpecs.length - 1],
       path: path.join(tempRoot, 'missing-declaration.d.ets')
@@ -998,4 +1364,4 @@ try {
   fs.rmSync(tempRoot, { recursive: true, force: true });
 }
 
-console.log(`# ${passed} checks passed`);
+console.log(`# ${passed} checks passed, ${skipped} skipped`);

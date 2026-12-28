@@ -1,12 +1,16 @@
 [
   { "path": "//interface/sdk-js/api/@internal/component/ets/folder_stack.d.ts" },
-  { "path": "//interface/sdk-js/api/@internal/component/ets/calendar_picker.d.ts" },
+  { "path": "//interface/sdk-js/api/@internal/component/ets/calendar_picker.d.ts", "dialog": "CalendarPickerDialog" },
   { "path": "//interface/sdk-js/api/@ohos.arkui.advanced.Chip.d.ets", "output": "arkui/advanced/chip" },
   { "path": "//interface/sdk-js/api/@ohos.arkui.advanced.ChipV2.d.ets", "output": "arkui/advanced/chipv2" },
   { "path": "//interface/sdk-js/api/@ohos.arkui.advanced.ChipGroup.d.ets", "output": "arkui/advanced/chipgroup" },
   { "path": "//interface/sdk-js/api/@ohos.arkui.advanced.ChipGroupV2.d.ets", "output": "arkui/advanced/chipgroupv2" },
   { "path": "//interface/sdk-js/api/@ohos.arkui.advanced.SegmentButton.d.ets", "output": "arkui/advanced/segmentbutton" },
-  { "path": "//interface/sdk-js/api/@ohos.arkui.advanced.SegmentButtonV2.d.ets", "output": "arkui/advanced/segmentbuttonv2" },
+  {
+    "path": "//interface/sdk-js/api/@ohos.arkui.advanced.SegmentButtonV2.d.ets",
+    "output": "arkui/advanced/segmentbuttonv2",
+    "requiredExports": [ "TabSegmentButtonV2", "CapsuleSegmentButtonV2", "MultiCapsuleSegmentButtonV2" ]
+  },
   { "path": "//interface/sdk-js/api/@ohos.arkui.advanced.ComposeListItem.d.ets", "output": "arkui/advanced/composelistitem" },
   { "path": "//interface/sdk-js/api/@ohos.arkui.advanced.ComposeListItemV2.d.ets", "output": "arkui/advanced/composelistitemv2" },
   { "path": "//interface/sdk-js/api/@ohos.arkui.advanced.ComposeTitleBar.d.ets", "output": "arkui/advanced/composetitlebar" },

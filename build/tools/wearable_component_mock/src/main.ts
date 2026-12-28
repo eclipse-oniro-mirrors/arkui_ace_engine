@@ -17,14 +17,18 @@ import fs from 'fs';
 import path from 'path';
 import {
   createDeclarationSourceFile,
+  DeclarationError,
   findSourceRoot,
   generateKeyValue,
+  pruneGeneratedFiles,
+  reportGeneration,
+  startGenerationReport,
   resolveDeclarationPath,
   writeDepfile,
   writeTextFile
 } from './common/commonUtils';
 import { getSourceFileAssembly } from './declaration-node/sourceFileElementsAssembly';
-import { generateContent } from './generate/generateContent';
+import { generateContent, GENERATED_MARKER } from './generate/generateContent';
 import { generateBootstrap, generateLazyPayload } from './generate/generateLazy';
 import { generateIndex, moduleFileName } from './generate/generateIndex';
 import { ComponentKind, ComponentSpec, KeyValueTypes, ManifestEntry, ManifestOptions, MockBuffer } from './types';
@@ -45,7 +49,7 @@ function inferComponentKind(filePath: string): ComponentKind {
 
 function inferComponentName(filePath: string): string {
   let stem = path.basename(filePath);
-  for (const suffix of ['.d.ets', '.d.ts']) {
+  for (const suffix of ['.d.ets', '.d.ts', '.d.ats']) {
     if (stem.endsWith(suffix)) {
       stem = stem.substring(0, stem.length - suffix.length);
       break;
@@ -74,9 +78,15 @@ function normalizeManifestEntry(entry: string | ManifestEntry, sourceRoot: strin
     throw new Error(`Invalid component name in manifest: ${component}`);
   }
   const options: ManifestOptions = typeof entry === 'string' ? {} : {
+    dialog: entry.dialog,
+    requiredExports: entry.requiredExports,
     skip: entry.skip,
     only: entry.only
   };
+  if (options.dialog !== undefined && (kind !== 'global' || typeof options.dialog !== 'string' ||
+      !IDENTIFIER.test(options.dialog) || options.dialog === component)) {
+    throw new Error(`Invalid dialog name for ${filePath}`);
+  }
   return {
     kind,
     path: resolveDeclarationPath(filePath, sourceRoot),
@@ -89,23 +99,11 @@ function normalizeManifestEntry(entry: string | ManifestEntry, sourceRoot: strin
 export function loadComponentManifest(manifestPath: string, sourceRoot: string): ComponentSpec[] {
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   const plan = createManifestPlan(manifest);
-  return manifest.map((entry: string | ManifestEntry, index: number) => {
-    const spec = normalizeManifestEntry(entry, sourceRoot);
-    spec.artifact = plan[index];
+  return plan.map(artifact => {
+    const spec = normalizeManifestEntry(manifest[artifact.index], sourceRoot);
+    spec.artifact = artifact;
     return spec;
   });
-}
-
-function inferGlobalComponentName(mockBuffer: MockBuffer): string {
-  const members = mockBuffer.contents.members;
-  const candidates = Object.keys(members).map(key => members[key]).filter(record => {
-    return record.type === KeyValueTypes.VARIABLE && record.typeText === `${record.key}Interface` &&
-      members[record.typeText]?.type === KeyValueTypes.INTERFACE;
-  });
-  if (candidates.length !== 1) {
-    throw new Error(`Cannot infer global component name from ${mockBuffer.rawFilePath}; specify "name" in manifest`);
-  }
-  return candidates[0].key;
 }
 
 export function initialTypeFile(spec: ComponentSpec): MockBuffer {
@@ -119,9 +117,13 @@ export function initialTypeFile(spec: ComponentSpec): MockBuffer {
     options: spec.options,
     artifact: spec.artifact
   };
-  getSourceFileAssembly(sourceFile, mockBuffer);
-  if (spec.inferFromDeclaration) {
-    mockBuffer.component = inferGlobalComponentName(mockBuffer);
+  try {
+    getSourceFileAssembly(sourceFile, mockBuffer, spec.inferFromDeclaration);
+  } catch (error) {
+    if (spec.kind !== 'module' || !(error instanceof DeclarationError)) {
+      throw error;
+    }
+    mockBuffer.declarationError = error;
   }
   return mockBuffer;
 }
@@ -139,7 +141,8 @@ export function generateMockBundle(
         artifact: spec.artifact || createArtifact(spec.path, spec.kind, index)
       });
     } catch (error) {
-      throw new Error(`${spec.path}: ${error instanceof Error ? error.message : error}`);
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(message.startsWith(spec.path + ':') ? message : `${spec.path}: ${message}`);
     }
   });
   const hasGlobal = specs.some(spec => spec.kind === 'global');
@@ -208,7 +211,8 @@ function writeLazyPayload(buffer: MockBuffer, outputDir: string): LazyPayloadArt
     try {
       return generateLazyPayload(buffer);
     } catch (error) {
-      throw new Error(`${buffer.rawFilePath}: ${error instanceof Error ? error.message : error}`);
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(message.startsWith(buffer.rawFilePath + ':') ? message : `${buffer.rawFilePath}: ${message}`);
     }
   })();
   writeTextFile(path.join(outputDir, artifact.jsPath), content);
@@ -231,9 +235,6 @@ export function generateMockArtifacts(
   });
   const eagerBuffers = buffers.filter(buffer => buffer.kind !== 'module');
   const lazyBuffers = buffers.filter(buffer => buffer.kind === 'module');
-  if (eagerBuffers.length === 0) {
-    throw new Error('Global component declarations are required');
-  }
   const hasGlobal = specs.some(spec => spec.kind === 'global');
   const commonPath = hasGlobal ?
     path.join(sourceRoot, 'interface/sdk-js/api/@internal/component/ets/common.d.ts') : undefined;
@@ -249,8 +250,13 @@ export function generateMockArtifacts(
   writeTextFile(outputPath, bootstrap);
   // Keep the Wiki-style registry separate: native NAPI loads each default-export ABC on demand.
   const indexPath = path.join(outputDir, 'napi/index.js');
-  writeTextFile(indexPath, ['// Generated by wearable_component_mock. Do not edit.', ...indexLines, ''].join('\n'));
+  writeTextFile(indexPath, [GENERATED_MARKER, ...indexLines, ''].join('\n'));
   const payloads = lazyBuffers.map(buffer => writeLazyPayload(buffer, outputDir));
+  // Manifest edits can retire both an indexed payload and a named NAPI file.
+  pruneGeneratedFiles(path.join(outputDir, 'wearable_mock/js'), /^\d+\.js$/,
+    new Set(payloads.map(payload => path.basename(payload.jsPath))), GENERATED_MARKER);
+  pruneGeneratedFiles(path.join(outputDir, 'napi'), /^ohos_arkui_advanced_[\w$]+\.js$/,
+    new Set(payloads.map(payload => `${moduleFileName(payload.requestName)}.js`)), GENERATED_MARKER);
   writeDepfile(depfilePath, outputPath, specs.map(spec => spec.path), commonPath);
   return { bootstrap, payloads };
   } catch (error) {
@@ -271,6 +277,8 @@ function argumentMap(args: string[]): Map<string, string> {
 }
 
 export function main(): void {
+  startGenerationReport();
+  let generated: number | undefined;
   try {
     const args = argumentMap(process.argv.slice(2));
     const manifestPath = args.get('--component-manifest');
@@ -281,9 +289,12 @@ export function main(): void {
     const sourceRoot = args.get('--source-root') || findSourceRoot();
     const specs = loadComponentManifest(manifestPath, sourceRoot);
     generateMockArtifacts(specs, sourceRoot, outputPath, args.get('--depfile'));
+    generated = specs.length;
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
+  } finally {
+    reportGeneration('dynamic', generated);
   }
 }
 
