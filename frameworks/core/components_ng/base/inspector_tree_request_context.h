@@ -26,6 +26,7 @@
 #include "base/json/json_util.h"
 #include "base/memory/referenced.h"
 #include "base/utils/macros.h"
+#include "base/utils/noncopyable.h"
 #include "core/components_ng/base/inspector_tree_dependency_result.h"
 
 struct ArkUI_AccessibilityProvider;
@@ -78,6 +79,8 @@ public:
 private:
     std::set<PrivacyReason> loggedReasons_;
     std::shared_ptr<ThirdProviderTreeExportBudget> providerBudget_;
+
+    ACE_DISALLOW_COPY_AND_MOVE(InspectorTreeRequestContext);
 };
 } // namespace OHOS::Ace::NG
 

@@ -64,9 +64,8 @@ public:
         ParamConfig config;
         config.withResponseRegion = true;
         InspectorTreeRequestContext context(config, {});
-        config.inspectorContext = &context;
         auto json = JsonUtil::CreateSharedPtrJson();
-        frame->DumpSimplifyTreeWithParamConfig(0, json, visible, config);
+        frame->DumpSimplifyTreeWithParamConfig(0, json, visible, context.config);
         return json;
     }
 };
@@ -86,9 +85,8 @@ TEST_F(InspectorTreeTask04, ToolKeysAreConfiguredOnlyAndFeatureIsIndependent)
     ParamConfig config;
     config.withResponseRegion = true;
     InspectorTreeRequestContext context(config, {});
-    config.inspectorContext = &context;
     auto json = JsonUtil::CreateSharedPtrJson();
-    frame->DumpSimplifyTreeNode(json, config);
+    frame->DumpSimplifyTreeNode(json, context.config);
     auto map = json->GetObject("responseRegionMap");
     ASSERT_TRUE(map->IsObject());
     ASSERT_TRUE(map->GetValue("pen")->IsArray());
@@ -99,9 +97,10 @@ TEST_F(InspectorTreeTask04, ToolKeysAreConfiguredOnlyAndFeatureIsIndependent)
     EXPECT_FALSE(map->Contains("mouse"));
     EXPECT_FALSE(json->Contains("responseRegion"));
     EXPECT_FALSE(json->Contains("mouseResponseRegion"));
-    config.withResponseRegion = false;
+    auto disabledConfig = context.config;
+    disabledConfig.withResponseRegion = false;
     auto disabled = JsonUtil::CreateSharedPtrJson();
-    frame->DumpSimplifyTreeNode(disabled, config);
+    frame->DumpSimplifyTreeNode(disabled, disabledConfig);
     EXPECT_FALSE(disabled->Contains("responseRegionMap"));
 }
 
@@ -119,9 +118,8 @@ TEST_F(InspectorTreeTask04, TextExportsOnlyExplicitResponseRegion)
     ParamConfig config;
     config.withResponseRegion = true;
     InspectorTreeRequestContext context(config, {});
-    config.inspectorContext = &context;
     auto implicit = JsonUtil::CreateSharedPtrJson();
-    frame->DumpSimplifyTreeNode(implicit, config);
+    frame->DumpSimplifyTreeNode(implicit, context.config);
     EXPECT_FALSE(implicit->Contains("responseRegion"));
     EXPECT_TRUE(implicit->GetValue("mouseResponseRegion")->IsArray());
     ASSERT_EQ(gesture->GetResponseRegion().size(), regions.size());
@@ -129,20 +127,20 @@ TEST_F(InspectorTreeTask04, TextExportsOnlyExplicitResponseRegion)
 
     TextModelNG::SetResponseRegion(AceType::RawPtr(frame), regions);
     auto explicitRegion = JsonUtil::CreateSharedPtrJson();
-    frame->DumpSimplifyTreeNode(explicitRegion, config);
+    frame->DumpSimplifyTreeNode(explicitRegion, context.config);
     ASSERT_TRUE(explicitRegion->GetValue("responseRegion")->IsArray());
     EXPECT_EQ(explicitRegion->GetValue("responseRegion")->GetArraySize(), regions.size());
 
     TextModelNG::ClearResponseRegion(AceType::RawPtr(frame));
     auto reset = JsonUtil::CreateSharedPtrJson();
-    frame->DumpSimplifyTreeNode(reset, config);
+    frame->DumpSimplifyTreeNode(reset, context.config);
     EXPECT_FALSE(reset->Contains("responseRegion"));
     EXPECT_FALSE(gesture->GetResponseRegion().empty());
 
     auto other = FrameNode::CreateFrameNode("test", 22, AceType::MakeRefPtr<Pattern>());
     other->GetOrCreateGestureEventHub()->SetResponseRegion(regions);
     auto otherRegion = JsonUtil::CreateSharedPtrJson();
-    other->DumpSimplifyTreeNode(otherRegion, config);
+    other->DumpSimplifyTreeNode(otherRegion, context.config);
     EXPECT_TRUE(otherRegion->GetValue("responseRegion")->IsArray());
 }
 

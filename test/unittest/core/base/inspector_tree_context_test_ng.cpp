@@ -13,11 +13,32 @@
  * limitations under the License.
  */
 
+#include <type_traits>
+
 #include "gtest/gtest.h"
 
 #include "core/components_ng/base/inspector_tree_request_context.h"
 
 namespace OHOS::Ace::NG {
+TEST(InspectorTreeTask02, OwnedConfigReportsOnlyToThisRequest)
+{
+    static_assert(!std::is_copy_constructible_v<InspectorTreeRequestContext>);
+    static_assert(!std::is_copy_assignable_v<InspectorTreeRequestContext>);
+    static_assert(!std::is_move_constructible_v<InspectorTreeRequestContext>);
+    static_assert(!std::is_move_assignable_v<InspectorTreeRequestContext>);
+
+    const ParamConfig options;
+    InspectorTreeRequestContext first(options, {});
+    InspectorTreeRequestContext second(first.config, {});
+    EXPECT_EQ(options.inspectorContext, nullptr);
+    EXPECT_EQ(first.config.inspectorContext, &first);
+    const auto childConfig = second.config;
+    ASSERT_EQ(childConfig.inspectorContext, &second);
+    childConfig.inspectorContext->ReportError(InspectorTreeError::COLLECTION_FAILED);
+    EXPECT_TRUE(second.ShouldStop());
+    EXPECT_FALSE(first.ShouldStop());
+}
+
 TEST(InspectorTreeTask02, PrivacyMatrixAndPerRequestReasons)
 {
     InspectorTreeRequestContext context({}, { true, "Window", 42 });
