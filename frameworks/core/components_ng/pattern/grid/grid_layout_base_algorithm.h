@@ -50,6 +50,23 @@ public:
     static RefPtr<LayoutWrapper> GetGridItem(LayoutWrapper* layoutWrapper, int32_t index, bool addToRenderTree = true,
         bool isCache = false);
 
+    /**
+     * @brief GetGridItem that reports whether the index resolved to an empty branch.
+     *
+     * With supportEmptyBranchInLazyLoading, a LazyForEach/Repeat item builder may produce no node
+     * for an index. GetGridItem then returns a placeholder that only exists to give the layout
+     * math an item to measure. isEmptyBranch is set to true exactly in that case and to false
+     * otherwise, so callers that must not treat the placeholder as a real item do not have to
+     * infer it from the node itself (a pooled placeholder may still carry a stale parent).
+     *
+     * Such a placeholder must stay out of the cache-range preload / offscreen processing: that
+     * path activates it, lays it out offscreen and reports "built" to PreloadGridItemsHelper,
+     * which then marks the Grid dirty. The empty result is never cached, so the same index is
+     * re-acquired and re-preloaded on every frame and the Grid keeps re-measuring itself.
+     */
+    static RefPtr<LayoutWrapper> GetGridItem(LayoutWrapper* layoutWrapper, int32_t index, bool addToRenderTree,
+        bool isCache, bool& isEmptyBranch);
+
     // contentClip mode dispatch (FP2/ADR-1): injected by GridPattern; only
     // non-CONTENT_ONLY when an explicit extension mode is active.
     void SetContentClipMode(ContentClipMode mode)

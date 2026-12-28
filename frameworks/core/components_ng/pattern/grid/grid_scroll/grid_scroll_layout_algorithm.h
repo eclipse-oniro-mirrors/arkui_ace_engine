@@ -177,6 +177,17 @@ private:
     // with -1.0f).
     RefPtr<LayoutWrapper> GetSyncCacheItemOrDeferRest(
         LayoutWrapper* layoutWrapper, int32_t currentIndex, int32_t startCross, int32_t currentLine);
+    /**
+     * @brief Step 1 of the cache-line fills: resolve the wrapper of the cache item at
+     *        currentIndex, building and measuring it in the current frame when syncCacheBuild_
+     *        is set. Returns null when the item cannot be resolved now (the caller defers the
+     *        remaining cells of the line to predictBuildList_).
+     *
+     *        It only resolves what already exists or what sync mode builds in-frame; in async
+     *        mode an unbuilt cell stays unresolved (null) and the caller defers it, so the item
+     *        builder keeps running in the idle predict task.
+     */
+    RefPtr<LayoutWrapper> ResolveCacheItemWrapper(LayoutWrapper* layoutWrapper, int32_t currentIndex);
     // In sync-build mode, checks every item of a fully recorded line and rebuilds the
     // missing nodes in the current frame.
     void RebuildRecordedLineItems(LayoutWrapper* layoutWrapper, const std::map<int32_t, int32_t>& lineItems);

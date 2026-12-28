@@ -906,18 +906,32 @@ void GridCustomLayoutAlgorithm::PreloadItems(int32_t cacheCnt)
             if (pos.first < 0) {
                 return false;
             }
+            // Measure first: for an empty cell MeasureItem still records the zero row height the
+            // base revision records, so the row keeps counting its mainGap_ for the items behind it.
             auto constraint =
                 filler.MeasureItem(GetFillParameters(host, info, originalWidth), itemIdx, pos.first, pos.second, true)
                     .second;
 
-            auto item = GetGridItem(&(*host), itemIdx, false, true);
+            bool isEmptyBranch = false;
+            auto item = GetGridItem(&(*host), itemIdx, false, true, isEmptyBranch);
             CHECK_NULL_RETURN(item, false);
+            if (isEmptyBranch) {
+                // The placeholder has no real content: do not run it through the offscreen path and
+                // do not report it as built.
+                return false;
+            }
+            // An item a previous predict round already processed only lands here because an earlier
+            // cell of its line could not be resolved; MeasureItem then skips its measure (unchanged
+            // constraint), so it still needs no cache layout. Keep processing it, but do not report
+            // it as built: otherwise PreloadGridItemsHelper marks the Grid dirty on every frame.
+            // See GridScrollLayoutAlgorithm::PredictBuildItem.
+            const bool alreadyProcessed = !GridUtils::CheckNeedCacheLayout(item);
             item->SetActive(false);
             auto itemFrameNode = item->GetHostNode();
             CHECK_NULL_RETURN(itemFrameNode, false);
             itemFrameNode->GetGeometryNode()->SetParentLayoutConstraint(constraint);
             FrameNode::ProcessOffscreenNode(itemFrameNode);
-            return true;
+            return !alreadyProcessed;
         });
 }
 
