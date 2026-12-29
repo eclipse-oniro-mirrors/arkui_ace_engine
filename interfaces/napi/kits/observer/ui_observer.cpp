@@ -1331,9 +1331,8 @@ void UIObserver::RegisterNodeRenderStateChangeCallback(RefPtr<NG::FrameNode> fra
                 return;
             }
             CHECK_NULL_VOID(iter->second);
-            for (const auto& listener : iter->second->listeners) {
-                listener->OnNodeRenderStateChange(frameNode, state);
-            }
+            SafeIterateListeners(
+                iter->second->listeners, &UIObserverListener::OnNodeRenderStateChange, frameNode, state);
             if (reason == NG::RenderMonitorReason::NODE_RELEASE) {
                 specifiedNodeRenderStateListeners_.erase(frameNode);
             }
