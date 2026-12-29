@@ -1685,6 +1685,7 @@ ArkUIAPICallbackMethod* GetArkUIAPICallbackMethod()
 ArkUIPipelineContext GetPipelineContext(ArkUINodeHandle node)
 {
     auto frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_RETURN(frameNode, nullptr);
     return reinterpret_cast<ArkUIPipelineContext>(frameNode->GetContext());
 }
 
@@ -1735,6 +1736,7 @@ void* GetAttachNodePtr(ArkUINodeHandle node)
 ArkUI_Int32 MeasureLayoutAndDraw(ArkUIVMContext vmContext, ArkUINodeHandle rootPtr)
 {
     auto* root = reinterpret_cast<FrameNode*>(rootPtr);
+    CHECK_NULL_RETURN(root, 0);
     auto geometryNode = root->GetGeometryNode();
     if (!geometryNode) {
         LOGW("WARNING geometryNode is nullptr");
