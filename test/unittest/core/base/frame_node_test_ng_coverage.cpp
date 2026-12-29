@@ -87,6 +87,7 @@ RefPtr<FrameNode> CreateVisibleAreaTestNode(const RefPtr<MockRenderContext>& ren
         renderContext->SetHostNode(frameNode);
         renderContext->SetPaintRectWithTransform(RectF(0.0f, 0.0f, 100.0f, 100.0f));
     }
+    frameNode->GetEventHub<EventHub>();
     return frameNode;
 }
 } // namespace
