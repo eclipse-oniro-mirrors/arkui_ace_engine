@@ -951,11 +951,17 @@ void SetCustomPropertyModiferByKey(ArkUINodeHandle node, void* callback, void* g
 {
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
     CHECK_NULL_VOID(frameNode);
+    CHECK_NULL_VOID(callback);
+    CHECK_NULL_VOID(getCallback);
+    CHECK_NULL_VOID(getCustomPropertyMap);
     std::function<bool()>* func = reinterpret_cast<std::function<bool()>*>(callback);
     std::function<std::string(const std::string&)>* getFunc =
         reinterpret_cast<std::function<std::string(const std::string&)>*>(getCallback);
     std::function<std::string()>* getMapFunc =
         reinterpret_cast<std::function<std::string()>*>(getCustomPropertyMap);
+    CHECK_NULL_VOID(func);
+    CHECK_NULL_VOID(getFunc);
+    CHECK_NULL_VOID(getMapFunc);
     frameNode->SetJSCustomProperty(*func, *getFunc, std::move(*getMapFunc));
 }
 
