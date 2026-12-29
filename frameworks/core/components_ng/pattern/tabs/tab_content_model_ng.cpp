@@ -819,18 +819,7 @@ void TabContentModelNG::AddBottomStyleTabBarItem(const RefPtr<UINode>& tabConten
 
     auto swiperPattern = swiperNode->GetPattern<SwiperPattern>();
     CHECK_NULL_VOID(swiperPattern);
-    auto swiperLayoutProperty = swiperNode->GetLayoutProperty<SwiperLayoutProperty>();
-    CHECK_NULL_VOID(swiperLayoutProperty);
-    int32_t indicator = 0;
-    if (tabLayoutProperty->GetIndexSetByUser().has_value()) {
-        indicator = tabLayoutProperty->GetIndexSetByUser().value();
-    } else if (swiperLayoutProperty->GetIndex().has_value()) {
-        indicator = swiperLayoutProperty->GetIndex().value();
-    }
-    int32_t totalCount = swiperPattern->TotalCount();
-    if (indicator > totalCount - 1 || indicator < 0) {
-        indicator = 0;
-    }
+    auto indicator = TabsPattern::ResolveInitialIndex(tabsNode, swiperNode);
     tabBarPattern->UpdateSubTabBoard(indicator);
     // Update property of text.
     auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();

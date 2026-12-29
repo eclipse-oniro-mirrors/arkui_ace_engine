@@ -126,7 +126,6 @@ int32_t SwiperUISessionAdapter::OnInjectionEvent(int32_t nodeId, const std::stri
         }
     }
     ReportComponentChangeEvent(true, commandType);
-    ReportSelectChangeData(nodeId, index);
     return RET_SUCCESS;
 }
 
@@ -172,20 +171,6 @@ void SwiperUISessionAdapter::ReportComponentChangeEvent(bool result, SwiperComma
         }
     }
     UiSessionManager::GetInstance()->ReportComponentChangeEvent("swiperResult", json->ToString().c_str(),
-        ComponentEventType::COMPONENT_EVENT_SWIPER);
-#endif
-}
-
-void SwiperUISessionAdapter::ReportSelectChangeData(int32_t nodeId, int index)
-{
-#ifndef CROSS_PLATFORM
-    auto json = JsonUtil::CreateSharedPtrJson();
-    CHECK_NULL_VOID(json);
-
-    json->Put("event", "Swiper.onChange");
-    json->Put("currentIndex", std::to_string(index).c_str());
-
-    UiSessionManager::GetInstance()->ReportComponentChangeEvent(nodeId, "event", json->ToString(),
         ComponentEventType::COMPONENT_EVENT_SWIPER);
 #endif
 }

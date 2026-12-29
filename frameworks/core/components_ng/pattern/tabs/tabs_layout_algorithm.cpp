@@ -44,6 +44,56 @@ const Dimension BG_MASK_OVER_BAR = Dimension(16, Ace::DimensionUnit::VP);
 const Dimension SAFE_AREA_PADDING_EXTRA = Dimension(16, Ace::DimensionUnit::VP);
 const Dimension SAFE_AREA_PADDING_TOP_EXTRA = Dimension(8, Ace::DimensionUnit::VP);
 
+// Restore the edge(s) currently owned by Tabs in 'padding' back to the user's original
+// values saved on the TabContentPattern. Edges the user never set are removed
+// (reset to no value), NOT forced to zero. Used when the tab bar direction changes
+// (barPosition/axis switch) so the padding Tabs wrote for the old direction does
+// not leak into the new direction; edges Tabs does not own are kept untouched.
+// If the current value of a Tabs-owned edge differs from what Tabs last wrote, the
+// user has dynamically updated that edge in between — the saved snapshot is
+// refreshed with the user's latest value and the edge keeps it, instead of
+// restoring the stale first-application snapshot.
+void RestoreTabsOwnedEdges(PaddingProperty& padding, const RefPtr<TabContentPattern>& tabContentPattern)
+{
+    const uint32_t ownedEdges = tabContentPattern->GetAppliedSafeAreaEdgesByTabs();
+    if (ownedEdges == SAFE_AREA_EDGE_NONE) {
+        return;
+    }
+    const auto& systemValue = tabContentPattern->GetAppliedSafeAreaValueByTabs();
+    const auto& userPadding = tabContentPattern->GetSavedSafeAreaPadding();
+    auto restoreEdge = [&padding, &tabContentPattern, &systemValue, &userPadding](
+                           std::optional<CalcLength> PaddingProperty::* edge, uint32_t edgeFlag) {
+        const auto& current = padding.*edge;
+        // Case 1: the value on this edge is NOT what Tabs wrote last time, so the
+        // user has updated it while Tabs owned the edge. Remember the user's
+        // latest value in the snapshot and keep the value in place.
+        if (current.has_value() && systemValue.has_value() &&
+            current->ToString() != systemValue->ToString()) {
+            tabContentPattern->RefreshSavedSafeAreaEdgeValue(edgeFlag, current.value());
+            return;
+        }
+        // Case 2: Tabs' own value is still there. Restore this edge from the
+        // user's original snapshot, or clear it if the user never set it.
+        if (userPadding.has_value() && (userPadding.value().*edge).has_value()) {
+            padding.*edge = (userPadding.value().*edge);
+        } else {
+            (padding.*edge).reset();
+        }
+    };
+    if (ownedEdges & SAFE_AREA_EDGE_TOP) {
+        restoreEdge(&PaddingProperty::top, SAFE_AREA_EDGE_TOP);
+    }
+    if (ownedEdges & SAFE_AREA_EDGE_BOTTOM) {
+        restoreEdge(&PaddingProperty::bottom, SAFE_AREA_EDGE_BOTTOM);
+    }
+    if (ownedEdges & SAFE_AREA_EDGE_START) {
+        restoreEdge(&PaddingProperty::left, SAFE_AREA_EDGE_START);
+    }
+    if (ownedEdges & SAFE_AREA_EDGE_END) {
+        restoreEdge(&PaddingProperty::right, SAFE_AREA_EDGE_END);
+    }
+}
+
 const Dimension FLOATING_BAR_TOP_HEIGHT = Dimension(54, Ace::DimensionUnit::VP);
 const Dimension FLOATING_BAR_TOP_BAR_MARGIN_H = Dimension(4, Ace::DimensionUnit::VP);
 
@@ -1941,6 +1991,15 @@ void TabsLayoutAlgorithm::ApplySafeAreaPaddingForTabBar(RefPtr<LayoutWrapper>& s
             }
         }
         PaddingProperty safeAreaPadding = existingPadding ? *existingPadding : PaddingProperty();
+        // Direction change (barPosition/axis) handling: when Tabs already applied
+        // padding on the previous layout pass, the current property still carries
+        // the values Tabs itself wrote for the OLD direction. Restore exactly the
+        // edges Tabs owns to the user's original values (or remove them when the
+        // user had none); edges Tabs does not own keep their current values so any
+        // padding set by other mechanisms in the meantime is preserved.
+        if (tabContentPattern->IsSafeAreaPaddingAppliedByTabs()) {
+            RestoreTabsOwnedEdges(safeAreaPadding, tabContentPattern);
+        }
         uint32_t expandEdges = SAFE_AREA_EDGE_NONE;
         if (axis == Axis::HORIZONTAL) {
             auto barSize = tabBarSize.Height() + dividerWidth + extraPadding;
@@ -1965,6 +2024,14 @@ void TabsLayoutAlgorithm::ApplySafeAreaPaddingForTabBar(RefPtr<LayoutWrapper>& s
         SafeAreaExpandOpts expandOpts = { .type = SAFE_AREA_TYPE_SYSTEM, .edges = expandEdges };
         childLayoutProperty->UpdateSafeAreaExpandOpts(expandOpts);
         tabContentPattern->MarkSafeAreaPaddingAppliedByTabs();
+        tabContentPattern->SaveAppliedSafeAreaEdgesByTabs(expandEdges);
+        // The edge just written above always has a value; record it so the next
+        // layout pass can tell user updates apart from Tabs' own writes.
+        tabContentPattern->SaveAppliedSafeAreaValueByTabs(
+            expandEdges == SAFE_AREA_EDGE_TOP ? safeAreaPadding.top.value()
+            : expandEdges == SAFE_AREA_EDGE_BOTTOM ? safeAreaPadding.bottom.value()
+            : expandEdges == SAFE_AREA_EDGE_START ? safeAreaPadding.left.value()
+            : safeAreaPadding.right.value());
     }
 }
 

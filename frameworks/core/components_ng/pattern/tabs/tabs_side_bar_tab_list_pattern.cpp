@@ -974,8 +974,6 @@ void TabsSideBarTabListPattern::AddOrUpdateTabItemWithIconAndText(
     auto tabsNode = AceType::DynamicCast<TabsNode>(tabsNode_.Upgrade());
     CHECK_NULL_VOID(tabsNode);
 
-    auto tabLayoutProperty = AceType::DynamicCast<TabsLayoutProperty>(tabsNode->GetLayoutProperty());
-    CHECK_NULL_VOID(tabLayoutProperty);
     RefPtr<FrameNode> iconNode;
     RefPtr<FrameNode> textNode;
     CreateOrUpdateTabItemTextAndIcon(tabBarParam, tabItemNode, tabContentPattern, position, iconNode, textNode);
@@ -983,18 +981,7 @@ void TabsSideBarTabListPattern::AddOrUpdateTabItemWithIconAndText(
     CHECK_NULL_VOID(iconNode);
     auto swiperPattern = swiperNode->GetPattern<SwiperPattern>();
     CHECK_NULL_VOID(swiperPattern);
-    auto swiperLayoutProperty = swiperNode->GetLayoutProperty<SwiperLayoutProperty>();
-    CHECK_NULL_VOID(swiperLayoutProperty);
-    int32_t indicator = 0;
-    if (tabLayoutProperty->GetIndexSetByUser().has_value()) {
-        indicator = tabLayoutProperty->GetIndexSetByUser().value();
-    } else if (swiperLayoutProperty->GetIndex().has_value()) {
-        indicator = swiperLayoutProperty->GetIndex().value();
-    }
-    int32_t totalCount = swiperPattern->TotalCount();
-    if (indicator > totalCount - 1 || indicator < 0) {
-        indicator = 0;
-    }
+    auto indicator = TabsPattern::ResolveInitialIndex(tabsNode, swiperNode);
     // Update text properties
     UpdateTabBarItemTextProperties(tabBarParam, textNode, swiperPattern, tabContentPattern, myIndex, indicator);
     // Update property of image/symbol.
@@ -1114,8 +1101,6 @@ void TabsSideBarTabListPattern::AddOrUpdateTabListItem(
     CHECK_NULL_VOID(tabContentNode);
     auto tabsNode = AceType::DynamicCast<TabsNode>(tabsNode_.Upgrade());
     CHECK_NULL_VOID(tabsNode);
-    auto tabsProperty = tabsNode->GetLayoutProperty<TabsLayoutProperty>();
-    CHECK_NULL_VOID(tabsProperty);
     auto tabContentId = tabContentNode->GetId();
     // Get tabBarParam
     auto tabContentPattern = tabContentNode->GetPattern<TabContentPattern>();
@@ -1155,6 +1140,13 @@ void TabsSideBarTabListPattern::AddOrUpdateTabListItem(
             auto swiperNode = AceType::DynamicCast<FrameNode>(tabsNode->GetTabs());
             CHECK_NULL_VOID(swiperNode);
             auto currentIndex = swiperNode->GetChildFlatIndex(capturedTabContentId).second;
+            // Fire onTabBarClick before the page switch so sidebar tab clicks are
+            // observed at the same point as the bottom/top TabBar path
+            // (TabBarPattern::DoHandleClick fires the event first, then ClickTo
+            // performs the switch).
+            auto tabsPattern = tabsNode->GetPattern<TabsPattern>();
+            CHECK_NULL_VOID(tabsPattern);
+            tabsPattern->FireTabBarClickEvent(currentIndex);
             pattern->SetCurrentIndex(currentIndex);
         };
         auto gestureHub = tabItemNode->GetOrCreateGestureEventHub();
@@ -1164,20 +1156,7 @@ void TabsSideBarTabListPattern::AddOrUpdateTabListItem(
     }
 
     // Set initial selected/unselected background color inline (same as bottom TabBar)
-    auto swiperPattern = swiperNode->GetPattern<SwiperPattern>();
-    CHECK_NULL_VOID(swiperPattern);
-    auto swiperLayoutProperty = swiperNode->GetLayoutProperty<SwiperLayoutProperty>();
-    CHECK_NULL_VOID(swiperLayoutProperty);
-    int32_t indicator = 0;
-    if (tabsProperty->GetIndexSetByUser().has_value()) {
-        indicator = tabsProperty->GetIndexSetByUser().value();
-    } else if (swiperLayoutProperty->GetIndex().has_value()) {
-        indicator = swiperLayoutProperty->GetIndex().value();
-    }
-    int32_t totalCount = swiperPattern->TotalCount();
-    if (indicator > totalCount - 1 || indicator < 0) {
-        indicator = 0;
-    }
+    auto indicator = TabsPattern::ResolveInitialIndex(tabsNode, swiperNode);
     auto tabTheme = tabsNode->GetTheme<TabTheme>(true);
     auto itemRenderContext = tabItemNode->GetRenderContext();
     if (tabTheme && itemRenderContext) {

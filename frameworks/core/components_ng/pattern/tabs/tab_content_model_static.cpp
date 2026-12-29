@@ -24,6 +24,7 @@
 #include "core/components_ng/pattern/tabs/tab_content_model_ng.h"
 #include "core/components_ng/pattern/tabs/tab_content_pattern.h"
 #include "core/components_ng/pattern/tabs/tab_content_node.h"
+#include "core/components_ng/pattern/tabs/tabs_pattern.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
 
@@ -666,18 +667,7 @@ void TabContentModelStatic::AddTabBarItem(const RefPtr<UINode>& tabContent, int3
 
     auto swiperPattern = swiperNode->GetPattern<SwiperPattern>();
     CHECK_NULL_VOID(swiperPattern);
-    auto swiperLayoutProperty = swiperNode->GetLayoutProperty<SwiperLayoutProperty>();
-    CHECK_NULL_VOID(swiperLayoutProperty);
-    int32_t indicator = 0;
-    if (tabLayoutProperty->GetIndexSetByUser().has_value()) {
-        indicator = tabLayoutProperty->GetIndexSetByUser().value();
-    } else if (swiperLayoutProperty->GetIndex().has_value()) {
-        indicator = swiperLayoutProperty->GetIndex().value();
-    }
-    int32_t totalCount = swiperPattern->TotalCount();
-    if (indicator > totalCount - 1 || indicator < 0) {
-        indicator = 0;
-    }
+    auto indicator = TabsPattern::ResolveInitialIndex(tabsNode, swiperNode);
     tabBarPattern->UpdateSubTabBoard(indicator);
     // Update property of text.
     auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();

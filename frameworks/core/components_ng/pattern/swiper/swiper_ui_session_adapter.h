@@ -39,7 +39,6 @@ private:
     SwiperCommand ParseCommand(const std::string& command);
     int32_t ParseIndexFromCommand(const std::string& command);
     void ReportComponentChangeEvent(bool result, SwiperCommand type);
-    void ReportSelectChangeData(int nodeId, int index);
 
     RefPtr<OHOS::Ace::NG::SwiperPattern> pattern_ = nullptr;
 };
