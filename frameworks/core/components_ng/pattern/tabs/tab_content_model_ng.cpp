@@ -507,6 +507,8 @@ void TabContentModelNG::AddBottomStyleTabBarItem(const RefPtr<UINode>& tabConten
     if (update && !tabContentNode->HasTabBarItemId()) {
         return;
     }
+    // Capture before GetTabBarItemId() lazily assigns the id below.
+    bool isFirstCreate = !update && !tabContentNode->HasTabBarItemId();
 
     auto tabsNode = FindTabsNode(tabContent);
     CHECK_NULL_VOID(tabsNode);
@@ -950,6 +952,32 @@ void TabContentModelNG::AddBottomStyleTabBarItem(const RefPtr<UINode>& tabConten
     if (tabBarPattern->IsAdaptiveTabItemLayoutActive()) {
         tabBarPattern->ApplyAdaptiveItemLayoutToItem(columnNode, myIndex);
     }
+    // A TabContent built while its tab bar item does not exist yet (the common
+    // first-build case) never gets the per-item defaultVisibility applied by
+    // TabContentPattern::OnModifyDone: that path consumes lastAppliedVisibility_
+    // and bails out when the item id is not ready, so tabBarVisibility would
+    // otherwise only take effect after a barStyle change. Apply it here on first
+    // creation using the current bottom/top display mode.
+    do {
+        if (!isFirstCreate) {
+            break;
+        }
+        auto tabsPattern = tabsNode->GetPattern<TabsPattern>();
+        CHECK_NULL_BREAK(tabsPattern);
+        auto activeDisplayMode = tabsPattern->GetActiveBarDisplayMode();
+        if (activeDisplayMode != TabBarDisplayMode::BOTTOMTABBAR &&
+            activeDisplayMode != TabBarDisplayMode::TOP_TABBAR) {
+            break;
+        }
+        bool shouldHide = tabContentPattern->GetDefaultVisibility().ShouldHide(activeDisplayMode);
+        auto columnProperty = columnNode->GetLayoutProperty();
+        CHECK_NULL_BREAK(columnProperty);
+        columnProperty->UpdateVisibility(shouldHide ? VisibleType::GONE : VisibleType::VISIBLE);
+        columnNode->MarkNeedSyncRenderTree();
+        columnNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        tabBarPattern->NotifyTabBarItemsChange();
+    } while (false);
+
     columnNode->MarkModifyDone();
     textNode->MarkModifyDone();
     textNode->MarkDirtyNode();

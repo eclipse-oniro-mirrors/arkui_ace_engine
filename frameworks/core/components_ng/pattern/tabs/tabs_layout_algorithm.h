@@ -165,6 +165,7 @@ private:
     void UpdateSideBarAndSideBarDividerVisibility(LayoutWrapper* layoutWrapper, bool isVisible);
     void UpdateTabBarAndDividerVisibility(LayoutWrapper* layoutWrapper, bool isVisible);
     void UpdateBgMaskNodeVisibility(LayoutWrapper* layoutWrapper, bool isVisible);
+    void RefreshTabBarItemsDefaultVisibility(LayoutWrapper* layoutWrapper);
     void MeasureInSideBarMode(LayoutWrapper* layoutWrapper, const RefPtr<TabsLayoutProperty>& layoutProperty,
         const SizeF& idealSize, bool needMeasureEnterComponents);
     // Collapse button (direct child of tabsNode, stays visible when the
