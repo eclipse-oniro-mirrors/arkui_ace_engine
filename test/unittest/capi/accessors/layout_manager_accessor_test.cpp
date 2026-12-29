@@ -77,9 +77,9 @@ public:
     MOCK_METHOD(OHOS::Ace::TextLineMetrics, GetLineMetrics, (int32_t), ());
     MOCK_METHOD(std::vector<ParagraphManager::TextBox>, GetRectsForRange,
         (int32_t, int32_t, Ace::RectHeightStyle, Ace::RectWidthStyle), ());
-    MOCK_METHOD(std::pair<TextRange, TextRange>, GetGlyphRangeForCharacterRange,
+    MOCK_METHOD((std::pair<TextRange, TextRange>), GetGlyphRangeForCharacterRange,
         (int32_t, int32_t, TextEncoding), ());
-    MOCK_METHOD(std::pair<TextRange, TextRange>, GetCharacterRangeForGlyphRange,
+    MOCK_METHOD((std::pair<TextRange, TextRange>), GetCharacterRangeForGlyphRange,
         (int32_t, int32_t, TextEncoding), ());
 };
 } // namespace

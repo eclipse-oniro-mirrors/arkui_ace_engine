@@ -25,6 +25,15 @@ using namespace testing::ext;
 namespace OHOS::Ace::NG {
 namespace {
     const int32_t STEP_TWO = 2;
+
+    // Simulates the scenario where the undo manager is still enabled while
+    // the weak reference to RichEditorPattern has already expired.
+    class MockEnabledSpansUndoManager : public SpansUndoManager {
+    public:
+        explicit MockEnabledSpansUndoManager(const WeakPtr<RichEditorPattern>& pattern)
+            : SpansUndoManager(pattern) {}
+        bool IsUndoManagerEnabled() override { return true; }
+    };
 } // namespace
 
 class RichEditorStyledUndoTestNg : public RichEditorCommonTestNg {
@@ -607,13 +616,25 @@ HWTEST_F(RichEditorStyledUndoTestNg, RecordOperation010, TestSize.Level0)
 
 /**
  * @tc.name: SpansUndoManagerUpdateRecordAfterChange001
- * @tc.desc: Test SpansUndoManager UpdateRecordAfterChange with null pattern, record keeps unchanged.
+ * @tc.desc: Test SpansUndoManager UpdateRecordAfterChange with expired pattern, record keeps unchanged.
  * @tc.type: FUNC
  */
 HWTEST_F(RichEditorStyledUndoTestNg, SpansUndoManagerUpdateRecordAfterChange001, TestSize.Level1)
 {
-    auto nullPattern = WeakPtr<RichEditorPattern>();
-    SpansUndoManager undoManager(nullPattern);
+    // step1: create a valid pattern and keep only a weak reference to it
+    auto pattern = AceType::MakeRefPtr<RichEditorPattern>();
+    pattern->SetSupportStyledUndo(true);
+    WeakPtr<RichEditorPattern> weakPattern = pattern;
+    EXPECT_NE(weakPattern.Upgrade(), nullptr);
+
+    // step2: drop the last strong reference so that the weak reference expires
+    pattern = nullptr;
+    EXPECT_EQ(weakPattern.Upgrade(), nullptr);
+
+    // step3: undo manager is still enabled but the pattern has expired;
+    // UpdateRecordAfterChange must return before pattern->GetTextContentLength()
+    MockEnabledSpansUndoManager undoManager(weakPattern);
+    EXPECT_TRUE(undoManager.IsUndoManagerEnabled());
     UndoRedoRecord record;
     undoManager.UpdateRecordAfterChange(0, 1, record);
     EXPECT_FALSE(record.optionsListAfter.has_value());

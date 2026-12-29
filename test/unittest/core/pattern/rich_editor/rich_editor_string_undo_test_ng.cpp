@@ -26,6 +26,15 @@ namespace OHOS::Ace::NG {
 namespace {
     const std::string INIT_TEST_CONTENT = "RichEditor回调测试";
     const std::string INSERT_TEST_CONTENT = "你好";
+
+    // Simulates the scenario where the undo manager is still enabled while
+    // the weak reference to RichEditorPattern has already expired.
+    class MockEnabledStringUndoManager : public StringUndoManager {
+    public:
+        explicit MockEnabledStringUndoManager(const WeakPtr<RichEditorPattern>& pattern)
+            : StringUndoManager(pattern) {}
+        bool IsUndoManagerEnabled() override { return true; }
+    };
 }
 
 class RichEditorStringUndoTestNg : public RichEditorCommonTestNg {
@@ -1216,13 +1225,24 @@ HWTEST_F(RichEditorStringUndoTestNg, UndoRedoCallBackTest018, TestSize.Level0)
 
 /**
  * @tc.name: StringUndoManagerUpdateRecordAfterChange001
- * @tc.desc: Test StringUndoManager UpdateRecordAfterChange with null pattern, record keeps unchanged.
+ * @tc.desc: Test StringUndoManager UpdateRecordAfterChange with expired pattern, record keeps unchanged.
  * @tc.type: FUNC
  */
 HWTEST_F(RichEditorStringUndoTestNg, StringUndoManagerUpdateRecordAfterChange001, TestSize.Level1)
 {
-    auto nullPattern = WeakPtr<RichEditorPattern>();
-    StringUndoManager undoManager(nullPattern);
+    // step1: create a valid pattern and keep only a weak reference to it
+    auto pattern = AceType::MakeRefPtr<RichEditorPattern>();
+    WeakPtr<RichEditorPattern> weakPattern = pattern;
+    EXPECT_NE(weakPattern.Upgrade(), nullptr);
+
+    // step2: drop the last strong reference so that the weak reference expires
+    pattern = nullptr;
+    EXPECT_EQ(weakPattern.Upgrade(), nullptr);
+
+    // step3: undo manager is still enabled but the pattern has expired;
+    // UpdateRecordAfterChange must return before pattern->GetTextContentLength()
+    MockEnabledStringUndoManager undoManager(weakPattern);
+    EXPECT_TRUE(undoManager.IsUndoManagerEnabled());
     UndoRedoRecord record;
     undoManager.UpdateRecordAfterChange(0, 1, record);
     EXPECT_FALSE(record.optionsListAfter.has_value());
