@@ -69,10 +69,14 @@ FormRendererGroup::~FormRendererGroup()
         renderer->Destroy();
         return;
     }
-    // The lambda holds the last reference of the renderer, and a copy of the handler keeps it alive
-    // so the queued task still executes after this group (and possibly its record) is destroyed.
-    auto task = [renderer = std::move(renderer), handler]() { renderer->Destroy(); };
-    handler->PostTask(task, "FormRendererGroupRelease");
+    // The handler copy keeps the runner alive so the queued task still executes after this group
+    // (and possibly its record) is destroyed. If PostTask fails, the runner can no longer
+    // dispatch: degrade to in-place destroy instead of skipping Destroy().
+    auto task = [renderer, handler]() { renderer->Destroy(); };
+    if (!handler->PostTask(task, "FormRendererGroupRelease")) {
+        HILOG_WARN("PostTask FormRendererGroupRelease failed, destroy renderer in place");
+        renderer->Destroy();
+    }
 }
 
 void FormRendererGroup::AddForm(const OHOS::AAFwk::Want& want, const OHOS::AppExecFwk::FormJsInfo& formJsInfo)
