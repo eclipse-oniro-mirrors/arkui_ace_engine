@@ -296,6 +296,7 @@ ohos_static_library("ace_components_base") {
     "$ace_root/frameworks/core/common/resource/resource_manager.cpp",
     "$ace_root/frameworks/core/common/resource/resource_parse_utils.cpp",
     "$ace_root/frameworks/core/components/theme/shadow_theme.cpp",
+    "$ace_root/frameworks/core/components_ng/base/arkui_node_handle_holder.cpp",
     "$ace_root/frameworks/core/components_ng/base/distributed_ui.cpp",
     "$ace_root/frameworks/core/components_ng/base/extension_handler.cpp",
     "$ace_root/frameworks/core/components_ng/base/frame_node.cpp",

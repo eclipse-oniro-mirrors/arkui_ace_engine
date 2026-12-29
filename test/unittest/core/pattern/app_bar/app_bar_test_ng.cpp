@@ -539,6 +539,25 @@ HWTEST_F(AppBarTestNg, TestOnMenuClick019, TestSize.Level1)
 }
 
 /**
+ * @tc.name: TestMenuCallbackWithExpiredAtomicService
+ * @tc.desc: Test menu callback when atomic service node has expired
+ * @tc.type: FUNC
+ */
+HWTEST_F(AppBarTestNg, TestMenuCallbackWithExpiredAtomicService, TestSize.Level1)
+{
+    auto appBar = AceType::MakeRefPtr<AppBarView>();
+    auto menuButton = appBar->BuildButton(true);
+    ASSERT_NE(menuButton, nullptr);
+    appBar->BindMenuCallback(menuButton);
+    appBar->atomicService_ = nullptr;
+
+    auto clickEvent = menuButton->GetOrCreateGestureEventHub()->GetClickEvent();
+    ASSERT_TRUE(clickEvent);
+    GestureEvent info;
+    clickEvent(info);
+}
+
+/**
  * @tc.name: TestOnCloseClick020
  * @tc.desc: Test OnCloseClick
  * @tc.type: FUNC

@@ -65,6 +65,10 @@ private:
     int32_t ExecuteWebScrollCommand(const RefPtr<FrameNode>& rootNode, int32_t nodeId, const std::string& jsCode);
     std::shared_ptr<Media::PixelMap> GetImagePixelMap(const RefPtr<UINode>& node);
     void GetComponentSnapshot(const RefPtr<FrameNode>& rootNode, std::shared_ptr<ComponentResult>& result);
+#ifndef CROSS_PLATFORM
+    void FillInspectorJsonBackground(const std::shared_ptr<SimplifiedInspectorTree>& treeNode,
+        const std::string& pageUrl, const std::string& pageName, double width, double height);
+#endif
 
     RectF deviceRect_;
     int32_t containerId_ { 0 };
