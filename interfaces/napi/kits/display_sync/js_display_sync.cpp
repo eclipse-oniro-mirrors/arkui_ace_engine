@@ -282,6 +282,9 @@ void DisplaySync::UnregisterOnFrameCallback(napi_env env, size_t argc, napi_ref&
 
 void DisplaySync::Destroy(napi_env env)
 {
+    if (uiDisplaySync_) {
+        uiDisplaySync_->DelFromPipelineOnContainer();
+    }
     if (onFrameRef_ != nullptr) {
         napi_delete_reference(env, onFrameRef_);
     }
