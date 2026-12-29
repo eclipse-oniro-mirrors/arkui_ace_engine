@@ -252,8 +252,13 @@ bool Inspector::SendKeyEvent(const RefPtr<PipelineContext>& context, const JsKey
     keyEvent.repeatTime = 0;
     keyEvent.SetTimeStamp(event.timeStamp);
     keyEvent.sourceType = static_cast<SourceType>(event.sourceDevice);
+    WeakPtr<PipelineContext> weakContext(context);
     return context->GetTaskExecutor()->PostTask(
-        [context, keyEvent]() { context->OnNonPointerEvent(keyEvent); },
+        [weakContext, keyEvent]() {
+            auto pipelineContext = weakContext.Upgrade();
+            CHECK_NULL_VOID(pipelineContext);
+            pipelineContext->OnNonPointerEvent(keyEvent);
+        },
         TaskExecutor::TaskType::UI, "ArkUIInspectorSendKeyEvent");
 }
 } // namespace OHOS::Ace::V2

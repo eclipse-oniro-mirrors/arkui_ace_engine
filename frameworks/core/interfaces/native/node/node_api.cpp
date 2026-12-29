@@ -184,6 +184,7 @@ bool AddSupportedUIState(ArkUINodeHandle node, ArkUI_Int64 state, void* callback
     CHECK_NULL_RETURN(frameNode, false);
     auto eventHub = frameNode->GetEventHub<EventHub>();
     CHECK_NULL_RETURN(eventHub, false);
+    CHECK_NULL_RETURN(callback, false);
     std::function<void(uint64_t)>* func = reinterpret_cast<std::function<void(uint64_t)>*>(callback);
     auto result = eventHub->AddSupportedUIStateWithCallback(static_cast<uint64_t>(state), *func, false, isExcludeInner);
     func = nullptr;
@@ -364,6 +365,7 @@ void SetOnNodeDestroyCallback(ArkUINodeHandle node, void (*onDestroy)(ArkUINodeH
 {
     auto* uiNode = reinterpret_cast<UINode*>(node);
     CHECK_NULL_VOID(uiNode);
+    CHECK_NULL_VOID(onDestroy);
     auto onDestroyCallback = [node, onDestroy](int32_t nodeId) {
         onDestroy(node);
     };
@@ -2093,6 +2095,7 @@ int32_t GetContextByNode(ArkUINodeHandle node)
 ArkUI_Int32 PostFrameCallback(ArkUI_Int32 instanceId, void* userData,
     void (*callback)(uint64_t nanoTimestamp, uint32_t frameCount, void* userData))
 {
+    CHECK_NULL_RETURN(callback, ARKUI_ERROR_CODE_PARAM_INVALID);
     auto pipeline = PipelineContext::GetContextByContainerId(instanceId);
     if (pipeline == nullptr) {
         LOGW("Cannot find pipeline context by contextHandle ID");
@@ -2116,6 +2119,7 @@ ArkUI_Int32 PostFrameCallback(ArkUI_Int32 instanceId, void* userData,
 ArkUI_Int32 PostIdleCallback(ArkUI_Int32 instanceId, void* userData,
     void (*callback)(uint64_t nanoTimeLeft, uint32_t frameCount, void* userData))
 {
+    CHECK_NULL_RETURN(callback, ARKUI_ERROR_CODE_PARAM_INVALID);
     auto pipeline = PipelineContext::GetContextByContainerId(instanceId);
     if (pipeline == nullptr) {
         LOGW("Cannot find pipeline context by contextHandle ID");
@@ -2693,6 +2697,7 @@ ArkUI_Int32 GetNodeSnapshot(ArkUINodeHandle node, ArkUISnapshotOptions* snapshot
     auto frameNode =
         OHOS::Ace::AceType::Claim<OHOS::Ace::NG::FrameNode>(reinterpret_cast<OHOS::Ace::NG::FrameNode*>(node));
     auto delegate = EngineHelper::GetCurrentDelegateSafely();
+    CHECK_NULL_RETURN(delegate, ARKUI_ERROR_CODE_UI_CONTEXT_INVALID);
     NG::SnapshotOptions options;
     options.scale = snapshotOptions != nullptr ? snapshotOptions->scale : 1.0f;
     options.colorSpaceModeOptions.colorSpaceMode = snapshotOptions != nullptr
@@ -2714,6 +2719,7 @@ ArkUI_Int32 GetNodeSnapshot(ArkUINodeHandle node, ArkUISnapshotOptions* snapshot
 ArkUI_Int32 GetSnapshotSizeLimitation(ArkUI_Int32* maxWidth, ArkUI_Int32* maxHeight)
 {
     auto delegate = EngineHelper::GetCurrentDelegateSafely();
+    CHECK_NULL_RETURN(delegate, ARKUI_ERROR_CODE_UI_CONTEXT_INVALID);
     auto limitation = delegate->GetSizeLimitation();
     *maxWidth = limitation.maxWidth;
     *maxHeight = limitation.maxHeight;
