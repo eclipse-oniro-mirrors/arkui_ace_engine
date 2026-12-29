@@ -257,7 +257,12 @@ void ContainerModalElement::PerformBuild()
     ChangeTitleIcon();
 
     // The first time it starts up, it needs to hide title if mode as follows.
-    windowMode_ = context_.Upgrade()->GetWindowManager()->GetWindowMode();
+    auto context = context_.Upgrade();
+    if (!context) {
+        LOGE("ContainerModalElement PerformBuild failed, context is null.");
+        return;
+    }
+    windowMode_ = context->GetWindowManager()->GetWindowMode();
     ShowTitle(windowMode_ == WindowMode::WINDOW_MODE_FLOATING, hasDeco_);
 }
 
