@@ -1691,6 +1691,7 @@ ArkUIPipelineContext GetPipelineContext(ArkUINodeHandle node)
 
 void SetVsyncCallback(ArkUIVMContext vmContext, ArkUIPipelineContext pipelineContext, ArkUI_Int32 callbackId)
 {
+    CHECK_NULL_VOID(pipelineContext);
     static int vsyncCount = 1;
     auto vsync = [vmContext, callbackId]() {
         ArkUIEventCallbackArg args[] = { {.i32 =vsyncCount++ } };
@@ -1705,6 +1706,7 @@ void SetVsyncCallback(ArkUIVMContext vmContext, ArkUIPipelineContext pipelineCon
 
 void UnblockVsyncWait(ArkUIVMContext vmContext, ArkUIPipelineContext pipelineContext)
 {
+    CHECK_NULL_VOID(pipelineContext);
     reinterpret_cast<PipelineContext*>(pipelineContext)->RequestFrame();
 }
 
