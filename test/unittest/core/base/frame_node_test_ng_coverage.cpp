@@ -2313,6 +2313,27 @@ HWTEST_F(FrameNodeTestNg, FrameNodeCreateRenderTask02, TestSize.Level1)
 }
 
 /**
+ * @tc.name: FrameNodeCreateRenderTaskExpiredNode
+ * @tc.desc: Render task returns safely when the frame node has expired
+ * @tc.type: FUNC
+ */
+HWTEST_F(FrameNodeTestNg, FrameNodeCreateRenderTaskExpiredNode, TestSize.Level1)
+{
+    auto frameNode = FrameNode::CreateFrameNode("frameNode", 1, AceType::MakeRefPtr<Pattern>(), true);
+    frameNode->isRenderDirtyMarked_ = true;
+    frameNode->renderContext_->UpdateAccessibilityFocus(true);
+    auto layoutProperty = AceType::MakeRefPtr<LayoutProperty>();
+    layoutProperty->SetLayoutRect({ 10.0f, 10.0f, 10.0f, 10.0f });
+    layoutProperty->propVisibility_ = VisibleType::VISIBLE;
+    frameNode->SetLayoutProperty(layoutProperty);
+
+    auto task = frameNode->CreateRenderTask(true);
+    ASSERT_TRUE(task.has_value());
+    frameNode = nullptr;
+    task.value()();
+}
+
+/**
  * @tc.name: FrameNodeUpdateLayoutWrapper01
  * @tc.desc: Test the function UpdateLayoutWrapper
  * @tc.type: FUNC
