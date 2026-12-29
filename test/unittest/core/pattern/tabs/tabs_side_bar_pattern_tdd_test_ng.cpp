@@ -772,7 +772,6 @@ HWTEST_F(TabsSideBarPatternTddTestNg, MiscGuardArms013, TestSize.Level1)
 }
 
 /**
-/**
  * @tc.name: TitleBarNoControlButtonBreakpoints014
  * @tc.desc: Without a control button the titlebar icon never hides; the text
  *           hides at ≤116vp; at ≤96vp the icon centers (symmetric row
