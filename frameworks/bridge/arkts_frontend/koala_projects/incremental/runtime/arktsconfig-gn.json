@@ -8,8 +8,8 @@
             "@koalaui/compat": ["../../compat/src/arkts"],
             "@koalaui/runtime/annotations": ["../annotations"],
             "arkui.stateManagement.runtime": ["../stateMgmt.ts"],
-            "arkui.incremental.runtime.state": ["../../public/src/state.ets"]
+            "arkui.incremental.runtime.state": ["../../public/src/state.ats"]
         }
     },
-    "include": ["ets-processed/**/*.ets"]
+    "include": ["ets-processed/**/*.ats"]
 }

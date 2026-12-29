@@ -51,8 +51,8 @@ ohos_shared_library("formmenu_ani") {
 
 generate_static_abc("formmenu_ets_abc") {
   base_url = "./ets"
-  files = [ "./ets/@ohos.arkui.advanced.FormMenu.ets",
-            "./ets/arkui.FormMenu.ets" ]
+  files = [ "./ets/@ohos.arkui.advanced.FormMenu.ats",
+            "./ets/arkui.FormMenu.ats" ]
   ui_enable = "True"
   is_boot_abc = "True"
   device_dst_file = "/system/framework/formmenu_ets_abc.abc"

@@ -47,7 +47,7 @@ ohos_shared_library("curves_ani") {
 #构建abc
 generate_static_abc("curves") {
   base_url = "./ets"
-  files = [ "./ets/@ohos.curves.ets" ]
+  files = [ "./ets/@ohos.curves.ats" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/curves.abc"
 }

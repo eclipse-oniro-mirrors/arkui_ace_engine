@@ -19,9 +19,9 @@
 | kind | role | name | evidence | confidence |
 |------|------|------|----------|------------|
 | architecture | symptom_surface | `CustomDelegate` 创建链路（`createInstance` / `ContentSlot` / `Reusable`） | `const uiContext = data?.uiContext;` 在 `data` 无该字段时为 undefined | verified |
-| architecture | root_cause_owner | `CustomDelegate` 构造函数（`customComponent.ets`） | 旧代码 `this.uiContext = uiContext;` 无 null 兜底 | verified |
-| capability | fix_location | `CustomDelegate` 构造函数 + `UIContextUtil`（`customComponent.ets` / `UIContextUtil.ets`） | commit 72066c94b12 diff：改为 `uiContext ?? UIContextUtil.getOrCreateCurrentUIContext()` | verified |
-| capability | dependency | `UIContextUtil.getOrCreateCurrentUIContext()` | `base/UIContextUtil.ets` 提供当前线程/UI 实例的 UIContext 获取/创建 | verified |
+| architecture | root_cause_owner | `CustomDelegate` 构造函数（`customComponent.ats`） | 旧代码 `this.uiContext = uiContext;` 无 null 兜底 | verified |
+| capability | fix_location | `CustomDelegate` 构造函数 + `UIContextUtil`（`customComponent.ats` / `UIContextUtil.ats`） | commit 72066c94b12 diff：改为 `uiContext ?? UIContextUtil.getOrCreateCurrentUIContext()` | verified |
+| capability | dependency | `UIContextUtil.getOrCreateCurrentUIContext()` | `base/UIContextUtil.ats` 提供当前线程/UI 实例的 UIContext 获取/创建 | verified |
 
 ## 根因分类
 
@@ -37,7 +37,7 @@
 
 1. **首要信号**：静态前端（arkoala）创建自定义组件时崩溃，栈帧指向 `CustomDelegate` 或其 `getUIContext()` 的消费方
 2. 确认创建入口是否显式传入 UIContext：检查 `createInstance` / `ContentSlot` / `Reusable` 调用处的 `data.uiContext`
-3. 在 `customComponent.ets` 的 `CustomDelegate` 构造函数确认是否有 `?? UIContextUtil.getOrCreateCurrentUIContext()` 兜底
+3. 在 `customComponent.ats` 的 `CustomDelegate` 构造函数确认是否有 `?? UIContextUtil.getOrCreateCurrentUIContext()` 兜底
 4. 确认崩溃是否在 `getUIContext()` 返回后调用其方法时发生（非空断言 `!` 放行后的运行时空值）
 
 ### 详细排查
@@ -46,16 +46,16 @@
 
 | 步骤 | 操作 | 预期结果 | 失败则 |
 |------|------|----------|--------|
-| 1 | 在 `customComponent.ets` 搜索 `class CustomDelegate` 定位构造函数 | 构造签名为 `(uiContext: UIContext \| undefined, instance, styles)` | 确认类未改名 |
+| 1 | 在 `customComponent.ats` 搜索 `class CustomDelegate` 定位构造函数 | 构造签名为 `(uiContext: UIContext \| undefined, instance, styles)` | 确认类未改名 |
 | 2 | 查看 `this.uiContext = uiContext` 赋值 | 修复后应为 `this.uiContext = uiContext ?? UIContextUtil.getOrCreateCurrentUIContext();` | 若直接赋值无兜底，为缺陷版本 |
 | 3 | 确认 `UIContextUtil` import 是否存在 | `import { UIContextUtil } from '../base/UIContextUtil';` | 缺失 import 则兜底调用失败 |
 
 关键代码定位（按符号名，行号随重构漂移）：
-- `CustomDelegate` 构造函数：`frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/component/customComponent.ets`
+- `CustomDelegate` 构造函数：`frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/component/customComponent.ats`
 - 赋值点（修复后）：`this.uiContext = uiContext ?? UIContextUtil.getOrCreateCurrentUIContext();`
 - 取值入口：`getUIContext()` 返回 `this.uiContext!`（非空断言，修复前在 uiContext 为 undefined 时放行运行时空值）
 - 创建链路入口：`createInstance` / `ContentSlot` / `Reusable` 中 `const uiContext = data?.uiContext;` → `new CustomDelegate(uiContext, ...)`
-- 兜底实现：`UIContextUtil.getOrCreateCurrentUIContext()`（`frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextUtil.ets`）
+- 兜底实现：`UIContextUtil.getOrCreateCurrentUIContext()`（`frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextUtil.ats`）
 
 #### 创建入口未注入 UIContext 排查
 
@@ -68,7 +68,7 @@
 
 | 根因类别 | 修复策略 | 关键代码改动点 | 修复/缓解变更 | 关系证据 |
 |----------|----------|---------------|---------------|----------|
-| 构造入参无 null 兜底 | `CustomDelegate` 构造函数对 uiContext 做 nullish 兜底，缺失时取当前 UI 实例的 UIContext | `customComponent.ets` `CustomDelegate` 构造：`this.uiContext = uiContext ?? UIContextUtil.getOrCreateCurrentUIContext();` + 新增 `UIContextUtil` import | 72066c94b12 (fixed) | commit diff：`this.uiContext = uiContext;` → 追加 `?? UIContextUtil.getOrCreateCurrentUIContext()` |
+| 构造入参无 null 兜底 | `CustomDelegate` 构造函数对 uiContext 做 nullish 兜底，缺失时取当前 UI 实例的 UIContext | `customComponent.ats` `CustomDelegate` 构造：`this.uiContext = uiContext ?? UIContextUtil.getOrCreateCurrentUIContext();` + 新增 `UIContextUtil` import | 72066c94b12 (fixed) | commit diff：`this.uiContext = uiContext;` → 追加 `?? UIContextUtil.getOrCreateCurrentUIContext()` |
 
 修复在 `CustomDelegate`（消费侧）统一兜底，而非在每个创建入口强制注入 UIContext。这样无论 `data?.uiContext` 是否为空，`getUIContext()` 都能返回有效 UIContext，消除下游空指针。
 

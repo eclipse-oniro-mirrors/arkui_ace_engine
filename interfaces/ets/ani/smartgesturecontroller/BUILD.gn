@@ -41,7 +41,7 @@ if (defined(smart_gesture_support) && smart_gesture_support) {
 
   generate_static_abc("smartGestureController") {
     base_url = "./ets"
-    files = [ "./ets/@ohos.arkui.smartGestureController.ets" ]
+    files = [ "./ets/@ohos.arkui.smartGestureController.ats" ]
     is_boot_abc = "True"
     device_dst_file = "/system/framework/smartGestureController.abc"
   }

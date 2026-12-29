@@ -45,7 +45,7 @@
 | C API / NDK | `interfaces/native/native_node.h` | `OH_ArkUI_NativeModule_AtomicServiceMenuBarSetVisible` |
 | NDK 符号 | `interfaces/native/libace.ndk.json` | 注册符号 |
 | ANI ArkTS 接口 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.UIContext.ts` | `interface AtomicServiceBar`、`getAtomicServiceBar()` |
-| ANI 静态实现 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ets` | `AtomicServiceBarInternal implements AtomicServiceBar` |
+| ANI 静态实现 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ats` | `AtomicServiceBarInternal implements AtomicServiceBar` |
 | IDL | `frameworks/bridge/arkts_frontend/arkoala_generator/arkui_extra_idl/arkui-custom.idl` | `interface UIContextAtomicServiceBar` |
 | Dynamic JS shim | `frameworks/bridge/declarative_frontend/engine/jsUIContext.js` | `getAtomicServiceBar()` 动态 shim、`AtomicServiceBar` 类 |
 

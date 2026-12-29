@@ -36,7 +36,7 @@ ohos_shared_library("systemprompt_ani") {
 #构建abc
 generate_static_abc("systemprompt") {
   base_url = "./ets"
-  files = [ "./ets/@system.prompt.ets" ]
+  files = [ "./ets/@system.prompt.ats" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/systemprompt.abc"
 }

@@ -20,7 +20,7 @@
 | 截图参数模型 | `frameworks/core/components_ng/render/snapshot_param.h` | SnapshotOptions、离屏延迟和图片状态检查参数。 |
 | 声明式前端委托 | `frameworks/bridge/declarative_frontend/ng/frontend_delegate_declarative_ng.cpp` | Builder/ComponentContent 与核心截图服务之间的路由。 |
 | 独立动态模块 | `interfaces/napi/kits/component_snapshot/` | `@ohos.arkui.componentSnapshot` NAPI 导出和参数解析。 |
-| 静态 ArkTS 路由 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ets` | UIContext 静态前端服务入口。 |
+| 静态 ArkTS 路由 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ats` | UIContext 静态前端服务入口。 |
 | 静态 ANI 桥 | `frameworks/core/interfaces/native/ani/component_snapshot_ani_modifier.*` | 静态前端与核心截图服务的绑定。 |
 | NDK 节点截图 | `interfaces/native/node/node_component_snapshot.*` | SnapshotOptions 与 NodeHandle 同步截图实现。 |
 
@@ -31,7 +31,7 @@
 | 独立动态 ArkTS 模块 | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.componentSnapshot.d.ts` | 旧 `get`、`getSync`、`createFromBuilder` API；迁移信息也在此声明。 |
 | 动态 UIContext | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.UIContext.d.ts` | ComponentSnapshot 服务、已挂载、范围和离屏截图的主契约。 |
 | 静态 UIContext | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.UIContext.static.d.ets` | 静态前端对应签名及其可空返回差异。 |
-| 静态独立模块 | `interfaces/ets/ani/componentSnapshot/ets/@ohos.arkui.componentSnapshot.ets` | ANI 模块的静态 ArkTS 入口。 |
+| 静态独立模块 | `interfaces/ets/ani/componentSnapshot/ets/@ohos.arkui.componentSnapshot.ats` | ANI 模块的静态 ArkTS 入口。 |
 | NDK 头文件 | `interfaces/native/native_node.h`、`interfaces/native/native_type.h` | Node Snapshot、Options 创建/销毁、色彩/HDR 和尺寸限制契约。 |
 
 ### 外部依赖入口

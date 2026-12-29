@@ -28,10 +28,10 @@ Router 是 ArkUI 早期提供的页面路由管理 NAPI 模块（`@ohos.router`�
 | ManifestParser 路由 | `frameworks/bridge/common/manifest/manifest_router.h/cpp` | 页面路由表解析（config.json / module.json） |
 | Router Recover | `frameworks/core/common/router_recover_record.h` | 路由恢复记录 |
 | Router Extender (C API) | `frameworks/core/interfaces/native/implementation/router_extender_accessor.cpp` | Router C API Extender accessor（静态版路由扩展） |
-| ArkTS 静态版 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/router/router_impl.ets` | ArkTS 静态版 Router 实现 |
-| ArkTS 静态版索引 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/router/index.ets` | 静态版 Router 模块导出 |
+| ArkTS 静态版 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/router/router_impl.ats` | ArkTS 静态版 Router 实现 |
+| ArkTS 静态版索引 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/router/index.ats` | 静态版 Router 模块导出 |
 | ArkTS 静态版 IDL | `frameworks/bridge/arkts_frontend/arkoala_generator/arkui_extra_idl/router_extender.idl` | Router Extender IDL 定义 |
-| ArkTS 静态版声明 | `frameworks/bridge/arkts_frontend/koala_projects/inner_api/@ohos/router.d.ets` | 静态版 Router API 声明 |
+| ArkTS 静态版声明 | `frameworks/bridge/arkts_frontend/koala_projects/inner_api/@ohos/router.d.ats` | 静态版 Router API 声明 |
 | UIContext | `frameworks/core/interfaces/native/implementation/iui_context_accessor.cpp` | UIContext accessor — API 18 推荐的 Router 实例方法入口 |
 
 ### API 入口
@@ -75,7 +75,7 @@ Router 为 NAPI kit，无独立单元测试目录。测试通过系统级 XTS �
 - NAPI 调用调试：`js_router.cpp` 中 NAPI 函数入口
 - 路由表解析调试：`manifest_router.cpp` 中路由配置解析
 - 路由栈管理调试：`page_router_manager_factory.cpp` 中栈创建与操作
-- 静态版路由调试：`router_impl.ets` 中 ArkTS 静态版实现
+- 静态版路由调试：`router_impl.ats` 中 ArkTS 静态版实现
 
 ## 相关主题
 

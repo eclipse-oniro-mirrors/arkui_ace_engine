@@ -1,24 +1,24 @@
 {
     "managed": {
         "ignore": [
-            "CommonMethodModifier.ets",
-            "FormLinkModifier.ets",
-            "ImageModifier.ets",
-            "SwiperModifier.ets",
-            "SymbolGlyphModifier.ets",
-            "component/common.ets",
-            "component/contentSlot.ets",
-            "component/idlize.ets",
-            "component/image.ets",
-            "component/lazyGridLayout.ets",
-            "component/navigation.ets",
-            "component/styledString.ets",
-            "component/tabs.ets",
-            "component/uiExtensionComponent.ets",
-            "component/video.ets",
-            "component/withTheme.ets",
-            "framework/index.ets",
-            "#handwritten.ets"
+            "CommonMethodModifier.ats",
+            "FormLinkModifier.ats",
+            "ImageModifier.ats",
+            "SwiperModifier.ats",
+            "SymbolGlyphModifier.ats",
+            "component/common.ats",
+            "component/contentSlot.ats",
+            "component/idlize.ats",
+            "component/image.ats",
+            "component/lazyGridLayout.ats",
+            "component/navigation.ats",
+            "component/styledString.ats",
+            "component/tabs.ats",
+            "component/uiExtensionComponent.ats",
+            "component/video.ats",
+            "component/withTheme.ats",
+            "framework/index.ats",
+            "#handwritten.ats"
         ]
     },
     "native": [

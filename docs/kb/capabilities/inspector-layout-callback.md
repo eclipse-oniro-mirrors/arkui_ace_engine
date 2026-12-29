@@ -26,7 +26,7 @@ Inspector 布局回调是 ArkUI 通过 `@ohos.arkui.inspector` 模块的 `create
 | 回调类型定义 | `frameworks/bridge/js_frontend/frontend_delegate_impl.h` | `using LayoutInspectorCallback = std::function<void(const std::string&)>`、`LayoutInspectorUniqueIdCallback` |
 | 静态 ArkTS 前端 | `frameworks/bridge/arkts_frontend/arkts_frontend.cpp` | `Register/UnregisterLayoutInspectorCallback`（id 与 uniqueId）、`layoutCallbacks_/uniqueIdLayoutCallbacks_` map |
 | ANI ComponentObserver | `interfaces/ets/ani/inspector/src/inspector.cpp` | `CreateComponentObserverForAni`/`DeleteComponentObserver`（静态路径观察者生命周期） |
-| ANI ArkTS 定义 | `interfaces/ets/ani/inspector/ets/@ohos.arkui.inspector.ets` | `ComponentObserver` 类 `onLayout/offLayout/onDraw/...` native 声明 |
+| ANI ArkTS 定义 | `interfaces/ets/ani/inspector/ets/@ohos.arkui.inspector.ats` | `ComponentObserver` 类 `onLayout/offLayout/onDraw/...` native 声明 |
 
 ### API 入口
 

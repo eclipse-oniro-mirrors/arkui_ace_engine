@@ -197,7 +197,7 @@ export class RepeatAttributeImpl<T> implements RepeatAttribute<T> {
     controller_?: RepeatController = undefined;
 
     // from RepeatOptions.allowReuseInAnimation, set once (first-bind-wins),
-    // forwarded to the native node once at creation, see repeat.ets
+    // forwarded to the native node once at creation, see repeat.ats
     public allowReuseInAnimation_?: boolean = undefined;
 
     useTemplate_: boolean = false; // whether use template function

@@ -1,6 +1,6 @@
 {
   "files": [
-    "**/*.ets"
+    "**/*.ats"
   ],
   "ignore": [
     "**/src/ohosTest/**/*",

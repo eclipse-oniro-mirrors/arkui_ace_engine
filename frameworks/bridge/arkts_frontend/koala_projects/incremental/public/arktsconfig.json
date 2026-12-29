@@ -7,7 +7,7 @@
             "@koalaui/compat": ["../../compat/src/arkts"]
         }
     },
-    "include": ["src/**/*.ets"],
+    "include": ["src/**/*.ats"],
     "references": [
         { "path": "../compat" }
     ]

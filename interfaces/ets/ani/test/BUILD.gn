@@ -35,7 +35,7 @@ ohos_shared_library("test_ani") {
 #构建abc
 generate_static_abc("arkui_test") {
   base_url = "./ets"
-  files = [ "./ets/@ohos.arkui.Test.ets" ]
+  files = [ "./ets/@ohos.arkui.Test.ats" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/arkui_test.abc"
 }

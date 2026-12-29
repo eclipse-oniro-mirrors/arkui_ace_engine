@@ -48,12 +48,12 @@ ohos_shared_library("animator_ani") {
 generate_static_abc("animator_ani_abc") {
   base_url = "./ets"
   files = [
-    "./ets/@ohos.animator.ets",
-    "./ets/arkui.component.common.ets",
-    "./ets/arkui.component.enums.ets",
+    "./ets/@ohos.animator.ats",
+    "./ets/arkui.component.common.ats",
+    "./ets/arkui.component.enums.ats",
   ]
   paths_keys = [ "@ohos.animator" ]
-  paths_values = [ "./ets/@ohos.animator.ets" ]
+  paths_values = [ "./ets/@ohos.animator.ats" ]
   dst_file = target_out_dir + "/animator_ani.abc"
   out_puts = [ target_out_dir + "/animator_ani.abc" ]
   is_boot_abc = "True"

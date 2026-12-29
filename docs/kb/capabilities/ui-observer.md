@@ -28,7 +28,7 @@ UIObserver（无感监听）是 ArkUI 引擎的 UI 生命周期和状态变化�
 | NAPI 桥接 ObserverProcess | `interfaces/napi/kits/observer/js_ui_observer.h` | ObserverProcess；on/off type 字符串 → Process*Register 分发 |
 | NAPI 手势监听 | `interfaces/napi/kits/observer/gesture/gesture_observer.h` | GestureObserver；全局手势监听 AddGlobalGestureListener/RemoveGlobalGestureListener |
 | ANI 桥接 UiObserver | `interfaces/ets/ani/observer/src/observer.cpp` | UiObserver 实例（per UIContext）；ANI 路径注册/Handle/分发；ani_ref 回调 |
-| ANI ArkTS 定义 | `interfaces/ets/ani/observer/ets/@ohos.arkui.observer.ets` | ArkTS 侧 UIObserver 类定义；native on/off 方法声明 |
+| ANI ArkTS 定义 | `interfaces/ets/ani/observer/ets/@ohos.arkui.observer.ats` | ArkTS 侧 UIObserver 类定义；native on/off 方法声明 |
 | IDL 定义 | `frameworks/bridge/arkts_frontend/arkoala_generator/arkui_extra_idl/arkui-uicontext-uiobserver.idl` | UIObserverGestureEventOps IDL 接口；手势 observer ops |
 | Inner API UIEventObserver | `interfaces/inner_api/ace/ui_event_observer.h` | UIEventObserver 抽象接口；外部模块注册/NotifyUIEvent |
 | Inner API UIEventFunc | `interfaces/inner_api/ace/ui_event_func.cpp` | UIEventFunc 动态加载 OHOS_ACE_Register/UnregisterUIEventObserver 符号 |
@@ -42,7 +42,7 @@ UIObserver（无感监听）是 ArkUI 引擎的 UI 生命周期和状态变化�
 |------|----------|------|
 | Dynamic SDK d.ts | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.observer.d.ts` | uiObserver namespace on/off 函数签名 |
 | Static SDK d.ets | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.observer.static.d.ets` | ANI 路径 UIObserver 类 API |
-| ANI ArkTS ETS | `interfaces/ets/ani/observer/ets/@ohos.arkui.observer.ets` | ArkTS 侧 UIObserver native 方法声明 |
+| ANI ArkTS ETS | `interfaces/ets/ani/observer/ets/@ohos.arkui.observer.ats` | ArkTS 侧 UIObserver native 方法声明 |
 | C API | `interfaces/native/native_node.h` | NavDestinationInfo query 等 C API 函数声明 |
 | IDL | `frameworks/bridge/arkts_frontend/arkoala_generator/arkui_extra_idl/arkui-uicontext-uiobserver.idl` | UIObserverGestureEventOps IDL 接口 |
 

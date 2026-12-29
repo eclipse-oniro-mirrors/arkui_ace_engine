@@ -17,51 +17,51 @@ import("//foundation/arkui/ace_engine/ace_config.gni")
 
 ohos_copy("copy_arkui_ets") {
   sources = [
-    "./arkui/ArkComponentRoot.d.ets",
-    "./arkui/ArkUIEntry.d.ets",
-    "./arkui/ComponentBase.d.ets",
-    "./arkui/NativePeerNode.d.ets",
-    "./arkui/PeerNode.d.ets",
-    "./arkui/ReusablePool.d.ets",
-    "./arkui/CommonModifier.d.ets",
-    "./arkui/CommonMethodModifier.d.ets",
+    "./arkui/ArkComponentRoot.d.ats",
+    "./arkui/ArkUIEntry.d.ats",
+    "./arkui/ComponentBase.d.ats",
+    "./arkui/NativePeerNode.d.ats",
+    "./arkui/PeerNode.d.ats",
+    "./arkui/ReusablePool.d.ats",
+    "./arkui/CommonModifier.d.ats",
+    "./arkui/CommonMethodModifier.d.ats",
   ]
   sources += [
-    "./arkui/base/UIContextUtil.d.ets",
-    "./arkui/base/ArkUIObjectFinalizationRegisterProxy.d.ets",
+    "./arkui/base/UIContextUtil.d.ats",
+    "./arkui/base/ArkUIObjectFinalizationRegisterProxy.d.ats",
   ]
   sources += [
-    "./arkui/component.d.ets",
-    "./arkui/component/common.d.ets",
-    "./arkui/component/listItem.d.ets",
-    "./arkui/component/navDestination.d.ets",
-    "./arkui/component/navigation.d.ets",
-    "./arkui/component/stack.d.ets",
-    "./arkui/component/tabs.d.ets",
-    "./arkui/component/text.d.ets",
-    "./arkui/component/idlize.d.ets",
-    "./arkui/component/securityUIExtensionComponent.d.ets"
+    "./arkui/component.d.ats",
+    "./arkui/component/common.d.ats",
+    "./arkui/component/listItem.d.ats",
+    "./arkui/component/navDestination.d.ats",
+    "./arkui/component/navigation.d.ats",
+    "./arkui/component/stack.d.ats",
+    "./arkui/component/tabs.d.ats",
+    "./arkui/component/text.d.ats",
+    "./arkui/component/idlize.d.ats",
+    "./arkui/component/securityUIExtensionComponent.d.ats"
   ]
   sources += [
-    "./@koalaui/common.d.ets",
-    "./@koalaui/common/koalaKey.d.ets",
+    "./@koalaui/common.d.ats",
+    "./@koalaui/common/koalaKey.d.ats",
   ]
-  sources += [ "./@koalaui/compat.d.ets" ]
-  sources += [ "./@koalaui/interop.d.ets" ]
-  sources += [ "./@koalaui/interop/Finalizable.d.ets" ]
-  sources += [ "./@koalaui/interop/SerializerBase.d.ets" ]
+  sources += [ "./@koalaui/compat.d.ats" ]
+  sources += [ "./@koalaui/interop.d.ats" ]
+  sources += [ "./@koalaui/interop/Finalizable.d.ats" ]
+  sources += [ "./@koalaui/interop/SerializerBase.d.ats" ]
   sources += [
-    "./@koalaui/runtime/internals.d.ets",
-    "./@koalaui/runtime/annotations.d.ets",
-    "./@koalaui/runtime/memo/node.d.ets",
-    "./@koalaui/runtime/memo/remember.d.ets",
-    "./@koalaui/runtime/states/Disposable.d.ets",
-    "./@koalaui/runtime/tree/IncrementalNode.d.ets",
+    "./@koalaui/runtime/internals.d.ats",
+    "./@koalaui/runtime/annotations.d.ats",
+    "./@koalaui/runtime/memo/node.d.ats",
+    "./@koalaui/runtime/memo/remember.d.ats",
+    "./@koalaui/runtime/states/Disposable.d.ats",
+    "./@koalaui/runtime/tree/IncrementalNode.d.ats",
   ]
   sources += [
-    "./@ohos/router.d.ets",
+    "./@ohos/router.d.ats",
     "./arkui/handwritten/Router.ts",
-    "./arkui/hooks/modifiers/ArkCommonModifier.d.ets",
+    "./arkui/hooks/modifiers/ArkCommonModifier.d.ats",
   ]
   outputs = [ "$ohos_ets_inner_path/{{source_target_relative}}" ]
   part_name = ace_engine_part

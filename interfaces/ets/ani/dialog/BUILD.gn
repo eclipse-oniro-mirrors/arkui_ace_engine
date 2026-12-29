@@ -50,7 +50,7 @@ ohos_shared_library("dialog_ani") {
 #构建abc
 generate_static_abc("dialog") {
   base_url = "./ets"
-  files = [ "./ets/@ohos.arkui.dialog.ets" ]
+  files = [ "./ets/@ohos.arkui.dialog.ats" ]
   ui_enable = "True"
   is_boot_abc = "True"
   device_dst_file = "/system/framework/dialog.abc"

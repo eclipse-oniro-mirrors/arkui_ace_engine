@@ -46,7 +46,7 @@ ohos_shared_library("matrix4_ani") {
 #构建abc
 generate_static_abc("matrix4") {
   base_url = "./ets"
-  files = [ "./ets/@ohos.matrix4.ets" ]
+  files = [ "./ets/@ohos.matrix4.ats" ]
   is_boot_abc = "True"
   device_dst_file = "system/framework/matrix4.abc"
 }

@@ -33,7 +33,7 @@ TextPickerDialog 已完成组件化改造，动态模块名为 `TextPickerDialog
 | Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/textPicker.static.d.ets` | Static ArkTS TextPickerDialogOptions 声明 |
 | Dynamic UIContext | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.UIContext.d.ts` | `showTextPickerDialog` 声明 |
 | Static UIContext | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.UIContext.static.d.ets` | Static `showTextPickerDialog` 声明 |
-| Static UIContext 实现 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ets` | Static ArkTS UIContext 到 DialogExtender 的入口 |
+| Static UIContext 实现 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ats` | Static ArkTS UIContext 到 DialogExtender 的入口 |
 
 API 检索建议：在 SDK 中搜索 `TextPickerDialog`、`TextPickerDialogOptions`、`TextPickerDialogOptionsExt`、`showTextPickerDialog` 和具体回调名。
 
@@ -46,7 +46,7 @@ TextPickerDialog 已组件化，`adapter/ohos/osal/dynamic_module_helper.cpp` �
 | Dynamic API 注册 | `frameworks/bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_api_impl_bridge.cpp` | 注册 TextPickerDialog 动态模块名 |
 | Dynamic 全局 API | `frameworks/core/components_ng/pattern/text_picker/bridge/arkts_native_textpickerdialog_bridge.cpp` | TextPickerDialog.show 参数、数据、样式和事件解析 |
 | Dynamic UIContext | `frameworks/bridge/declarative_frontend/engine/jsUIContext.js` | `showTextPickerDialog` 转发到动态 Dialog API |
-| Static UIContext | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ets` | Static UIContext 调用 DialogExtender |
+| Static UIContext | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ats` | Static UIContext 调用 DialogExtender |
 | Static accessor | `frameworks/core/interfaces/native/implementation/dialog_extender_accessor.cpp` | 加载 TextPickerDialog Static Modifier；不是公开 NDK API |
 | Static 参数转换 | `frameworks/core/components_ng/pattern/text_picker/bridge/text_picker_dialog_extender.cpp` | 转换单列、多列、级联和扩展 options |
 | Dynamic Module | `frameworks/core/components_ng/pattern/text_picker/bridge/textpickerdialog_dynamic_module.cpp` | 导出 TextPickerDialog 动态模块和 Model |
@@ -85,13 +85,13 @@ TextPickerDialog 已组件化，`adapter/ohos/osal/dynamic_module_helper.cpp` �
 | 单列、多列或级联数据异常 | Options 解析、TextPickerDialogExtender、TextPicker 数据模型和 Spec |
 | selected、value 或循环状态异常 | Dynamic Bridge/Extender、TextPicker Pattern 和 Dialog 测试 |
 | 文本、按钮或弹窗样式异常 | Bridge/Extender 样式转换、TextPickerDialogView、主题 |
-| UIContext 与全局 API 行为不一致 | `jsUIContext.js`、`UIContextImpl.ets`、DialogExtenderAccessor |
+| UIContext 与全局 API 行为不一致 | `jsUIContext.js`、`UIContextImpl.ats`、DialogExtenderAccessor |
 
 ## 调试入口
 
 - Dynamic 全局 API 从 TextPickerDialog Bridge 跟到 Model 和 Dialog View。
 - Dynamic UIContext 先检查 `jsUIContext.js` 的转发，再进入同一 Dialog 路径。
-- Static UIContext 从 `UIContextImpl.ets` 跟到 DialogExtenderAccessor、Static Modifier 和 TextPickerDialogExtender。
+- Static UIContext 从 `UIContextImpl.ats` 跟到 DialogExtenderAccessor、Static Modifier 和 TextPickerDialogExtender。
 - 数据列、级联和触觉反馈问题转到 TextPicker Context；弹窗容器和事件问题留在 Dialog View。
 - 回归验证优先运行 text_picker 目录相关用例和 accessor 测试。
 

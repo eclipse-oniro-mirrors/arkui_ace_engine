@@ -22,8 +22,8 @@ Popup 高级组件是 ArkUI 高级 UI 组件（Advanced UI Component），位于
 | Popup v2 源码 | `advanced_ui_component/popupv2/source/popupv2.ets` | Popup v2 组件实现 |
 | Popup v2 接口 | `advanced_ui_component/popupv2/interfaces/popupv2.cpp` | Popup v2 接口桥接 |
 | Popup v2 JS 接口 | `advanced_ui_component/popupv2/interfaces/popupv2.js` | Popup v2 JS 接口 |
-| 静态 Popup v1 | `advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.Popup.ets` | 静态前端 Popup v1 聚合源码 |
-| 静态 Popup v2 | `advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.PopupV2.ets` | 静态前端 Popup v2 聚合源码 |
+| 静态 Popup v1 | `advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.Popup.ats` | 静态前端 Popup v1 聚合源码 |
+| 静态 Popup v2 | `advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.PopupV2.ats` | 静态前端 Popup v2 聚合源码 |
 
 ### API 入口
 
@@ -51,7 +51,7 @@ Popup 高级组件是 ArkTS 应用层组件，不涉及底层 Pattern/Bridge/Mod
 | 动态前端源码 | `advanced_ui_component/popup/source/popup.ets`、`advanced_ui_component/popupv2/source/popupv2.ets` | ArkTS 组件源码 |
 | 动态接口桥接 | `advanced_ui_component/popup/interfaces/popup.cpp`、`advanced_ui_component/popupv2/interfaces/popupv2.cpp` | C++ 接口桥接 |
 | 动态 JS 接口 | `advanced_ui_component/popup/interfaces/popup.js`、`advanced_ui_component/popupv2/interfaces/popupv2.js` | JS 接口导出 |
-| 静态前端聚合 | `advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.Popup.ets`、`@ohos.arkui.advanced.PopupV2.ets` | 静态前端聚合组件 |
+| 静态前端聚合 | `advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.Popup.ats`、`@ohos.arkui.advanced.PopupV2.ats` | 静态前端聚合组件 |
 
 注：高级组件无独立 SO，作为高级 UI 组件库的一部分打包。
 

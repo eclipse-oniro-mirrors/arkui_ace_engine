@@ -39,7 +39,7 @@ ArkUI 浮层能力（OverlayManager）提供 Page 之上的常驻悬浮内容管
 |------|----------|------|
 | Dynamic API | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.UIContext.d.ts` | UIContext.getOverlayManager()、OverlayManager 类、OverlayManagerOptions |
 | Static API | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.UIContext.static.d.ets` | 静态前端 OverlayManager 声明 |
-| ANI | `interfaces/ets/ani/overlayManager/ets/@ohos.overlayManager.ets` | @ohos.overlayManager ANI 声明 |
+| ANI | `interfaces/ets/ani/overlayManager/ets/@ohos.overlayManager.ats` | @ohos.overlayManager ANI 声明 |
 
 API 检索建议：
 
@@ -56,7 +56,7 @@ OverlayManager 通过 JS→NAPI→C++ 三层桥接实现，不涉及独立 Patte
 | NAPI 底层 | `interfaces/napi/kits/overlay/js_overlay.cpp` | @ohos.overlayManager 模块，addFrameNode/showNode/hideNode/setOverlayManagerOptions |
 | C++ 核心 | `frameworks/core/components_ng/pattern/overlay/overlay_manager.cpp` | OverlayManager::CreateOverlayNode/AddFrameNodeToOverlay/PutLevelOrder/OpenOrderOverlay |
 | ANI 桥接 | `interfaces/ets/ani/overlayManager/src/overlayManager.cpp` | 静态前端 ANI 绑定 |
-| 静态前端 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ets` | OverlayManagerImpl 委托到 @ohos/overlayManager |
+| 静态前端 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ats` | OverlayManagerImpl 委托到 @ohos/overlayManager |
 
 ### 测试入口
 

@@ -2,7 +2,7 @@
 	"inputDir": "./arkui-ohos",
 	"outputDir": "./arkui-preprocessed",
 	"include": [
-        "./arkui-ohos/**/*.ts", "./arkui-ohos/*.ts", "./arkui-ohos/**/*.ets"
+        "./arkui-ohos/**/*.ts", "./arkui-ohos/*.ts", "./arkui-ohos/**/*.ats"
     ],
 	"exclude": [
 		"./arkui-ohos/src/ani/ts/*.ts",
@@ -13,6 +13,6 @@
 		"./arkui-ohos/build/**/*.ts",
 		"./arkui-ohos/src/stateManagement/tools/ts/*.ts"
 	],
-	"fileExtension": ".ets",
-	"commonMethodSrc": "./arkui-ohos/generated/component/common.ets"
+	"fileExtension": ".ats",
+	"commonMethodSrc": "./arkui-ohos/generated/component/common.ats"
 }

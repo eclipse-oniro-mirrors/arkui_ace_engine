@@ -219,7 +219,7 @@ function doMakeMonitorWildcardSinglePathKeepLSV(isSync: boolean): void {
 // Setup: a wildcard monitor whose lambda reads `meta` (binds the monitor
 // to it) and returns `undefined` for the wildcard target. `meta.fireChange()`
 // is then called with NO target argument — simulating the legacy callers
-// in src/hooks/modifiers/index.ets, src/component/interop.ets, etc.
+// in src/hooks/modifiers/index.ats, src/component/interop.ats, etc.
 //
 // Expectation: count remains 0 in both modes. With the OLD code (no
 // undefined-skip in recordMonitorSource), count would have been 1.
@@ -252,7 +252,7 @@ function doMakeMonitorWildcardLegacyNoArgFireNoPhantom(isSync: boolean): void {
         onChanged
     );
 
-    // Legacy no-arg fireChange — what hooks/modifiers/index.ets and
+    // Legacy no-arg fireChange — what hooks/modifiers/index.ats and
     // interop bridges call. Without the fix, sources becomes [undefined],
     // and sources.includes(this.before === undefined) === true →
     // wildcard transit-dep branch trips → phantom callback.

@@ -31,7 +31,7 @@ DrawableDescriptor 是 ArkUI 图片加载相关的通用能力，不是 UI 组�
 |------|----------|------|
 | Dynamic SDK API | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.drawableDescriptor.d.ts` | `@ohos.arkui.drawableDescriptor` 动态声明 |
 | Static SDK API | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.drawableDescriptor.static.d.ets` | 静态 ArkTS DrawableDescriptor 声明 |
-| Static ArkTS 实现 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.drawableDescriptor.ets` | 静态 ArkTS 侧类实现和 Native 调用入口 |
+| Static ArkTS 实现 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.drawableDescriptor.ats` | 静态 ArkTS 侧类实现和 Native 调用入口 |
 | NDK C API | `interfaces/native/drawable_descriptor.h` | `ArkUI_DrawableDescriptor`、动画控制器和 Native 创建/释放接口 |
 | NAPI 互操作 | `interfaces/native/native_node_napi.h`、`interfaces/native/node/native_node_napi.cpp` | ArkTS DrawableDescriptor 到 Native 侧结构的 NAPI 获取入口 |
 | ANI 互操作 | `interfaces/native/native_node_ani.h`、`interfaces/native/node/native_node_ani.cpp` | ArkTS 静态运行时对象到 Native 侧结构的 ANI 获取入口 |
@@ -50,7 +50,7 @@ API 检索建议：
 | Dynamic NAPI 模块 | `interfaces/inner_api/drawable_descriptor/js_drawable_descriptor.cpp`、`interfaces/inner_api/drawable_descriptor/js_drawable_descriptor.h` | `@ohos.arkui.drawableDescriptor` 动态模块类和 NAPI 方法绑定入口 |
 | Inner API 实现 | `interfaces/inner_api/drawable_descriptor/drawable_descriptor.cpp`、`interfaces/inner_api/drawable_descriptor/drawable_descriptor.h` | Inner API 层 DrawableDescriptor 类型、资源解析和 PixelMap 合成入口 |
 | Inner API Bridge | `interfaces/inner_api/drawable_descriptor/drawable_bridge.cpp`、`interfaces/inner_api/drawable_descriptor/drawable_bridge.h` | 资源管理器和外部 drawable API 桥接入口 |
-| Static ArkTS 类 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.drawableDescriptor.ets` | Static ArkTS 侧 DrawableDescriptor 类和 Native 方法调用入口 |
+| Static ArkTS 类 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.drawableDescriptor.ats` | Static ArkTS 侧 DrawableDescriptor 类和 Native 方法调用入口 |
 | Native Drawable 实现 | `interfaces/native/node/drawable_descriptor.cpp`、`interfaces/native/node/native_drawable_descriptor.cpp`、`interfaces/native/node/native_drawable_descriptor.h` | NDK DrawableDescriptor 创建、释放、查询和动画控制入口 |
 | NAPI/ANI 提取 | `interfaces/native/node/native_node_napi.cpp`、`interfaces/native/node/native_node_ani.cpp` | 从 ArkTS 对象或 Resource 对象提取 `ArkUI_DrawableDescriptor` |
 
@@ -99,7 +99,7 @@ DrawableDescriptor 功能域：`specs/04-common-capability/01-image-loading/03-d
 
 - SDK 行为：先从 `@ohos.arkui.drawableDescriptor*.d.*` 确认公开类型、方法和异常约束。
 - Dynamic NAPI 链路：从 `interfaces/inner_api/drawable_descriptor/js_drawable_descriptor.*` 进入构造和方法绑定，再路由到 inner API 类型实现。
-- Static ArkTS 链路：从 `@ohos.arkui.drawableDescriptor.ets` 确认 ArkTS 类、Native 调用和对象字段。
+- Static ArkTS 链路：从 `@ohos.arkui.drawableDescriptor.ats` 确认 ArkTS 类、Native 调用和对象字段。
 - Native 互操作：从 NAPI/ANI 提取函数确认 ArkTS 对象如何映射到 `ArkUI_DrawableDescriptor`。
 - 资源加载：从 `DrawableDescriptorInfo` 和 `DrawableDescriptorLoader` 确认字符串、文件、Base64、ResourceObject 的类型解析和数据读取。
 - 图形合成：从 layered/picture descriptor 的 Core 实现进入 PixelMap、RSCanvas/RSBitmap 或 Picture/HDR 依赖。

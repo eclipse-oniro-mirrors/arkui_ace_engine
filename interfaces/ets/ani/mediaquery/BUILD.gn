@@ -39,7 +39,7 @@ ohos_shared_library("mediaquery_ani") {
 #构建abc
 generate_static_abc("mediaquery") {
   base_url = "./ets"
-  files = [ "./ets/@ohos.mediaquery.ets" ]
+  files = [ "./ets/@ohos.mediaquery.ats" ]
   is_boot_abc = "True"
   device_dst_file = "system/framework/mediaquery.abc"
 }

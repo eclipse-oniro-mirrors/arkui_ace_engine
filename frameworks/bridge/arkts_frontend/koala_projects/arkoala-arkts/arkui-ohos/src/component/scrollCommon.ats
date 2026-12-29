@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-// Merged with generated/component/scrollCommon.ets during abc preprocessing.
+// Merged with generated/component/scrollCommon.ats during abc preprocessing.
 // Keep provider methods on the managed receiver; only its bound proxy callbacks are serialized.
 export interface ScrollSnapOffsetProvider {
     calculateApproachOffset(velocity: double, decayOffset: double): double;

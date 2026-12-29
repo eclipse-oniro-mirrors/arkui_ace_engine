@@ -110,24 +110,24 @@ generate_static_abc("movingphotoview_abc") {
   ]
 
   paths_values = [
-    "$ohos_ets_inner_path/arkui/component/common.d.ets",
-    "$ohos_ets_inner_path/arkui/ComponentBase.d.ets",
-    "$ohos_ets_inner_path/arkui/PeerNode.d.ets",
-    "$ohos_ets_inner_path/arkui/NativePeerNode.d.ets",
-    "$ohos_ets_inner_path/arkui/ReusablePool.d.ets",
-    "$ohos_ets_inner_path/@koalaui/runtime.d.ets",
-    "$ohos_ets_inner_path/@koalaui/common.d.ets",
-    "$ohos_ets_inner_path/@koalaui/compat.d.ets",
-    "$ohos_ets_inner_path/@koalaui/interop.d.ets",
-    "$ohos_ets_inner_path/@koalaui/interop/Finalizable.d.ets",
-    "$ohos_ets_inner_path/@koalaui/interop/SerializerBase.d.ets",
-    "$ohos_ets_inner_path/@koalaui/runtime/annotations.d.ets",
-    "$ohos_ets_inner_path/@koalaui/runtime/memo/node.d.ets",
-    "$ohos_ets_inner_path/@koalaui/runtime/memo/remember.d.ets",
-    "$ohos_ets_inner_path/@koalaui/runtime/states/Disposable.d.ets",
-    "$ohos_ets_inner_path/@koalaui/runtime/tree/IncrementalNode.d.ets",
-    "$ohos_ets_inner_path/@koalaui/common/koalaKey.d.ets",
-    "$ohos_ets_inner_path/@koalaui/runtime/internals.d.ets"
+    "$ohos_ets_inner_path/arkui/component/common.d.ats",
+    "$ohos_ets_inner_path/arkui/ComponentBase.d.ats",
+    "$ohos_ets_inner_path/arkui/PeerNode.d.ats",
+    "$ohos_ets_inner_path/arkui/NativePeerNode.d.ats",
+    "$ohos_ets_inner_path/arkui/ReusablePool.d.ats",
+    "$ohos_ets_inner_path/@koalaui/runtime.d.ats",
+    "$ohos_ets_inner_path/@koalaui/common.d.ats",
+    "$ohos_ets_inner_path/@koalaui/compat.d.ats",
+    "$ohos_ets_inner_path/@koalaui/interop.d.ats",
+    "$ohos_ets_inner_path/@koalaui/interop/Finalizable.d.ats",
+    "$ohos_ets_inner_path/@koalaui/interop/SerializerBase.d.ats",
+    "$ohos_ets_inner_path/@koalaui/runtime/annotations.d.ats",
+    "$ohos_ets_inner_path/@koalaui/runtime/memo/node.d.ats",
+    "$ohos_ets_inner_path/@koalaui/runtime/memo/remember.d.ats",
+    "$ohos_ets_inner_path/@koalaui/runtime/states/Disposable.d.ats",
+    "$ohos_ets_inner_path/@koalaui/runtime/tree/IncrementalNode.d.ats",
+    "$ohos_ets_inner_path/@koalaui/common/koalaKey.d.ats",
+    "$ohos_ets_inner_path/@koalaui/runtime/internals.d.ats"
   ]
   device_dst_file = "/system/framework/@ohos.multimedia.MovingPhotoView.abc"
   dst_file = target_out_dir + "/@ohos.multimedia.MovingPhotoView.abc"

@@ -35,7 +35,7 @@ ohos_shared_library("imagecache_ani") {
 #构建abc
 generate_static_abc("imagecache") {
   base_url = "./ets"
-  files = [ "./ets/@system.app.ets" ]
+  files = [ "./ets/@system.app.ats" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/imagecache.abc"
 }

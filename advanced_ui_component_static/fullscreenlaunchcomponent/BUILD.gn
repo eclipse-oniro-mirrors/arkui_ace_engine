@@ -16,7 +16,7 @@ import("//build/ohos.gni")
 
 generate_static_abc("full_screen_launch_ets_abc") {
   base_url = "./"
-  files = [ "./@ohos.arkui.advanced.FullScreenLaunchComponent.ets" ]
+  files = [ "./@ohos.arkui.advanced.FullScreenLaunchComponent.ats" ]
   ui_enable = "True"
   is_boot_abc = "True"
   device_dst_file = "/system/framework/full_screen_launch_ets_abc.abc"

@@ -50,7 +50,7 @@ RelativeContainer **已完成组件化改造**。组件专属解析统一位于 
 | Dynamic 前端 Modifier | `frameworks/bridge/declarative_frontend/ark_modifier/src/relative_container_modifier.ts` | RelativeContainer Modifier 类和组件动态模块加载入口 |
 | 统一 Bridge | `frameworks/core/components_ng/pattern/relative_container/bridge/arkts_native_relative_container_bridge.cpp` | 声明式和动态属性的创建、guideline、barrier 参数解析入口 |
 | Dynamic Modifier | `frameworks/core/components_ng/pattern/relative_container/bridge/relative_container_dynamic_modifier.cpp` | Dynamic 属性到 ModelNG 的写入入口 |
-| Static 前端节点 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/typedNode/ArkRelativeContainerNode.ets` | Static 构造和容器属性进入 native peer 的入口 |
+| Static 前端节点 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/typedNode/ArkRelativeContainerNode.ats` | Static 构造和容器属性进入 native peer 的入口 |
 | Static Modifier | `frameworks/core/components_ng/pattern/relative_container/bridge/relative_container_static_modifier.cpp` | Static 参数转换和 ModelNG 写入入口 |
 | Dynamic Module | `frameworks/core/components_ng/pattern/relative_container/bridge/relative_container_dynamic_module.cpp` | Dynamic、Static 和 CJ modifier 导出入口 |
 | node modifier 委托层 | `frameworks/core/interfaces/native/node/node_relative_container_modifier.cpp` | 通过 DynamicModuleHelper 转发到组件化模块 |

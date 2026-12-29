@@ -54,7 +54,7 @@ Flex **尚未完成组件化改造**：`pattern/flex/` 下没有 `bridge/` 子�
 | ArkTS Bridge（动态属性） | `frameworks/bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_flex_bridge.cpp` | 解析 Flex 初始化参数并调用 Flex node modifier |
 | 前端 Modifier（引擎内部） | `frameworks/bridge/declarative_frontend/ark_modifier/src/flex_modifier.ts` | 引擎内部 Dynamic AttributeModifier 类；不等同于缺失的公共 `FlexModifier.d.ts` |
 | node_modifier 层 | `frameworks/core/interfaces/native/node/flex_modifier.cpp` | Flex/Wrap 选项和轴向间距的 Set/Reset/Get，连接 Bridge、ModelNG 与 Native Node 框架 |
-| Static 前端节点 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/typedNode/ArkFlexNode.ets` | Static Flex 构造参数进入 peer 的入口 |
+| Static 前端节点 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/typedNode/ArkFlexNode.ats` | Static Flex 构造参数进入 peer 的入口 |
 | Static generated modifier | `frameworks/core/interfaces/native/implementation/flex_modifier.cpp` | Static 类型转换、节点构造和属性委托，落到 `FlexModelNG` / `FlexModelNGStatic` |
 | C API（通用 Native Node） | `interfaces/native/node/style_modifier.cpp`、`interfaces/native/native_node.h` | Flex 没有专属 `flex_native_impl.cpp`；公共属性由通用 style modifier 分发到 Flex node modifier |
 
@@ -103,7 +103,7 @@ Flex 功能域：`specs/05-ui-components/01-layout-components/05-flex/`（功能
 ## 调试入口
 
 - 模式确认：先从节点 dump 的 Flex 类型信息和 `FlexLayoutPattern` 确认当前走单行还是 Wrap 算法。
-- 属性链路：Dynamic 从 `ArkFlex.ts` / JSView 或 ArkTS Bridge 向 node modifier 追踪；Static 从 `ArkFlexNode.ets` 向 generated modifier 和 Static Model 追踪。
+- 属性链路：Dynamic 从 `ArkFlex.ts` / JSView 或 ArkTS Bridge 向 node modifier 追踪；Static 从 `ArkFlexNode.ats` 向 generated modifier 和 Static Model 追踪。
 - 测量链路：单行问题进入 `FlexLayoutAlgorithm`，换行问题进入 `WrapLayoutAlgorithm`，同时记录父约束和 Flex 子项属性。
 - Native Node：按 `NODE_FLEX_` 属性名从 `style_modifier.cpp` 追踪到 `flex_modifier.cpp`。
 - 回归验证：优先运行 `test/unittest/core/pattern/flex/` 下对应 Flex 或 Wrap 用例，再补充 modifier / Native Node 定向测试。

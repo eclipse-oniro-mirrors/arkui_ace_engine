@@ -34,7 +34,7 @@ DatePickerDialog 已完成组件化改造，动态模块名为 `DatePickerDialog
 | Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/datePicker.static.d.ets` | Static ArkTS DatePickerDialogOptions 声明 |
 | Dynamic UIContext | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.UIContext.d.ts` | `showDatePickerDialog` 声明 |
 | Static UIContext | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.UIContext.static.d.ets` | Static `showDatePickerDialog` 声明 |
-| Static UIContext 实现 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ets` | Static ArkTS UIContext 到 DialogExtender 的入口 |
+| Static UIContext 实现 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ats` | Static ArkTS UIContext 到 DialogExtender 的入口 |
 
 API 检索建议：在 SDK 中搜索 `DatePickerDialog`、`DatePickerDialogOptions`、`showDatePickerDialog`、`onDateAccept`、`onDateChange`。
 
@@ -47,7 +47,7 @@ DatePickerDialog 已组件化，`adapter/ohos/osal/dynamic_module_helper.cpp` �
 | Dynamic 全局 API | `frameworks/core/components_ng/pattern/date_picker/bridge/arkts_native_datepickerdialog_bridge.cpp` | DatePickerDialog.show 参数、样式和事件解析 |
 | Dynamic UIContext | `frameworks/bridge/declarative_frontend/engine/jsUIContext.js` | `showDatePickerDialog` 转发到动态 Dialog API |
 | JSView Model 加载 | `frameworks/bridge/declarative_frontend/jsview/js_datepicker.cpp` | 通过 DynamicModuleHelper 获取 DatePickerDialogModelNG |
-| Static UIContext | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ets` | Static UIContext 调用 DialogExtender |
+| Static UIContext | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ats` | Static UIContext 调用 DialogExtender |
 | Static accessor | `frameworks/core/interfaces/native/implementation/dialog_extender_accessor.cpp` | 加载 DatePickerDialog Static Modifier；不是公开 NDK API |
 | Static 参数转换 | `frameworks/core/components_ng/pattern/date_picker/bridge/date_picker_dialog_extender.cpp` | 将 Static options 转为 PickerDialogInfo 和 DatePickerSettingData |
 | Dynamic Module | `frameworks/core/components_ng/pattern/date_picker/bridge/datepickerdialog_dynamic_module.cpp` | 导出 DatePickerDialog 动态模块和 Model |
@@ -77,13 +77,13 @@ DatePickerDialog 已组件化，`adapter/ohos/osal/dynamic_module_helper.cpp` �
 | 日期范围、农历或时间组合异常 | DatePickerDialogOptions 解析、Dialog Extender、DatePicker 模型和 Spec |
 | 文本、按钮或弹窗样式异常 | Bridge/Extender 样式转换、DatePickerDialogView、主题 |
 | 回调不触发或数据格式异常 | Dynamic Bridge、Dialog Extender 事件转换和 picker 测试 |
-| UIContext 与全局 API 行为不一致 | `jsUIContext.js`、`UIContextImpl.ets`、DialogExtenderAccessor |
+| UIContext 与全局 API 行为不一致 | `jsUIContext.js`、`UIContextImpl.ats`、DialogExtenderAccessor |
 
 ## 调试入口
 
 - Dynamic 全局 API 从 DatePickerDialog Bridge 跟到 Model 和 Dialog View。
 - Dynamic UIContext 先检查 `jsUIContext.js` 的转发，再进入同一 Dialog 路径。
-- Static UIContext 从 `UIContextImpl.ets` 跟到 DialogExtenderAccessor、Static Modifier 和 DatePickerDialogExtender。
+- Static UIContext 从 `UIContextImpl.ats` 跟到 DialogExtenderAccessor、Static Modifier 和 DatePickerDialogExtender。
 - 日期列和本地化问题转到 DatePicker Context；弹窗容器和事件问题留在 Dialog View。
 - 回归验证优先运行 picker 目录的 DatePickerDialog 用例和 accessor 测试。
 

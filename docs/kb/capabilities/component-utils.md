@@ -17,7 +17,7 @@ ComponentUtils 提供组件几何信息查询，以及形状区域图像项筛�
 | 关注点 | 稳定路径 | 说明 |
 |--------|----------|------|
 | Dynamic UIContext | `frameworks/bridge/declarative_frontend/engine/jsUIContext.js` | ComponentUtils 创建、缓存和实例路由入口 |
-| Static UIContext | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ets` | Static ArkTS ComponentUtils 实例路由 |
+| Static UIContext | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ats` | Static ArkTS ComponentUtils 实例路由 |
 | NAPI 实现 | `interfaces/napi/kits/componentutils/js_component_utils.cpp` | 模块导出、参数转换和 Inspector 查询入口 |
 | ANI 实现 | `interfaces/ets/ani/componentUtils/src/componentUtils.cpp` | Static ArkTS 几何查询桥接 |
 | CJ FFI | `frameworks/bridge/cj_frontend/interfaces/cj_ffi/cj_component_utils_ffi.cpp` | CJ 几何查询与返回对象转换 |
@@ -39,7 +39,7 @@ ComponentUtils 提供组件几何信息查询，以及形状区域图像项筛�
 | 路径 | 入口文件 | 说明 |
 |------|----------|------|
 | Dynamic UIContext/NAPI | `frameworks/bridge/declarative_frontend/engine/jsUIContext.js`、`interfaces/napi/kits/componentutils/js_component_utils.cpp` | 选择实例并进入 Inspector 查询 |
-| Static UIContext/ANI | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ets`、`interfaces/ets/ani/componentUtils/src/componentUtils.cpp` | Static ArkTS 实例路由和 native 查询 |
+| Static UIContext/ANI | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ats`、`interfaces/ets/ani/componentUtils/src/componentUtils.cpp` | Static ArkTS 实例路由和 native 查询 |
 | CJ FFI | `frameworks/bridge/cj_frontend/interfaces/cj_ffi/cj_component_utils_ffi.cpp` | CJ 类型转换并复用 Inspector |
 | 图像项筛选 NAPI | `interfaces/napi/kits/componentutils/js_component_utils.cpp`、`interfaces/napi/kits/componentutils/js_mistouch_prevention.cpp` | NAPI 导出和默认实现入口 |
 | 产品扩展 | `interfaces/napi/kits/componentutils/BUILD.gn`、`build/ace_ext.gni` | 编译时以产品配置替换默认筛选实现 |
