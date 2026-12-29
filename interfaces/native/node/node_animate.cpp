@@ -330,6 +330,8 @@ ArkUI_CurveHandle OH_ArkUI_KeyframeAnimateOption_GetCurve(ArkUI_KeyframeAnimateO
 ArkUI_AnimatorOption* OH_ArkUI_AnimatorOption_Create(int32_t keyframeSize)
 {
     if (keyframeSize < 0) {
+        TAG_LOGW(OHOS::Ace::AceLogTag::ACE_ANIMATION,
+            "%{public}s: keyframeSize is negative: %{public}d", __FUNCTION__, keyframeSize);
         return nullptr;
     }
 
@@ -360,7 +362,10 @@ ArkUI_AnimatorOption* OH_ArkUI_AnimatorOption_Create(int32_t keyframeSize)
 
 void OH_ArkUI_AnimatorOption_Dispose(ArkUI_AnimatorOption* option)
 {
-    CHECK_NULL_VOID(option);
+    if (option == nullptr) {
+        TAG_LOGW(OHOS::Ace::AceLogTag::ACE_ANIMATION, "%{public}s: option is null", __FUNCTION__);
+        return;
+    }
     if (option->expectedFrameRateRange) {
         delete option->expectedFrameRateRange;
         option->expectedFrameRateRange = nullptr;
