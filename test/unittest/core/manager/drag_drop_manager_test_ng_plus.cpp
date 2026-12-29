@@ -285,6 +285,56 @@ HWTEST_F(DragDropManagerTestNgPlus, DragDropManagerTestNgPlus006, TestSize.Level
 }
 
 /**
+ * @tc.name: DragDropManagerTestNgPlusLastRootNodeWeakRef
+ * @tc.desc: lastRootNode_ is a weak reference and an expired root does not dispatch replay.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DragDropManagerTestNgPlus, DragDropManagerTestNgPlusLastRootNodeWeakRef, TestSize.Level1)
+{
+    auto manager = AceType::MakeRefPtr<DragDropManager>();
+    ASSERT_NE(manager, nullptr);
+    auto frameNode = FrameNode::CreateFrameNode(
+        "dragRoot", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(frameNode, nullptr);
+    WeakPtr<FrameNode> weakNode = frameNode;
+    DragPointerEvent pointerEvent;
+    pointerEvent.pointerEventId = 13;
+    pointerEvent.pullId = 1;
+    pointerEvent.sourceTool = SourceTool::MOUSE;
+    pointerEvent.action = PointerAction::PULL_MOVE;
+    manager->SetLastDragPointerEvent(pointerEvent, frameNode);
+    EXPECT_FALSE(manager->lastRootNode_.Invalid());
+    manager->currentPullId_ = 1;
+    manager->isFlushed_ = false;
+    manager->DispatchLastDragEventVoluntarily(true);
+    EXPECT_EQ(manager->preDragPointerEvent_.pointerEventId, pointerEvent.pointerEventId);
+
+    manager->preDragPointerEvent_ = DragPointerEvent();
+    const int32_t preEventId = manager->preDragPointerEvent_.pointerEventId;
+    frameNode.Reset();
+    EXPECT_TRUE(weakNode.Invalid());
+    EXPECT_EQ(manager->lastRootNode_.Upgrade(), nullptr);
+    ASSERT_NE(Container::Current(), nullptr);
+    manager->DispatchLastDragEventVoluntarily(true);
+    EXPECT_EQ(manager->preDragPointerEvent_.pointerEventId, preEventId);
+
+    manager->DoDragReset();
+    EXPECT_TRUE(manager->lastRootNode_.Invalid());
+    EXPECT_FALSE(manager->lastRootNodeProvided_);
+
+    // A null root (never provided) keeps replaying with the pipeline-root fallback in OnDragMove.
+    manager->SetLastDragPointerEvent(pointerEvent);
+    EXPECT_TRUE(manager->lastRootNode_.Invalid());
+    EXPECT_FALSE(manager->lastRootNodeProvided_);
+    manager->preDragPointerEvent_ = DragPointerEvent();
+    const int32_t noRootPreEventId = manager->preDragPointerEvent_.pointerEventId;
+    ASSERT_NE(Container::Current(), nullptr);
+    manager->DispatchLastDragEventVoluntarily(true);
+    EXPECT_NE(manager->preDragPointerEvent_.pointerEventId, noRootPreEventId);
+    EXPECT_EQ(manager->preDragPointerEvent_.pointerEventId, pointerEvent.pointerEventId);
+}
+
+/**
  * @tc.name: DragDropManagerTestNgCoverage_ShouldSkipDragMoveOutForSubwindow001
  * @tc.desc: Test ShouldSkipDragMoveOutForSubwindow
  * @tc.type: FUNC

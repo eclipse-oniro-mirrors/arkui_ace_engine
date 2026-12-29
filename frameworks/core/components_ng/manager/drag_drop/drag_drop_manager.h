@@ -730,6 +730,7 @@ public:
     void SetLastDragPointerEvent(const DragPointerEvent& pointerEvent, const RefPtr<NG::FrameNode>& node = nullptr)
     {
         lastRootNode_ = node;
+        lastRootNodeProvided_ = node != nullptr;
         lastDragPointerEvent_ = pointerEvent;
     }
 
@@ -877,7 +878,10 @@ private:
     RefPtr<FrameNode> preGridTargetFrameNode_;
     RefPtr<FrameNode> itemDragOverlayNode_;
     RefPtr<FrameNode> rootNode_ = nullptr;
-    RefPtr<FrameNode> lastRootNode_ = nullptr;
+    WeakPtr<FrameNode> lastRootNode_ = nullptr;
+    // True only after SetLastDragPointerEvent received a non-null root node. Distinguishes "no root provided"
+    // (replay falls back to the current pipeline root) from "provided root expired" (replay is skipped).
+    bool lastRootNodeProvided_ = false;
     RefPtr<Clipboard> clipboard_;
     Point preMovePoint_ = Point(0, 0);
     DragPointerEvent preDragPointerEvent_;

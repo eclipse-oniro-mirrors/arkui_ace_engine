@@ -1153,7 +1153,13 @@ void DragDropManager::DispatchLastDragEventVoluntarily(bool isTrans)
         lastDragPointerEvent_.action != PointerAction::PULL_MOVE) {
         return;
     }
-    OnDragMove(lastDragPointerEvent_, extraInfo_, lastRootNode_);
+    auto lastRootNode = lastRootNode_.Upgrade();
+    // A root that was provided but has expired must not be replayed into another window's pipeline. A null
+    // root (never provided, e.g. stage dispatch without an explicit root) keeps the pipeline-root fallback.
+    if (lastRootNodeProvided_ && !lastRootNode) {
+        return;
+    }
+    OnDragMove(lastDragPointerEvent_, extraInfo_, lastRootNode);
 }
 
 void DragDropManager::OnDragMove(const DragPointerEvent& pointerEvent, const std::string& extraInfo,
@@ -1284,6 +1290,7 @@ void DragDropManager::DoDragReset()
     dragCursorStyleCore_ = DragCursorStyleCore::DEFAULT;
     dragAnimationType_ = DragAnimationType::DEFAULT;
     lastRootNode_ = nullptr;
+    lastRootNodeProvided_ = false;
     lastDragPointerEvent_.reset();
     DragDropGlobalController::GetInstance().ResetDragDropInitiatingStatus();
 }
