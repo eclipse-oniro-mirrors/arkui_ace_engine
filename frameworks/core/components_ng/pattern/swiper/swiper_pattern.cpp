@@ -8556,6 +8556,17 @@ void SwiperPattern::OnColorModeChange(uint32_t colorMode)
     ACE_UINODE_TRACE(GetHost());
     UpdateDefaultColor();
     Pattern::OnColorModeChange(colorMode);
+    UpdateColorModeDependentNodes();
+}
+
+void SwiperPattern::OnColorConfigurationUpdate()
+{
+    UpdateDefaultColor();
+    UpdateColorModeDependentNodes();
+}
+
+void SwiperPattern::UpdateColorModeDependentNodes()
+{
     if (!isBindIndicator_) {
         InitIndicator();
     } else if (NeedForceMeasure()) {

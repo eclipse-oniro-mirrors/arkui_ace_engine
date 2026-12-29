@@ -2081,6 +2081,49 @@ HWTEST_F(SwiperPatternTestNg, UpdateDefaultColor001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: OnColorConfigurationUpdate001
+ * @tc.desc: Test SwiperPattern OnColorConfigurationUpdate refreshes default dot indicator colors and
+ *           preserves colors marked by user.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SwiperPatternTestNg, OnColorConfigurationUpdate001, TestSize.Level1)
+{
+    SwiperParameters swiperParameters;
+    SwiperModelNG model = CreateSwiper();
+    CreateSwiperItems();
+    CreateSwiperDone();
+    model.SetIndicatorType(AceType::RawPtr(frameNode_), SwiperIndicatorType::DOT);
+
+    /**
+     * @tc.steps: step1. Set dot indicator colors that are not marked by user, then trigger config update.
+     * @tc.expected: The default colors are refreshed to theme defaults, no longer the preset values.
+     */
+    swiperParameters.colorVal = Color::RED;
+    swiperParameters.selectedColorVal = Color::BLUE;
+    pattern_->SetSwiperParameters(swiperParameters);
+    pattern_->OnColorConfigurationUpdate();
+    ASSERT_TRUE(pattern_->swiperParameters_->colorVal.has_value());
+    ASSERT_TRUE(pattern_->swiperParameters_->selectedColorVal.has_value());
+    EXPECT_NE(pattern_->swiperParameters_->colorVal.value(), Color::RED);
+    EXPECT_NE(pattern_->swiperParameters_->selectedColorVal.value(), Color::BLUE);
+
+    /**
+     * @tc.steps: step2. Mark colorVal/selectedColorVal as user parameters, then trigger config update.
+     * @tc.expected: The user-defined colors are preserved.
+     */
+    swiperParameters.parametersByUser.insert("colorVal");
+    swiperParameters.parametersByUser.insert("selectedColorVal");
+    swiperParameters.colorVal = Color::RED;
+    swiperParameters.selectedColorVal = Color::BLUE;
+    pattern_->SetSwiperParameters(swiperParameters);
+    pattern_->OnColorConfigurationUpdate();
+    ASSERT_TRUE(pattern_->swiperParameters_->colorVal.has_value());
+    ASSERT_TRUE(pattern_->swiperParameters_->selectedColorVal.has_value());
+    EXPECT_EQ(pattern_->swiperParameters_->colorVal.value(), Color::RED);
+    EXPECT_EQ(pattern_->swiperParameters_->selectedColorVal.value(), Color::BLUE);
+}
+
+/**
  * @tc.name: AccumulatingTerminateHelper001
  * @tc.desc: Test SwiperPattern AccumulatingTerminateHelper
  * @tc.type: FUNC
