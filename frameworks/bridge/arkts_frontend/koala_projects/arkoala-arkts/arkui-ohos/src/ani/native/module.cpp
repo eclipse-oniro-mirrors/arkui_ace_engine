@@ -39,6 +39,7 @@
 #if defined(ENABLE_DRAG_FRAMEWORK)
 #include "dragController/drag_controller_module.h"
 #endif
+#include "colorPickerController/color_picker_controller_module.h"
 #include "styled_string/styled_string_module.h"
 #include "image_span/image_span_module.h"
 #include "image/image_module.h"
@@ -1170,6 +1171,19 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm* vm, uint32_t* result)
             "_DragSpringLoadingContext_updateConfiguration",
             nullptr,
             reinterpret_cast<void*>(OHOS::Ace::Ani::SpringLoadingContextUpdateConfiguration)
+        },
+#endif
+#if defined(COLOR_PICKER_SUPPORTED)
+        ani_native_function {
+            "_ColorPickerController_pickForResult",
+            nullptr,
+            reinterpret_cast<void*>(OHOS::Ace::Ani::ANIColorPickerControllerPickForResult)
+        },
+#else
+        ani_native_function {
+            "_ColorPickerController_pickForResult",
+            nullptr,
+            reinterpret_cast<void*>(OHOS::Ace::Ani::ANIColorPickerControllerPickForResultStub)
         },
 #endif
         ani_native_function {

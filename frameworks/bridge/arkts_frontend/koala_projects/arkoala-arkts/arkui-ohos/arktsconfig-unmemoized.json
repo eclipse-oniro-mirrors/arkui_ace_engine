@@ -52,6 +52,9 @@
             "@ohos/arkui/dialog": [
                 "../@ohos.arkui.dialog.ts"
             ],
+            "@ohos/arkui/colorPickerController": [
+                "../@ohos.arkui.colorPickerController.ts"
+            ],
             "@ohos/arkui/inspector": [
                 "../@ohos.arkui.inspector.ts"
             ],
@@ -133,6 +136,7 @@
         "build/unmemoized/@ohos.arkui.componentSnapshot.ts",
         "build/unmemoized/@ohos.arkui.dragController.ts",
         "build/unmemoized/@ohos.arkui.dialog.ts",
+        "build/unmemoized/@ohos.arkui.colorPickerController.ts",
         "build/unmemoized/@ohos.arkui.Parallelize.ts"
     ],
     "exclude": [
