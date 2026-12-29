@@ -263,7 +263,7 @@ Opt_Array_TextRange GetGlyphRangeForCharacterRangeImpl(Ark_LayoutManager peer,
     auto encodingValue = Converter::OptConvertPtr<TextEncoding>(encoding).value_or(TextEncoding::UTF8);
     auto startOpt = Converter::OptConvert<int32_t>(charRange->start);
     auto endOpt = Converter::OptConvert<int32_t>(charRange->end);
-    if(!startOpt.has_value() || !endOpt.has_value()) {
+    if (!startOpt.has_value() || !endOpt.has_value()) {
         return Converter::ArkValue<Opt_Array_TextRange>(Ark_Empty());
     }
     std::pair<TextRange, TextRange> textRanges =
