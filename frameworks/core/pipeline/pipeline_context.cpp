@@ -2386,7 +2386,8 @@ void PipelineContext::SetRootSizeWithWidthHeight(int32_t width, int32_t height, 
     if (!rootNode) {
         return;
     }
-    auto stack = GetStageElement()->GetElementParent().Upgrade();
+    auto stageElement = GetStageElement();
+    auto stack = stageElement ? stageElement->GetElementParent().Upgrade() : nullptr;
     if (stack) {
         auto renderStack = AceType::DynamicCast<RenderStack>(stack->GetRenderNode());
         if (renderStack) {
