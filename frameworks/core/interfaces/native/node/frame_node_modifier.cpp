@@ -905,13 +905,11 @@ ArkUI_Int32 SetSystemFontStyleChangeEvent(ArkUINodeHandle node, void* userData, 
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
     CHECK_NULL_RETURN(frameNode, 0);
     auto onFontChange = [userData, onFontStyleChange](float fontSize, float fontWeight) {
-        ArkUISystemFontStyleEvent fontStyle = new ArkUI_SystemFontStyleEvent();
-        fontStyle->fontSize = fontSize;
-        fontStyle->fontWeight = fontWeight;
-        using FuncType = float (*)(ArkUISystemFontStyleEvent, void*);
+        ArkUI_SystemFontStyleEvent fontStyle { fontSize, fontWeight };
+        using FuncType = void (*)(ArkUISystemFontStyleEvent, void*);
         FuncType func = reinterpret_cast<FuncType>(onFontStyleChange);
         LOG_CALLBACK("OH_ArkUI_RegisterSystemFontStyleChangeEvent", func);
-        func(fontStyle, userData);
+        func(&fontStyle, userData);
     };
     ViewAbstract::SetSystemFontChangeEvent(frameNode, onFontChange);
     return 1;
