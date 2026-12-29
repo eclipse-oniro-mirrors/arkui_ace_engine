@@ -18,33 +18,98 @@ import path from 'path';
 import ts from 'typescript';
 import { KeyValue, KeyValueTypes, ManifestOptions, Members } from '../types';
 
+// Only known declaration problems can be recovered. Never mask I/O, configuration or generator errors.
+export class DeclarationError extends Error {}
+
+// CLI runs collect a deduplicated report. Library calls do not keep state between builds.
+let recoveries: Set<string> | undefined;
+
+export function startGenerationReport(): void {
+  recoveries = new Set();
+}
+
+export function recoverDeclaration(error: unknown, node: ts.Node | string, action: string): void {
+  if (!(error instanceof DeclarationError) || process.env.WEARABLE_MOCK_STRICT === '1') {
+    throw error;
+  }
+  let location: string;
+  if (typeof node === 'string') {
+    location = node;
+  } else {
+    const source = node.getSourceFile();
+    const position = source.getLineAndCharacterOfPosition(node.getStart(source));
+    location = `${source.fileName}:${position.line + 1}:${position.character + 1}`;
+  }
+  const reason = error.message.startsWith(location + ':') ? error.message : `${location}: ${error.message}`;
+  const message = `[WearableMock][WARN] ${reason.replace(/;+$/, '')}; ${action}`;
+  if (!recoveries?.has(message)) {
+    recoveries?.add(message);
+    console.warn(message);
+  }
+}
+
+export function reportGeneration(frontend: string, generated?: number): void {
+  if (recoveries?.size) {
+    const status = generated === undefined ? 'failed' : `completed (${generated} entries)`;
+    console.warn(`[WearableMock] ${frontend} generation ${status}, ` +
+      `${recoveries.size} distinct recovery warnings`);
+  }
+  recoveries = undefined;
+}
+
 export function generateKeyValue(key: string, type: KeyValueTypes, parent?: KeyValue): KeyValue {
   return {
     key,
     type,
-    members: {},
+    members: Object.create(null),
     typeParameters: [],
     methodParams: [],
     sameName: [],
     exportNames: [],
-    constructorParams: [],
     parent
   };
 }
 
 export function isDeclarationFile(fileName: string): boolean {
-  return fileName.endsWith('.d.ts') || fileName.endsWith('.d.ets');
+  return fileName.endsWith('.d.ts') || fileName.endsWith('.d.ets') || fileName.endsWith('.d.ats');
 }
 
+const STRUCT_DECLARATION = /\bstruct(?=\s+[A-Za-z_$][\w$]*\s*[\x7b<])/g;
+
 // ArkTS component structs are parsed as classes after preserving their decorators.
+export function normalizeArktsStructs(content: string): string {
+  return content.replace(STRUCT_DECLARATION, 'class ');
+}
+
 export function removeArktsTwoContent(content: string): string {
   const staticBlock = /\/\*\*\*\s*if arkts (1\.2|static)\s*\*\/[\s\S]*?\/\*\*\*\s*endif\s*\*\//g;
-  return content.replace(/\bstruct\s+/g, ' class ').replace(staticBlock, '');
+  return normalizeArktsStructs(content.replace(staticBlock, ''));
 }
 
 export function createDeclarationSourceFile(filePath: string): ts.SourceFile {
   const content = fs.readFileSync(filePath, 'utf8');
   return ts.createSourceFile(filePath, removeArktsTwoContent(content), ts.ScriptTarget.Latest, true);
+}
+
+export function getParseDiagnostics(source: ts.SourceFile): ts.Diagnostic[] {
+  return (source as ts.SourceFile & { parseDiagnostics?: ts.Diagnostic[] }).parseDiagnostics || [];
+}
+
+// A missing closing brace can report an error on the *next* declaration's first token.
+// Reparse the selected statement in isolation only when the original parser recovered from errors.
+export function validateDeclarationSyntax(statement: ts.Statement): void {
+  const source = statement.getSourceFile();
+  if (!getParseDiagnostics(source).length) {
+    return;
+  }
+  const isolated = ts.createSourceFile(source.fileName, statement.getText(source), ts.ScriptTarget.Latest);
+  const first = getParseDiagnostics(isolated)[0];
+  if (first) {
+    const offset = statement.getStart(source) + (first.start || 0);
+    const location = source.getLineAndCharacterOfPosition(offset);
+    throw new DeclarationError(`${source.fileName}:${location.line + 1}:${location.character + 1}: ` +
+      ts.flattenDiagnosticMessageText(first.messageText, ' '));
+  }
 }
 
 export function isArktsOne(node: ts.Node, sourceFile: ts.SourceFile): boolean {
@@ -61,6 +126,48 @@ export function isArktsOne(node: ts.Node, sourceFile: ts.SourceFile): boolean {
     }
   }
   return true;
+}
+
+export function validateComponentExports(filePath: string, names: Set<string>, required?: string[]): void {
+  if (required === undefined) {
+    const match = /^@ohos\.arkui\.advanced\.([\w$]+)(?:\.static)?\.d\.(?:ets|ats)$/.exec(path.basename(filePath));
+    if (!match) {
+      return;
+    }
+    required = [match[1]];
+  }
+  if (!Array.isArray(required) || !required.length || new Set(required).size !== required.length ||
+      required.some(name => typeof name !== 'string' || !/^[A-Za-z_$][\w$]*$/.test(name))) {
+    throw new Error(`${filePath}: requiredExports must contain unique component names`);
+  }
+  required.forEach(name => {
+    if (!names.has(name)) {
+      throw new Error(`${filePath}: missing exported component "${name}"`);
+    }
+  });
+}
+
+// Never copy executable SDK initializers into a mock.
+export function literalInitializer(declaration: ts.VariableDeclaration, source: ts.SourceFile): string | undefined {
+  const value = declaration.initializer;
+  if (!value) {
+    if (!declaration.type) {
+      throw new DeclarationError(`${source.fileName}: missing type for ${declaration.name.getText(source)}`);
+    }
+    return undefined;
+  }
+  if (ts.isNumericLiteral(value) || ts.isStringLiteral(value) || value.kind === ts.SyntaxKind.TrueKeyword ||
+      value.kind === ts.SyntaxKind.FalseKeyword || (ts.isPrefixUnaryExpression(value) &&
+      (value.operator === ts.SyntaxKind.MinusToken || value.operator === ts.SyntaxKind.PlusToken) &&
+      ts.isNumericLiteral(value.operand))) {
+    return value.getText(source);
+  }
+  throw new DeclarationError(`${source.fileName}: unsupported initializer for ${declaration.name.getText(source)}`);
+}
+
+export function decoratorName(decorator: ts.Decorator, source: ts.SourceFile): string {
+  const expression = decorator.expression;
+  return (ts.isCallExpression(expression) ? expression.expression : expression).getText(source);
 }
 
 export function hasModifier(node: ts.Node, kind: ts.SyntaxKind): boolean {
@@ -113,6 +220,22 @@ export function moduleNameFromPath(filePath: string): string {
 export function writeTextFile(filePath: string, content: string): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, content, 'utf8');
+}
+
+// Only prune files owned by this generator. Output directories can also contain unrelated build products.
+export function pruneGeneratedFiles(directory: string, pattern: RegExp, expected: Set<string>, marker: string): void {
+  if (!fs.existsSync(directory) || !fs.lstatSync(directory).isDirectory()) {
+    return;
+  }
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    if (!entry.isFile() || !pattern.test(entry.name) || expected.has(entry.name)) {
+      continue;
+    }
+    const file = path.join(directory, entry.name);
+    if (fs.readFileSync(file, 'utf8').split('\n').includes(marker)) {
+      fs.unlinkSync(file);
+    }
+  }
 }
 
 export function writeDepfile(

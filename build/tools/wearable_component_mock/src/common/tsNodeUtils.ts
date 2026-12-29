@@ -14,7 +14,10 @@
  */
 
 import ts from 'typescript';
-import { generateKeyValue, getDeclarationName, hasModifier } from './commonUtils';
+import {
+  DeclarationError, decoratorName, generateKeyValue, getDeclarationName, hasModifier, isArktsOne, literalInitializer,
+  recoverDeclaration
+} from './commonUtils';
 import { ComponentVersion, KeyValue, KeyValueTypes, Members, MockBuffer } from '../types';
 
 function handleDefaultOrExport(record: KeyValue, node: ts.Node, ambientNamespace = false): void {
@@ -26,7 +29,7 @@ function handleDefaultOrExport(record: KeyValue, node: ts.Node, ambientNamespace
 function componentVersion(node: ts.ClassDeclaration, sourceFile: ts.SourceFile): ComponentVersion | undefined {
   const decorators = node.decorators || [];
   for (const decorator of decorators) {
-    const text = decorator.expression.getText(sourceFile);
+    const text = decoratorName(decorator, sourceFile);
     if (text === 'ComponentV2') {
       return 'v2';
     }
@@ -58,6 +61,9 @@ function handleHeritageClause(
   sourceFile: ts.SourceFile,
   record: KeyValue
 ): void {
+  if (node.token !== ts.SyntaxKind.ExtendsKeyword) {
+    return;
+  }
   const heritage = node.types[0];
   if (!heritage) {
     return;
@@ -77,11 +83,10 @@ function handleCallableElement(
   parent: KeyValue
 ): void {
   let name: string;
-  let isStatic = false;
+  const isStatic = hasModifier(node, ts.SyntaxKind.StaticKeyword);
   let accessor: 'get' | 'set' | undefined;
   if (ts.isMethodDeclaration(node) || ts.isMethodSignature(node)) {
     name = getDeclarationName(node.name, sourceFile);
-    isStatic = hasModifier(node, ts.SyntaxKind.StaticKeyword);
   } else if (ts.isGetAccessor(node) || ts.isSetAccessor(node)) {
     name = getDeclarationName(node.name, sourceFile);
     accessor = ts.isGetAccessor(node) ? 'get' : 'set';
@@ -104,9 +109,16 @@ function handleClassElement(
   members: Members,
   parent: KeyValue
 ): void {
+  if (!isArktsOne(member, sourceFile)) {
+    return;
+  }
+  if (member.name && !(ts.isIdentifier(member.name) && member.name.text) &&
+      !/^[A-Za-z_$][\w$]*$/.test(getDeclarationName(member.name, sourceFile))) {
+    recoverDeclaration(new DeclarationError('Unsupported JS member name'), member, 'skipped member');
+    return;
+  }
   if (ts.isConstructorDeclaration(member)) {
     parent.hasConstructor = true;
-    parent.constructorParams.push(member.parameters.map(parameter => parameter.getText(sourceFile)).join(', '));
     return;
   }
   if (ts.isCallSignatureDeclaration(member)) {
@@ -193,7 +205,7 @@ function numericInitializer(node: ts.Expression, members: Members, sourceFile: t
   if (ts.isBinaryExpression(node)) {
     return binaryInitializer(node, members, sourceFile);
   }
-  throw new Error(`Unsupported numeric enum initializer: ${node.getText(sourceFile)}`);
+  throw new DeclarationError(`Unsupported numeric enum initializer: ${node.getText(sourceFile)}`);
 }
 
 function binaryInitializer(node: ts.BinaryExpression, members: Members, sourceFile: ts.SourceFile): number {
@@ -221,7 +233,7 @@ function binaryInitializer(node: ts.BinaryExpression, members: Members, sourceFi
     case ts.SyntaxKind.CaretToken:
       return left ^ right;
     default:
-      throw new Error(`Unsupported enum binary operator: ${node.operatorToken.getText(sourceFile)}`);
+      throw new DeclarationError(`Unsupported enum binary operator: ${node.operatorToken.getText(sourceFile)}`);
   }
 }
 
@@ -246,13 +258,20 @@ export function handleEnumDeclaration(
   handleDefaultOrExport(enumName, node, ambientNamespace);
   let nextNumber = 0;
   node.members.forEach(member => {
+    if (!isArktsOne(member, sourceFile)) {
+      return;
+    }
     const memberName = generateKeyValue(getDeclarationName(member.name, sourceFile), KeyValueTypes.PROPERTY, enumName);
-    if (member.initializer) {
-      memberName.value = enumInitializer(member.initializer, enumName.members, sourceFile);
-    } else if (nextNumber === null) {
-      throw new Error(`Enum member requires an initializer: ${name}.${memberName.key}`);
-    } else {
-      memberName.value = nextNumber;
+    try {
+      if (!member.initializer && nextNumber === null) {
+        throw new DeclarationError(`Enum member requires an initializer: ${name}.${memberName.key}`);
+      }
+      memberName.value = member.initializer ?
+        enumInitializer(member.initializer, enumName.members, sourceFile) : nextNumber;
+    } catch (error) {
+      recoverDeclaration(error, member, `omitted ${name}.${memberName.key}`);
+      nextNumber = null;
+      return;
     }
     memberName.isNumeric = typeof memberName.value === 'number';
     enumName.members[memberName.key] = memberName;
@@ -288,11 +307,23 @@ export function handleVariableStatement(
   node: ts.VariableStatement,
   members: Members,
   parent: KeyValue,
-  ambientNamespace = false
+  ambientNamespace = false,
+  runtimeModule = false
 ): void {
   node.declarationList.declarations.forEach(declaration => {
     const name = getDeclarationName(declaration.name, sourceFile);
     const variable = generateKeyValue(name, KeyValueTypes.VARIABLE, parent);
+    if (runtimeModule) {
+      if (!ts.isIdentifier(declaration.name) || members[name]) {
+        throw new DeclarationError(`${sourceFile.fileName}: duplicate or invalid variable "${name}"`);
+      }
+      try {
+        variable.value = literalInitializer(declaration, sourceFile);
+      } catch (error) {
+        recoverDeclaration(error, declaration, `using inert default for ${name}`);
+        variable.value = declaration.type ? undefined : 'undefined';
+      }
+    }
     variable.isNeedMock = true;
     variable.typeText = declaration.type?.getText(sourceFile) || '';
     handleDefaultOrExport(variable, node, ambientNamespace);
@@ -308,6 +339,7 @@ export function handleTypeAliasDeclaration(
   ambientNamespace = false
 ): void {
   const alias = generateKeyValue(node.name.getText(sourceFile), KeyValueTypes.TYPE_ALIAS, parent);
+  alias.aliasDeclaration = node;
   alias.typeText = node.type.getText(sourceFile);
   handleDefaultOrExport(alias, node, ambientNamespace);
   members[alias.key] = alias;
@@ -330,8 +362,8 @@ export function handleExportDeclaration(
   parent: KeyValue,
   pendingExports: KeyValue[]
 ): void {
-  if (!ts.isNamedExports(node.exportClause) || node.moduleSpecifier) {
-    return;
+  if (!node.exportClause || !ts.isNamedExports(node.exportClause) || node.moduleSpecifier) {
+    throw new DeclarationError(`${sourceFile.fileName}: unsupported re-export ${node.getText(sourceFile)}`);
   }
   node.exportClause.elements.forEach(element => {
     const localName = (element.propertyName || element.name).getText(sourceFile);

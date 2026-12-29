@@ -60,12 +60,12 @@ export interface KeyValue {
   isNeedMock?: boolean;
   isNumeric?: boolean;
   hasConstructor?: boolean;
-  constructorParams: string[];
   isCallable?: boolean;
   accessor?: AccessorKind;
   componentVersion?: ComponentVersion;
   returnType?: string;
   typeText?: string;
+  aliasDeclaration?: ts.TypeAliasDeclaration;
   value?: string | number;
 }
 
@@ -82,6 +82,7 @@ export interface MockBuffer {
   rawFilePath: string;
   sourceFile: ts.SourceFile;
   contents: KeyValue;
+  declarationError?: Error;
   kind: ComponentKind;
   component: string;
   options: ManifestOptions;
@@ -89,6 +90,8 @@ export interface MockBuffer {
 }
 
 export interface ManifestOptions {
+  dialog?: string;
+  requiredExports?: string[];
   skip?: string[];
   only?: string[];
 }
@@ -102,10 +105,9 @@ export interface ComponentSpec {
   artifact?: ArtifactMetadata;
 }
 
-export interface ManifestEntry {
+export interface ManifestEntry extends ManifestOptions {
+  frontend?: ('dynamic' | 'static')[];
   path: string;
   name?: string;
   kind?: ComponentKind;
-  skip?: string[];
-  only?: string[];
 }

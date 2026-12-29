@@ -14,7 +14,10 @@
  */
 
 import ts from 'typescript';
-import { generateKeyValue, getDeclarationName, hasModifier, isArktsOne } from '../common/commonUtils';
+import {
+  DeclarationError, generateKeyValue, getDeclarationName, hasModifier, isArktsOne, recoverDeclaration, skipSymbol,
+  validateDeclarationSyntax
+} from '../common/commonUtils';
 import {
   handleClassDeclaration,
   handleEnumDeclaration,
@@ -33,8 +36,7 @@ function handleModuleDeclaration(
   node: ts.ModuleDeclaration,
   mockBuffer: MockBuffer,
   members: Members,
-  parent: KeyValue,
-  pendingExports: KeyValue[]
+  parent: KeyValue
 ): void {
   const name = getDeclarationName(node.name, sourceFile);
   const module = generateKeyValue(name, KeyValueTypes.MODULE, parent);
@@ -42,7 +44,7 @@ function handleModuleDeclaration(
   module.isExport = hasModifier(node, ts.SyntaxKind.ExportKeyword);
   members[name] = module;
   if (node.body && ts.isModuleBlock(node.body)) {
-    assembleStatements(node.body.statements, sourceFile, mockBuffer, module.members, module, pendingExports, true);
+    assembleStatements(node.body.statements, sourceFile, mockBuffer, module.members, module, true);
   }
 }
 
@@ -58,10 +60,16 @@ function handleStatement(
   if (!isArktsOne(node, sourceFile)) {
     return;
   }
+  if (ts.isClassDeclaration(node) || ts.isEnumDeclaration(node) || ts.isFunctionDeclaration(node)) {
+    const name = node.name?.text;
+    if (name && members[name] && !(ts.isFunctionDeclaration(node) && members[name].type === KeyValueTypes.FUNCTION)) {
+      throw new DeclarationError(`${sourceFile.fileName}: duplicate runtime declaration "${name}"`);
+    }
+  }
   if (ts.isImportDeclaration(node)) {
     handleImportDeclaration(sourceFile, node, members, parent);
   } else if (ts.isModuleDeclaration(node)) {
-    handleModuleDeclaration(sourceFile, node, mockBuffer, members, parent, pendingExports);
+    handleModuleDeclaration(sourceFile, node, mockBuffer, members, parent);
   } else if (ts.isTypeAliasDeclaration(node)) {
     handleTypeAliasDeclaration(sourceFile, node, members, parent, ambientNamespace);
   } else if (ts.isClassDeclaration(node)) {
@@ -77,48 +85,137 @@ function handleStatement(
   } else if (ts.isExportDeclaration(node)) {
     handleExportDeclaration(sourceFile, node, parent, pendingExports);
   } else if (ts.isVariableStatement(node)) {
-    handleVariableStatement(sourceFile, node, members, parent, ambientNamespace);
+    handleVariableStatement(sourceFile, node, members, parent, ambientNamespace, mockBuffer.kind === 'module');
   }
 }
 
-function applyPendingExports(parent: KeyValue, pendingExports: KeyValue[]): void {
+function applyPendingExports(parent: KeyValue, pendingExports: KeyValue[], filePath: string): void {
   pendingExports.forEach(exported => {
     const target = parent.members[exported.key];
     if (!target) {
-      return;
+      throw new DeclarationError(`${filePath}: missing local declaration for export "${exported.key}"`);
+    }
+    if (target.isExport && !target.exportNames.length) {
+      target.exportNames.push(target.key);
     }
     target.isExport = true;
-    target.isDefault = exported.isDefault;
-    target.exportNames = exported.exportNames;
+    target.isDefault = target.isDefault || exported.isDefault;
+    target.exportNames.push(...exported.exportNames);
   });
 }
 
 function assembleStatements(
-  statements: ts.NodeArray<ts.Statement>,
+  statements: readonly ts.Statement[],
   sourceFile: ts.SourceFile,
   mockBuffer: MockBuffer,
   members: Members,
   parent: KeyValue,
-  pendingExports: KeyValue[],
   ambientNamespace = false
 ): void {
   const localExports: KeyValue[] = [];
   statements.forEach(node => {
     handleStatement(node, sourceFile, mockBuffer, members, parent, localExports, ambientNamespace);
   });
-  pendingExports.push(...localExports);
-  applyPendingExports(parent, localExports);
+  applyPendingExports(parent, localExports, sourceFile.fileName);
 }
 
-export function getSourceFileAssembly(sourceFile: ts.SourceFile, mockBuffer: MockBuffer): void {
-  const pendingExports: KeyValue[] = [];
-  assembleStatements(
-    sourceFile.statements,
-    sourceFile,
-    mockBuffer,
-    mockBuffer.contents.members,
-    mockBuffer.contents,
-    pendingExports
-  );
-  applyPendingExports(mockBuffer.contents, pendingExports);
+function inferGlobalComponentName(source: ts.SourceFile, preferred: string): string {
+  const interfaces = new Set(source.statements.filter(ts.isInterfaceDeclaration)
+    .filter(node => isArktsOne(node, source)).map(node => node.name.text));
+  const candidates = new Set<string>();
+  for (const statement of source.statements.filter(ts.isVariableStatement)) {
+    if (!isArktsOne(statement, source)) {
+      continue;
+    }
+    for (const variable of statement.declarationList.declarations) {
+      const name = getDeclarationName(variable.name, source);
+      const type = variable.type?.getText(source);
+      if (type === `${name}Interface` && interfaces.has(type)) {
+        candidates.add(name);
+      }
+    }
+  }
+  if (candidates.has(preferred)) {
+    return preferred;
+  }
+  if (candidates.size !== 1) {
+    throw new Error(`Cannot infer global component name from ${source.fileName}; specify "name" in manifest`);
+  }
+  return Array.from(candidates)[0];
+}
+
+function selectedNames(buffer: MockBuffer): Set<string> {
+  if (buffer.kind === 'ui-context') {
+    return new Set(['UIContext']);
+  }
+  const { component, options } = buffer;
+  if (component === 'CommonMethod') {
+    return new Set([component]);
+  }
+  const names = new Set<string>();
+  if (!skipSymbol(component, options)) {
+    names.add(component);
+    names.add(`${component}Interface`);
+    names.add(`${component}Attribute`);
+  }
+  if (options.dialog && !skipSymbol(options.dialog, options)) {
+    names.add(options.dialog);
+  }
+  return names;
+}
+
+function matchesName(statement: ts.Statement, names: Set<string>): boolean {
+  if (ts.isVariableStatement(statement)) {
+    return statement.declarationList.declarations.some(node => ts.isIdentifier(node.name) && names.has(node.name.text));
+  }
+  return (ts.isClassDeclaration(statement) || ts.isInterfaceDeclaration(statement)) &&
+    !!statement.name && names.has(statement.name.text);
+}
+
+function moduleStatements(source: ts.SourceFile): ts.Statement[] {
+  // Only exported variables have runtime values. An export list can appear after the declaration.
+  const exported = new Set<string>();
+  for (const statement of source.statements) {
+    if (!isArktsOne(statement, source)) {
+      continue;
+    }
+    if (ts.isExportAssignment(statement)) {
+      exported.add(statement.expression.getText(source));
+    } else if (ts.isExportDeclaration(statement) && statement.exportClause && ts.isNamedExports(statement.exportClause)) {
+      for (const element of statement.exportClause.elements) {
+        exported.add((element.propertyName || element.name).text);
+      }
+    }
+  }
+  return source.statements.filter(statement => !ts.isVariableStatement(statement) ||
+    hasModifier(statement, ts.SyntaxKind.ExportKeyword) || matchesName(statement, exported));
+}
+
+function validateRuntimeStatement(statement: ts.Statement, source: ts.SourceFile): void {
+  try {
+    validateDeclarationSyntax(statement);
+  } catch (error) {
+    // Types are erased in JS. Keep the callable names only for a bounded, named declaration.
+    if (!(ts.isClassDeclaration(statement) || ts.isInterfaceDeclaration(statement)) ||
+        !statement.name || !statement.getText(source).trimEnd().endsWith('}')) {
+      throw error;
+    }
+    recoverDeclaration(error, statement, `using recovered JS signatures for ${statement.name.text}`);
+  }
+}
+
+export function getSourceFileAssembly(source: ts.SourceFile, buffer: MockBuffer, inferName = false): void {
+  if (inferName) {
+    buffer.component = inferGlobalComponentName(source, buffer.component);
+  }
+  const names = buffer.kind === 'module' ? undefined : selectedNames(buffer);
+  const statements = names ? source.statements.filter(node => matchesName(node, names)) : moduleStatements(source);
+  for (const statement of statements) {
+    // Module interfaces are erased. Aliases are checked when a runtime value uses them.
+    if (isArktsOne(statement, source) && (names || (!ts.isInterfaceDeclaration(statement) &&
+        !ts.isTypeAliasDeclaration(statement) && !ts.isImportDeclaration(statement)))) {
+      validateRuntimeStatement(statement, source);
+    }
+  }
+  assembleStatements(statements, source, buffer, buffer.contents.members, buffer.contents);
 }
