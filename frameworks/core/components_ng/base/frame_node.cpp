@@ -3364,7 +3364,8 @@ void FrameNode::ThrottledVisibleTask()
     CHECK_NULL_VOID(pipeline);
     double ratio = VISIBLE_RATIO_MIN;
     const auto& renderContext = GetRenderContext();
-    if (!renderContext || !renderContext->HasRenderNode() || renderContext->IsOnRenderTree()) {
+    if (!renderContext || !renderContext->HasRenderNode() || renderContext->IsOnRenderTree()
+        || renderContext->CanNodeBeDeletedForVisibleAreaChange(Claim(this))) {
         auto visibleResult = GetCacheVisibleRect(pipeline->GetVsyncTime());
         RectF frameRect = userCallback.measureFromViewport ? visibleResult.innerFrameRect : visibleResult.frameRect;
         RectF visibleRect = userCallback.measureFromViewport ? visibleResult.innerVisibleRect
@@ -7424,9 +7425,8 @@ RefPtr<LayoutWrapper> FrameNode::GetChildByIndex(uint32_t index, bool isCache)
 
 FrameNode* FrameNode::GetFrameNodeChildByIndex(uint32_t index, bool isCache, bool isExpand)
 {
-    auto frameNode =
-        isExpand ? DynamicCast<FrameNode>(frameProxy_->GetFrameNodeByIndex(index, true, isCache, false, false))
-                 : DynamicCast<FrameNode>(UINode::GetFrameChildByIndexWithoutExpanded(index));
+    auto frameNode = isExpand ? DynamicCast<FrameNode>(frameProxy_->GetFrameNodeByIndex(index, true, isCache, false, false))
+                              : DynamicCast<FrameNode>(UINode::GetFrameChildByIndexWithoutExpanded(index));
     return RawPtr(frameNode);
 }
 
