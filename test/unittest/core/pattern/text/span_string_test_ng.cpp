@@ -2959,6 +2959,68 @@ HWTEST_F(SpanStringTestNg, SpanStringGetLayoutInfo008, TestSize.Level1)
 }
 
 /**
+ * @tc.name: SpanStringGetLayoutInfo009
+ * @tc.desc: Test SpanString::GetLayoutInfo removes the trailing newline of the paragraph split by
+ *           ConstructParagraphSpanGroup, aligned with MultipleParagraphLayoutAlgorithm
+ * @tc.type: FUNC
+ */
+HWTEST_F(SpanStringTestNg, SpanStringGetLayoutInfo009, TestSize.Level1)
+{
+    // The paragraph style of "aaaa" differs from "bbbb" (maxLines), so ConstructParagraphSpanGroup
+    // splits at '\n' and marks the trailing newline of the first paragraph to be removed.
+    auto spanString = AceType::MakeRefPtr<SpanString>(u"aaaa\nbbbb");
+    SpanParagraphStyle paragraphStyle;
+    paragraphStyle.maxLines = 2;
+    auto paragraphStyleSpan = AceType::MakeRefPtr<ParagraphStyleSpan>(paragraphStyle, 0, 4);
+    spanString->AddSpan(paragraphStyleSpan);
+
+    auto paragraph = MockParagraph::GetOrCreateMockParagraph();
+    ASSERT_NE(paragraph, nullptr);
+    std::u16string firstParaText = u"aaaa";
+    std::u16string secondParaText = u"bbbb";
+    std::u16string newlineOnly = u"\n";
+    // The trailing '\n' marked by ConstructParagraphSpanGroup must not be added to the paragraph,
+    // same as SpanItem::UpdateParagraph in the real layout path.
+    EXPECT_CALL(*paragraph, AddText(newlineOnly)).Times(0);
+    EXPECT_CALL(*paragraph, AddText(firstParaText)).Times(1);
+    EXPECT_CALL(*paragraph, AddText(secondParaText)).Times(1);
+
+    // Test GetLayoutInfo
+    std::optional<double> maxWidth = 500.0;
+    auto paraVec = SpanString::GetLayoutInfo(spanString, maxWidth);
+
+    // "aaaa" and "bbbb" are split into two paragraphs, each without the trailing newline
+    EXPECT_EQ(paraVec.size(), 2);
+}
+
+/**
+ * @tc.name: SpanStringGetLayoutInfo010
+ * @tc.desc: Test SpanString::GetLayoutInfo keeps the newline inside the paragraph when
+ *           ConstructParagraphSpanGroup does not split the spans
+ * @tc.type: FUNC
+ */
+HWTEST_F(SpanStringTestNg, SpanStringGetLayoutInfo010, TestSize.Level1)
+{
+    // No paragraph style difference: spans are not split at '\n', the newline stays inside the
+    // single paragraph text, same as the real layout path.
+    auto spanString = AceType::MakeRefPtr<SpanString>(u"first\nsecond");
+
+    auto paragraph = MockParagraph::GetOrCreateMockParagraph();
+    ASSERT_NE(paragraph, nullptr);
+    std::u16string firstSpanText = u"first\n";
+    std::u16string secondSpanText = u"second";
+    EXPECT_CALL(*paragraph, AddText(firstSpanText)).Times(1);
+    EXPECT_CALL(*paragraph, AddText(secondSpanText)).Times(1);
+
+    // Test GetLayoutInfo
+    std::optional<double> maxWidth = 500.0;
+    auto paraVec = SpanString::GetLayoutInfo(spanString, maxWidth);
+
+    // No paragraph split happened, a single paragraph is measured with the newline kept
+    EXPECT_EQ(paraVec.size(), 1);
+}
+
+/**
  * Test SpanString subclass that allows injecting nullptr into spansMap_,
  * simulating the state after GetSubSpan returns nullptr (before Fix 1).
  */
