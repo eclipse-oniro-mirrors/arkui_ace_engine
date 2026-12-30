@@ -45,6 +45,7 @@
 #include "core/components/container_modal/container_modal_constants.h"
 #include "core/components_ng/base/ui_node_gc.h"
 #include "core/components_ng/manager/display_sync/ui_display_sync_manager.h"
+#include "core/components_ng/manager/page_scene/page_scene_text_input_runtime.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_config.h"
 #include "core/components_ng/render/animation_utils.h"
 #include "core/pipeline/container_window_manager.h"
@@ -608,6 +609,11 @@ bool PipelineBase::Dump(const std::vector<std::string>& params) const
         return true;
     }
     return OnDumpInfo(params);
+}
+
+RefPtr<NG::PageSceneTextInputRuntime> PipelineBase::GetPageSceneTextInputRuntime(bool) const
+{
+    return nullptr;
 }
 
 bool PipelineBase::IsDestroyed()

@@ -65,6 +65,7 @@ enum class FoldStatus : uint32_t;
 enum class FoldDisplayMode : uint32_t;
 namespace NG {
 class FrameNode;
+class PageSceneTextInputRuntime;
 class THPExtraManager;
 struct UIExtCallbackEvent;
 enum class UIExtCallbackEventId : uint32_t;
@@ -1504,6 +1505,11 @@ public:
     void SetUiDvsyncSwitch(bool on, FromWhom fromWhom = FromWhom::INNER);
     virtual bool GetOnShow() const = 0;
     bool IsDestroyed();
+    virtual RefPtr<NG::PageSceneTextInputRuntime> GetPageSceneTextInputRuntime(bool useSharedOwner = false) const;
+    virtual std::string GetCurrentPageName()
+    {
+        return {};
+    }
 
     void SetDestroyed();
 

@@ -200,27 +200,6 @@ struct PageSceneReportState {
     std::chrono::steady_clock::time_point lastReportTime;
 };
 
-class PageSceneInputCountTracker {
-public:
-    // startNodes carries Inspector-style page and overlay traversal roots
-    // resolved by DumpUtil. AtomicService structure markers are not
-    // traversal roots.
-    void Initialize(const PageSceneRuleSet& ruleSet, const PageSceneRule& rule,
-        const DumpStartNodeSet& startNodes);
-    void Reset();
-    const std::vector<PageSceneNodeInfo>& GetVisibleInputNodes() const;
-
-private:
-    void CollectInputNodes(const PageSceneRuleSet& ruleSet, const PageSceneRule& rule, const RefPtr<UINode>& node);
-    std::optional<PageSceneNodeInfo> BuildNodeInfo(
-        const PageSceneRuleSet& ruleSet, const PageSceneRule& rule, const RefPtr<FrameNode>& node) const;
-
-    std::vector<PageSceneNodeInfo> visibleInputNodes_;
-    RectF pageViewportRect_;
-
-    bool IsOpacityVisible(const RefPtr<FrameNode>& node) const;
-};
-
 struct CompiledSplitRuleSet {
     // CompileSplitRuleSet retains only SPLIT rules, including disabled entries.
     PageSceneRuleSet ruleSet;
@@ -244,18 +223,14 @@ public:
         const RefPtr<FrameNode>& containerModalNode, const RefPtr<FrameNode>& lastPageNode,
         const RefPtr<OverlayManager>& overlayManager);
 
-    int32_t RegisterRuleSet(int32_t processId, const std::string& ruleJson);
-    int32_t UnregisterRuleSet(int32_t processId, const std::string& ruleSetId);
-    int32_t BeginGetPageScene(int32_t processId, const std::string& ruleJsonOrRuleSetId, std::string& ruleJson);
-    void CompleteGetPageScene(int32_t processId);
+    // Shared TEXT_EDITOR/SPLIT rule-set parser; used by the split compiler and by the
+    // per-pipeline PageSceneTextInputRuntime compiled-rule cache.
+    static std::optional<PageSceneRuleSet> ParseRuleSet(const std::string& ruleJson);
+
     // Legacy rule removal must preserve search rules registered by the same process.
     void ClearProcess(int32_t processId, bool clearSearchRules = true);
 
-    std::vector<std::pair<int32_t, std::string>> GetActiveRuleJsons() const;
-    std::optional<PageSceneMatchResult> MatchPageScene(int32_t processId, const std::string& ruleJson,
-        const DumpStartNodeSet& startNodes, const std::string& pageName, bool forceReportUnmatched);
-    bool ShouldReport(int32_t processId, const PageSceneMatchResult& result);
-    bool IsTextInputNodeType(const std::string& nodeType) const;
+    static bool IsTextInputNodeType(const std::string& nodeType);
 
     bool UpdateSplitRegistration(int32_t processId, const std::string& ruleJson);
     std::optional<CompiledSplitRegistration> GetCompiledSplitRegistration() const;
@@ -321,15 +296,11 @@ public:
 private:
     void StopSearchClickObservationIfIdleLocked();
     void PrunePendingClickCandidatesLocked(int64_t nowMs);
-    std::optional<PageSceneRuleSet> ParseRuleSet(const std::string& ruleJson) const;
-    std::optional<PageSceneRule> ParseRule(const std::unique_ptr<JsonValue>& ruleJson) const;
+    static std::optional<PageSceneRule> ParseRule(const std::unique_ptr<JsonValue>& ruleJson);
     bool ShouldReportSplitLocked(int32_t processId, const PageSceneMatchResult& result);
     std::optional<SearchRuleSet> ParseSearchRuleSet(const std::string& ruleJson) const;
     std::optional<SearchSceneRule> ParseSearchRule(
         const std::unique_ptr<JsonValue>& ruleJson, std::set<std::string>& ruleIds) const;
-    std::string BuildSceneJson(const PageSceneRuleSet& ruleSet, const PageSceneRule& rule,
-        const std::string& pageName, const std::vector<PageSceneNodeInfo>& nodes, bool matched,
-        const std::string& eventName) const;
     std::optional<PageSceneRuleSet> ParseResponseRuleSet(const std::string& ruleJson) const;
     std::optional<PageSceneRule> ParseResponseRule(const std::unique_ptr<JsonValue>& ruleJson) const;
     bool ParseResponsePage(const std::unique_ptr<JsonValue>& pageValue, PageSceneRule& rule) const;
@@ -403,7 +374,6 @@ private:
     std::unordered_map<std::string, PageSceneMatchResult> splitReportStates_;
     std::unordered_map<std::string, PageSceneReportState> splitReportPolicyStates_;
     mutable std::mutex mutex_;
-    std::unordered_map<int32_t, PageSceneRuleSet> registeredRuleSets_;
     std::unordered_map<int32_t, std::unordered_map<std::string, SearchRuleSet>> searchRuleSets_;
     std::unordered_map<int32_t, std::unordered_map<std::string, PageSceneRuleSet>> responseRuleSets_;
     SearchPresenceStateMachine presenceStateMachine_;
@@ -412,8 +382,6 @@ private:
     std::unordered_map<std::string, SearchClickCandidate> pendingClickCandidates_;
     // Keep a bounded history across consumes so DOWN and click report only once.
     std::unordered_map<std::string, int64_t> recentClickOperations_;
-    std::set<int32_t> pendingGetProcesses_;
-    std::unordered_map<std::string, PageSceneReportState> reportStates_;
     // Stability gate callback (injected by UIContentImpl, reusing
     // ContentChangeManager's IsScrolling/IsTransitioning/IsSwiperScrolling).
     IsContentStableFunction isContentStableFunc_;

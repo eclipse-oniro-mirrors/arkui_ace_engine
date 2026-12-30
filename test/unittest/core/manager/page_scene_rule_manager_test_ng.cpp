@@ -64,33 +64,20 @@ DumpStartNodeSet PipelineContext::GetDumpStartNodes() const
 namespace {
 constexpr int32_t PAGE_SCENE_NO_ERROR = 0;
 constexpr int32_t PAGE_SCENE_PARAM_INVALID = 4;
-constexpr int32_t PAGE_SCENE_LAST_UNFINISH = 5;
 constexpr int32_t TEST_PROCESS_ID = 1001;
 constexpr int32_t SECOND_PROCESS_ID = 1002;
 constexpr int32_t TEST_ROOT_ID = 2000;
 constexpr int32_t TEST_TEXT_INPUT_ID = 2001;
 constexpr int32_t TEST_TEXT_AREA_ID = 2002;
-constexpr int32_t TEST_SEARCH_ID = 2003;
-constexpr int32_t TEST_SEARCH_FIELD_ID = 2004;
-constexpr int32_t TEST_RICH_EDITOR_ID = 2005;
 constexpr int32_t TEST_PIPELINE_ROOT_ID = 2006;
-constexpr int32_t TEST_STAGE_ID = 2007;
 constexpr int32_t TEST_DIALOG_ID = 2008;
-constexpr int32_t TEST_OVERLAY_ID = 2009;
 constexpr int32_t TEST_DIALOG_INPUT_ID = 2010;
 constexpr int32_t TEST_OVERLAY_INPUT_ID = 2011;
-constexpr int32_t TEST_ATOMIC_NODE_ID = 2012;
-constexpr int32_t TEST_ATOMIC_ROOT_ID = 2013;
-constexpr int32_t TEST_STAGE_WRAPPER_ID = 2014;
-constexpr int32_t TEST_MENU_BAR_ID = 2015;
-constexpr int32_t TEST_MENU_INPUT_ID = 2016;
 constexpr int32_t TEST_RESPONSE_NODE_ID = 2017;
 constexpr int32_t MATCH_THRESHOLD = 2;
-constexpr int32_t INVALID_THRESHOLD = 0;
 constexpr int32_t DEFAULT_MIN_REPORT_INTERVAL_MS = 500;
 constexpr int32_t ONE_MATCHED_NODE = 1;
 constexpr int32_t TWO_MATCHED_NODES = 2;
-constexpr int32_t THREE_MATCHED_NODES = 3;
 constexpr float ROOT_X = 0.0f;
 constexpr float ROOT_Y = 0.0f;
 constexpr float ROOT_WIDTH = 720.0f;
@@ -103,8 +90,6 @@ constexpr float THIRD_NODE_X = 50.0f;
 constexpr float THIRD_NODE_Y = 140.0f;
 constexpr float INPUT_WIDTH = 200.0f;
 constexpr float INPUT_HEIGHT = 40.0f;
-constexpr float OFFSCREEN_NODE_Y = ROOT_HEIGHT + INPUT_HEIGHT;
-constexpr float MOVED_NODE_OFFSET = 100.0f;
 const std::string TEST_PAGE_NAME = "pages/Index";
 const std::string TEST_RULE_SET_ID = "default_scene_rules";
 const std::string TEST_RULE_ID = "text_editor_rule_001";
@@ -170,49 +155,6 @@ std::string BuildRuleJson(bool includeUnfocusable = false, bool includeText = fa
         ]
     })";
 }
-
-std::string BuildInvalidRuleJson(const std::string& sceneType, const std::string& operatorName, int32_t threshold)
-{
-    return std::string(R"({
-        "version": 1,
-        "ruleSetId": "default_scene_rules",
-        "rules": [
-            {
-                "ruleId": "text_editor_rule_001",
-                "sceneType": ")") + sceneType + R"(",
-                "selector": {
-                    "nodeTypes": ["TextInput"]
-                },
-                "condition": {
-                    "operator": ")" + operatorName + R"(",
-                    "threshold": )" + std::to_string(threshold) + R"(
-                }
-            }
-        ]
-    })";
-}
-
-std::string BuildUnsupportedVersionRuleJson()
-{
-    return R"({
-        "version": 2,
-        "ruleSetId": "default_scene_rules",
-        "rules": [
-            {
-                "ruleId": "text_editor_rule_001",
-                "sceneType": "TEXT_EDITOR",
-                "selector": {
-                    "nodeTypes": ["TextInput"]
-                },
-                "condition": {
-                    "operator": "COUNT_GTE",
-                    "threshold": 2
-                }
-            }
-        ]
-    })";
-}
-
 RefPtr<FrameNode> CreateTestNodeWithPattern(
     const std::string& tag, int32_t nodeId, const RectF& paintRect, const RefPtr<Pattern>& pattern,
     bool focusable = true)
@@ -303,39 +245,12 @@ RefPtr<FrameNode> CreateTextFieldNode(
     }
     return node;
 }
-
-RefPtr<FrameNode> CreateRichEditorNode(int32_t nodeId, const RectF& paintRect, const std::string& placeholder)
-{
-    auto node = CreateTestNodeWithPattern(
-        V2::RICH_EDITOR_ETS_TAG, nodeId, paintRect, AceType::MakeRefPtr<RichEditorPattern>());
-    if (node) {
-        auto layoutProperty = node->GetLayoutProperty<RichEditorLayoutProperty>();
-        if (layoutProperty) {
-            layoutProperty->UpdatePlaceholder(UtfUtils::Str8ToStr16(placeholder));
-        }
-    }
-    return node;
-}
-
 void AddChild(const RefPtr<FrameNode>& parent, const RefPtr<FrameNode>& child)
 {
     ASSERT_NE(parent, nullptr);
     ASSERT_NE(child, nullptr);
     child->MountToParent(parent);
 }
-
-void UpdateNodeRect(const RefPtr<FrameNode>& node, const RectF& paintRect)
-{
-    ASSERT_NE(node, nullptr);
-    auto geometryNode = node->GetGeometryNode();
-    ASSERT_NE(geometryNode, nullptr);
-    geometryNode->SetFrameOffset(OffsetF(paintRect.GetX(), paintRect.GetY()));
-    geometryNode->SetFrameSize(SizeF(paintRect.Width(), paintRect.Height()));
-    auto renderContext = AceType::DynamicCast<MockRenderContext>(node->GetRenderContext());
-    ASSERT_NE(renderContext, nullptr);
-    renderContext->SetPaintRectWithTransform(paintRect);
-}
-
 // ---- Search scene (RR-30095586) rule JSON builders for TASK-1 unit tests ----
 const std::string SEARCH_RULE_SET_ID_A = "search-set-a";
 const std::string SEARCH_RULE_SET_ID_B = "search-set-b";
@@ -414,33 +329,6 @@ HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_SplitRootsDoNotWalkPag
     }
     EXPECT_EQ(page->childReads, 0U);
     EXPECT_TRUE(PageSceneRuleManager::CollectSplitStartNodes(root, nullptr, nullptr, nullptr).pageStartNodes.empty());
-}
-
-/**
- * @tc.name: PageSceneRuleManager_RegisterRuleSet001
- * @tc.desc: Test valid rule registration, duplicate registration, includeText rule, and invalid rules.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_RegisterRuleSet001, TestSize.Level1)
-{
-    PageSceneRuleManager manager;
-    EXPECT_EQ(manager.RegisterRuleSet(TEST_PROCESS_ID, "invalid json"), PAGE_SCENE_PARAM_INVALID);
-    EXPECT_EQ(manager.RegisterRuleSet(TEST_PROCESS_ID, EMPTY_RULES_JSON), PAGE_SCENE_PARAM_INVALID);
-    EXPECT_EQ(manager.RegisterRuleSet(TEST_PROCESS_ID, BuildRuleJson()), PAGE_SCENE_NO_ERROR);
-    // A legacy ruleSet is single-per-process; a second registration is rejected.
-    EXPECT_EQ(manager.RegisterRuleSet(TEST_PROCESS_ID, BuildRuleJson()), PAGE_SCENE_LAST_UNFINISH);
-
-    EXPECT_EQ(manager.RegisterRuleSet(SECOND_PROCESS_ID, BuildRuleJson(false, true)), PAGE_SCENE_NO_ERROR);
-    manager.ClearProcess(SECOND_PROCESS_ID);
-    EXPECT_EQ(manager.RegisterRuleSet(SECOND_PROCESS_ID, BuildUnsupportedVersionRuleJson()), PAGE_SCENE_PARAM_INVALID);
-    EXPECT_EQ(manager.RegisterRuleSet(
-        SECOND_PROCESS_ID, BuildInvalidRuleJson("TEXT_EDITOR", "COUNT_GT", MATCH_THRESHOLD)), PAGE_SCENE_PARAM_INVALID);
-    EXPECT_EQ(manager.RegisterRuleSet(
-        SECOND_PROCESS_ID, BuildInvalidRuleJson("UNKNOWN_SCENE", "COUNT_GTE", MATCH_THRESHOLD)),
-        PAGE_SCENE_PARAM_INVALID);
-    EXPECT_EQ(manager.RegisterRuleSet(
-        SECOND_PROCESS_ID, BuildInvalidRuleJson("TEXT_EDITOR", "COUNT_GTE", INVALID_THRESHOLD)),
-        PAGE_SCENE_PARAM_INVALID);
 }
 
 namespace {
@@ -821,726 +709,6 @@ HWTEST_F(PageSceneRuleManagerTestNg, PageSceneResponseObserver_RuleManagementWra
     EXPECT_EQ(observer->UnregisterRuleSet(TEST_PROCESS_ID, OBSERVER_RULE_SET_ID), PAGE_SCENE_NO_ERROR);
     EXPECT_FALSE(observer->HasRegisteredRules());
     observer->ClearProcess(TEST_PROCESS_ID);
-}
-
-/**
- * @tc.name: PageSceneRuleManager_BeginGetPageScene001
- * @tc.desc: Test registered ruleSet Get, one-shot ruleJson Get, pending busy, and unregister cleanup.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_BeginGetPageScene001, TestSize.Level1)
-{
-    PageSceneRuleManager manager;
-    std::string ruleJson;
-
-    EXPECT_EQ(manager.BeginGetPageScene(TEST_PROCESS_ID, "", ruleJson), PAGE_SCENE_PARAM_INVALID);
-    EXPECT_EQ(manager.RegisterRuleSet(TEST_PROCESS_ID, BuildRuleJson()), PAGE_SCENE_NO_ERROR);
-    EXPECT_EQ(manager.BeginGetPageScene(TEST_PROCESS_ID, TEST_RULE_SET_ID, ruleJson), PAGE_SCENE_NO_ERROR);
-    EXPECT_EQ(ruleJson, BuildRuleJson());
-    EXPECT_EQ(manager.BeginGetPageScene(TEST_PROCESS_ID, TEST_RULE_SET_ID, ruleJson), PAGE_SCENE_LAST_UNFINISH);
-
-    manager.CompleteGetPageScene(TEST_PROCESS_ID);
-    ruleJson.clear();
-    EXPECT_EQ(manager.BeginGetPageScene(TEST_PROCESS_ID, BuildRuleJson(), ruleJson), PAGE_SCENE_NO_ERROR);
-    EXPECT_EQ(ruleJson, BuildRuleJson());
-    manager.CompleteGetPageScene(TEST_PROCESS_ID);
-
-    EXPECT_EQ(manager.UnregisterRuleSet(TEST_PROCESS_ID, TEST_RULE_SET_ID), PAGE_SCENE_NO_ERROR);
-    EXPECT_EQ(manager.BeginGetPageScene(TEST_PROCESS_ID, TEST_RULE_SET_ID, ruleJson), PAGE_SCENE_PARAM_INVALID);
-}
-
-/**
- * @tc.name: PageSceneRuleManager_MatchPageScene001
- * @tc.desc: Test TEXT_EDITOR matching JSON includes currentPageName, rect, focusable and no text payload by default.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_MatchPageScene001, TestSize.Level1)
-{
-    auto pageRoot = CreatePageRoot();
-    AddChild(pageRoot, CreateTextInputNode(
-        TEST_TEXT_INPUT_ID, RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-    AddChild(pageRoot, CreateTestNode(
-        V2::TEXTAREA_ETS_TAG, TEST_TEXT_AREA_ID, RectF(SECOND_NODE_X, SECOND_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-
-    PageSceneRuleManager manager;
-    auto result = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(), BuildStartNodes(pageRoot), TEST_PAGE_NAME, false);
-
-    ASSERT_TRUE(result.has_value());
-    EXPECT_TRUE(result->matched);
-    EXPECT_EQ(result->matchedCount, TWO_MATCHED_NODES);
-    EXPECT_EQ(result->ruleSetId, TEST_RULE_SET_ID);
-    EXPECT_EQ(result->ruleId, TEST_RULE_ID);
-    EXPECT_EQ(result->sceneType, "TEXT_EDITOR");
-    EXPECT_EQ(result->eventName, "TEXT_EDITOR");
-    EXPECT_EQ(result->pageName, TEST_PAGE_NAME);
-
-    auto sceneJson = JsonUtil::ParseJsonString(result->sceneJson);
-    ASSERT_TRUE(sceneJson);
-    EXPECT_EQ(sceneJson->GetString("currentPageName"), TEST_PAGE_NAME);
-    EXPECT_TRUE(sceneJson->GetBool("matched"));
-    EXPECT_EQ(sceneJson->GetInt("matchedCount"), TWO_MATCHED_NODES);
-    EXPECT_EQ(sceneJson->GetValue("source")->GetString("type"), "ARKUI");
-    EXPECT_TRUE(sceneJson->GetValue("text")->IsNull());
-    EXPECT_TRUE(sceneJson->GetValue("tree")->IsNull());
-
-    auto nodesJson = sceneJson->GetValue("nodes");
-    ASSERT_TRUE(nodesJson);
-    ASSERT_TRUE(nodesJson->IsArray());
-    ASSERT_EQ(nodesJson->GetArraySize(), TWO_MATCHED_NODES);
-    auto firstNode = nodesJson->GetArrayItem(0);
-    ASSERT_TRUE(firstNode);
-    EXPECT_EQ(firstNode->GetInt("nodeId"), TEST_TEXT_INPUT_ID);
-    EXPECT_EQ(firstNode->GetString("nodeType"), "TextInput");
-    EXPECT_TRUE(firstNode->GetBool("focusable"));
-    EXPECT_TRUE(firstNode->GetValue("text")->IsNull());
-    auto rectJson = firstNode->GetValue("rect");
-    ASSERT_TRUE(rectJson);
-    EXPECT_EQ(rectJson->GetDouble("x"), FIRST_NODE_X);
-    EXPECT_EQ(rectJson->GetDouble("y"), FIRST_NODE_Y);
-    EXPECT_EQ(rectJson->GetDouble("width"), INPUT_WIDTH);
-    EXPECT_EQ(rectJson->GetDouble("height"), INPUT_HEIGHT);
-}
-
-/**
- * @tc.name: PageSceneRuleManager_MatchPageScene002
- * @tc.desc: Test unfocusable text input filtering and includeUnfocusableTextInput configuration.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_MatchPageScene002, TestSize.Level1)
-{
-    auto pageRoot = CreatePageRoot();
-    AddChild(pageRoot, CreateTextInputNode(
-        TEST_TEXT_INPUT_ID, RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-    AddChild(pageRoot, CreateTextInputNode(
-        TEST_TEXT_AREA_ID, RectF(SECOND_NODE_X, SECOND_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT), false));
-
-    PageSceneRuleManager manager;
-    auto unmatchedResult = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(), BuildStartNodes(pageRoot), TEST_PAGE_NAME, true);
-    ASSERT_TRUE(unmatchedResult.has_value());
-    EXPECT_FALSE(unmatchedResult->matched);
-    EXPECT_EQ(unmatchedResult->matchedCount, ONE_MATCHED_NODE);
-
-    auto matchedResult = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(true), BuildStartNodes(pageRoot), TEST_PAGE_NAME, false);
-    ASSERT_TRUE(matchedResult.has_value());
-    EXPECT_TRUE(matchedResult->matched);
-    EXPECT_EQ(matchedResult->matchedCount, TWO_MATCHED_NODES);
-
-    auto sceneJson = JsonUtil::ParseJsonString(matchedResult->sceneJson);
-    ASSERT_TRUE(sceneJson);
-    auto nodesJson = sceneJson->GetValue("nodes");
-    ASSERT_TRUE(nodesJson);
-    ASSERT_EQ(nodesJson->GetArraySize(), TWO_MATCHED_NODES);
-    auto secondNode = nodesJson->GetArrayItem(1);
-    ASSERT_TRUE(secondNode);
-    EXPECT_FALSE(secondNode->GetBool("focusable"));
-}
-
-/**
- * @tc.name: PageSceneRuleManager_MatchPageScene003
- * @tc.desc: Test Search with inner SearchField, RichEditor matching,
- * duplicate report suppression, and ClearProcess reset.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_MatchPageScene003, TestSize.Level1)
-{
-    auto pageRoot = CreatePageRoot();
-    auto searchNode = CreateTestNode(
-        V2::SEARCH_ETS_TAG, TEST_SEARCH_ID, RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT));
-    AddChild(searchNode, CreateTextFieldNode(V2::SEARCH_Field_ETS_TAG, TEST_SEARCH_FIELD_ID,
-        RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT), FIRST_INPUT_TEXT, true,
-        FIRST_PLACEHOLDER_TEXT_U16, TextInputType::PHONE, TextContentType::PHONE_NUMBER));
-    AddChild(pageRoot, searchNode);
-    AddChild(pageRoot, CreateRichEditorNode(
-        TEST_RICH_EDITOR_ID, RectF(THIRD_NODE_X, THIRD_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT), "rich placeholder"));
-
-    PageSceneRuleManager manager;
-    EXPECT_FALSE(manager.IsTextInputNodeType(V2::SEARCH_Field_ETS_TAG));
-    EXPECT_TRUE(manager.IsTextInputNodeType(V2::RICH_EDITOR_ETS_TAG));
-    EXPECT_FALSE(manager.IsTextInputNodeType(V2::TEXT_ETS_TAG));
-
-    auto result = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(false, true), BuildStartNodes(pageRoot), TEST_PAGE_NAME, false);
-    ASSERT_TRUE(result.has_value());
-    EXPECT_TRUE(result->matched);
-    EXPECT_EQ(result->matchedCount, TWO_MATCHED_NODES);
-
-    auto sceneJson = JsonUtil::ParseJsonString(result->sceneJson);
-    ASSERT_TRUE(sceneJson);
-    auto nodesJson = sceneJson->GetValue("nodes");
-    ASSERT_TRUE(nodesJson);
-    auto firstNode = nodesJson->GetArrayItem(0);
-    ASSERT_TRUE(firstNode);
-    EXPECT_EQ(firstNode->GetInt("nodeId"), TEST_SEARCH_ID);
-    EXPECT_EQ(firstNode->GetString("nodeType"), "Search");
-    EXPECT_EQ(firstNode->GetString("text"), FIRST_INPUT_TEXT);
-    EXPECT_EQ(firstNode->GetString("placeholder"), FIRST_PLACEHOLDER_TEXT);
-    EXPECT_EQ(firstNode->GetString("contentType"), "PHONE_NUMBER");
-    EXPECT_EQ(firstNode->GetString("inputType"), "PhoneNumber");
-
-    auto secondNode = nodesJson->GetArrayItem(1);
-    ASSERT_TRUE(secondNode);
-    EXPECT_EQ(secondNode->GetString("nodeType"), "RichEditor");
-    EXPECT_EQ(secondNode->GetString("text"), "");
-    EXPECT_EQ(secondNode->GetString("placeholder"), "rich placeholder");
-    EXPECT_EQ(secondNode->GetString("contentType"), "");
-    EXPECT_EQ(secondNode->GetString("inputType"), "");
-
-    EXPECT_TRUE(manager.ShouldReport(TEST_PROCESS_ID, result.value()));
-    EXPECT_FALSE(manager.ShouldReport(TEST_PROCESS_ID, result.value()));
-    manager.ClearProcess(TEST_PROCESS_ID);
-    EXPECT_TRUE(manager.ShouldReport(TEST_PROCESS_ID, result.value()));
-}
-
-/**
- * @tc.name: PageSceneRuleManager_MatchPageScene004
- * @tc.desc: Test inner SearchField is not counted as another input control under Search.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_MatchPageScene004, TestSize.Level1)
-{
-    auto pageRoot = CreatePageRoot();
-    auto searchNode = CreateTestNode(
-        V2::SEARCH_ETS_TAG, TEST_SEARCH_ID, RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT));
-    AddChild(searchNode, CreateTestNode(
-        V2::SEARCH_Field_ETS_TAG, TEST_SEARCH_FIELD_ID, RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-    AddChild(pageRoot, searchNode);
-
-    PageSceneRuleManager manager;
-    auto result = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(), BuildStartNodes(pageRoot), TEST_PAGE_NAME, true);
-    ASSERT_TRUE(result.has_value());
-    EXPECT_FALSE(result->matched);
-    EXPECT_EQ(result->matchedCount, ONE_MATCHED_NODE);
-
-    auto sceneJson = JsonUtil::ParseJsonString(result->sceneJson);
-    ASSERT_TRUE(sceneJson);
-    auto nodesJson = sceneJson->GetValue("nodes");
-    ASSERT_TRUE(nodesJson);
-    ASSERT_EQ(nodesJson->GetArraySize(), ONE_MATCHED_NODE);
-    auto firstNode = nodesJson->GetArrayItem(0);
-    ASSERT_TRUE(firstNode);
-    EXPECT_EQ(firstNode->GetInt("nodeId"), TEST_SEARCH_ID);
-    EXPECT_EQ(firstNode->GetString("nodeType"), "Search");
-}
-
-/**
- * @tc.name: PageSceneRuleManager_MatchPageScene005
- * @tc.desc: Test TEXT_EDITOR matching JSON includes placeholder or input text when includeText is true.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_MatchPageScene005, TestSize.Level1)
-{
-    auto pageRoot = CreatePageRoot();
-    AddChild(pageRoot, CreateTextFieldNode(
-        V2::TEXTINPUT_ETS_TAG, TEST_TEXT_INPUT_ID, RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT),
-        "", true, FIRST_PLACEHOLDER_TEXT_U16, TextInputType::EMAIL_ADDRESS, TextContentType::EMAIL_ADDRESS));
-    AddChild(pageRoot, CreateTextFieldNode(
-        V2::TEXTAREA_ETS_TAG, TEST_TEXT_AREA_ID, RectF(SECOND_NODE_X, SECOND_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT),
-        SECOND_INPUT_TEXT, true, u"", TextInputType::NUMBER, TextContentType::PHONE_NUMBER));
-
-    PageSceneRuleManager manager;
-    auto result = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(false, true), BuildStartNodes(pageRoot), TEST_PAGE_NAME, false);
-
-    ASSERT_TRUE(result.has_value());
-    EXPECT_TRUE(result->matched);
-    EXPECT_EQ(result->matchedCount, TWO_MATCHED_NODES);
-
-    auto sceneJson = JsonUtil::ParseJsonString(result->sceneJson);
-    ASSERT_TRUE(sceneJson);
-    EXPECT_TRUE(sceneJson->GetValue("tree")->IsNull());
-    auto nodesJson = sceneJson->GetValue("nodes");
-    ASSERT_TRUE(nodesJson);
-    ASSERT_TRUE(nodesJson->IsArray());
-    ASSERT_EQ(nodesJson->GetArraySize(), TWO_MATCHED_NODES);
-    auto firstNode = nodesJson->GetArrayItem(0);
-    auto secondNode = nodesJson->GetArrayItem(1);
-    ASSERT_TRUE(firstNode);
-    ASSERT_TRUE(secondNode);
-    EXPECT_EQ(firstNode->GetString("text"), "");
-    EXPECT_EQ(firstNode->GetString("placeholder"), FIRST_PLACEHOLDER_TEXT);
-    EXPECT_EQ(firstNode->GetString("contentType"), "EMAIL_ADDRESS");
-    EXPECT_EQ(firstNode->GetString("inputType"), "Email");
-    EXPECT_EQ(secondNode->GetString("text"), SECOND_INPUT_TEXT);
-    EXPECT_EQ(secondNode->GetString("placeholder"), "");
-    EXPECT_EQ(secondNode->GetString("contentType"), "PHONE_NUMBER");
-    EXPECT_EQ(secondNode->GetString("inputType"), "NUMBER");
-}
-
-/**
- * @tc.name: PageSceneRuleManager_MatchPageScene006
- * @tc.desc: Test exit event is reported once after a reported TEXT_EDITOR scene becomes unmatched.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_MatchPageScene006, TestSize.Level1)
-{
-    auto unmatchedRoot = CreatePageRoot();
-    AddChild(unmatchedRoot, CreateTextInputNode(
-        TEST_TEXT_INPUT_ID, RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-
-    PageSceneRuleManager manager;
-    auto initialUnmatchedResult = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(), BuildStartNodes(unmatchedRoot), TEST_PAGE_NAME, false);
-    ASSERT_TRUE(initialUnmatchedResult.has_value());
-    EXPECT_FALSE(initialUnmatchedResult->matched);
-    EXPECT_EQ(initialUnmatchedResult->eventName, TEXT_EDITOR_EXIT_EVENT);
-    EXPECT_FALSE(manager.ShouldReport(TEST_PROCESS_ID, initialUnmatchedResult.value()));
-
-    auto matchedRoot = CreatePageRoot();
-    AddChild(matchedRoot, CreateTextInputNode(
-        TEST_TEXT_INPUT_ID, RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-    AddChild(matchedRoot, CreateTextInputNode(
-        TEST_TEXT_AREA_ID, RectF(SECOND_NODE_X, SECOND_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-    auto matchedResult = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(), BuildStartNodes(matchedRoot), TEST_PAGE_NAME, false);
-    ASSERT_TRUE(matchedResult.has_value());
-    EXPECT_TRUE(matchedResult->matched);
-    EXPECT_EQ(matchedResult->eventName, TEXT_EDITOR_EVENT);
-    EXPECT_TRUE(manager.ShouldReport(TEST_PROCESS_ID, matchedResult.value()));
-
-    auto exitResult = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(), BuildStartNodes(unmatchedRoot), TEST_PAGE_NAME, false);
-    ASSERT_TRUE(exitResult.has_value());
-    EXPECT_FALSE(exitResult->matched);
-    EXPECT_EQ(exitResult->matchedCount, ONE_MATCHED_NODE);
-    EXPECT_EQ(exitResult->eventName, TEXT_EDITOR_EXIT_EVENT);
-    auto exitJson = JsonUtil::ParseJsonString(exitResult->sceneJson);
-    ASSERT_TRUE(exitJson);
-    EXPECT_FALSE(exitJson->GetBool("matched"));
-    EXPECT_EQ(exitJson->GetString("eventName"), TEXT_EDITOR_EXIT_EVENT);
-    EXPECT_EQ(exitJson->GetInt("matchedCount"), ONE_MATCHED_NODE);
-    EXPECT_TRUE(manager.ShouldReport(TEST_PROCESS_ID, exitResult.value()));
-    EXPECT_FALSE(manager.ShouldReport(TEST_PROCESS_ID, exitResult.value()));
-
-    auto getResult = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(), BuildStartNodes(unmatchedRoot), TEST_PAGE_NAME, true);
-    ASSERT_TRUE(getResult.has_value());
-    EXPECT_FALSE(getResult->matched);
-    EXPECT_EQ(getResult->eventName, TEXT_EDITOR_EVENT);
-
-    auto reenterResult = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(), BuildStartNodes(matchedRoot), TEST_PAGE_NAME, false);
-    ASSERT_TRUE(reenterResult.has_value());
-    EXPECT_TRUE(reenterResult->matched);
-    EXPECT_TRUE(manager.ShouldReport(TEST_PROCESS_ID, reenterResult.value()));
-}
-
-/**
- * @tc.name: PageSceneRuleManager_MatchPageScene007
- * @tc.desc: Test rectCulling filters inputs outside the page viewport independently of onlyVisible.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_MatchPageScene007, TestSize.Level1)
-{
-    auto pageRoot = CreatePageRoot();
-    AddChild(pageRoot, CreateTextInputNode(
-        TEST_TEXT_INPUT_ID, RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-    AddChild(pageRoot, CreateTextInputNode(
-        TEST_TEXT_AREA_ID, RectF(SECOND_NODE_X, OFFSCREEN_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-
-    PageSceneRuleManager manager;
-    auto visibleOnlyResult = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(false, false, true, DEFAULT_MIN_REPORT_INTERVAL_MS, true, true),
-        BuildStartNodes(pageRoot), TEST_PAGE_NAME, true);
-    ASSERT_TRUE(visibleOnlyResult.has_value());
-    EXPECT_FALSE(visibleOnlyResult->matched);
-    EXPECT_EQ(visibleOnlyResult->matchedCount, ONE_MATCHED_NODE);
-    ASSERT_EQ(visibleOnlyResult->nodeIds.size(), ONE_MATCHED_NODE);
-    EXPECT_EQ(visibleOnlyResult->nodeIds.front(), TEST_TEXT_INPUT_ID);
-
-    auto componentVisibleResult = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(false, false, true, DEFAULT_MIN_REPORT_INTERVAL_MS, true, false),
-        BuildStartNodes(pageRoot), TEST_PAGE_NAME, false);
-    ASSERT_TRUE(componentVisibleResult.has_value());
-    EXPECT_TRUE(componentVisibleResult->matched);
-    EXPECT_EQ(componentVisibleResult->matchedCount, TWO_MATCHED_NODES);
-
-    auto allNodesResult = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(false, false, true, DEFAULT_MIN_REPORT_INTERVAL_MS, false, false),
-        BuildStartNodes(pageRoot), TEST_PAGE_NAME, false);
-    ASSERT_TRUE(allNodesResult.has_value());
-    EXPECT_TRUE(allNodesResult->matched);
-    EXPECT_EQ(allNodesResult->matchedCount, TWO_MATCHED_NODES);
-}
-
-/**
- * @tc.name: PageSceneRuleManager_MatchPageScene014
- * @tc.desc: Test onlyVisible filters a node when its own opacity or an ancestor opacity is zero.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_MatchPageScene014, TestSize.Level1)
-{
-    auto pageRoot = CreatePageRoot();
-    auto transparentNode = CreateTextInputNode(
-        TEST_TEXT_INPUT_ID, RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT));
-    auto visibleNode = CreateTextInputNode(
-        TEST_TEXT_AREA_ID, RectF(SECOND_NODE_X, SECOND_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT));
-    AddChild(pageRoot, transparentNode);
-    AddChild(pageRoot, visibleNode);
-    transparentNode->GetRenderContext()->UpdateOpacity(0.0);
-
-    PageSceneRuleManager manager;
-    auto onlyVisibleResult = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(), BuildStartNodes(pageRoot), TEST_PAGE_NAME, true);
-    ASSERT_TRUE(onlyVisibleResult.has_value());
-    EXPECT_FALSE(onlyVisibleResult->matched);
-    EXPECT_EQ(onlyVisibleResult->matchedCount, ONE_MATCHED_NODE);
-
-    auto rectOnlyResult = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(false, false, true, DEFAULT_MIN_REPORT_INTERVAL_MS, false, true),
-        BuildStartNodes(pageRoot), TEST_PAGE_NAME, true);
-    ASSERT_TRUE(rectOnlyResult.has_value());
-    EXPECT_TRUE(rectOnlyResult->matched);
-    EXPECT_EQ(rectOnlyResult->matchedCount, TWO_MATCHED_NODES);
-}
-
-/**
- * @tc.name: PageSceneRuleManager_MatchPageScene008
- * @tc.desc: Test coordinate-only changes are deduplicated when the matched node ID list is unchanged.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_MatchPageScene008, TestSize.Level1)
-{
-    auto pageRoot = CreatePageRoot();
-    auto textInputNode = CreateTextInputNode(
-        TEST_TEXT_INPUT_ID, RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT));
-    auto textAreaNode = CreateTextInputNode(
-        TEST_TEXT_AREA_ID, RectF(SECOND_NODE_X, SECOND_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT));
-    AddChild(pageRoot, textInputNode);
-    AddChild(pageRoot, textAreaNode);
-
-    PageSceneRuleManager manager;
-    auto initialResult = manager.MatchPageScene(TEST_PROCESS_ID,
-        BuildRuleJson(false, false, true, 0), BuildStartNodes(pageRoot), TEST_PAGE_NAME, false);
-    ASSERT_TRUE(initialResult.has_value());
-    EXPECT_TRUE(manager.ShouldReport(TEST_PROCESS_ID, initialResult.value()));
-
-    UpdateNodeRect(textInputNode, RectF(
-        FIRST_NODE_X + MOVED_NODE_OFFSET, FIRST_NODE_Y + MOVED_NODE_OFFSET, INPUT_WIDTH, INPUT_HEIGHT));
-    UpdateNodeRect(textAreaNode, RectF(
-        SECOND_NODE_X + MOVED_NODE_OFFSET, SECOND_NODE_Y + MOVED_NODE_OFFSET, INPUT_WIDTH, INPUT_HEIGHT));
-    auto movedResult = manager.MatchPageScene(TEST_PROCESS_ID,
-        BuildRuleJson(false, false, true, 0), BuildStartNodes(pageRoot), TEST_PAGE_NAME, false);
-
-    ASSERT_TRUE(movedResult.has_value());
-    EXPECT_EQ(movedResult->nodeIds, initialResult->nodeIds);
-    EXPECT_FALSE(manager.ShouldReport(TEST_PROCESS_ID, movedResult.value()));
-}
-
-/**
- * @tc.name: PageSceneRuleManager_MatchPageScene009
- * @tc.desc: Test leaving the viewport or replacing an attached input changes node IDs and produces a new state.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_MatchPageScene009, TestSize.Level1)
-{
-    auto matchedRoot = CreatePageRoot();
-    AddChild(matchedRoot, CreateTextInputNode(
-        TEST_TEXT_INPUT_ID, RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-    auto textAreaNode = CreateTextInputNode(
-        TEST_TEXT_AREA_ID, RectF(SECOND_NODE_X, SECOND_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT));
-    AddChild(matchedRoot, textAreaNode);
-
-    PageSceneRuleManager manager;
-    auto initialResult = manager.MatchPageScene(TEST_PROCESS_ID,
-        BuildRuleJson(false, false, true, 0, true, true), BuildStartNodes(matchedRoot), TEST_PAGE_NAME, false);
-    ASSERT_TRUE(initialResult.has_value());
-    EXPECT_TRUE(manager.ShouldReport(TEST_PROCESS_ID, initialResult.value()));
-
-    UpdateNodeRect(textAreaNode, RectF(SECOND_NODE_X, OFFSCREEN_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT));
-    auto offscreenResult = manager.MatchPageScene(TEST_PROCESS_ID,
-        BuildRuleJson(false, false, true, 0, true, true), BuildStartNodes(matchedRoot), TEST_PAGE_NAME, false);
-    ASSERT_TRUE(offscreenResult.has_value());
-    EXPECT_FALSE(offscreenResult->matched);
-    EXPECT_TRUE(manager.ShouldReport(TEST_PROCESS_ID, offscreenResult.value()));
-
-    auto replacedRoot = CreatePageRoot();
-    AddChild(replacedRoot, CreateTextInputNode(
-        TEST_TEXT_INPUT_ID, RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-    AddChild(replacedRoot, CreateTextInputNode(
-        TEST_SEARCH_ID, RectF(SECOND_NODE_X, SECOND_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-    auto replacedResult = manager.MatchPageScene(TEST_PROCESS_ID,
-        BuildRuleJson(false, false, true, 0, true, true), BuildStartNodes(replacedRoot), TEST_PAGE_NAME, false);
-    ASSERT_TRUE(replacedResult.has_value());
-    EXPECT_TRUE(replacedResult->matched);
-    EXPECT_EQ(replacedResult->nodeIds, (std::vector<int32_t> { TEST_TEXT_INPUT_ID, TEST_SEARCH_ID }));
-    EXPECT_TRUE(manager.ShouldReport(TEST_PROCESS_ID, replacedResult.value()));
-}
-
-/**
- * @tc.name: PageSceneRuleManager_MatchPageScene010
- * @tc.desc: Test traversal from pipeline root includes inputs under page, dialog and overlay branches.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_MatchPageScene010, TestSize.Level1)
-{
-    auto rootNode = CreateTestNode(
-        V2::ROOT_ETS_TAG, TEST_PIPELINE_ROOT_ID, RectF(ROOT_X, ROOT_Y, ROOT_WIDTH, ROOT_HEIGHT));
-    auto stageNode = CreateTestNode(
-        V2::STAGE_ETS_TAG, TEST_STAGE_ID, RectF(ROOT_X, ROOT_Y, ROOT_WIDTH, ROOT_HEIGHT));
-    auto pageRoot = CreatePageRoot();
-    auto dialogNode = CreateTestNode(
-        V2::DIALOG_ETS_TAG, TEST_DIALOG_ID, RectF(ROOT_X, ROOT_Y, ROOT_WIDTH, ROOT_HEIGHT));
-    auto overlayNode = CreateTestNode(
-        V2::OVERLAY_ETS_TAG, TEST_OVERLAY_ID, RectF(ROOT_X, ROOT_Y, ROOT_WIDTH, ROOT_HEIGHT));
-
-    AddChild(rootNode, stageNode);
-    AddChild(stageNode, pageRoot);
-    AddChild(rootNode, dialogNode);
-    AddChild(rootNode, overlayNode);
-    AddChild(pageRoot, CreateTextInputNode(
-        TEST_TEXT_INPUT_ID, RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-    AddChild(dialogNode, CreateTestNode(
-        V2::TEXTAREA_ETS_TAG, TEST_DIALOG_INPUT_ID,
-        RectF(SECOND_NODE_X, SECOND_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-    AddChild(overlayNode, CreateTestNode(
-        V2::SEARCH_ETS_TAG, TEST_OVERLAY_INPUT_ID,
-        RectF(THIRD_NODE_X, THIRD_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-
-    PageSceneRuleManager manager;
-    auto pageResult = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(), BuildStartNodes(pageRoot), TEST_PAGE_NAME, true);
-    ASSERT_TRUE(pageResult.has_value());
-    EXPECT_FALSE(pageResult->matched);
-    EXPECT_EQ(pageResult->matchedCount, ONE_MATCHED_NODE);
-    EXPECT_EQ(pageResult->nodeIds, (std::vector<int32_t> { TEST_TEXT_INPUT_ID }));
-}
-
-/**
- * @tc.name: PageSceneRuleManager_MatchPageScene010_More
- * @tc.desc: Test traversal with production-style start nodes includes inputs under
- *           page, dialog and overlay branches; sceneJson reflects all three.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_MatchPageScene010_More, TestSize.Level1)
-{
-    auto rootNode = CreateTestNode(
-        V2::ROOT_ETS_TAG, TEST_PIPELINE_ROOT_ID, RectF(ROOT_X, ROOT_Y, ROOT_WIDTH, ROOT_HEIGHT));
-    auto stageNode = CreateTestNode(
-        V2::STAGE_ETS_TAG, TEST_STAGE_ID, RectF(ROOT_X, ROOT_Y, ROOT_WIDTH, ROOT_HEIGHT));
-    auto pageRoot = CreatePageRoot();
-    auto dialogNode = CreateTestNode(
-        V2::DIALOG_ETS_TAG, TEST_DIALOG_ID, RectF(ROOT_X, ROOT_Y, ROOT_WIDTH, ROOT_HEIGHT));
-    auto overlayNode = CreateTestNode(
-        V2::OVERLAY_ETS_TAG, TEST_OVERLAY_ID, RectF(ROOT_X, ROOT_Y, ROOT_WIDTH, ROOT_HEIGHT));
-
-    AddChild(rootNode, stageNode);
-    AddChild(stageNode, pageRoot);
-    AddChild(rootNode, dialogNode);
-    AddChild(rootNode, overlayNode);
-    AddChild(pageRoot, CreateTextInputNode(
-        TEST_TEXT_INPUT_ID, RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-    AddChild(dialogNode, CreateTestNode(
-        V2::TEXTAREA_ETS_TAG, TEST_DIALOG_INPUT_ID,
-        RectF(SECOND_NODE_X, SECOND_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-    AddChild(overlayNode, CreateTestNode(
-        V2::SEARCH_ETS_TAG, TEST_OVERLAY_INPUT_ID,
-        RectF(THIRD_NODE_X, THIRD_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-
-    // Production-style start nodes: page branch (pageRoot) + overlay branches
-    // (dialog, overlay). This mirrors GetDumpStartNodes output and avoids the
-    // double count that would occur if rootNode were both a page start node
-    // and an overlay parent.
-    DumpStartNodeSet branchStartNodes;
-    branchStartNodes.dumpBeginNode = rootNode;
-    branchStartNodes.pageStartNodes.push_back(pageRoot);
-    branchStartNodes.overlayNodes.push_back(dialogNode);
-    branchStartNodes.overlayNodes.push_back(overlayNode);
-    PageSceneRuleManager manager;
-    auto rootResult = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(), branchStartNodes, TEST_PAGE_NAME, true);
-    ASSERT_TRUE(rootResult.has_value());
-    EXPECT_TRUE(rootResult->matched);
-    EXPECT_EQ(rootResult->matchedCount, THREE_MATCHED_NODES);
-    EXPECT_EQ(rootResult->nodeIds,
-        (std::vector<int32_t> { TEST_TEXT_INPUT_ID, TEST_DIALOG_INPUT_ID, TEST_OVERLAY_INPUT_ID }));
-
-    auto sceneJson = JsonUtil::ParseJsonString(rootResult->sceneJson);
-    ASSERT_TRUE(sceneJson);
-    EXPECT_EQ(sceneJson->GetInt("matchedCount"), THREE_MATCHED_NODES);
-    auto nodesJson = sceneJson->GetValue("nodes");
-    ASSERT_TRUE(nodesJson);
-    ASSERT_EQ(nodesJson->GetArraySize(), THREE_MATCHED_NODES);
-    EXPECT_EQ(nodesJson->GetArrayItem(0)->GetInt("nodeId"), TEST_TEXT_INPUT_ID);
-    EXPECT_EQ(nodesJson->GetArrayItem(1)->GetInt("nodeId"), TEST_DIALOG_INPUT_ID);
-    EXPECT_EQ(nodesJson->GetArrayItem(2)->GetInt("nodeId"), TEST_OVERLAY_INPUT_ID);
-}
-
-/**
- * @tc.name: PageSceneRuleManager_MatchPageScene011
- * @tc.desc: Test empty traversal roots preserve the historical nullopt result.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_MatchPageScene011, TestSize.Level1)
-{
-    PageSceneRuleManager manager;
-    DumpStartNodeSet emptyStartNodes;
-    emptyStartNodes.dumpBeginNode = CreatePageRoot();
-    emptyStartNodes.atomicServiceRoot = CreateTestNode(
-        V2::COLUMN_ETS_TAG, TEST_ATOMIC_ROOT_ID, RectF(ROOT_X, ROOT_Y, ROOT_WIDTH, ROOT_HEIGHT));
-    emptyStartNodes.pageStartNodes.push_back(nullptr);
-    emptyStartNodes.overlayNodes.push_back(nullptr);
-
-    auto result = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(), emptyStartNodes, TEST_PAGE_NAME, true);
-    EXPECT_FALSE(result.has_value());
-}
-
-/**
- * @tc.name: PageSceneRuleManager_MatchPageScene012
- * @tc.desc: Test AtomicService page is counted once and its menu bar is outside PageScene scope.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_MatchPageScene012, TestSize.Level1)
-{
-    auto rootNode = CreateTestNode(
-        V2::ROOT_ETS_TAG, TEST_PIPELINE_ROOT_ID, RectF(ROOT_X, ROOT_Y, ROOT_WIDTH, ROOT_HEIGHT));
-    auto atomicNode = CreateTestNode(
-        V2::ATOMIC_SERVICE_ETS_TAG, TEST_ATOMIC_NODE_ID, RectF(ROOT_X, ROOT_Y, ROOT_WIDTH, ROOT_HEIGHT));
-    auto atomicRoot = CreateTestNode(
-        V2::COLUMN_ETS_TAG, TEST_ATOMIC_ROOT_ID, RectF(ROOT_X, ROOT_Y, ROOT_WIDTH, ROOT_HEIGHT));
-    auto stageWrapper = CreateTestNode(
-        V2::COLUMN_ETS_TAG, TEST_STAGE_WRAPPER_ID, RectF(ROOT_X, ROOT_Y, ROOT_WIDTH, ROOT_HEIGHT));
-    auto stageNode = CreateTestNode(
-        V2::STAGE_ETS_TAG, TEST_STAGE_ID, RectF(ROOT_X, ROOT_Y, ROOT_WIDTH, ROOT_HEIGHT));
-    auto pageRoot = CreatePageRoot();
-    auto menuBar = CreateTestNode(
-        V2::ROW_ETS_TAG, TEST_MENU_BAR_ID, RectF(ROOT_X, ROOT_Y, ROOT_WIDTH, ROOT_HEIGHT));
-    atomicRoot->UpdateInspectorId("AtomicServiceContainerId");
-    menuBar->UpdateInspectorId("AtomicServiceMenubarRowId");
-    AddChild(rootNode, atomicNode);
-    AddChild(atomicNode, atomicRoot);
-    AddChild(atomicRoot, stageWrapper);
-    AddChild(stageWrapper, stageNode);
-    AddChild(stageNode, pageRoot);
-    AddChild(atomicRoot, menuBar);
-    AddChild(pageRoot, CreateTextInputNode(
-        TEST_TEXT_INPUT_ID, RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-    AddChild(menuBar, CreateTextInputNode(
-        TEST_MENU_INPUT_ID, RectF(SECOND_NODE_X, SECOND_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-    auto overlayManager = AceType::MakeRefPtr<OverlayManager>(rootNode);
-    auto startNodes =
-        DumpUtil::CollectInspectorStartNodes(rootNode, nullptr, pageRoot, overlayManager);
-
-    PageSceneRuleManager manager;
-    auto result = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(), startNodes, TEST_PAGE_NAME, true);
-
-    ASSERT_TRUE(result.has_value());
-    EXPECT_FALSE(result->matched);
-    EXPECT_EQ(result->matchedCount, ONE_MATCHED_NODE);
-    EXPECT_EQ(result->nodeIds, (std::vector<int32_t> { TEST_TEXT_INPUT_ID }));
-}
-
-/**
- * @tc.name: PageSceneRuleManager_MatchPageScene013
- * @tc.desc: Test rect is omitted and not required when onlyVisible and includeRect are false.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_MatchPageScene013, TestSize.Level1)
-{
-    auto pageRoot = CreatePageRoot();
-    AddChild(pageRoot, CreateTextInputNode(
-        TEST_TEXT_INPUT_ID, RectF(FIRST_NODE_X, OFFSCREEN_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT)));
-
-    PageSceneRuleManager manager;
-    auto result = manager.MatchPageScene(TEST_PROCESS_ID,
-        BuildRuleJson(false, false, true, DEFAULT_MIN_REPORT_INTERVAL_MS, false, false, false),
-        BuildStartNodes(pageRoot), TEST_PAGE_NAME, true);
-
-    ASSERT_TRUE(result.has_value());
-    EXPECT_EQ(result->matchedCount, ONE_MATCHED_NODE);
-    auto sceneJson = JsonUtil::ParseJsonString(result->sceneJson);
-    ASSERT_TRUE(sceneJson);
-    auto nodeJson = sceneJson->GetValue("nodes")->GetArrayItem(0);
-    ASSERT_TRUE(nodeJson);
-    EXPECT_TRUE(nodeJson->GetValue("rect")->IsNull());
-}
-
-/**
- * @tc.name: PageSceneRuleManager_MatchPageScene015
- * @tc.desc: Test enableAutoFill is carried by default for TextInput/TextArea without rule config,
- *           omitted when unset, and never carried for Search.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_MatchPageScene015, TestSize.Level1)
-{
-    auto pageRoot = CreatePageRoot();
-    auto textInputNode = CreateTextFieldNode(V2::TEXTINPUT_ETS_TAG, TEST_TEXT_INPUT_ID,
-        RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT), FIRST_INPUT_TEXT);
-    ASSERT_NE(textInputNode, nullptr);
-    textInputNode->GetLayoutProperty<TextFieldLayoutProperty>()->UpdateEnableAutoFill(false);
-    AddChild(pageRoot, textInputNode);
-    AddChild(pageRoot, CreateTextFieldNode(V2::TEXTAREA_ETS_TAG, TEST_TEXT_AREA_ID,
-        RectF(SECOND_NODE_X, SECOND_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT), SECOND_INPUT_TEXT));
-    auto searchNode = CreateTestNode(
-        V2::SEARCH_ETS_TAG, TEST_SEARCH_ID, RectF(THIRD_NODE_X, THIRD_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT));
-    auto searchFieldNode = CreateTextFieldNode(V2::SEARCH_Field_ETS_TAG, TEST_SEARCH_FIELD_ID,
-        RectF(THIRD_NODE_X, THIRD_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT), FIRST_INPUT_TEXT);
-    ASSERT_NE(searchFieldNode, nullptr);
-    searchFieldNode->GetLayoutProperty<TextFieldLayoutProperty>()->UpdateEnableAutoFill(true);
-    AddChild(searchNode, searchFieldNode);
-    AddChild(pageRoot, searchNode);
-
-    PageSceneRuleManager manager;
-    // includeText is false here: enableAutoFill is carried by default without extra rule configuration.
-    auto result = manager.MatchPageScene(
-        TEST_PROCESS_ID, BuildRuleJson(), BuildStartNodes(pageRoot), TEST_PAGE_NAME, false);
-
-    ASSERT_TRUE(result.has_value());
-    EXPECT_TRUE(result->matched);
-    EXPECT_EQ(result->matchedCount, THREE_MATCHED_NODES);
-
-    auto sceneJson = JsonUtil::ParseJsonString(result->sceneJson);
-    ASSERT_TRUE(sceneJson);
-    auto nodesJson = sceneJson->GetValue("nodes");
-    ASSERT_TRUE(nodesJson);
-    ASSERT_EQ(nodesJson->GetArraySize(), THREE_MATCHED_NODES);
-
-    auto firstNode = nodesJson->GetArrayItem(0);
-    ASSERT_TRUE(firstNode);
-    EXPECT_EQ(firstNode->GetInt("nodeId"), TEST_TEXT_INPUT_ID);
-    EXPECT_TRUE(firstNode->GetValue("enableAutoFill")->IsBool());
-    EXPECT_FALSE(firstNode->GetBool("enableAutoFill"));
-    EXPECT_TRUE(firstNode->GetValue("text")->IsNull());
-
-    auto secondNode = nodesJson->GetArrayItem(1);
-    ASSERT_TRUE(secondNode);
-    EXPECT_EQ(secondNode->GetInt("nodeId"), TEST_TEXT_AREA_ID);
-    EXPECT_TRUE(secondNode->GetValue("enableAutoFill")->IsNull());
-
-    // Search has no enableAutoFill API: even if its internal SearchField property is set,
-    // the Search node does not carry the field.
-    auto thirdNode = nodesJson->GetArrayItem(2);
-    ASSERT_TRUE(thirdNode);
-    EXPECT_EQ(thirdNode->GetInt("nodeId"), TEST_SEARCH_ID);
-    EXPECT_TRUE(thirdNode->GetValue("enableAutoFill")->IsNull());
-}
-
-/**
- * @tc.name: PageSceneRuleManager_SearchRegister001
- * @tc.desc: Valid search rule registers through RegisterRuleSet routing and direct API, retrievable.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_SearchRegister001, TestSize.Level1)
-{
-    PageSceneRuleManager manager;
-    EXPECT_EQ(manager.RegisterRuleSet(TEST_PROCESS_ID, BuildValidSearchRuleJson()), PAGE_SCENE_NO_ERROR);
-    EXPECT_TRUE(manager.HasRegisteredSearchRule(TEST_PROCESS_ID));
-    auto ruleSet = manager.GetSearchRuleSet(TEST_PROCESS_ID, SEARCH_RULE_SET_ID_A);
-    ASSERT_TRUE(ruleSet.has_value());
-    EXPECT_EQ(ruleSet->ruleSetId, SEARCH_RULE_SET_ID_A);
-    ASSERT_EQ(ruleSet->rules.size(), 1U);
-    EXPECT_EQ(ruleSet->rules[0].ruleId, SEARCH_RULE_ID);
-    EXPECT_EQ(ruleSet->rules[0].pageType, "Navigation");
-    ASSERT_EQ(ruleSet->rules[0].regions.size(), 1U);
-    EXPECT_EQ(ruleSet->rules[0].keywords.size(), 2U);
-    ASSERT_EQ(ruleSet->rules[0].inspectorIds.size(), 2U);
-    // Duplicate registration of the same ruleSetId is rejected (AC-9.2).
-    EXPECT_EQ(manager.RegisterSearchRuleSet(TEST_PROCESS_ID, BuildValidSearchRuleJson()), PAGE_SCENE_PARAM_INVALID);
 }
 
 /**
@@ -1994,30 +1162,6 @@ int64_t SearchClickNowMs()
 } // namespace
 
 /**
- * @tc.name: PageSceneRuleManager_SearchClickNoRules001
- * @tc.desc: Applications without search rules neither subscribe nor retain click candidates.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_SearchClickNoRules001, TestSize.Level1)
-{
-    auto manager = std::make_shared<PageSceneRuleManager>();
-    EXPECT_EQ(manager->RegisterSearchClickObserver(manager), 0U);
-    const auto nowMs = SearchClickNowMs();
-    for (int32_t index = 0; index < 10000; ++index) {
-        manager->AddPendingClickCandidate(BuildPendingSearchClick(index, nowMs));
-    }
-    EXPECT_TRUE(manager->pendingClickCandidates_.empty());
-    ASSERT_EQ(manager->RegisterRuleSet(TEST_PROCESS_ID, BuildRuleJson()), PAGE_SCENE_NO_ERROR);
-    manager->AddPendingClickCandidate(BuildPendingSearchClick(TEST_TEXT_INPUT_ID, SearchClickNowMs()));
-    EXPECT_TRUE(manager->pendingClickCandidates_.empty());
-    ASSERT_EQ(manager->RegisterSearchRuleSet(TEST_PROCESS_ID, BuildValidSearchRuleJson()), PAGE_SCENE_NO_ERROR);
-    SearchClickPageContext page { "HomePage", "pages/Home" };
-    EXPECT_TRUE(manager->ConsumeSearchClickCandidates(page).empty());
-    manager->AddPendingClickCandidate(BuildPendingSearchClick(TEST_TEXT_INPUT_ID, SearchClickNowMs()));
-    EXPECT_EQ(manager->ConsumeSearchClickCandidates(page).size(), 1U);
-}
-
-/**
  * @tc.name: PageSceneRuleManager_SearchClickBounded001
  * @tc.desc: A stalled consumer has a bounded backlog; expired clicks are not delivered later.
  * @tc.type: FUNC
@@ -2165,27 +1309,6 @@ HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_SearchClickLifetime001
     auto candidate = BuildPendingSearchClick(TEST_TEXT_INPUT_ID, SearchClickNowMs());
     copiedCallback(candidate);
     observer.Publish(candidate);
-}
-
-/**
- * @tc.name: PageSceneRuleManager_SearchClickLegacyClear001
- * @tc.desc: Removing legacy rules preserves the search subscription of the same process.
- * @tc.type: FUNC
- */
-HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_SearchClickLegacyClear001, TestSize.Level1)
-{
-    auto manager = std::make_shared<PageSceneRuleManager>();
-    ASSERT_EQ(manager->RegisterRuleSet(TEST_PROCESS_ID, BuildRuleJson()), PAGE_SCENE_NO_ERROR);
-    ASSERT_EQ(manager->RegisterSearchRuleSet(TEST_PROCESS_ID, BuildValidSearchRuleJson()), PAGE_SCENE_NO_ERROR);
-    auto handlerId = manager->RegisterSearchClickObserver(manager);
-    ASSERT_NE(handlerId, 0U);
-    manager->ClearProcess(TEST_PROCESS_ID, false);
-    EXPECT_TRUE(manager->GetActiveRuleJsons().empty());
-    EXPECT_TRUE(manager->HasRegisteredSearchRule(TEST_PROCESS_ID));
-    EXPECT_EQ(manager->searchClickObserverId_, handlerId);
-    SearchClickObserver::GetInstance().Publish(BuildPendingSearchClick(TEST_TEXT_INPUT_ID, SearchClickNowMs()));
-    SearchClickPageContext page { "HomePage", "pages/Home" };
-    EXPECT_EQ(manager->ConsumeSearchClickCandidates(page).size(), 1U);
 }
 
 namespace {
@@ -3231,28 +2354,6 @@ HWTEST_F(PageSceneRuleManagerTestNg, SplitRule_ConfigurableGeometry, TestSize.Le
         PageSceneSplit::ParseRuleSet(ReplaceSplitField(json, "\"nonOverlapping\":false", "\"nonOverlapping\":0")));
 }
 
-HWTEST_F(PageSceneRuleManagerTestNg, SplitRule_AtomicValidationAndLegacyCompatibility, TestSize.Level1)
-{
-    PageSceneRuleManager manager;
-    auto json = BuildStrictSplitRuleJson();
-    EXPECT_TRUE(manager.ParseRuleSet(BuildRuleJson()));
-    EXPECT_FALSE(PageSceneSplit::ParseRuleSet(ReplaceSplitField(json, "\"version\":1", "\"version\":1.5")));
-    EXPECT_FALSE(PageSceneSplit::ParseRuleSet(ReplaceSplitField(json, "\"version\":1", "\"version\":true")));
-    EXPECT_FALSE(PageSceneSplit::ParseRuleSet(ReplaceSplitField(json, "\"navigation\":false", "\"navigation\":null")));
-    EXPECT_FALSE(PageSceneSplit::ParseRuleSet(
-        ReplaceSplitField(json, "\"navigation\":false", "\"enabled\":123, \"navigation\":false")));
-    EXPECT_TRUE(
-        PageSceneSplit::ParseRuleSet(ReplaceSplitField(json, "\"version\":1", "\"unknown\":{}, \"version\":1")));
-    EXPECT_TRUE(PageSceneSplit::ParseRuleSet(R"({"version":1, "ruleSetId":"nav", "rules":[
-        {"ruleId":"nav_rule", "sceneType":"SPLIT", "navigation":true}]})"));
-    EXPECT_FALSE(PageSceneSplit::ParseRuleSet(R"({"version":1, "ruleSetId":"nav", "rules":[
-        {"ruleId":"nav_rule", "sceneType":"SPLIT", "navigation":true, "custom":null}]})"));
-    EXPECT_TRUE(PageSceneSplit::ParseRuleSet(R"({"version":1, "ruleSetId":"nav", "rules":[
-        {"ruleId":"nav_rule", "sceneType":"SPLIT"}, {"ruleId":"other", "sceneType":"FUTURE_SCENE"}]})"));
-    EXPECT_TRUE(PageSceneSplit::ParseRuleSet(R"({"version":1, "ruleSetId":"nav", "rules":[
-        {"ruleId":"nav_rule", "sceneType":"SPLIT"}, {"ruleId":"bad", "sceneType":"TEXT_EDITOR"}]})"));
-}
-
 HWTEST_F(PageSceneRuleManagerTestNg, SplitRule_ExtensibleSceneTypesKeepSplitOrder, TestSize.Level1)
 {
     const auto parsed = PageSceneSplit::ParseRuleSet(R"({"version":1, "ruleSetId":"mixed", "rules":[
@@ -3409,37 +2510,6 @@ HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_PreviousOwnerCannotClearCurrentR
     EXPECT_FALSE(manager.GetCompiledSplitRegistration().has_value());
 }
 
-HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_TrackingRespectsSourcesAndEnabledRules, TestSize.Level1)
-{
-    PageSceneRuleManager manager;
-    auto json = BuildStrictSplitRuleJson();
-    const std::set<std::string> names { "Column" };
-    auto compiled = manager.CompileSplitRuleSet(json);
-    ASSERT_NE(compiled, nullptr);
-    EXPECT_EQ(compiled->customTags, names);
-    EXPECT_EQ(compiled->navigationDisabledTags, names);
-    EXPECT_FALSE(compiled->trackNavigation);
-    compiled = manager.CompileSplitRuleSet(ReplaceSplitField(json, "\"navigation\":false", "\"navigation\":true"));
-    ASSERT_NE(compiled, nullptr);
-    EXPECT_TRUE(compiled->trackNavigation);
-    EXPECT_EQ(compiled->customTags, names);
-    EXPECT_TRUE(compiled->navigationDisabledTags.empty());
-    auto disabled = ReplaceSplitField(json, "\"sceneType\":\"SPLIT\"", "\"sceneType\":\"SPLIT\", \"enabled\":false");
-    compiled = manager.CompileSplitRuleSet(disabled);
-    ASSERT_NE(compiled, nullptr);
-    EXPECT_TRUE(compiled->customTags.empty());
-    EXPECT_TRUE(compiled->navigationDisabledTags.empty());
-    EXPECT_FALSE(compiled->trackNavigation);
-    auto sourceDisabled = ReplaceSplitField(json, "\"version\":1", "\"version\":1, \"sourceConfig\":{\"arkui\":false}");
-    compiled = manager.CompileSplitRuleSet(sourceDisabled);
-    ASSERT_NE(compiled, nullptr);
-    EXPECT_TRUE(compiled->customTags.empty());
-    EXPECT_TRUE(compiled->navigationDisabledTags.empty());
-    EXPECT_FALSE(compiled->trackNavigation);
-    EXPECT_EQ(manager.CompileSplitRuleSet("invalid"), nullptr);
-    EXPECT_EQ(manager.CompileSplitRuleSet(BuildRuleJson()), nullptr);
-}
-
 HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_OriginalReportOptionsPreserved, TestSize.Level1)
 {
     PageSceneRuleManager manager;
@@ -3497,32 +2567,6 @@ HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_ReRegistrationRestartsReportStat
     EXPECT_EQ(events[0].eventName, "SPLIT");
 }
 
-HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_ReRegistrationDoesNotResetLegacyState, TestSize.Level1)
-{
-    PageSceneRuleManager manager;
-    auto legacyJson = BuildRuleJson(false, false, true, 0);
-    auto legacyRoot = JsonUtil::ParseJsonString(legacyJson);
-    auto mixedRoot = JsonUtil::ParseJsonString(BuildStrictSplitRuleJson());
-    mixedRoot->Put("_splitRegistrationGeneration", "1");
-    mixedRoot->GetValue("rules")->Put(legacyRoot->GetValue("rules")->GetArrayItem(0));
-    auto mixedJson = mixedRoot->ToString();
-    ASSERT_TRUE(manager.ParseRuleSet(mixedJson));
-    auto root = CreatePageRoot();
-    AddChild(root, CreateTextInputNode(99401, RectF(10, 10, 100, 20)));
-    AddChild(root, CreateTextInputNode(99402, RectF(10, 40, 100, 20)));
-    auto mixed = manager.MatchPageScene(1001, mixedJson, BuildStartNodes(root), "Home", false);
-    auto legacy = manager.MatchPageScene(1001, legacyJson, BuildStartNodes(root), "Home", false);
-    ASSERT_TRUE(mixed && mixed->matched);
-    ASSERT_TRUE(legacy && legacy->matched);
-    ASSERT_TRUE(manager.UpdateSplitRegistration(1001, mixedJson));
-    EXPECT_TRUE(manager.ShouldReport(1001, *mixed));
-    EXPECT_TRUE(manager.ShouldReport(1001, *legacy));
-    mixedRoot->Replace("_splitRegistrationGeneration", "3");
-    ASSERT_TRUE(manager.UpdateSplitRegistration(1001, mixedRoot->ToString()));
-    EXPECT_FALSE(manager.ShouldReport(1001, *mixed));
-    EXPECT_FALSE(manager.ShouldReport(1001, *legacy));
-}
-
 namespace {
 constexpr int32_t LEFT_SPLIT_NODE_ID = 99501;
 constexpr int32_t RIGHT_SPLIT_NODE_ID = 99502;
@@ -3530,11 +2574,6 @@ constexpr float SPLIT_COLUMN_WIDTH = 450.0f;
 constexpr float SPLIT_COLUMN_HEIGHT = 950.0f;
 constexpr float RIGHT_SPLIT_COLUMN_OFFSET = 550.0f;
 constexpr int32_t MIXED_TEXT_INPUT_COUNT = 3;
-constexpr int32_t MIXED_TEXT_INPUT_FIRST_ID = 99601;
-constexpr float MIXED_TEXT_INPUT_ORIGIN = 10.0f;
-constexpr float MIXED_TEXT_INPUT_SPACING = 30.0f;
-constexpr float MIXED_TEXT_INPUT_WIDTH = 100.0f;
-constexpr float MIXED_TEXT_INPUT_HEIGHT = 20.0f;
 
 std::vector<SplitSceneCandidate> CreateSplitColumns()
 {
@@ -3563,84 +2602,7 @@ std::string BuildMixedSplitRules(bool reportFirstOnRegister = true)
     mixed->GetValue("rules")->Put(second);
     return mixed->ToString();
 }
-
-std::vector<PageSceneMatchResult> MatchLegacyTextRequests(PageSceneRuleManager& manager, const std::string& json,
-    const DumpStartNodeSet& roots, const std::string& pageName, bool query)
-{
-    auto source = JsonUtil::ParseJsonString(json);
-    auto rules = source->GetValue("rules");
-    std::vector<PageSceneMatchResult> results;
-    for (int index = 0; index < rules->GetArraySize(); ++index) {
-        auto rule = rules->GetArrayItem(index);
-        if (rule->GetString("sceneType") != "TEXT_EDITOR") {
-            continue;
-        }
-        auto request = JsonUtil::ParseJsonString(json);
-        auto selected = JsonUtil::CreateArray(true);
-        selected->Put(rule);
-        request->Replace("rules", selected);
-        auto result = manager.MatchPageScene(TEST_PROCESS_ID, request->ToString(), roots, pageName, query);
-        if (result) {
-            results.push_back(*result);
-        }
-    }
-    return results;
-}
-
-RefPtr<FrameNode> CreateThreeInputsPage()
-{
-    auto root = CreatePageRoot();
-    for (int i = 0; i < MIXED_TEXT_INPUT_COUNT; ++i) {
-        auto rect = RectF(MIXED_TEXT_INPUT_ORIGIN, MIXED_TEXT_INPUT_ORIGIN + i * MIXED_TEXT_INPUT_SPACING,
-            MIXED_TEXT_INPUT_WIDTH, MIXED_TEXT_INPUT_HEIGHT);
-        AddChild(root, CreateTextInputNode(MIXED_TEXT_INPUT_FIRST_ID + i, rect));
-    }
-    return root;
-}
 } // namespace
-
-HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_MixedTextRulesReportAndExitIndependently, TestSize.Level1)
-{
-    PageSceneRuleManager manager;
-    auto json = BuildMixedSplitRules();
-    auto root = CreateThreeInputsPage();
-    ASSERT_TRUE(manager.UpdateSplitRegistration(1001, json));
-    auto results = MatchLegacyTextRequests(manager, json, BuildStartNodes(root), "Home", false);
-    ASSERT_EQ(results.size(), 2u);
-    EXPECT_EQ(results[0].ruleId, "text_first");
-    EXPECT_EQ(results[1].ruleId, "text_second");
-    for (const auto& result : results) {
-        EXPECT_TRUE(result.matched);
-        EXPECT_TRUE(manager.ShouldReport(1001, result));
-    }
-    root->RemoveChild(root->GetLastChild());
-    results = MatchLegacyTextRequests(manager, json, BuildStartNodes(root), "Home", false);
-    ASSERT_EQ(results.size(), 2u);
-    EXPECT_TRUE(results[0].matched);
-    // Legacy TEXT_EDITOR deduplication includes node IDs, so the remaining
-    // matching rule reports its new node set instead of emitting an exit.
-    EXPECT_EQ(results[0].eventName, "TEXT_EDITOR");
-    EXPECT_TRUE(manager.ShouldReport(1001, results[0]));
-    EXPECT_FALSE(manager.ShouldReport(1001, results[0]));
-    EXPECT_FALSE(results[1].matched);
-    EXPECT_EQ(results[1].eventName, "TEXT_EDITOR_EXIT");
-    EXPECT_TRUE(manager.ShouldReport(1001, results[1]));
-    EXPECT_FALSE(manager.ShouldReport(1001, results[1]));
-}
-
-HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_MixedTextFirstTriggeredResultIsNotSuppressed, TestSize.Level1)
-{
-    PageSceneRuleManager manager;
-    auto json = BuildMixedSplitRules(false);
-    auto root = CreateThreeInputsPage();
-    ASSERT_TRUE(manager.UpdateSplitRegistration(1001, json));
-    auto results = MatchLegacyTextRequests(manager, json, BuildStartNodes(root), "Home", false);
-    ASSERT_EQ(results.size(), 2u);
-    EXPECT_TRUE(manager.ShouldReport(1001, results[0]));
-    EXPECT_TRUE(manager.ShouldReport(1001, results[1]));
-    EXPECT_FALSE(manager.ShouldReport(1001, results[0]));
-    EXPECT_FALSE(manager.ShouldReport(1001, results[1]));
-}
 
 HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_QueryDoesNotConsumeRegistrationPolicy, TestSize.Level1)
 {
@@ -3690,39 +2652,6 @@ HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_IgnoresDeduplicatePolicy, TestSi
     }
 }
 
-HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_QueryContainsOnlySplitResults, TestSize.Level1)
-{
-    PageSceneRuleManager manager;
-    auto json = BuildMixedSplitRules();
-    constexpr float WINDOW_SIZE = RIGHT_SPLIT_COLUMN_OFFSET + SPLIT_COLUMN_WIDTH;
-    RectF window(0, 0, WINDOW_SIZE, WINDOW_SIZE);
-    auto compiled = manager.CompileSplitRuleSet(json);
-    ASSERT_NE(compiled, nullptr);
-    auto result = JsonUtil::ParseJsonString(manager.QueryCompiledSplitPageScenes(*compiled, {}, window, "Home"));
-    auto events = result->GetValue("events");
-    ASSERT_EQ(events->GetArraySize(), ONE_MATCHED_NODE);
-    EXPECT_EQ(events->GetArrayItem(0)->GetString("ruleId"), "split_1");
-    EXPECT_FALSE(events->GetArrayItem(0)->GetBool("matched"));
-    EXPECT_EQ(events->GetArrayItem(0)->GetString("eventName"), "SPLIT_EXIT");
-    EXPECT_TRUE(!manager.GetCompiledSplitRegistration());
-    EXPECT_TRUE(manager.splitReportStates_.empty());
-    EXPECT_TRUE(manager.reportStates_.empty());
-}
-
-HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_MissingRootsPreserveLegacySubscriptionBehavior, TestSize.Level1)
-{
-    PageSceneRuleManager manager;
-    auto json = BuildMixedSplitRules();
-    EXPECT_FALSE(manager.MatchPageScene(TEST_PROCESS_ID, json, {}, "Home", false));
-    EXPECT_FALSE(manager.MatchPageScene(TEST_PROCESS_ID, json, {}, "Home", true));
-    auto compiled = manager.CompileSplitRuleSet(json);
-    ASSERT_NE(compiled, nullptr);
-    auto result = JsonUtil::ParseJsonString(manager.QueryCompiledSplitPageScenes(*compiled, {}, {}, "Home"));
-    auto events = result->GetValue("events");
-    ASSERT_EQ(events->GetArraySize(), ONE_MATCHED_NODE);
-    EXPECT_FALSE(events->GetArrayItem(0)->GetBool("matched"));
-}
-
 namespace {
 constexpr int32_t COMPILED_RULE_PROCESS = 99611;
 constexpr double ORIGINAL_WIDTH_LIMIT = 0.5;
@@ -3761,35 +2690,8 @@ HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_CompiledSnapshotSurvivesUnregist
 }
 
 namespace {
-constexpr size_t MIXED_TEXT_RULE_COUNT = 2;
 const std::set<std::string> SPLIT_ONLY_TRACKED_TAGS { "Column" };
-
-std::string BuildDisabledMixedSplitRules()
-{
-    return ReplaceSplitField(
-        BuildMixedSplitRules(), "\"sceneType\":\"SPLIT\"", "\"sceneType\":\"SPLIT\",\"enabled\":false");
-}
 } // namespace
-
-HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_DisabledMixedRulesDoNotTrackCandidates, TestSize.Level1)
-{
-    PageSceneRuleManager manager;
-    const auto json = BuildDisabledMixedSplitRules();
-    auto compiled = manager.CompileSplitRuleSet(json);
-    ASSERT_NE(compiled, nullptr);
-    EXPECT_TRUE(compiled->customTags.empty());
-    EXPECT_FALSE(compiled->trackNavigation);
-    ASSERT_EQ(compiled->ruleSet.rules.size(), static_cast<size_t>(ONE_MATCHED_NODE));
-    EXPECT_EQ(compiled->ruleSet.rules.front().sceneType, "SPLIT");
-    ASSERT_TRUE(manager.UpdateSplitRegistration(COMPILED_RULE_PROCESS, json));
-    auto root = CreateThreeInputsPage();
-    auto results = MatchLegacyTextRequests(manager, json, BuildStartNodes(root), "Home", false);
-    ASSERT_EQ(results.size(), MIXED_TEXT_RULE_COUNT);
-    for (const auto& result : results) {
-        EXPECT_TRUE(result.matched);
-        EXPECT_TRUE(manager.ShouldReport(COMPILED_RULE_PROCESS, result));
-    }
-}
 
 HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_MixedRulesTrackOnlyEnabledSplitTypes, TestSize.Level1)
 {
@@ -3808,40 +2710,6 @@ HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_MixedRulesTrackOnlyEnabledSplitT
     EXPECT_EQ(disabled->ruleSet.rules.front().sceneType, "SPLIT");
 }
 
-HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_DisabledQueryLeavesTextOnLegacyPath, TestSize.Level1)
-{
-    PageSceneRuleManager manager;
-    auto root = CreateThreeInputsPage();
-    const auto rules = BuildDisabledMixedSplitRules();
-    auto compiled = manager.CompileSplitRuleSet(rules);
-    ASSERT_NE(compiled, nullptr);
-    auto json = manager.QueryCompiledSplitPageScenes(*compiled, {}, {}, "Home");
-    auto response = JsonUtil::ParseJsonString(json);
-    EXPECT_EQ(response->GetValue("events")->GetArraySize(), 0);
-    auto text = manager.MatchPageScene(COMPILED_RULE_PROCESS, rules, BuildStartNodes(root), "Home", true);
-    ASSERT_TRUE(text);
-    EXPECT_EQ(text->sceneType, "TEXT_EDITOR");
-    EXPECT_FALSE(JsonUtil::ParseJsonString(text->sceneJson)->Contains("events"));
-    EXPECT_TRUE(!manager.GetCompiledSplitRegistration());
-    EXPECT_TRUE(manager.reportStates_.empty());
-}
-
-HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_DetectionDoesNotConsumeLegacyTextReportState, TestSize.Level1)
-{
-    PageSceneRuleManager manager;
-    auto json = BuildMixedSplitRules(false);
-    ASSERT_TRUE(manager.UpdateSplitRegistration(TEST_PROCESS_ID, json));
-    constexpr float WINDOW_SIZE = RIGHT_SPLIT_COLUMN_OFFSET + SPLIT_COLUMN_WIDTH;
-    RectF window(0, 0, WINDOW_SIZE, WINDOW_SIZE);
-    DetectRegisteredSplitChanges(manager, TEST_PROCESS_ID, CreateSplitColumns(), window, TEST_PAGE_NAME);
-    EXPECT_TRUE(manager.reportStates_.empty());
-    auto text = MatchLegacyTextRequests(manager, json, BuildStartNodes(CreateThreeInputsPage()), TEST_PAGE_NAME, false);
-    ASSERT_EQ(text.size(), TWO_MATCHED_NODES);
-    EXPECT_TRUE(manager.ShouldReport(TEST_PROCESS_ID, text.front()));
-    EXPECT_FALSE(manager.ShouldReport(TEST_PROCESS_ID, text.front()));
-    EXPECT_FALSE(JsonUtil::ParseJsonString(text.front().sceneJson)->Contains("events"));
-}
-
 HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_LegacyClearPreservesSplitReportPolicy, TestSize.Level1)
 {
     PageSceneRuleManager manager;
@@ -3857,52 +2725,6 @@ HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_LegacyClearPreservesSplitReportP
     EXPECT_TRUE(DetectRegisteredSplitChanges(manager, TEST_PROCESS_ID, candidates, window, TEST_PAGE_NAME).empty());
     EXPECT_EQ(DetectRegisteredSplitChanges(manager, TEST_PROCESS_ID, {}, window, TEST_PAGE_NAME).size(),
         static_cast<size_t>(ONE_MATCHED_NODE));
-}
-
-HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_EmptyInitialPageKeepsFirstRealTextReport, TestSize.Level1)
-{
-    PageSceneRuleManager manager;
-    auto json = BuildMixedSplitRules(false);
-    EXPECT_TRUE(MatchLegacyTextRequests(manager, json, {}, TEST_PAGE_NAME, false).empty());
-    auto results =
-        MatchLegacyTextRequests(manager, json, BuildStartNodes(CreateThreeInputsPage()), TEST_PAGE_NAME, false);
-    ASSERT_EQ(results.size(), TWO_MATCHED_NODES);
-    EXPECT_TRUE(manager.ShouldReport(TEST_PROCESS_ID, results.front()));
-    EXPECT_TRUE(manager.ShouldReport(TEST_PROCESS_ID, results.back()));
-}
-
-HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_ReplacementPreservesLegacyTextReportState, TestSize.Level1)
-{
-    PageSceneRuleManager manager;
-    auto json = JsonUtil::ParseJsonString(BuildMixedSplitRules());
-    json->Put("_splitRegistrationGeneration", "old");
-    ASSERT_TRUE(manager.UpdateSplitRegistration(TEST_PROCESS_ID, json->ToString()));
-    auto results = MatchLegacyTextRequests(
-        manager, json->ToString(), BuildStartNodes(CreateThreeInputsPage()), TEST_PAGE_NAME, false);
-    ASSERT_EQ(results.size(), TWO_MATCHED_NODES);
-    EXPECT_TRUE(manager.ShouldReport(TEST_PROCESS_ID, results.front()));
-    EXPECT_TRUE(manager.ShouldReport(SECOND_PROCESS_ID, results.front()));
-    json->Replace("_splitRegistrationGeneration", "new");
-    ASSERT_TRUE(manager.UpdateSplitRegistration(TEST_PROCESS_ID, json->ToString()));
-    EXPECT_FALSE(manager.ShouldReport(TEST_PROCESS_ID, results.front()));
-    EXPECT_FALSE(manager.ShouldReport(SECOND_PROCESS_ID, results.front()));
-}
-
-HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_SubwindowDoesNotGateLegacyTextQuery, TestSize.Level1)
-{
-    PageSceneRuleManager manager;
-    const auto rules = BuildMixedSplitRules();
-    auto compiled = manager.CompileSplitRuleSet(rules);
-    ASSERT_NE(compiled, nullptr);
-    auto json = manager.QueryCompiledSplitPageScenes(*compiled, {}, {}, TEST_PAGE_NAME, false);
-    EXPECT_EQ(JsonUtil::ParseJsonString(json)->GetValue("events")->GetArraySize(), 0);
-    auto text =
-        manager.MatchPageScene(TEST_PROCESS_ID, rules, BuildStartNodes(CreateThreeInputsPage()), TEST_PAGE_NAME, true);
-    ASSERT_TRUE(text);
-    EXPECT_EQ(text->ruleId, "text_first");
-    EXPECT_FALSE(JsonUtil::ParseJsonString(text->sceneJson)->Contains("events"));
-    EXPECT_TRUE(manager.reportStates_.empty());
-    EXPECT_TRUE(manager.splitReportStates_.empty());
 }
 
 HWTEST_F(PageSceneRuleManagerTestNg, SplitScene_MultiRuleQueryPreservesOrderAndSingleRegistration, TestSize.Level1)

@@ -33,13 +33,16 @@
 
 namespace OHOS::Ace {
 class InspectorTreeUiState;
+class PipelineBase;
 enum class InspectorTreeActivity : uint32_t;
 } // namespace OHOS::Ace
 
 namespace OHOS::Ace::NG {
 class FrameNode;
+class PageSceneTextInputRuntime;
 class PipelineContext;
 class PageTranslateNode;
+
 struct DeferredPageSceneQuery;
 #ifndef IS_RELEASE_VERSION
 class ContentChangeDumpManager;
@@ -55,7 +58,8 @@ public:
         ARKWEB_ALL = 1 << 2,      // ARKWEB: block all web events
     };
 
-    explicit ContentChangeManager(const RefPtr<TaskExecutor>& taskExecutor = nullptr);
+    explicit ContentChangeManager(const RefPtr<TaskExecutor>& taskExecutor = nullptr,
+        const WeakPtr<PipelineBase>& pipeline = {});
     ~ContentChangeManager() override;
     void StartContentChangeReport(const ContentChangeConfig& config);
     void StopContentChangeReport();
@@ -149,6 +153,11 @@ public:
     // ruleSet is registered (NeedPageSceneDetect fast-returns).
     void NotifyPageSceneContentChanged(bool flushNow);
     void FlushPageSceneNodeChanged();
+#ifndef CROSS_PLATFORM
+    static void RunPageSceneTextInputDetection(const RefPtr<PipelineBase>& pipeline,
+        const RefPtr<PageSceneTextInputRuntime>& runtime, int32_t processId, const std::string& ruleJson,
+        bool isGetResult, bool forceReport = false);
+#endif
     void DeferPageSceneQuery(int32_t processId, std::function<bool()>&& run, std::function<void()>&& cancel);
     void FlushPageSceneQueries();
     void CancelPageSceneQuery(int32_t processId);
@@ -233,6 +242,7 @@ private:
     void StartTextAABBCollecting();
     void StopTextAABBCollecting(const RectF& rootRect);
     bool NeedPageSceneDetect() const;
+    void FlushPageSceneTextInputDetection();
     bool NeedContentChangeReportOrPageSceneDetect() const;
     void ReportImageEvent();
     void RemoveImageReportTask();
@@ -286,6 +296,7 @@ private:
     RectF textAABB_; // Axis-aligned bounding box(AABB) of Text rects.
     std::vector<std::tuple<int32_t, RectF, std::string>> imageChangeList_;
     RefPtr<TaskExecutor> taskExecutor_;
+    const WeakPtr<PipelineBase> pipeline_;
     std::string imageChangeTaskName_ = "ImageContentChange";
     std::string imageReportTaskName_ = "ImageContentChangeReport";
 #ifndef IS_RELEASE_VERSION

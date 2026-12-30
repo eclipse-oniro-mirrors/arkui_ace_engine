@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include <chrono>
 #include <optional>
 #include <vector>
 
@@ -23,6 +24,7 @@
 #define protected public
 
 #include "test/mock/interfaces/inner_api/ui_session/mock_ui_session_manager.h"
+#include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
 #include "base/memory/ace_type.h"
@@ -31,6 +33,7 @@
 #include "core/common/inspector_tree_ui_state.h"
 #include "core/components_ng/manager/content_change_manager/content_change_manager_impl.h"
 #include "core/components_ng/manager/content_change_manager/page_scene_split_state.h"
+#include "core/components_ng/manager/page_scene/page_scene_text_input_runtime.h"
 #include "core/pipeline/base/element_register.h"
 #include "core/components_ng/pattern/swiper/swiper_pattern.h"
 #include "core/components_ng/pattern/swiper/swiper_model_ng.h"
@@ -6445,6 +6448,186 @@ HWTEST_F(ContentChangeManagerTestNg, PageSceneSplit_InstalledSnapshotDetectsUnti
     EXPECT_FALSE(manager->NeedPageSceneDetect());
     manager->OnVsyncEndInner({});
     EXPECT_EQ(detections, EXPECTED_DETECTIONS);
+}
+
+/**
+ * @tc.name: PageSceneRuntimeDetectForceReportForwarding
+ * @tc.desc: The PageScene detection entry forwards forceReport and completes explicit queries.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContentChangeManagerTestNg, PageSceneRuntimeDetectForceReportForwarding, TestSize.Level1)
+{
+    const std::string ruleJson = R"({
+        "version": 1,
+        "ruleSetId": "default_scene_rules",
+        "sourceConfig": { "arkui": true, "web": false },
+        "rules": [
+            {
+                "ruleId": "text_editor_rule_001",
+                "sceneType": "TEXT_EDITOR",
+                "enabled": true,
+                "scope": { "onlyVisible": true, "rectCulling": false },
+                "selector": { "nodeTypes": ["TextInput", "TextArea", "Search", "RichEditor"] },
+                "condition": { "operator": "COUNT_GTE", "threshold": 2 },
+                "report": { "includeNodeIds": true, "includeNodeTypes": true },
+                "policy": { "reportOnRegister": true, "deduplicate": true, "minReportIntervalMs": 0 }
+            }
+        ]
+    })";
+    auto pipeline = AceType::MakeRefPtr<MockPipelineContext>();
+    ASSERT_NE(pipeline, nullptr);
+    auto runtime = pipeline->GetOrCreatePageSceneTextInputRuntime();
+    ASSERT_NE(runtime, nullptr);
+    runtime->BootstrapFromTree();
+    constexpr int32_t DETECT_PID = 9001;
+    // Unmatched with no prior state: forced or not, the report stays suppressed.
+    ContentChangeManager::RunPageSceneTextInputDetection(pipeline, runtime, DETECT_PID, ruleJson, false, true);
+    EXPECT_TRUE(runtime->reportStates_.empty());
+    // Seeded stale state: the unmatched detection reports the EXIT and clears the state.
+    const std::string stateKey = "9001:default_scene_rules:text_editor_rule_001:ARKUI";
+    runtime->reportStates_[stateKey] = { { 2001, 2002 }, "", std::chrono::steady_clock::now() };
+    ContentChangeManager::RunPageSceneTextInputDetection(pipeline, runtime, DETECT_PID, ruleJson, false, true);
+    EXPECT_EQ(runtime->reportStates_.count(stateKey), 0u);
+    // Get queries skip the report gate entirely.
+    ContentChangeManager::RunPageSceneTextInputDetection(pipeline, runtime, DETECT_PID, ruleJson, true, false);
+    EXPECT_TRUE(runtime->pendingGetProcesses_.empty());
+    ASSERT_TRUE(runtime->BeginGet(DETECT_PID));
+    ContentChangeManager::RunPageSceneTextInputDetection(pipeline, runtime, DETECT_PID, ruleJson, true, false);
+    EXPECT_EQ(runtime->pendingGetProcesses_.count(DETECT_PID), 1u);
+    runtime->CompleteGet(DETECT_PID);
+    pipeline->SetTaskExecutor(AceType::MakeRefPtr<NiceMock<MockTaskExecutor>>());
+    ContentChangeManager::RunPageSceneTextInputDetection(pipeline, runtime, DETECT_PID, ruleJson, true, false);
+    EXPECT_TRUE(runtime->pendingGetProcesses_.empty());
+}
+
+/**
+ * @tc.name: PageSceneTextInputRespectsStablePoint
+ * @tc.desc: Only registered changes mark the owner pending. A stable flush consumes the mark.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContentChangeManagerTestNg, PageSceneTextInputRespectsStablePoint, TestSize.Level1)
+{
+    auto pipeline = AceType::MakeRefPtr<MockPipelineContext>();
+    auto runtime = pipeline->GetOrCreatePageSceneTextInputRuntime();
+    ASSERT_NE(runtime, nullptr);
+    runtime->BootstrapFromTree();
+    auto manager = AceType::MakeRefPtr<ContentChangeManager>(nullptr, pipeline);
+    auto session = GetMockUiSessionManager();
+    ASSERT_NE(session, nullptr);
+    EXPECT_CALL(*session, GetPageSceneRulesRegistered()).WillOnce(Return(false)).WillRepeatedly(Return(true));
+    EXPECT_CALL(*session, GetPageSceneTextRuleSetJsons()).Times(1);
+    manager->NotifyPageSceneContentChanged(false);
+    EXPECT_FALSE(runtime->ConsumePending());
+    manager->NotifyPageSceneContentChanged(false);
+    EXPECT_TRUE(runtime->ConsumePending());
+    manager->NotifyPageSceneContentChanged(true);
+    EXPECT_FALSE(runtime->ConsumePending());
+    pipeline.Reset();
+    manager->NotifyPageSceneContentChanged(true);
+    EXPECT_FALSE(runtime->ConsumePending());
+    Mock::VerifyAndClearExpectations(session);
+}
+
+/**
+ * @tc.name: PageSceneTextInputIgnoresOrdinaryNodeChanges
+ * @tc.desc: Only input controls notify the TEXT detector of node state changes and detachment.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContentChangeManagerTestNg, PageSceneTextInputIgnoresOrdinaryNodeChanges, TestSize.Level1)
+{
+    auto pipeline = AceType::MakeRefPtr<MockPipelineContext>();
+    auto text = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG, 6921, AceType::MakeRefPtr<Pattern>());
+    auto input = FrameNode::CreateFrameNode(V2::TEXTINPUT_ETS_TAG, 6922, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(text, nullptr);
+    ASSERT_NE(input, nullptr);
+    text->AttachToMainTree(false, pipeline.GetRawPtr());
+    EXPECT_EQ(pipeline->GetPageSceneTextInputRuntime(), nullptr);
+    pipeline->rootNode_ = input;
+    input->AttachToMainTree(false, pipeline.GetRawPtr());
+    auto runtime = pipeline->GetPageSceneTextInputRuntime();
+    ASSERT_NE(runtime, nullptr);
+    EXPECT_EQ(runtime->GetRegistrySize(), 0u);
+    runtime->BootstrapFromTree();
+    ASSERT_EQ(runtime->GetRegistrySize(), 1u);
+
+    auto child = AceType::MakeRefPtr<MockPipelineContext>();
+    pipeline->GetContentChangeManager() = AceType::MakeRefPtr<ContentChangeManager>();
+    child->GetContentChangeManager() = pipeline->GetContentChangeManager();
+    child->parentPipeline_ = pipeline;
+    EXPECT_EQ(child->GetOrCreatePageSceneTextInputRuntime(), nullptr);
+    EXPECT_EQ(child->GetPageSceneTextInputRuntime(), nullptr);
+    EXPECT_EQ(child->GetPageSceneTextInputRuntime(true), runtime);
+
+    auto notifyChanges = [&runtime](const RefPtr<FrameNode>& node, bool expected) {
+        node->NotifyPageSceneVisibilityChanged();
+        EXPECT_EQ(runtime->ConsumePending(), expected);
+        node->NotifyPageSceneActiveChanged();
+        EXPECT_EQ(runtime->ConsumePending(), expected);
+        node->NotifyPageSceneFocusabilityChanged();
+        EXPECT_EQ(runtime->ConsumePending(), expected);
+        node->NotifyPageSceneOpacityChanged();
+        EXPECT_EQ(runtime->ConsumePending(), expected);
+        node->DetachFromMainTree(false);
+        EXPECT_EQ(runtime->ConsumePending(), expected);
+    };
+    notifyChanges(text, false);
+    EXPECT_EQ(runtime->GetRegistrySize(), 1u);
+    notifyChanges(input, true);
+    EXPECT_EQ(runtime->GetRegistrySize(), 0u);
+    input->AttachToMainTree(false, pipeline.GetRawPtr());
+    EXPECT_EQ(runtime->GetRegistrySize(), 1u);
+    EXPECT_TRUE(runtime->ConsumePending());
+    input->DetachFromMainTree(false);
+}
+
+/**
+ * @tc.name: PageSceneTextInputDispatchKeepsWindowState
+ * @tc.desc: Verify the owning window's candidates, lazy flush and one-shot query state.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContentChangeManagerTestNg, PageSceneTextInputDispatchKeepsWindowState, TestSize.Level1)
+{
+    constexpr int32_t PID = 9001;
+    auto first = AceType::MakeRefPtr<MockPipelineContext>();
+    auto second = AceType::MakeRefPtr<MockPipelineContext>();
+    auto node = FrameNode::CreateFrameNode(V2::TEXTINPUT_ETS_TAG, 6921, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(node, nullptr);
+    first->rootNode_ = node;
+    node->AttachToMainTree(false, first.GetRawPtr());
+    auto runtime = first->GetPageSceneTextInputRuntime();
+    ASSERT_NE(runtime, nullptr);
+    auto manager = AceType::MakeRefPtr<ContentChangeManager>(nullptr, first);
+    ContentChangeManager::RunPageSceneTextInputDetection(second, nullptr, PID, "{}", true);
+    EXPECT_EQ(second->GetPageSceneTextInputRuntime(), nullptr);
+    ContentChangeManager::RunPageSceneTextInputDetection(first, runtime, PID, "{}", false);
+    auto query = AceType::MakeRefPtr<PageSceneTextInputRuntime>(first->GetRootElement());
+    query->BootstrapFromTree();
+    EXPECT_EQ(query->GetRegistrySize(), 1u);
+    ContentChangeManager::RunPageSceneTextInputDetection(first, query, PID, "{}", true);
+    EXPECT_FALSE(runtime->initialized_);
+    EXPECT_EQ(runtime->GetRegistrySize(), 0u);
+
+    auto session = GetMockUiSessionManager();
+    ASSERT_NE(session, nullptr);
+    using RuleJsons = std::vector<std::pair<int32_t, std::string>>;
+    EXPECT_CALL(*session, GetPageSceneTextRuleSetJsons())
+        .WillOnce(Return(RuleJsons {}))
+        .WillOnce(Return(RuleJsons { { PID, "{}" } }))
+        .WillOnce(Return(RuleJsons { { PID, "{}" } }));
+    EXPECT_CALL(*session, GetPageSceneOnRegisterTextRuleJsons()).WillOnce(Return(RuleJsons {}));
+    manager->FlushPageSceneTextInputDetection();
+    EXPECT_FALSE(runtime->initialized_);
+    manager->FlushPageSceneTextInputDetection();
+    EXPECT_TRUE(runtime->initialized_);
+    EXPECT_EQ(runtime->GetRegistrySize(), 1u);
+    manager->FlushPageSceneTextInputDetection();
+    first->SetTaskExecutor(AceType::MakeRefPtr<NiceMock<MockTaskExecutor>>());
+    node->DetachFromMainTree(false);
+    EXPECT_EQ(runtime->GetRegistrySize(), 0u);
+    manager->FlushPageSceneTextInputDetection();
+    EXPECT_FALSE(runtime->ConsumePending());
+    EXPECT_EQ(second->GetPageSceneTextInputRuntime(), nullptr);
+    Mock::VerifyAndClearExpectations(session);
 }
 
 } // namespace OHOS::Ace::NG

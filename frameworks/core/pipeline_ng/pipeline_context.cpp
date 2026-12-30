@@ -57,6 +57,7 @@
 #include "core/components_ng/manager/post_event/post_event_manager.h"
 #include "core/components_ng/manager/privacy_sensitive/privacy_sensitive_manager.h"
 #include "core/components_ng/manager/recoverable/recoverable_manager.h"
+#include "core/components_ng/manager/page_scene/page_scene_text_input_runtime.h"
 #include "core/components_ng/manager/scroll_placeholder/scroll_placeholder_manager.h"
 #include "core/components_ng/manager/shared_overlay/shared_overlay_manager.h"
 #include "core/components_ng/manager/toolbar/toolbar_manager.h"
@@ -507,7 +508,7 @@ PipelineContext::PipelineContext(std::shared_ptr<Window> window, RefPtr<TaskExec
     taihangOptimizer_ = std::make_shared<TaihangOptimizer>();
     taihangOptimizer_->Init();
 #endif
-    contentChangeMgr_ = MakeRefPtr<ContentChangeManager>(taskExecutor_);
+    contentChangeMgr_ = MakeRefPtr<ContentChangeManager>(taskExecutor_, WeakClaim(this));
     dynamicComponentSafeManager_ = AceType::MakeRefPtr<DynamicComponentSafeManager>();
     // Snapshot the thread's isolated state at pipeline creation time.
     // This determines the pipeline's IsolatedThread identity for its entire lifecycle.
@@ -550,7 +551,7 @@ PipelineContext::PipelineContext(std::shared_ptr<Window> window, RefPtr<TaskExec
     taihangOptimizer_ = std::make_shared<TaihangOptimizer>();
     taihangOptimizer_->Init();
 #endif
-    contentChangeMgr_ = MakeRefPtr<ContentChangeManager>(taskExecutor_);
+    contentChangeMgr_ = MakeRefPtr<ContentChangeManager>(taskExecutor_, WeakClaim(this));
     dynamicComponentSafeManager_ = AceType::MakeRefPtr<DynamicComponentSafeManager>();
     // Snapshot the thread's isolated state at pipeline creation time.
     isIsolatedThread_ = ContainerScope::IsIsolatedThread();
@@ -586,7 +587,7 @@ PipelineContext::PipelineContext()
     taihangOptimizer_ = std::make_shared<TaihangOptimizer>();
     taihangOptimizer_->Init();
 #endif
-    contentChangeMgr_ = MakeRefPtr<ContentChangeManager>(taskExecutor_);
+    contentChangeMgr_ = MakeRefPtr<ContentChangeManager>(taskExecutor_, WeakClaim(this));
     dynamicComponentSafeManager_ = AceType::MakeRefPtr<DynamicComponentSafeManager>();
     // Snapshot the thread's isolated state at pipeline creation time.
     isIsolatedThread_ = ContainerScope::IsIsolatedThread();
@@ -9156,6 +9157,30 @@ void PipelineContext::SetParentPipeline(const WeakPtr<PipelineBase>& weakPipelin
 RefPtr<ContentChangeManager>& PipelineContext::GetContentChangeManager()
 {
     return contentChangeMgr_;
+}
+
+RefPtr<PageSceneTextInputRuntime> PipelineContext::GetOrCreatePageSceneTextInputRuntime()
+{
+    // The shared manager only indexes hosts attached to its owning window.
+    auto parent = DynamicCast<PipelineContext>(parentPipeline_.Upgrade());
+    if (parent && contentChangeMgr_ && parent->GetContentChangeManager() == contentChangeMgr_) {
+        return nullptr;
+    }
+    if (!pageSceneTextInputRuntime_) {
+        pageSceneTextInputRuntime_ = MakeRefPtr<PageSceneTextInputRuntime>(rootNode_);
+    }
+    return pageSceneTextInputRuntime_;
+}
+
+RefPtr<PageSceneTextInputRuntime> PipelineContext::GetPageSceneTextInputRuntime(bool useSharedOwner) const
+{
+    if (useSharedOwner && contentChangeMgr_) {
+        auto parent = DynamicCast<PipelineContext>(parentPipeline_.Upgrade());
+        if (parent && parent->GetContentChangeManager() == contentChangeMgr_) {
+            return parent->GetPageSceneTextInputRuntime(true);
+        }
+    }
+    return pageSceneTextInputRuntime_;
 }
 
 RefPtr<FrameNode> PipelineContext::GetPageRootNode()

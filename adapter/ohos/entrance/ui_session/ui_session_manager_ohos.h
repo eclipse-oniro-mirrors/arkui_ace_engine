@@ -177,15 +177,15 @@ public:
     std::vector<std::pair<int32_t, std::string>> GetActivePageSceneRuleJsons() override;
     void ReportPageSceneEvent(int32_t processId, const std::string& sceneJson, bool isGetResult) override;
     void CompleteGetPageScene(int32_t processId) override;
-    void NotifyPageSceneNodeChanged(const std::string& nodeTag, bool isAttach) override;
-    void NotifyPageSceneNodeStateChanged(
-        const std::string& nodeTag, PageSceneNodeStateChange stateChange) override;
     void NotifyPageSceneContentChanged() override;
     void FlushPageSceneNodeChanged() override;
     void FlushPendingSearchClicksIfStable() override;
     void SavePageSceneDetectFunction(PageSceneDetectFunction&& function) override;
     void SaveWebPageSceneFunction(WebPageSceneFunction&& function) override;
     void SavePageSceneResponseObserverFunction(PageSceneResponseObserverFunction&& function) override;
+    void SavePageSceneDetectFunctionForPipeline(PageScenePipelineDetectFunction&& function) override;
+    std::vector<std::pair<int32_t, std::string>> GetPageSceneTextRuleSetJsons() override;
+    std::vector<std::pair<int32_t, std::string>> GetPageSceneOnRegisterTextRuleJsons() override;
     bool IsWebSourceEnabled(const std::string& ruleJson);
     void SaveComponentTreeQueryFunction(ComponentTreeQueryFunction&& function) override;
     void ComponentTreeQuery(const ComponentTreeQueryRequest& request) override;
@@ -305,22 +305,21 @@ private:
         const PageSceneRuleSetInfo& ruleSetInfo, const std::string& sceneType, bool requireRegisterPolicy,
         const std::string& nodeType) const;
     bool HasRegisteredPageSceneRuleLocked(const std::string& sceneType) const;
-    std::vector<std::pair<int32_t, std::string>> GetPageSceneRuleJsonsForNodeChange(
-        const std::string& nodeTag, const std::string& sceneType);
-    std::vector<std::pair<int32_t, std::string>> GetPageSceneRuleJsonsForNodeStateChange(
-        const std::string& nodeTag, const std::string& sceneType, PageSceneNodeStateChange stateChange);
-    bool IsPageSceneRuleAffectedByNodeStateChange(
-        const PageSceneRuleSetInfo& ruleSetInfo, const PageSceneRuleInfo& rule,
-        PageSceneNodeStateChange stateChange) const;
+    void StoreLegacyPageSceneRulesLocked(int32_t processId, const PageSceneRuleSetInfo& rules);
     bool CanRegisterSplitRuleSetLocked(int32_t processId, const std::string& ruleSetId) const;
     // Caller must hold pageSceneMutex_; these pending-state cleanup helpers do not acquire it.
     void ErasePendingPageSceneRulesLocked(int32_t processId);
-    void ErasePendingLegacyPageSceneRulesLocked(int32_t processId);
     void ErasePendingSearchPageSceneRulesLocked(int32_t processId, const std::string& ruleSetId);
     PageSceneResponseObserverFunction GetPageSceneResponseObserverFunction();
-    void TriggerPageSceneDetect(int32_t processId, const std::string& ruleJson, bool isGetResult);
+    bool TriggerPageSceneDetect(int32_t processId, const std::string& ruleJson, bool isGetResult);
+    // Dispatches one forced detection per reportOnRegister TEXT rule right after a successful
+    // registration so the on-register report is not delayed to the next stable point.
+    void TriggerPageSceneRegisterDetect(int32_t processId, const PageSceneRuleSetInfo& ruleSetInfo);
+    // Session-thread entry: hands the request to the entrance-layer focused-pipeline callback.
+    bool TriggerPageSceneDetectForFocused(
+        int32_t processId, const std::string& ruleJson, bool isGetResult, bool forceReport = false);
     int32_t ExtractRuleJsonAndWebEnabled(int32_t processId, const std::string& ruleJsonOrRuleSetId,
-        std::string& ruleJson, bool& webEnabled, std::string* splitRuleJson = nullptr);
+        std::string& ruleJson, bool& webEnabled, bool& isSearchRule, std::string* splitRuleJson = nullptr);
     int32_t RegisterResponsePageSceneRules(int32_t processId, const std::string& ruleJson);
     int32_t RegisterLegacyPageSceneRules(
         int32_t processId, const PageSceneRuleSetInfo& ruleSetInfo, const std::string& ruleJson);
@@ -336,8 +335,8 @@ private:
     void PrepareSplitQueryLocked(int32_t processId, PageSceneQueryPlan& plan);
     bool TryExtractSplitQueryLocked(int32_t processId, const std::string& ruleJsonOrRuleSetId,
         std::string& ruleJson, bool& webEnabled, std::string& splitRuleJson);
-    int32_t ResolveLegacyRuleLocked(
-        int32_t processId, const std::string& ruleJsonOrRuleSetId, std::string& ruleJson, bool& webEnabled);
+    int32_t ResolveLegacyRuleLocked(int32_t processId, const std::string& ruleJsonOrRuleSetId,
+        std::string& ruleJson, bool& webEnabled, bool& isSearchRule);
     void CompleteLegacyPageSceneQueryLocked(int32_t processId);
 
     // Caller must hold pageSceneMutex_ for these registration helpers.
@@ -351,6 +350,9 @@ private:
     std::map<int32_t, sptr<IRemoteObject>> reportObjectMap_;
     std::shared_mutex reportObjectMutex_;
     std::mutex pageSceneMutex_;
+    std::atomic<bool> pageSceneTextRegistered_ = false;
+    PageScenePipelineDetectFunction pageScenePipelineDetectFunction_;
+    std::mutex pageScenePipelineDetectFunctionMutex_;
     std::unordered_map<int32_t, PageSceneRuleSetInfo> pageSceneRuleSets_;
     std::unordered_map<int32_t, std::unordered_map<std::string, SearchPageSceneRuleSetInfo>> searchPageSceneRuleSets_;
     uint64_t nextSearchRuleGeneration_ = 0;
@@ -361,7 +363,6 @@ private:
     // One entry blocks all query types until both branches finish.
     std::map<int32_t, PageSceneQueryState> pageSceneQueries_;
     int64_t nextSplitQueryGeneration_ = 0;
-    std::set<std::pair<int32_t, std::string>> pendingPageSceneDetectRules_;
     std::set<std::pair<int32_t, std::string>> pendingSearchPageSceneDetectRules_;
     SendCommandWithResultFunction relaxedCommandWithResultFunction_;
     std::mutex responseObserverFunctionMutex_;

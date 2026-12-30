@@ -44,8 +44,6 @@ constexpr int CONNECTION_WORKERS = 8;
 constexpr auto REPORT_WAIT_TIMEOUT = std::chrono::seconds(2);
 constexpr size_t TEXT_RULE_COUNT = 2;
 constexpr size_t SINGLE_TEXT_RESULT_COUNT = 1;
-constexpr size_t INITIAL_SCENE_REQUEST_COUNT = 2;
-constexpr size_t CONTENT_CHANGE_REQUEST_COUNT = TEXT_RULE_COUNT + SINGLE_TEXT_RESULT_COUNT;
 constexpr size_t SCENE_QUERY_REQUEST_COUNT = 2;
 constexpr size_t SINGLE_QUERY_COUNT = 1;
 constexpr int32_t FIRST_TEXT_RULE_INDEX = 1;
@@ -282,6 +280,14 @@ protected:
         ASSERT_EQ(manager_.SaveReportProxy(report_, CALLER_PID), NO_ERROR);
         manager_.SavePageSceneDetectFunction(
             [this](int32_t, const std::string& json, bool query) { (query ? queries_ : detections_).push_back(json); });
+        // TEXT detection (register-trigger, stable-point flush and gets) dispatches through the
+        // focused-pipeline slot; a posted result keeps the manager-side gate lifecycle observable.
+        manager_.SavePageSceneDetectFunctionForPipeline(
+            [this](int32_t, const std::string& json, bool, bool force) {
+                pipelineDetections_.push_back(json);
+                pipelineForces_.push_back(force);
+                return true;
+            });
     }
 
     int32_t RequestThroughProxy(int32_t pid, const std::string& request, bool query = false)
@@ -343,6 +349,8 @@ protected:
     sptr<TestPageSceneReportStub> report_;
     std::vector<std::string> detections_;
     std::vector<std::string> queries_;
+    std::vector<std::string> pipelineDetections_;
+    std::vector<bool> pipelineForces_;
     std::vector<std::string> webQueries_;
     std::string webOwner_;
     int32_t webRegisterResult_ = NO_ERROR;
@@ -443,12 +451,7 @@ HWTEST_F(UiSessionPageSceneTest, SnapshotSubscriptionRemainsUntilUnregistered, T
 HWTEST_F(UiSessionPageSceneTest, RegistrationFiltersTextPolicyBeforeDetection, TestSize.Level1)
 {
     ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MIXED_JSON), NO_ERROR);
-    ASSERT_EQ(detections_.size(), INITIAL_SCENE_REQUEST_COUNT);
-    auto text = JsonUtil::ParseJsonString(detections_.front());
-    EXPECT_FALSE(text->Contains("_splitBatch"));
-    EXPECT_EQ(text->GetValue("rules")->GetArrayItem(0)->GetString("ruleId"), AREA_RULE);
-    auto split = JsonUtil::ParseJsonString(detections_.back());
-    EXPECT_FALSE(split->Contains("_splitTextRules"));
+    EXPECT_EQ(manager_.pageSceneRuleSets_.at(CALLER_PID).ruleSetId, MIXED_ID);
     const auto current = manager_.GetSplitPageSceneRulesForDetection(CALLER_PID);
     ASSERT_EQ(current.size(), SINGLE_TEXT_RESULT_COUNT);
     auto splitRules = JsonUtil::ParseJsonString(current.front());
@@ -457,50 +460,12 @@ HWTEST_F(UiSessionPageSceneTest, RegistrationFiltersTextPolicyBeforeDetection, T
     EXPECT_EQ(rules->GetArrayItem(0)->GetString("sceneType"), "SPLIT");
 }
 
-HWTEST_F(UiSessionPageSceneTest, NodeEventSelectsOnlyAffectedTextRule, TestSize.Level1)
-{
-    ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MIXED_JSON), NO_ERROR);
-    ClearDetections();
-    manager_.NotifyPageSceneNodeChanged("TextInput", true);
-    manager_.FlushPageSceneNodeChanged();
-    ASSERT_EQ(detections_.size(), SINGLE_TEXT_RESULT_COUNT);
-    auto text = JsonUtil::ParseJsonString(detections_.front());
-    EXPECT_FALSE(text->Contains("_splitBatch"));
-    EXPECT_EQ(text->GetValue("rules")->GetArrayItem(0)->GetString("ruleId"), INPUT_RULE);
-}
-
-HWTEST_F(UiSessionPageSceneTest, IrrelevantNodeDoesNotScheduleMixedDetection, TestSize.Level1)
-{
-    ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MIXED_JSON), NO_ERROR);
-    ClearDetections();
-    manager_.NotifyPageSceneNodeChanged("Column", true);
-    manager_.NotifyPageSceneNodeStateChanged("Column", UiSessionManager::PageSceneNodeStateChange::FOCUSABILITY);
-    manager_.FlushPageSceneNodeChanged();
-    EXPECT_TRUE(detections_.empty());
-}
-
-HWTEST_F(UiSessionPageSceneTest, TextEventsUseOriginalPendingRuleCoalescing, TestSize.Level1)
-{
-    ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MIXED_JSON), NO_ERROR);
-    ClearDetections();
-    manager_.NotifyPageSceneNodeChanged("TextInput", true);
-    manager_.NotifyPageSceneNodeChanged("TextInput", true);
-    manager_.FlushPageSceneNodeChanged();
-    ASSERT_EQ(detections_.size(), SINGLE_TEXT_RESULT_COUNT);
-    manager_.NotifyPageSceneNodeChanged("TextInput", true);
-    manager_.FlushPageSceneNodeChanged();
-    EXPECT_EQ(detections_.size(), INITIAL_SCENE_REQUEST_COUNT);
-}
-
 HWTEST_F(UiSessionPageSceneTest, DisabledSplitKeepsTextRegistration, TestSize.Level1)
 {
     auto json = JsonUtil::ParseJsonString(MIXED_JSON);
     json->GetValue("rules")->GetArrayItem(SPLIT_RULE_INDEX)->Replace("enabled", false);
     ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, json->ToString()), NO_ERROR);
-    ASSERT_EQ(detections_.size(), INITIAL_SCENE_REQUEST_COUNT);
-    auto text = JsonUtil::ParseJsonString(detections_.front());
-    EXPECT_FALSE(text->Contains("_splitBatch"));
-    EXPECT_EQ(text->GetValue("rules")->GetArrayItem(0)->GetString("ruleId"), AREA_RULE);
+    EXPECT_EQ(manager_.pageSceneRuleSets_.at(CALLER_PID).ruleSetId, MIXED_ID);
 }
 
 HWTEST_F(UiSessionPageSceneTest, MixedUnsupportedTextKeepsSupportedRules, TestSize.Level1)
@@ -509,9 +474,7 @@ HWTEST_F(UiSessionPageSceneTest, MixedUnsupportedTextKeepsSupportedRules, TestSi
     auto condition = json->GetValue("rules")->GetArrayItem(FIRST_TEXT_RULE_INDEX)->GetValue("condition");
     condition->Replace("operator", "WIDTH_GTE");
     ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, json->ToString()), NO_ERROR);
-    ASSERT_EQ(detections_.size(), INITIAL_SCENE_REQUEST_COUNT);
-    EXPECT_EQ(JsonUtil::ParseJsonString(detections_.front())->GetValue("rules")->GetArrayItem(0)->GetString("ruleId"),
-        AREA_RULE);
+    EXPECT_EQ(manager_.pageSceneRuleSets_.at(CALLER_PID).ruleSetId, MIXED_ID);
     EXPECT_TRUE(manager_.HasSplitPageSceneRuleSet(CALLER_PID, MIXED_ID));
 }
 
@@ -541,6 +504,16 @@ HWTEST_F(UiSessionPageSceneTest, WebRegistrationLimitPreservesFirstOwner, TestSi
     EXPECT_TRUE(manager_.HasSplitPageSceneRuleSet(CALLER_PID, MIXED_ID));
     EXPECT_FALSE(manager_.HasSplitPageSceneRuleSet(CALLER_PID, SECOND_ID));
     EXPECT_EQ(webRemovals_, 0);
+}
+
+HWTEST_F(UiSessionPageSceneTest, MissingWebCallbackKeepsSplitWebRegistration, TestSize.Level1)
+{
+    // A missing Web callback returns FAILED without rolling back the native registration, so the
+    // split slot and the Web-only legacy slot of the same ruleSetId both stay committed.
+    EXPECT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MakeSplitOnlyRule(SECOND_ID, true)), FAILED);
+    EXPECT_EQ(manager_.pageSceneRuleSets_.at(CALLER_PID).ruleSetId, SECOND_ID);
+    EXPECT_TRUE(manager_.HasSplitPageSceneRuleSet(CALLER_PID, SECOND_ID));
+    EXPECT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MakeSplitOnlyRule(SECOND_ID, false)), PARAM_INVALID);
 }
 
 HWTEST_F(UiSessionPageSceneTest, LegacyWebUnregisterKeepsIndependentSplit, TestSize.Level1)
@@ -575,13 +548,10 @@ HWTEST_F(UiSessionPageSceneTest, QueryByIdHasIndependentGenerationAndSingleFligh
 {
     ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MIXED_JSON), NO_ERROR);
     ASSERT_EQ(manager_.GetPageScene(CALLER_PID, MIXED_ID), NO_ERROR);
-    ASSERT_EQ(queries_.size(), SCENE_QUERY_REQUEST_COUNT);
+    ASSERT_EQ(queries_.size(), SINGLE_TEXT_RESULT_COUNT);
     ASSERT_EQ(manager_.pageSceneQueries_.size(), SINGLE_QUERY_COUNT);
     EXPECT_TRUE(manager_.pageSceneQueries_.at(CALLER_PID).legacyPending);
     EXPECT_EQ(manager_.pageSceneQueries_.at(CALLER_PID).splitGeneration, QueryGeneration(queries_.back()));
-    auto text = JsonUtil::ParseJsonString(queries_.front());
-    EXPECT_EQ(text->GetValue("rules")->GetArrayItem(0)->GetString("ruleId"), INPUT_RULE);
-    EXPECT_TRUE(QueryGeneration(queries_.front()).empty());
     EXPECT_FALSE(QueryGeneration(queries_.back()).empty());
     EXPECT_EQ(manager_.GetPageScene(CALLER_PID, MIXED_ID), LAST_UNFINISH);
     manager_.CompleteGetPageScene(CALLER_PID);
@@ -597,11 +567,8 @@ HWTEST_F(UiSessionPageSceneTest, QueryJsonDoesNotCreateSubscription, TestSize.Le
     EXPECT_FALSE(manager_.GetPageSceneRulesRegistered());
     EXPECT_FALSE(manager_.HasSplitPageSceneRuleSet(CALLER_PID, MIXED_ID));
     EXPECT_TRUE(detections_.empty());
-    ASSERT_EQ(queries_.size(), SCENE_QUERY_REQUEST_COUNT);
-    auto text = JsonUtil::ParseJsonString(queries_.front());
+    ASSERT_EQ(queries_.size(), SINGLE_TEXT_RESULT_COUNT);
     auto split = JsonUtil::ParseJsonString(queries_.back());
-    EXPECT_EQ(text->GetValue("rules")->GetArraySize(), static_cast<int32_t>(SINGLE_TEXT_RESULT_COUNT));
-    EXPECT_EQ(text->GetValue("rules")->GetArrayItem(0)->GetString("ruleId"), INPUT_RULE);
     EXPECT_EQ(split->GetValue("rules")->GetArrayItem(0)->GetString("sceneType"), "SPLIT");
     ReportSplitQueryResult(queries_.back());
     EXPECT_FALSE(manager_.HasPendingSplitPageSceneQuery(CALLER_PID));
@@ -654,6 +621,43 @@ HWTEST_F(UiSessionPageSceneTest, WebQueryFailureDoesNotCancelSplitResult, TestSi
     ReportSplitQueryResult(queries_.back());
     EXPECT_FALSE(manager_.HasPendingSplitPageSceneQuery(CALLER_PID));
     EXPECT_EQ(manager_.GetPageScene(CALLER_PID, MIXED_JSON), NO_ERROR);
+}
+
+HWTEST_F(UiSessionPageSceneTest, TextPostFailureKeepsSplitAndWebQueries, TestSize.Level1)
+{
+    InstallWebCallback();
+    manager_.SavePageSceneDetectFunctionForPipeline(
+        [](int32_t, const std::string&, bool, bool) { return false; });
+    const auto request = MakeMixedRule(MIXED_ID, true);
+    ASSERT_EQ(manager_.GetPageScene(CALLER_PID, request), NO_ERROR);
+    ASSERT_EQ(queries_.size(), 1u);
+    ASSERT_EQ(webQueries_.size(), 1u);
+    EXPECT_EQ(webQueries_.front(), request);
+    ReportSplitQueryResult(queries_.front());
+    ASSERT_EQ(manager_.pageSceneQueries_.count(CALLER_PID), 1u);
+    EXPECT_TRUE(manager_.pageSceneQueries_.at(CALLER_PID).legacyPending);
+    EXPECT_EQ(manager_.GetPageScene(CALLER_PID, request), LAST_UNFINISH);
+    manager_.ReportPageSceneEvent(CALLER_PID, "", true);
+    EXPECT_TRUE(manager_.pageSceneQueries_.empty());
+}
+
+HWTEST_F(UiSessionPageSceneTest, TextPostFailureReleasesOnlyLegacyWhenWebCannotRun, TestSize.Level1)
+{
+    manager_.SavePageSceneDetectFunctionForPipeline(
+        [](int32_t, const std::string&, bool, bool) { return false; });
+    EXPECT_EQ(manager_.GetPageScene(CALLER_PID, MakeTextOnlyRules(true)), NO_ERROR);
+    EXPECT_TRUE(manager_.pageSceneQueries_.empty());
+
+    InstallWebCallback();
+    webQueryResult_ = FAILED;
+    ASSERT_EQ(manager_.GetPageScene(CALLER_PID, MakeMixedRule(MIXED_ID, true)), webQueryResult_);
+    ASSERT_EQ(webQueries_.size(), 1u);
+    ASSERT_EQ(queries_.size(), 1u);
+    ASSERT_EQ(manager_.pageSceneQueries_.count(CALLER_PID), 1u);
+    EXPECT_FALSE(manager_.pageSceneQueries_.at(CALLER_PID).legacyPending);
+    EXPECT_TRUE(manager_.IsSplitPageSceneQueryCurrent(CALLER_PID, QueryGeneration(queries_.front())));
+    ReportSplitQueryResult(queries_.front());
+    EXPECT_TRUE(manager_.pageSceneQueries_.empty());
 }
 
 HWTEST_F(UiSessionPageSceneTest, StaleQueryCancellationAndResponsePreserveNewRequest, TestSize.Level1)
@@ -866,13 +870,64 @@ HWTEST_F(UiSessionPageSceneTest, DeathCleanupRemovesRulesAndQueryForOnlyOneCalle
 HWTEST_F(UiSessionPageSceneTest, PureTextRegistrationRetainsLegacyPayload, TestSize.Level1)
 {
     ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, LEGACY_JSON), NO_ERROR);
-    ASSERT_EQ(detections_.size(), 1u);
-    auto request = JsonUtil::ParseJsonString(detections_.front());
-    EXPECT_EQ(request->GetString("ruleSetId"), "legacy");
-    EXPECT_FALSE(request->Contains("_splitBatch"));
-    EXPECT_EQ(request->GetValue("rules")->GetArraySize(), 1);
+    EXPECT_EQ(manager_.pageSceneRuleSets_.at(CALLER_PID).ruleSetId, "legacy");
     EXPECT_EQ(manager_.GetPageScene(CALLER_PID, "legacy"), NO_ERROR);
-    EXPECT_TRUE(QueryGeneration(queries_.back()).empty());
+    EXPECT_TRUE(queries_.empty());
+    ASSERT_EQ(manager_.pageSceneQueries_.size(), SINGLE_QUERY_COUNT);
+    EXPECT_TRUE(manager_.pageSceneQueries_.at(CALLER_PID).legacyPending);
+    EXPECT_EQ(manager_.GetPageScene(CALLER_PID, "legacy"), LAST_UNFINISH);
+    manager_.CompleteGetPageScene(CALLER_PID);
+    EXPECT_TRUE(manager_.pageSceneQueries_.empty());
+}
+
+HWTEST_F(UiSessionPageSceneTest, RegisterPolicyTextRulesTriggerPipelineDetect, TestSize.Level1)
+{
+    ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, LEGACY_JSON), NO_ERROR);
+    ASSERT_EQ(pipelineDetections_.size(), 1u);
+    auto request = JsonUtil::ParseJsonString(pipelineDetections_.front());
+    ASSERT_TRUE(request);
+    EXPECT_EQ(request->GetString("ruleSetId"), "legacy");
+    ASSERT_EQ(request->GetValue("rules")->GetArraySize(), 1);
+    EXPECT_EQ(request->GetValue("rules")->GetArrayItem(0)->GetString("ruleId"), INPUT_RULE);
+}
+
+HWTEST_F(UiSessionPageSceneTest, MixedRegistrationTriggersOnlyRegisterPolicyTextRules, TestSize.Level1)
+{
+    ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MIXED_JSON), NO_ERROR);
+    ASSERT_EQ(pipelineDetections_.size(), 1u);
+    auto request = JsonUtil::ParseJsonString(pipelineDetections_.front());
+    ASSERT_TRUE(request);
+    ASSERT_EQ(request->GetValue("rules")->GetArraySize(), 1);
+    EXPECT_EQ(request->GetValue("rules")->GetArrayItem(0)->GetString("ruleId"), AREA_RULE);
+}
+
+HWTEST_F(UiSessionPageSceneTest, NonRegisterPolicyTextRulesDoNotTriggerOnRegister, TestSize.Level1)
+{
+    auto json = JsonUtil::ParseJsonString(MakeMixedRule());
+    auto rules = json->GetValue("rules");
+    for (int index = FIRST_TEXT_RULE_INDEX; index < rules->GetArraySize(); ++index) {
+        rules->GetArrayItem(index)->GetValue("policy")->Replace("reportOnRegister", false);
+    }
+    ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, json->ToString()), NO_ERROR);
+    EXPECT_TRUE(pipelineDetections_.empty());
+}
+
+HWTEST_F(UiSessionPageSceneTest, RegisterTriggerFailureDoesNotAffectRegistration, TestSize.Level1)
+{
+    manager_.SavePageSceneDetectFunctionForPipeline(
+        [](int32_t, const std::string&, bool, bool) { return false; });
+    ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, LEGACY_JSON), NO_ERROR);
+    EXPECT_EQ(manager_.pageSceneRuleSets_.at(CALLER_PID).ruleSetId, "legacy");
+}
+
+HWTEST_F(UiSessionPageSceneTest, RegisterTriggerCarriesForceReportFlag, TestSize.Level1)
+{
+    ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, LEGACY_JSON), NO_ERROR);
+    ASSERT_EQ(pipelineForces_.size(), 1u);
+    EXPECT_TRUE(pipelineForces_.front());
+    ASSERT_EQ(manager_.GetPageScene(CALLER_PID, LEGACY_JSON), NO_ERROR);
+    ASSERT_EQ(pipelineForces_.size(), 2u);
+    EXPECT_FALSE(pipelineForces_.back());
 }
 
 HWTEST_F(UiSessionPageSceneTest, EmptyLegacyWebResultReleasesQuery, TestSize.Level1)
@@ -884,33 +939,11 @@ HWTEST_F(UiSessionPageSceneTest, EmptyLegacyWebResultReleasesQuery, TestSize.Lev
 HWTEST_F(UiSessionPageSceneTest, NativeRulesArePublishedBeforeWebRegistration, TestSize.Level1)
 {
     manager_.SaveWebPageSceneFunction([this](UiSessionManager::WebPageSceneOp, int32_t, const std::string&, bool) {
-        EXPECT_EQ(detections_.size(), INITIAL_SCENE_REQUEST_COUNT);
         EXPECT_TRUE(manager_.HasSplitPageSceneRuleSet(CALLER_PID, MIXED_ID));
-        manager_.NotifyPageSceneNodeChanged("TextInput", true);
-        manager_.FlushPageSceneNodeChanged();
-        EXPECT_EQ(detections_.size(), INITIAL_SCENE_REQUEST_COUNT + SINGLE_TEXT_RESULT_COUNT);
+        EXPECT_EQ(manager_.pageSceneRuleSets_.at(CALLER_PID).ruleSetId, MIXED_ID);
         return NO_ERROR;
     });
     ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MakeMixedRule(MIXED_ID, true)), NO_ERROR);
-    EXPECT_EQ(JsonUtil::ParseJsonString(detections_.back())->GetValue("rules")->GetArrayItem(0)->GetString("ruleId"),
-        INPUT_RULE);
-}
-
-HWTEST_F(UiSessionPageSceneTest, RejectedRegistrationPreservesPendingTextRequest, TestSize.Level1)
-{
-    ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MIXED_JSON), NO_ERROR);
-    const auto previous = manager_.GetSplitPageSceneRulesForDetection(CALLER_PID);
-    ASSERT_EQ(previous.size(), SINGLE_TEXT_RESULT_COUNT);
-    const auto detections = detections_.size();
-    manager_.NotifyPageSceneNodeChanged("TextInput", true);
-    EXPECT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MakeMixedRule(SECOND_ID)), PARAM_INVALID);
-    EXPECT_EQ(detections_.size(), detections);
-    EXPECT_EQ(manager_.GetSplitPageSceneRulesForDetection(CALLER_PID), previous);
-    ClearDetections();
-    manager_.FlushPageSceneNodeChanged();
-    ASSERT_EQ(detections_.size(), SINGLE_TEXT_RESULT_COUNT);
-    auto text = JsonUtil::ParseJsonString(detections_.front());
-    EXPECT_EQ(text->GetValue("rules")->GetArrayItem(0)->GetString("ruleId"), INPUT_RULE);
 }
 
 HWTEST_F(UiSessionPageSceneTest, SplitRegistrationIsUniqueAcrossCallersAndIds, TestSize.Level1)
@@ -918,20 +951,15 @@ HWTEST_F(UiSessionPageSceneTest, SplitRegistrationIsUniqueAcrossCallersAndIds, T
     manager_.SaveReportProxy(report_, OTHER_PID);
     ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MIXED_JSON), NO_ERROR);
     const auto original = manager_.splitPageSceneRegistration_->ruleSet;
-    const auto textPending = manager_.pendingPageSceneDetectRules_;
-    const auto batches = detections_.size();
     for (auto pid : { CALLER_PID, OTHER_PID }) {
         EXPECT_EQ(manager_.RegisterPageSceneRules(pid, MIXED_JSON), PARAM_INVALID);
         auto changed = JsonUtil::ParseJsonString(MakeMixedRule(SECOND_ID));
         changed->GetValue("rules")->GetArrayItem(0)->Replace("ruleId", "another_split");
         EXPECT_EQ(manager_.RegisterPageSceneRules(pid, changed->ToString()), PARAM_INVALID);
     }
-    EXPECT_EQ(detections_.size(), batches);
     ASSERT_TRUE(manager_.splitPageSceneRegistration_.has_value());
     EXPECT_EQ(manager_.splitPageSceneRegistration_->ownerPid, CALLER_PID);
     EXPECT_EQ(manager_.splitPageSceneRegistration_->ruleSet.ruleJson, original.ruleJson);
-    EXPECT_EQ(manager_.splitPageSceneRegistration_->ruleSet.ruleJson, original.ruleJson);
-    EXPECT_EQ(manager_.pendingPageSceneDetectRules_, textPending);
 }
 
 HWTEST_F(UiSessionPageSceneTest, MultipleSplitEntriesRejectWholeRegistrationButRemainQueryable, TestSize.Level1)
@@ -977,8 +1005,9 @@ HWTEST_F(UiSessionPageSceneTest, NonOwnerCleanupCannotReleaseSplitSlot, TestSize
     manager_.SaveReportProxy(otherReport, OTHER_PID);
     ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MIXED_JSON), NO_ERROR);
     const auto original = manager_.splitPageSceneRegistration_->ruleSet;
-    EXPECT_EQ(manager_.UnregisterPageSceneRules(OTHER_PID, MIXED_ID), PARAM_INVALID);
-    EXPECT_EQ(manager_.UnregisterPageSceneRules(CALLER_PID, SECOND_ID), PARAM_INVALID);
+    // Unregistering an id this process never owned is an idempotent no-op that keeps the slot.
+    EXPECT_EQ(manager_.UnregisterPageSceneRules(OTHER_PID, MIXED_ID), NO_ERROR);
+    EXPECT_EQ(manager_.UnregisterPageSceneRules(CALLER_PID, SECOND_ID), NO_ERROR);
     otherReport->NotifyDeath();
     EXPECT_FALSE(manager_.reportObjectMap_.count(OTHER_PID) != 0);
     manager_.SaveReportProxy(otherReport, OTHER_PID);
@@ -1035,7 +1064,7 @@ HWTEST_F(UiSessionPageSceneTest, ConcurrentCallersCanCommitOnlyOneSplitRegistrat
     b.join();
     EXPECT_EQ(std::min(first, second), NO_ERROR);
     EXPECT_EQ(std::max(first, second), PARAM_INVALID);
-    EXPECT_EQ(static_cast<size_t>(batches.load()), INITIAL_SCENE_REQUEST_COUNT);
+    EXPECT_EQ(static_cast<size_t>(batches.load()), SINGLE_TEXT_RESULT_COUNT);
     ASSERT_TRUE(manager_.splitPageSceneRegistration_.has_value());
     const auto owner = first == NO_ERROR ? CALLER_PID : OTHER_PID;
     EXPECT_EQ(manager_.splitPageSceneRegistration_->ownerPid, owner);
@@ -1173,33 +1202,18 @@ HWTEST_F(UiSessionPageSceneTest, SplitDetectionDoesNotRetainDeadOwnersRules, Tes
 HWTEST_F(UiSessionPageSceneTest, LegacyMultipleRulesKeepIndependentInitialRequests, TestSize.Level1)
 {
     ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MakeTextOnlyRules()), NO_ERROR);
-    ASSERT_EQ(detections_.size(), TEXT_RULE_COUNT);
-    auto first = JsonUtil::ParseJsonString(detections_.front());
-    auto second = JsonUtil::ParseJsonString(detections_.back());
-    EXPECT_FALSE(first->Contains("_splitBatch"));
-    EXPECT_FALSE(second->Contains("_splitBatch"));
-    EXPECT_EQ(first->GetValue("rules")->GetArraySize(), 1);
-    EXPECT_EQ(first->GetValue("rules")->GetArrayItem(0)->GetString("ruleId"), INPUT_RULE);
-    EXPECT_EQ(second->GetValue("rules")->GetArrayItem(0)->GetString("ruleId"), AREA_RULE);
+    EXPECT_EQ(manager_.pageSceneRuleSets_.at(CALLER_PID).ruleSetId, SECOND_ID);
+    EXPECT_EQ(manager_.pageSceneRuleSets_.at(CALLER_PID).rules.size(), TEXT_RULE_COUNT);
     EXPECT_FALSE(manager_.splitPageSceneRegistration_);
 }
 
-HWTEST_F(UiSessionPageSceneTest, LegacyUnsupportedTextKeepsSupportedRuleDetection, TestSize.Level1)
+HWTEST_F(UiSessionPageSceneTest, LegacyUnsupportedTextKeepsSupportedRuleRegistration, TestSize.Level1)
 {
     auto root = JsonUtil::ParseJsonString(MakeTextOnlyRules());
     root->GetValue("rules")->GetArrayItem(0)->Delete("condition");
     ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, root->ToString()), NO_ERROR);
-    ASSERT_EQ(detections_.size(), SINGLE_TEXT_RESULT_COUNT);
-    auto detected = JsonUtil::ParseJsonString(detections_.front());
-    EXPECT_EQ(detected->GetValue("rules")->GetArrayItem(0)->GetString("ruleId"), AREA_RULE);
+    EXPECT_EQ(manager_.pageSceneRuleSets_.at(CALLER_PID).ruleSetId, SECOND_ID);
     EXPECT_FALSE(manager_.splitPageSceneRegistration_);
-    detections_.clear();
-    manager_.NotifyPageSceneNodeChanged("TextInput", true);
-    manager_.FlushPageSceneNodeChanged();
-    EXPECT_TRUE(detections_.empty());
-    manager_.NotifyPageSceneNodeChanged("TextArea", true);
-    manager_.FlushPageSceneNodeChanged();
-    EXPECT_EQ(detections_.size(), SINGLE_TEXT_RESULT_COUNT);
 }
 
 HWTEST_F(UiSessionPageSceneTest, LegacyDisabledUnsupportedTextKeepsRegistrationSlot, TestSize.Level1)
@@ -1238,7 +1252,6 @@ HWTEST_F(UiSessionPageSceneTest, LegacyWebReceivesOriginalUnfilteredRequest, Tes
     manager_.SaveWebPageSceneFunction(
         [&](UiSessionManager::WebPageSceneOp op, int32_t, const std::string& request, bool) {
             EXPECT_EQ(op, UiSessionManager::WebPageSceneOp::RegisterRules);
-            EXPECT_EQ(detections_.size(), TEXT_RULE_COUNT);
             forwarded = request;
             return NO_ERROR;
         });
@@ -1253,7 +1266,6 @@ HWTEST_F(UiSessionPageSceneTest, LegacyWebTimingStillFollowsInitialNativeRequest
     manager_.SaveWebPageSceneFunction([&](UiSessionManager::WebPageSceneOp op, int32_t, const std::string&, bool) {
         ++webCalls;
         EXPECT_EQ(op, UiSessionManager::WebPageSceneOp::RegisterRules);
-        EXPECT_EQ(detections_.size(), TEXT_RULE_COUNT);
         return NO_ERROR;
     });
     EXPECT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MakeTextOnlyRules(true)), NO_ERROR);
@@ -1265,7 +1277,6 @@ HWTEST_F(UiSessionPageSceneTest, MixedWebFailureKeepsCommittedSplit, TestSize.Le
     manager_.SaveWebPageSceneFunction([&](UiSessionManager::WebPageSceneOp, int32_t, const std::string&, bool) {
         EXPECT_EQ(manager_.pageSceneRuleSets_.at(CALLER_PID).ruleSetId, MIXED_ID);
         EXPECT_TRUE(manager_.HasSplitPageSceneRuleSet(CALLER_PID, MIXED_ID));
-        EXPECT_EQ(detections_.size(), INITIAL_SCENE_REQUEST_COUNT);
         return FAILED;
     });
     EXPECT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MakeMixedRule(MIXED_ID, true)), FAILED);
@@ -1301,9 +1312,7 @@ HWTEST_F(UiSessionPageSceneTest, MixedMissingTextConditionUsesOriginalFiltering,
     json->GetValue("rules")->GetArrayItem(FIRST_TEXT_RULE_INDEX)->Delete("condition");
     ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, json->ToString()), NO_ERROR);
     EXPECT_TRUE(manager_.HasSplitPageSceneRuleSet(CALLER_PID, MIXED_ID));
-    ASSERT_EQ(detections_.size(), INITIAL_SCENE_REQUEST_COUNT);
-    EXPECT_EQ(JsonUtil::ParseJsonString(detections_.front())->GetValue("rules")->GetArrayItem(0)->GetString("ruleId"),
-        AREA_RULE);
+    EXPECT_EQ(manager_.pageSceneRuleSets_.at(CALLER_PID).ruleSetId, MIXED_ID);
 }
 
 HWTEST_F(UiSessionPageSceneTest, MixedContentChangeDoesNotDuplicateLegacyDispatch, TestSize.Level1)
@@ -1312,36 +1321,16 @@ HWTEST_F(UiSessionPageSceneTest, MixedContentChangeDoesNotDuplicateLegacyDispatc
     ClearDetections();
     manager_.NotifyPageSceneContentChanged();
     manager_.FlushPageSceneNodeChanged();
-    ASSERT_EQ(detections_.size(), CONTENT_CHANGE_REQUEST_COUNT);
-    size_t textCount = 0;
-    for (const auto& request : detections_) {
-        auto root = JsonUtil::ParseJsonString(request);
-        if (!root->GetBool("_splitBatch")) {
-            ++textCount;
-            EXPECT_EQ(root->GetValue("rules")->GetArrayItem(0)->GetString("sceneType"), "TEXT_EDITOR");
-        }
-    }
-    EXPECT_EQ(textCount, TEXT_RULE_COUNT);
+    ASSERT_EQ(detections_.size(), SINGLE_TEXT_RESULT_COUNT);
     EXPECT_TRUE(JsonUtil::ParseJsonString(detections_.back())->GetBool("_splitBatch"));
-}
-
-HWTEST_F(UiSessionPageSceneTest, MixedStateChangeDoesNotDuplicateLegacyDispatch, TestSize.Level1)
-{
-    ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MIXED_JSON), NO_ERROR);
-    ClearDetections();
-    manager_.NotifyPageSceneNodeStateChanged("Column", UiSessionManager::PageSceneNodeStateChange::VISIBILITY);
-    manager_.FlushPageSceneNodeChanged();
-    ASSERT_EQ(detections_.size(), TEXT_RULE_COUNT);
-    for (const auto& request : detections_) {
-        EXPECT_FALSE(JsonUtil::ParseJsonString(request)->GetBool("_splitBatch"));
-    }
 }
 
 HWTEST_F(UiSessionPageSceneTest, LegacyMissingWebCallbackPreservesBaselineRegistration, TestSize.Level1)
 {
     EXPECT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MakeTextOnlyRules(true)), FAILED);
     EXPECT_EQ(manager_.pageSceneRuleSets_.at(CALLER_PID).ruleSetId, SECOND_ID);
-    EXPECT_EQ(detections_.size(), TEXT_RULE_COUNT);
+    EXPECT_TRUE(detections_.empty());
+    EXPECT_TRUE(pipelineDetections_.empty());
     EXPECT_FALSE(manager_.splitPageSceneRegistration_);
     EXPECT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, LEGACY_JSON), LAST_UNFINISH);
 }
@@ -1368,25 +1357,12 @@ HWTEST_F(UiSessionPageSceneTest, RegistrationPlanKeepsScenesIndependent, TestSiz
     EXPECT_TRUE(manager_.pageSceneRuleSets_.empty());
 }
 
-HWTEST_F(UiSessionPageSceneTest, TextTriggersDoNotMutateSplitRegistration, TestSize.Level1)
-{
-    ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MIXED_JSON), NO_ERROR);
-    ClearDetections();
-    const auto split = manager_.splitPageSceneRegistration_->ruleSet;
-    manager_.NotifyPageSceneNodeChanged("TextInput", true);
-    manager_.FlushPageSceneNodeChanged();
-    ASSERT_EQ(detections_.size(), SINGLE_TEXT_RESULT_COUNT);
-    EXPECT_FALSE(JsonUtil::ParseJsonString(detections_.front())->GetBool("_splitBatch"));
-    EXPECT_EQ(manager_.splitPageSceneRegistration_->ruleSet.ruleJson, split.ruleJson);
-    EXPECT_EQ(manager_.splitPageSceneRegistration_->ruleSet.ruleJson, split.ruleJson);
-}
-
 HWTEST_F(UiSessionPageSceneTest, MixedQueryReportsTextAndSplitThroughIndependentPayloads, TestSize.Level1)
 {
     std::vector<std::string> reports;
     report_->RegisterGetPageSceneCallback([&reports](const std::string& json) { reports.push_back(json); });
     ASSERT_EQ(manager_.GetPageScene(CALLER_PID, MIXED_JSON), NO_ERROR);
-    ASSERT_EQ(queries_.size(), SCENE_QUERY_REQUEST_COUNT);
+    ASSERT_EQ(queries_.size(), SINGLE_TEXT_RESULT_COUNT);
     const auto split = queries_.back();
     const std::string text = R"({"ruleSetId":"mixed","ruleId":"input","sceneType":"TEXT_EDITOR","matched":true})";
     manager_.ReportPageSceneEvent(CALLER_PID, text, true);
@@ -1408,13 +1384,17 @@ HWTEST_F(UiSessionPageSceneTest, MixedQueryReportsTextAndSplitThroughIndependent
 HWTEST_F(UiSessionPageSceneTest, MissingDetectorReleasesEachQueryPath, TestSize.Level1)
 {
     manager_.SavePageSceneDetectFunction({});
-    for (const auto& request : { LEGACY_JSON, MakeSplitOnlyRule(), MIXED_JSON }) {
+    manager_.SavePageSceneDetectFunctionForPipeline({});
+    const std::string splitOnly = MakeSplitOnlyRule();
+    for (const auto& request : { LEGACY_JSON, splitOnly, MIXED_JSON }) {
+        // Missing detectors release pending state so the same process can query again.
         EXPECT_EQ(manager_.GetPageScene(CALLER_PID, request), NO_ERROR);
         EXPECT_FALSE(manager_.HasPendingSplitPageSceneQuery(CALLER_PID));
         EXPECT_TRUE(manager_.pageSceneQueries_.empty());
         EXPECT_EQ(manager_.GetPageScene(CALLER_PID, request), NO_ERROR);
     }
     EXPECT_TRUE(queries_.empty());
+    EXPECT_TRUE(pipelineDetections_.empty());
 }
 
 HWTEST_F(UiSessionPageSceneTest, MixedUnregisterCleansEachDetectionPath, TestSize.Level1)
@@ -1422,12 +1402,8 @@ HWTEST_F(UiSessionPageSceneTest, MixedUnregisterCleansEachDetectionPath, TestSiz
     ASSERT_EQ(manager_.RegisterPageSceneRules(CALLER_PID, MIXED_JSON), NO_ERROR);
     ClearDetections();
     ASSERT_EQ(manager_.UnregisterPageSceneRules(CALLER_PID, MIXED_ID), NO_ERROR);
-    ASSERT_EQ(detections_.size(), INITIAL_SCENE_REQUEST_COUNT);
-    auto text = JsonUtil::ParseJsonString(detections_.front());
-    EXPECT_FALSE(text->GetBool("_splitBatch"));
-    EXPECT_EQ(text->GetValue("rules")->GetArraySize(), 0);
-    auto split = JsonUtil::ParseJsonString(detections_.back());
-    EXPECT_TRUE(split->GetBool("_splitBatch"));
+    ASSERT_EQ(detections_.size(), SINGLE_TEXT_RESULT_COUNT);
+    EXPECT_TRUE(JsonUtil::ParseJsonString(detections_.back())->GetBool("_splitBatch"));
     EXPECT_TRUE(manager_.GetSplitPageSceneRulesForDetection(CALLER_PID).empty());
 }
 
