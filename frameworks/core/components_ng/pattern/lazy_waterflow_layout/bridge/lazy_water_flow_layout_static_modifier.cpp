@@ -27,20 +27,6 @@
 #include "arkoala_api_generated.h"
 #endif
 
-namespace OHOS::Ace::NG::Converter {
-template<>
-void AssignCast(std::optional<V2::StickyStyle>& dst, const Ark_StickyStyle& src)
-{
-    switch (src) {
-        case ARK_STICKY_STYLE_NONE: dst = V2::StickyStyle::NONE; break;
-        case ARK_STICKY_STYLE_HEADER: dst = V2::StickyStyle::HEADER; break;
-        case ARK_STICKY_STYLE_FOOTER: dst = V2::StickyStyle::FOOTER; break;
-        case ARK_STICKY_STYLE_BOTH: dst = V2::StickyStyle::BOTH; break;
-        default: break;
-    }
-}
-} // namespace OHOS::Ace::NG::Converter
-
 namespace OHOS::Ace::NG::GeneratedModifier {
 namespace LazyWaterFlowLayoutExtenderAccessor {
 Ark_NativePointer LazyVWaterFlowLayoutConstructorImpl(Ark_Int32 id)
