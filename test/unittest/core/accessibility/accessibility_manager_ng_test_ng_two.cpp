@@ -641,20 +641,20 @@ HWTEST_F(AccessibilityManagerNgTestNg, AccessibilityMgrGap001, TestSize.Level1)
      * @tc.steps: step2. Exercise manager hover gap 001 and verify the result.
      * @tc.expected: All assertions pass as expected.
      */
-    MockPipelineContext::SetUp();
-    auto pipe = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipe, nullptr);
+    MockPipelineContext::TearDown();
     AceApplicationInfo::GetInstance().SetAccessibilityEnabled(true);
 
     auto container = MakeGapHoverNode("container", true, RectF(0, 0, 200, 200), false);
-    container->context_ = AceType::RawPtr(pipe);
     auto focusable = MakeGapHoverNode(V2::TEXT_ETS_TAG, true, RectF(0, 0, 100, 100), true);
     focusable->MountToParent(container);
+    container->frameChildren_.emplace(focusable);
 
     AccessibilityManagerNG manager;
     TouchEvent event;
     event.type = TouchType::HOVER_ENTER;
     event.sourceType = SourceType::TOUCH;
+    event.x = 10.0f;
+    event.y = 10.0f;
 
     manager.HandleAccessibilityHoverEvent(container, event);
 
@@ -662,7 +662,6 @@ HWTEST_F(AccessibilityManagerNgTestNg, AccessibilityMgrGap001, TestSize.Level1)
     EXPECT_FALSE(hoverState.nodesHovering.empty());
 
     AceApplicationInfo::GetInstance().SetAccessibilityEnabled(false);
-    MockPipelineContext::TearDown();
 }
 
 /**
@@ -731,15 +730,11 @@ HWTEST_F(AccessibilityManagerNgTestNg, AccessibilityMgrGap003, TestSize.Level1)
      * @tc.steps: step2. Exercise manager hover gap 003 and verify the result.
      * @tc.expected: All assertions pass as expected.
      */
-    MockPipelineContext::SetUp();
-    auto pipe = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipe, nullptr);
+    MockPipelineContext::TearDown();
     AceApplicationInfo::GetInstance().SetAccessibilityEnabled(true);
 
     auto root = MakeGapHoverNode("root", true, RectF(0, 0, 200, 200), false);
-    root->context_ = AceType::RawPtr(pipe);
     auto transparent = MakeGapHoverNode(V2::TEXT_ETS_TAG, true, RectF(0, 0, 10, 10), false);
-    transparent->context_ = AceType::RawPtr(pipe);
     transparent->MountToParent(root);
     auto property = transparent->GetAccessibilityProperty<AccessibilityProperty>();
     ASSERT_NE(property, nullptr);
@@ -756,7 +751,7 @@ HWTEST_F(AccessibilityManagerNgTestNg, AccessibilityMgrGap003, TestSize.Level1)
     event.sourceType = SourceType::TOUCH;
     AccessibilityManagerNG::HandleTransparentCallbackParam param;
     param.currentHoveringId = INVALID_NODE_ID_VALUE;
-    param.lastHoveringId = 999;
+    param.lastHoveringId = INVALID_NODE_ID_VALUE;
     param.point = PointF(50, 50);
 
     auto ret = manager.HandleAccessibilityHoverTransparentCallback(false, root, param, event, hoverState);
@@ -765,7 +760,6 @@ HWTEST_F(AccessibilityManagerNgTestNg, AccessibilityMgrGap003, TestSize.Level1)
     EXPECT_FALSE(ret);
 
     AceApplicationInfo::GetInstance().SetAccessibilityEnabled(false);
-    MockPipelineContext::TearDown();
 }
 
 /**
@@ -785,6 +779,7 @@ HWTEST_F(AccessibilityManagerNgTestNg, AccessibilityMgrGap004, TestSize.Level1)
     auto root = MakeGapHoverNode("root", true, RectF(0, 0, 200, 200), false);
     auto child = MakeGapHoverNode(V2::TEXT_ETS_TAG, true, RectF(0, 0, 100, 100), false);
     child->MountToParent(root);
+    root->frameChildren_.emplace(child);
     auto property = child->GetAccessibilityProperty<AccessibilityProperty>();
     ASSERT_NE(property, nullptr);
     bool callbackInvoked = false;

@@ -70,12 +70,14 @@ void GapPayloadNull(void* /*userData*/, char** inspectorTree)
 }
 
 // Distinct getter with the same payload contract; used to register a second,
-// independent getter on one node (registration order test). The body must stay
-// textually different from GapPayloadFromUserData: identical code folding can
-// merge the two functions into one address, which the registry would then treat
+// independent getter on one node (registration order test). Keep an observable
+// side effect so identical code folding cannot merge it with
+// GapPayloadFromUserData into one address, which the registry would then treat
 // as a re-registration of the same getter.
 void GapPayloadFromUserDataAlt(void* userData, char** inspectorTree)
 {
+    static volatile int altCallCount = 0;
+    altCallCount = altCallCount + 1;
     const auto* payload = static_cast<const std::string*>(userData);
     if (!payload || payload->empty()) {
         *inspectorTree = nullptr;
@@ -647,7 +649,7 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap012b, TestSize.Level1)
     ASSERT_NE(root, nullptr);
     EXPECT_EQ(root->GetString("$type"), "N");
     // 40 wrapper nodes plus the leaf.
-    EXPECT_EQ(CountConvertedChain(root), inputLevels + 2);
+    EXPECT_EQ(CountConvertedChain(root), inputLevels + 1);
 }
 
 /**
@@ -718,6 +720,7 @@ HWTEST_F(InspectorExternalGapTest, InspectorExternalGap015, TestSize.Level1)
     auto host = CreateHostNode(V2::XCOMPONENT_ETS_TAG, 800015);
     std::string payloadA = R"([{"$type":"First","$ID":1}])";
     std::string payloadB = R"([{"$type":"Second","$ID":2}])";
+    EXPECT_NE(GapPayloadFromUserData, GapPayloadFromUserDataAlt);
     InspectorTreeProviderRegistry::Register(AceType::RawPtr(host), GapPayloadFromUserData, &payloadA);
     InspectorTreeProviderRegistry::Register(AceType::RawPtr(host), GapPayloadFromUserDataAlt, &payloadB);
 
