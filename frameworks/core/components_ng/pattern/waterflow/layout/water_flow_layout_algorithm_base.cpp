@@ -164,6 +164,21 @@ void ApplyContentClipFixOffset(const RectF& clipRect, const RefPtr<WaterFlowLayo
         info->endFixOffset_ = clipEnd - contentEndWithExpand;
     }
 }
+
+void LayoutHorizontalFooter(const RefPtr<LayoutWrapper>& footer, const RefPtr<WaterFlowLayoutProperty>& props,
+    const RefPtr<WaterFlowLayoutInfoBase>& info, const PaddingPropertyF& padding, float bodyEnd)
+{
+    auto mainPos = bodyEnd + info->Offset();
+    if (props->IsReverse()) {
+        mainPos = info->lastMainSize_ - info->edgeFooterHeight_ - mainPos;
+    }
+    const auto axis = props->GetAxis();
+    auto offset = axis == Axis::VERTICAL ? OffsetF(0.0f, mainPos) : OffsetF(mainPos, 0.0f);
+    offset += OffsetF(padding.left.value_or(0.0f), padding.top.value_or(0.0f));
+    footer->GetGeometryNode()->SetMarginFrameOffset(offset);
+    footer->SetActive(true);
+    footer->Layout();
+}
 } // namespace
 
 bool WaterFlowLayoutBase::IsSyncCacheLayoutEnabled(LayoutWrapper* layoutWrapper) const
@@ -502,16 +517,7 @@ void WaterFlowLayoutBase::LayoutEdges(
             if (pattern->GetEdgeState().footerControlled) {
                 footer->SetActive(false);
             } else {
-                auto mainPos = bodyEnd + info->Offset();
-                if (props->IsReverse()) {
-                    mainPos = info->lastMainSize_ - info->edgeFooterHeight_ - mainPos;
-                }
-                const auto axis = props->GetAxis();
-                auto offset = axis == Axis::VERTICAL ? OffsetF(0.0f, mainPos) : OffsetF(mainPos, 0.0f);
-                offset += OffsetF(padding.left.value_or(0.0f), padding.top.value_or(0.0f));
-                footer->GetGeometryNode()->SetMarginFrameOffset(offset);
-                footer->SetActive(true);
-                footer->Layout();
+                LayoutHorizontalFooter(footer, props, info, padding, bodyEnd);
             }
         }
         return;
