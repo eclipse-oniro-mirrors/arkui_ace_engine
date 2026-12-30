@@ -42,6 +42,10 @@ void ImageCache::Purge() {}
 
 void ImageCache::ClearCacheImage(const std::string& key) {}
 void ImageCache::ClearCacheImgObj(const std::string& key) {}
+bool ImageCache::ClearCacheImgObjIfUnused(const std::string& key, const RefPtr<NG::ImageObject>& imgObj)
+{
+    return false;
+}
 void ImageCache::Clear() {}
 void ImageCache::DumpCacheInfo() {}
 } // namespace OHOS::Ace
