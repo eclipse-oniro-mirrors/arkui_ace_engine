@@ -106,7 +106,8 @@ void SwiperElement::OnFocus()
 
     if (showIndicator_) {
         auto currentFocusNode = focusNodes_.begin();
-        if ((*currentFocusNode) && (*currentFocusNode)->RequestFocusImmediately()) {
+        if (currentFocusNode != focusNodes_.end() && (*currentFocusNode)
+            && (*currentFocusNode)->RequestFocusImmediately()) {
             itLastFocusNode_ = currentFocusNode;
             indicatorFocusNode_ = *itLastFocusNode_;
         }
@@ -174,7 +175,7 @@ bool SwiperElement::RequestNextFocus(bool vertical, bool reverse, const Rect& re
     if (!swiper) {
         return false;
     }
-    if (showIndicator_ && (*itLastFocusNode_ == indicatorFocusNode_)) {
+    if (showIndicator_ && ((itLastFocusNode_ != focusNodes_.end()) && (*itLastFocusNode_ == indicatorFocusNode_))) {
         if ((axis_ == Axis::HORIZONTAL && vertical) || (axis_ != Axis::HORIZONTAL && !vertical)) {
             if (reverse) {
                 return RequestCurrentItemFocus();
@@ -204,7 +205,8 @@ bool SwiperElement::RequestIndicatorFocus()
         return false;
     }
     auto currentFocusNode = focusNodes_.begin();
-    if ((*currentFocusNode) && (*currentFocusNode)->RequestFocusImmediately()) {
+    if (currentFocusNode != focusNodes_.end() && (*currentFocusNode)
+        && (*currentFocusNode)->RequestFocusImmediately()) {
         itLastFocusNode_ = currentFocusNode;
         indicatorFocusNode_ = *itLastFocusNode_;
         swiper->IndicatorShowFocus(true);

@@ -201,9 +201,25 @@ HWTEST_F(NodeAnimateTest, NodeAnimateTest003, TestSize.Level1)
 HWTEST_F(NodeAnimateTest, NodeAnimateTest004, TestSize.Level1)
 {
     ASSERT_TRUE(OHOS::Ace::NodeModel::InitialFullImpl());
+
+    /**
+     * @tc.steps: step1. Create an AnimatorOption with a negative keyframeSize.
+     * @tc.expected: Creation fails and nullptr is returned; a TAG_LOGW is printed for the invalid branch.
+     */
     EXPECT_EQ(OH_ArkUI_AnimatorOption_Create(-1), nullptr);
+
+    /**
+     * @tc.steps: step2. Create an AnimatorOption with keyframeSize 0 and verify default-initialized fields.
+     * @tc.expected: A non-null option is returned.
+     */
     ArkUI_AnimatorOption* animatorOption = OH_ArkUI_AnimatorOption_Create(0);
     ASSERT_NE(animatorOption, nullptr);
+
+    /**
+     * @tc.steps: step3. Set/Get duration with invalid and valid values, including a null option.
+     * @tc.expected: Negative duration returns ARKUI_ERROR_CODE_PARAM_INVALID, valid value returns
+     *               ARKUI_ERROR_CODE_NO_ERROR, and null option returns -1 on GetDuration.
+     */
     EXPECT_EQ(OH_ArkUI_AnimatorOption_SetDuration(animatorOption, -1), ARKUI_ERROR_CODE_PARAM_INVALID);
     EXPECT_EQ(OH_ArkUI_AnimatorOption_SetDuration(animatorOption, 1), ARKUI_ERROR_CODE_NO_ERROR);
     EXPECT_EQ(OH_ArkUI_AnimatorOption_GetDuration(nullptr), -1);
