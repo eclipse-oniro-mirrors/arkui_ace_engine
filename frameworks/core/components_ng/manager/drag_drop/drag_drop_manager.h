@@ -46,6 +46,7 @@ class RSSyncTransactionHandler;
 class RSTransaction;
 } // namespace OHOS::Rosen
 namespace OHOS::Ace::NG {
+struct DragEndSession;
 class DragSnapshotRequest;
 class AnimatablePropertyFloat;
 template<typename T, typename S>
@@ -154,6 +155,16 @@ public:
         const RefPtr<FrameNode>& dragFrameNode);
     void OnDragThrow(const DragPointerEvent& pointerEvent);
     void OnDragPullCancel(const DragPointerEvent& pointerEvent);
+    std::shared_ptr<DragEndSession> GetDragEndSession() const
+    {
+        return dragEndSession_;
+    }
+
+    void SetDragEndSession(std::shared_ptr<DragEndSession> session)
+    {
+        dragEndSession_ = std::move(session);
+    }
+
     void ResetDragEndOption(
         const DragNotifyMsgCore& notifyMessage, const RefPtr<OHOS::Ace::DragEvent>& dragEvent, int32_t currentId);
     void DoDragReset();
@@ -868,6 +879,7 @@ private:
     std::map<int32_t, WeakPtr<FrameNode>> listDragFrameNodes_;
     std::map<int32_t, WeakPtr<FrameNode>> textFieldDragFrameNodes_;
     RefPtr<FrameNode> draggedFrameNode_;
+    std::shared_ptr<DragEndSession> dragEndSession_;
     RefPtr<FrameNode> preTargetFrameNode_;
     bool isDragWindowHiddenByDeveloper_ = false;
     WeakPtr<FrameNode> dragWindowHideNode_;

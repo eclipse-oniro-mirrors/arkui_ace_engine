@@ -151,6 +151,7 @@ public:
             nullptr, nullptr);
         if (status != napi_ok) {
             LOGE("napi_wrap failed");
+            result = nullptr;
             return;
         }
         napi_type_tag_object(env, result, &DRAG_PREVIEW_TYPE_TAG);

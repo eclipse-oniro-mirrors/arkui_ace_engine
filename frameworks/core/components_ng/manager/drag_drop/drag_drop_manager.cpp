@@ -3676,7 +3676,8 @@ void DragDropManager::NotifyPullEventListener(const DragPointerEvent& pointerEve
     if (pullEventListener_.empty()) {
         return;
     }
-    for (const auto& pair : pullEventListener_) {
+    const auto listeners = pullEventListener_;
+    for (const auto& pair : listeners) {
         if (pair.second) {
             pair.second(pointerEvent);
         }

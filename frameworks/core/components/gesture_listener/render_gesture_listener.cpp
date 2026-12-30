@@ -58,12 +58,14 @@ void RenderGestureListener::SetDragCallBack(RefPtr<FreeDragRecognizer>& recogniz
             }
             if (dragInfo.pixelMap) {
                 auto renderNode = weak.Upgrade();
+                CHECK_NULL_VOID(renderNode);
                 if (!renderNode->dragWindow_) {
                     auto rect = pipelineContext->GetCurrentWindowRect();
                     renderNode->dragWindow_ = DragWindow::CreateDragWindow("APP_DRAG_WINDOW",
                         static_cast<int32_t>(info.GetGlobalLocation().GetX()) + rect.Left(),
                         static_cast<int32_t>(info.GetGlobalLocation().GetY()) + rect.Top(),
                         dragInfo.pixelMap->GetWidth(), dragInfo.pixelMap->GetHeight());
+                    CHECK_NULL_VOID(renderNode->dragWindow_);
                     renderNode->dragWindow_->SetOffset(rect.Left(), rect.Top());
                     renderNode->dragWindow_->DrawPixelMap(dragInfo.pixelMap);
                 }
@@ -81,12 +83,14 @@ void RenderGestureListener::SetDragCallBack(RefPtr<FreeDragRecognizer>& recogniz
             }
             if (dragInfo.pixelMap) {
                 auto renderNode = weak.Upgrade();
+                CHECK_NULL_VOID(renderNode);
                 if (!renderNode->dragWindow_) {
                     auto rect = pipelineContext->GetCurrentWindowRect();
                     renderNode->dragWindow_ = DragWindow::CreateDragWindow("APP_DRAG_WINDOW",
                         static_cast<int32_t>(info.GetGlobalLocation().GetX()) + rect.Left(),
                         static_cast<int32_t>(info.GetGlobalLocation().GetY()) + rect.Top(),
                         dragInfo.pixelMap->GetWidth(), dragInfo.pixelMap->GetHeight());
+                    CHECK_NULL_VOID(renderNode->dragWindow_);
                     renderNode->dragWindow_->SetOffset(rect.Left(), rect.Top());
                     renderNode->dragWindow_->DrawPixelMap(dragInfo.pixelMap);
                 } else {
@@ -107,15 +111,14 @@ void RenderGestureListener::SetDragCallBack(RefPtr<FreeDragRecognizer>& recogniz
                 funcEnd(info);
             }
             auto renderNode = weak.Upgrade();
+            CHECK_NULL_VOID(renderNode);
             GestureItemInfo dragInfo;
             if (onDragStart) {
                 dragInfo = onDragStart();
             }
             if (dragInfo.pixelMap && renderNode->dragWindow_) {
-                if (renderNode->dragWindow_) {
-                    renderNode->dragWindow_->Destroy();
-                    renderNode->dragWindow_ = nullptr;
-                }
+                renderNode->dragWindow_->Destroy();
+                renderNode->dragWindow_ = nullptr;
             }
         };
         recognizer->SetOnDragStart(funcDragStart);
@@ -191,7 +194,9 @@ void RenderGestureListener::Update(const RefPtr<Component>& component)
             RefPtr<RenderBox> renderBox = AceType::DynamicCast<RenderBox>(context->DragTestAll(point));
             if (renderBox) {
                 dragTarget_ = renderBox;
-                dragTarget_->onDomDragEnter_(updateInfo);
+                if (dragTarget_->onDomDragEnter_) {
+                    dragTarget_->onDomDragEnter_(updateInfo);
+                }
             }
         } else {
             if (dragTarget_->IsPointInBox(point)) {

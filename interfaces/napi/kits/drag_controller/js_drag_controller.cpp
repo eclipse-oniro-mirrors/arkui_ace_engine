@@ -248,7 +248,7 @@ public:
 
     void NapiSerializer(napi_env& env, napi_value& result)
     {
-        napi_wrap(
+        napi_status status = napi_wrap(
             env, result, this,
             [](napi_env env, void* data, void* hint) {
                 DragAction* dragAction = static_cast<DragAction*>(data);
@@ -258,6 +258,10 @@ public:
                 }
             },
             nullptr, nullptr);
+        if (status != napi_ok) {
+            result = nullptr;
+            return;
+        }
         napi_type_tag_object(env, result, &DRAG_ACTION_TYPE_TAG);
 
         /* insert callback functions */
@@ -2051,8 +2055,6 @@ static napi_value JSExecuteDrag(napi_env env, napi_callback_info info)
         NapiThrow(env, errMsg, ERROR_CODE_PARAM_INVALID);
         return nullptr;
     }
-    napi_value result = nullptr;
-    CreateCallback(dragAsyncContext, &result);
     auto container = AceEngine::Get().GetContainer(dragAsyncContext->instanceId);
     if (!container) {
         auto currentIdAndReason = ContainerScope::CurrentIdWithReason();
@@ -2063,9 +2065,10 @@ static napi_value JSExecuteDrag(napi_env env, napi_callback_info info)
     }
     if (CheckDragging(container)) {
         NapiThrow(env, "only one drag is allowed at the same time", ERROR_CODE_INTERNAL_ERROR);
-        scope.Escape(result, &result);
         return nullptr;
     }
+    napi_value result = nullptr;
+    CreateCallback(dragAsyncContext, &result);
     auto getPointSuccess = ConfirmCurPointerEventInfo(dragAsyncContext, container);
     if (!getPointSuccess) {
         NapiThrow(env, "confirm current point info failed.", ERROR_CODE_INTERNAL_ERROR);
