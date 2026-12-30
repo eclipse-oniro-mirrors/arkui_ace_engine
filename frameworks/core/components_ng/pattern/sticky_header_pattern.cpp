@@ -58,9 +58,8 @@ std::optional<std::pair<float, float>> ProjectStickyRange(const Matrix4& inverse
     float end = -std::numeric_limits<float>::max();
     double firstW = 0.0;
     for (const auto& corner : corners) {
-        const double source[] = { corner.GetX(), corner.GetY(), 0.0, 1.0 };
-        double target[Matrix4::DIMENSION];
-        inverse.MapScalars(source, target);
+        double target[Matrix4::DIMENSION] = { corner.GetX(), corner.GetY(), 0.0, 1.0 };
+        inverse.MapScalars(target, Matrix4::DIMENSION);
         const double w = target[3];
         if (!std::isfinite(w) || NearZero(w) || firstW * w < 0.0) {
             return std::nullopt;

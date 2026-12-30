@@ -1007,6 +1007,62 @@ HWTEST_F(WaterFlowHeaderFooterRegressionTest, WFHF_InvalidTransformRestoresNatur
 }
 
 /**
+ * @tc.name: WFHF_ValidTranslateProjectsStickyRange
+ * @tc.desc: A finite host translate is inverted through MapScalars so sticky edges follow the parent viewport.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowHeaderFooterRegressionTest, WFHF_ValidTranslateProjectsStickyRange, TestSize.Level1)
+{
+    CreateWaterFlow();
+    CreateWaterFlowItems(20);
+    SetEdges();
+    CreateDone();
+    auto parent = ParentScroll(300.0f);
+    auto render = AceType::MakeRefPtr<EdgeTransformRenderContext>();
+    render->SetHostNode(frameNode_);
+    frameNode_->renderContext_ = render;
+    MoveHost(-200.0f);
+    pattern_->SetEdgeGeometry(OffsetF(), 1000.0f);
+    pattern_->SetSticky(StickyStyle::BOTH);
+    EXPECT_FLOAT_EQ(Header()->GetGeometryNode()->GetMarginFrameOffset().GetY(), 200.0f);
+    EXPECT_FLOAT_EQ(GetChildRect(frameNode_, pattern_->GetEdgeIndexMap().FooterIndex()).Top(), 460.0f);
+
+    // Host translate +50 maps parent [0, 300] to host [150, 450].
+    render->transform_ = Matrix4::CreateTranslate(0.0f, 50.0f, 0.0f);
+    pattern_->UpdateEdgePositions();
+    EXPECT_FLOAT_EQ(Header()->GetGeometryNode()->GetMarginFrameOffset().GetY(), 150.0f);
+    EXPECT_FLOAT_EQ(GetChildRect(frameNode_, pattern_->GetEdgeIndexMap().FooterIndex()).Top(), 410.0f);
+}
+
+/**
+ * @tc.name: WFHF_ValidScaleProjectsStickyRange
+ * @tc.desc: A finite host Y scale shrinks the projected parent viewport used by sticky pinning.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowHeaderFooterRegressionTest, WFHF_ValidScaleProjectsStickyRange, TestSize.Level1)
+{
+    CreateWaterFlow();
+    CreateWaterFlowItems(20);
+    SetEdges();
+    CreateDone();
+    auto parent = ParentScroll(300.0f);
+    auto render = AceType::MakeRefPtr<EdgeTransformRenderContext>();
+    render->SetHostNode(frameNode_);
+    frameNode_->renderContext_ = render;
+    MoveHost(-200.0f);
+    pattern_->SetEdgeGeometry(OffsetF(), 1000.0f);
+    pattern_->SetSticky(StickyStyle::BOTH);
+    EXPECT_FLOAT_EQ(Header()->GetGeometryNode()->GetMarginFrameOffset().GetY(), 200.0f);
+    EXPECT_FLOAT_EQ(GetChildRect(frameNode_, pattern_->GetEdgeIndexMap().FooterIndex()).Top(), 460.0f);
+
+    // Host scale Y=2 maps parent [0, 300] to host [200, 350]; footer pins to 350 - 40.
+    render->transform_ = Matrix4::CreateScale(1.0f, 2.0f, 1.0f);
+    pattern_->UpdateEdgePositions();
+    EXPECT_FLOAT_EQ(Header()->GetGeometryNode()->GetMarginFrameOffset().GetY(), 200.0f);
+    EXPECT_FLOAT_EQ(GetChildRect(frameNode_, pattern_->GetEdgeIndexMap().FooterIndex()).Top(), 310.0f);
+}
+
+/**
  * @tc.name: WFHF_ComposedStickyInsets
  * @tc.desc: Layout-provided cumulative sticky insets replace, rather than double, parent offsets.
  * @tc.type: FUNC
