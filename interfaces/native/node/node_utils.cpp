@@ -1302,6 +1302,15 @@ ArkUI_ErrorCode OH_ArkUI_NodeUtils_SetUiDvsyncSwitch(ArkUI_ContextHandle uiConte
     }
     return static_cast<ArkUI_ErrorCode>(result);
 }
+
+int32_t OH_ArkUI_DisposeContext(ArkUI_ContextHandle context)
+{
+    CHECK_UI_THREAD("OH_ArkUI_DisposeContext");
+    CHECK_NULL_RETURN_WITH_MESSAGE(context, ARKUI_ERROR_CODE_PARAM_INVALID,
+        __FUNCTION__, "context parameter is null");
+    delete reinterpret_cast<ArkUI_Context*>(context);
+    return ARKUI_ERROR_CODE_NO_ERROR;
+}
 #ifdef __cplusplus
 };
 #endif
