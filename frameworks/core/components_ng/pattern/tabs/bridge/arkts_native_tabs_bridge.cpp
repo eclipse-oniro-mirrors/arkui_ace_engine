@@ -144,7 +144,14 @@ panda::Local<panda::ObjectRef> CreateTabContentTransitionProxyObject(
         panda::FunctionRef::New(vm, FinishTabContentTransition));
     proxyObj->SetNativePointerFieldCount(vm, 1);
     auto* strongRef = new NG::NativeStrongRef(proxy);
-    proxyObj->SetNativePointerField(vm, 0, strongRef, &NG::DestructorInterceptor<NG::NativeStrongRef>);
+    // Route the destructor like NativeUtilsBridge::CreateStrongRef does: a
+    // UI-affinity proxy held by a Dynamic-Concurrency instance must not be
+    // destroyed on the process main thread unconditionally.
+    if (NG::NativeRefManager::GetInstance().IsRunOnMainThread()) {
+        proxyObj->SetNativePointerField(vm, 0, strongRef, &NG::DestructorInterceptor<NG::NativeStrongRef>);
+    } else {
+        proxyObj->SetNativePointerField(vm, 0, strongRef, &NG::SyncDestructorInterceptor<NG::NativeStrongRef>);
+    }
     return proxyObj;
 }
 

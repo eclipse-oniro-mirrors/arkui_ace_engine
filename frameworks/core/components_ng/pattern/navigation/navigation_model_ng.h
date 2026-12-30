@@ -230,7 +230,9 @@ private:
     void SetToolbarNavigationMode(NavigationMode mode); // Only used for the toolbar in 'container_modal' component
     static Color GetDividerNodeColor(const RefPtr<NavigationGroupNode>& navigationGroupNode,
         RefPtr<FrameNode> dividerNode);
-    static bool navBarWidthDoubleBind_;
+    // Process-level flag written from JS/UI thread and read from DC build
+    // threads; atomic removes the unsynchronized access data race.
+    static std::atomic<bool> navBarWidthDoubleBind_;
 };
 } // namespace OHOS::Ace::NG
 #endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERNS_NAVIGATION_NAVIGATION_MODEL_NG_H

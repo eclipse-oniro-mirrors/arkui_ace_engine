@@ -69,7 +69,11 @@ void RenderCollapsingNavigationBar::Update(const RefPtr<Component>& component)
             double scale = fontSize / bar->lastTitleScale_;
             transformComponent->Scale(scale, scale);
             bar->lastTitleScale_ = scale * bar->lastTitleScale_;
-            pipelineContext.Upgrade()->ScheduleUpdate(titleComposed);
+            auto context = pipelineContext.Upgrade();
+            if (!context) {
+                return;
+            }
+            context->ScheduleUpdate(titleComposed);
         };
     }
 
@@ -85,7 +89,11 @@ void RenderCollapsingNavigationBar::Update(const RefPtr<Component>& component)
                 return;
             }
             displayComponent->SetOpacity(opacity);
-            pipelineContext.Upgrade()->ScheduleUpdate(subtitleComposed);
+            auto context = pipelineContext.Upgrade();
+            if (!context) {
+                return;
+            }
+            context->ScheduleUpdate(subtitleComposed);
         };
     }
     minHeight_ = collapsingComponent->GetMinHeight();
@@ -106,7 +114,8 @@ void RenderCollapsingNavigationBar::PerformLayout()
     auto layoutParam = GetLayoutParam();
     SetLayoutSize(layoutParam.GetMaxSize());
     scrollableHeight_ = GetLayoutSize().Height() - NormalizeToPx(minHeight_);
-    auto dipScale = GetContext().Upgrade()->GetDipScale();
+    auto context = GetContext().Upgrade();
+    double dipScale = context ? context->GetDipScale() : dipScale_;
     if (!NearEqual(dipScale_, dipScale)) {
         dipScale_ = dipScale;
         positionY_.Update(-scrollableHeight_, 0.0, BIGGER_TITLE_POSITION_OFFSET.ConvertToPx(dipScale_));

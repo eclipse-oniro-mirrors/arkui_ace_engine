@@ -100,7 +100,12 @@ void TabBarSizeAnimation::ChangeItemProp(const RefPtr<RenderText>& renderText, c
         renderText->MarkNeedMeasure();
         renderText->MarkNeedLayout();
     }
-    layoutCallback_();
+    // Copy before call: the callback may reset layoutCallback_ while running,
+    // which would destroy the std::function currently being invoked.
+    auto callback = layoutCallback_;
+    if (callback) {
+        callback();
+    }
 }
 
 } // namespace OHOS::Ace

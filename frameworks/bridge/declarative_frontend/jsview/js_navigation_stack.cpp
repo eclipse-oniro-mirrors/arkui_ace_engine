@@ -89,7 +89,14 @@ JSNavigationStackExtend::JSNavigationStackExtend(napi_value navPathStackExtendOb
 JSNavigationStackExtend::~JSNavigationStackExtend()
 {
     if (env_ && navPathStackExtendObjRef_) {
-        napi_delete_reference(env_, navPathStackExtendObjRef_);
+        // env_ is a snapshot taken at construction time. If the owning engine has
+        // already been destroyed, env_ is dangling and napi_delete_reference would
+        // be use-after-free; in that case the VM reclaims the reference itself.
+        // Delete only while the engine that created the reference is still alive.
+        auto env = GetNapiEnv();
+        if (env && env == env_) {
+            napi_delete_reference(env_, navPathStackExtendObjRef_);
+        }
         navPathStackExtendObjRef_ = nullptr;
     }
 }

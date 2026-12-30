@@ -91,6 +91,56 @@ napi_value HspSilentInstallNapi::SilentInstall(napi_env env, napi_callback_info 
     napi_create_reference(env, args[indexTwo], parameterNum, &(callbackData->failCallback));
     callbackData->env = env;
 
+    // SilentInstall talks to BundleMgr via synchronous binder IPC; run it on the
+    // worker thread so the JS calling thread is no longer blocked unboundedly.
+    auto asyncContext = new (std::nothrow) SilentInstallAsyncContext();
+    if (asyncContext == nullptr) {
+        delete callbackData;
+        callbackData = nullptr;
+        delete work;
+        work = nullptr;
+        return result;
+    }
+    asyncContext->moduleName = moduleName;
+    asyncContext->callbackData = callbackData;
+    asyncContext->callbackWork = work;
+
+    uv_work_t *installWork = new (std::nothrow) uv_work_t;
+    if (installWork == nullptr) {
+        delete asyncContext;
+        asyncContext = nullptr;
+        delete callbackData;
+        callbackData = nullptr;
+        delete work;
+        work = nullptr;
+        return result;
+    }
+    installWork->data = reinterpret_cast<void *>(asyncContext);
+
+    uv_loop_s *loop = nullptr;
+    napi_get_uv_event_loop(env, &loop);
+    if (loop == nullptr || uv_queue_work(loop, installWork, InstallWork, InstallDone) != 0) {
+        delete installWork;
+        installWork = nullptr;
+        delete asyncContext;
+        asyncContext = nullptr;
+        delete callbackData;
+        callbackData = nullptr;
+        delete work;
+        work = nullptr;
+    }
+    return result;
+}
+
+void HspSilentInstallNapi::InstallWork(uv_work_t *installWork)
+{
+    if (installWork == nullptr || installWork->data == nullptr) {
+        return;
+    }
+    auto asyncContext = reinterpret_cast<SilentInstallAsyncContext *>(installWork->data);
+    auto callbackData = asyncContext->callbackData;
+    auto work = asyncContext->callbackWork;
+
     auto successCallback = [callbackData, work]() {
         uv_loop_s *loop = nullptr;
         napi_get_uv_event_loop(callbackData->env, &loop);
@@ -108,8 +158,26 @@ napi_value HspSilentInstallNapi::SilentInstall(napi_env env, napi_callback_info 
         uv_queue_work(loop, work, [](uv_work_t *work) { (void)work; }, SendFailBackWork);
     };
 
-    HspSilentInstall::SilentInstall(moduleName, successCallback, failCallback);
-    return result;
+    int32_t ret = HspSilentInstall::SilentInstall(asyncContext->moduleName, successCallback, failCallback);
+    if (ret != 0) {
+        // HspSilentInstall returns early (no callback fired) on failures such as
+        // missing pipeline/runtime context/bundle manager; without this fallback
+        // the callbacks, CallbackData and uv_work_t would leak.
+        failCallback(ret, "SilentInstall request failed");
+    }
+}
+
+void HspSilentInstallNapi::InstallDone(uv_work_t *installWork, int statusIn)
+{
+    (void)statusIn;
+    if (installWork == nullptr) {
+        return;
+    }
+    if (installWork->data != nullptr) {
+        delete reinterpret_cast<SilentInstallAsyncContext *>(installWork->data);
+        installWork->data = nullptr;
+    }
+    delete installWork;
 }
 
 napi_value HspSilentInstallNapi::getModuleName(napi_env env, napi_value args, std::string& moduleName)
@@ -140,48 +208,45 @@ void HspSilentInstallNapi::SendSuccessBackWork(uv_work_t *work, int statusIn)
     CallbackData *callbackData = reinterpret_cast<CallbackData *>(work->data);
     if (callbackData == nullptr) {
         TAG_LOGE(OHOS::Ace::AceLogTag::ACE_DEFAULT_DOMAIN, "SendSuccessBackWork -> callbackData is null");
-        return;
-    }
-
-    napi_open_handle_scope(callbackData->env, &scope);
-    if (scope == nullptr) {
-        TAG_LOGE(OHOS::Ace::AceLogTag::ACE_DEFAULT_DOMAIN, "SendSuccessBackWork -> scope is null");
-        return;
-    }
-
-    napi_value callback = nullptr;
-    status = napi_get_reference_value(callbackData->env, callbackData->successCallback, &callback);
-    if (status != napi_ok) {
-        TAG_LOGE(OHOS::Ace::AceLogTag::ACE_DEFAULT_DOMAIN, "SendSuccessBackWork -> napi_get_reference_value error");
-        napi_close_handle_scope(callbackData->env, scope);
-        return;
-    }
-
-    napi_value result;
-    status = napi_call_function(callbackData->env, nullptr, callback, 0, nullptr, &result);
-    if (status != napi_ok) {
-        TAG_LOGE(OHOS::Ace::AceLogTag::ACE_DEFAULT_DOMAIN, "SendSuccessBackWork -> napi_call_function error");
-        napi_close_handle_scope(callbackData->env, scope);
-        return;
-    }
-
-    napi_close_handle_scope(callbackData->env, scope);
-
-    if (callbackData != nullptr) {
-        delete callbackData;
-        callbackData = nullptr;
-    }
-
-    if (work != nullptr) {
         delete work;
-        work = nullptr;
+        return;
     }
+
+    // All early-exit paths must release callbackData (drops both napi_ref) and
+    // work as well; previously only the success path did, leaking on failure.
+    do {
+        napi_open_handle_scope(callbackData->env, &scope);
+        if (scope == nullptr) {
+            TAG_LOGE(OHOS::Ace::AceLogTag::ACE_DEFAULT_DOMAIN, "SendSuccessBackWork -> scope is null");
+            break;
+        }
+
+        napi_value callback = nullptr;
+        status = napi_get_reference_value(callbackData->env, callbackData->successCallback, &callback);
+        if (status != napi_ok) {
+            TAG_LOGE(OHOS::Ace::AceLogTag::ACE_DEFAULT_DOMAIN, "SendSuccessBackWork -> napi_get_reference_value error");
+            break;
+        }
+
+        napi_value result;
+        status = napi_call_function(callbackData->env, nullptr, callback, 0, nullptr, &result);
+        if (status != napi_ok) {
+            TAG_LOGE(OHOS::Ace::AceLogTag::ACE_DEFAULT_DOMAIN, "SendSuccessBackWork -> napi_call_function error");
+            break;
+        }
+    } while (false);
+
+    if (scope != nullptr) {
+        napi_close_handle_scope(callbackData->env, scope);
+    }
+    delete callbackData;
+    delete work;
 }
 
 void HspSilentInstallNapi::SendFailBackWork(uv_work_t *work, int statusIn)
 {
     if (work == nullptr) {
-        TAG_LOGE(OHOS::Ace::AceLogTag::ACE_DEFAULT_DOMAIN, "SendSuccessBackWork -> work is null");
+        TAG_LOGE(OHOS::Ace::AceLogTag::ACE_DEFAULT_DOMAIN, "SendFailBackWork -> work is null");
         return;
     }
     (void)statusIn;
@@ -190,44 +255,41 @@ void HspSilentInstallNapi::SendFailBackWork(uv_work_t *work, int statusIn)
     CallbackData *callbackData = reinterpret_cast<CallbackData *>(work->data);
     if (callbackData == nullptr) {
         TAG_LOGE(OHOS::Ace::AceLogTag::ACE_DEFAULT_DOMAIN, "SendFailBackWork -> callbackData is null");
-        return;
-    }
-
-    napi_open_handle_scope(callbackData->env, &scope);
-    if (scope == nullptr) {
-        TAG_LOGE(OHOS::Ace::AceLogTag::ACE_DEFAULT_DOMAIN, "SendFailBackWork -> scope is null");
-        return;
-    }
-
-    napi_value callback = nullptr;
-    status = napi_get_reference_value(callbackData->env, callbackData->failCallback, &callback);
-    if (status != napi_ok) {
-        TAG_LOGE(OHOS::Ace::AceLogTag::ACE_DEFAULT_DOMAIN, "SendFailBackWork -> napi_get_reference_value error");
-        napi_close_handle_scope(callbackData->env, scope);
-        return;
-    }
-
-    size_t resultLength = 1;
-    napi_value resultMessage = CreateResultMessage(callbackData);
-    napi_value result[] = { resultMessage };
-    status = napi_call_function(callbackData->env, nullptr, callback, resultLength, result, nullptr);
-    if (status != napi_ok) {
-        TAG_LOGE(OHOS::Ace::AceLogTag::ACE_DEFAULT_DOMAIN, "SendFailBackWork -> napi_call_function error");
-        napi_close_handle_scope(callbackData->env, scope);
-        return;
-    }
-
-    napi_close_handle_scope(callbackData->env, scope);
-
-    if (callbackData != nullptr) {
-        delete callbackData;
-        callbackData = nullptr;
-    }
-
-    if (work != nullptr) {
         delete work;
-        work = nullptr;
+        return;
     }
+
+    // All early-exit paths must release callbackData (drops both napi_ref) and
+    // work as well; previously only the success path did, leaking on failure.
+    do {
+        napi_open_handle_scope(callbackData->env, &scope);
+        if (scope == nullptr) {
+            TAG_LOGE(OHOS::Ace::AceLogTag::ACE_DEFAULT_DOMAIN, "SendFailBackWork -> scope is null");
+            break;
+        }
+
+        napi_value callback = nullptr;
+        status = napi_get_reference_value(callbackData->env, callbackData->failCallback, &callback);
+        if (status != napi_ok) {
+            TAG_LOGE(OHOS::Ace::AceLogTag::ACE_DEFAULT_DOMAIN, "SendFailBackWork -> napi_get_reference_value error");
+            break;
+        }
+
+        size_t resultLength = 1;
+        napi_value resultMessage = CreateResultMessage(callbackData);
+        napi_value result[] = { resultMessage };
+        status = napi_call_function(callbackData->env, nullptr, callback, resultLength, result, nullptr);
+        if (status != napi_ok) {
+            TAG_LOGE(OHOS::Ace::AceLogTag::ACE_DEFAULT_DOMAIN, "SendFailBackWork -> napi_call_function error");
+            break;
+        }
+    } while (false);
+
+    if (scope != nullptr) {
+        napi_close_handle_scope(callbackData->env, scope);
+    }
+    delete callbackData;
+    delete work;
 }
 
 napi_value HspSilentInstallNapi::CreateResultMessage(CallbackData *callbackData)

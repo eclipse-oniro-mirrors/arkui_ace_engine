@@ -285,7 +285,11 @@ void StepperPattern::UpdateLeftButtonNode(int32_t index)
     auto theme = GetTheme();
     auto buttonBackText = theme ? theme->GetStepperBack() : "";
     auto leftLabel = stepperItemLayoutProperty->GetLeftLabel().value_or(buttonBackText);
-    textNode->GetLayoutProperty<TextLayoutProperty>()->UpdateContent(leftLabel);
+    // Guard the chained dereferences like the sibling node above.
+    CHECK_NULL_VOID(textNode);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    CHECK_NULL_VOID(textLayoutProperty);
+    textLayoutProperty->UpdateContent(leftLabel);
 
     textNode->MarkModifyDone();
     textNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
@@ -535,6 +539,9 @@ void StepperPattern::CreateWaitingRightButtonNode()
     auto loadingProgressNode = AceType::Claim(reinterpret_cast<FrameNode*>(
         loadingProgressModifier->createLoadingProgressFrameNode(hostNode->GetRightButtonId())));
     CHECK_NULL_VOID(loadingProgressNode);
+    // The C API bridge returns the node with one reference; release it after
+    // Claim takes its own reference, otherwise every step switch leaks a ref.
+    loadingProgressNode->DecRefCount();
     auto progressLayoutProperty = loadingProgressNode->GetLayoutProperty();
     CHECK_NULL_VOID(progressLayoutProperty);
     progressLayoutProperty->UpdateUserDefinedIdealSize(

@@ -230,11 +230,18 @@ RefPtr<NavigationGroupNode> NavigationGroupNode::GetOrCreateGroupNode(
 NavigationGroupNode::~NavigationGroupNode()
 {
     auto navigationPattern = GetPattern<NavigationPattern>();
-    const auto& navDestinationNodes = navigationPattern->GetAllNavDestinationNodes();
-    for (auto iter : navDestinationNodes) {
-        auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(GetNavDestinationNode(iter.second));
-        if (navDestinationNode) {
-            navDestinationNode->GetPattern<NavDestinationPattern>()->SetCustomNode(nullptr);
+    // Guard the teardown window: the pattern (or its inner navigation stack)
+    // may be null when the node is destroyed by tests or during window
+    // teardown, and dereferencing it here crashes the destructor.
+    if (navigationPattern) {
+        const auto& navDestinationNodes = navigationPattern->GetAllNavDestinationNodes();
+        for (auto iter : navDestinationNodes) {
+            auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(GetNavDestinationNode(iter.second));
+            if (navDestinationNode) {
+                auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+                CHECK_NULL_VOID(navDestinationPattern);
+                navDestinationPattern->SetCustomNode(nullptr);
+            }
         }
     }
     auto context = GetContextWithCheck();
@@ -752,6 +759,9 @@ bool NavigationGroupNode::CheckCanHandleBack(bool& isEntry)
         return true;
     }
     auto navDestinationPattern = AceType::DynamicCast<NavDestinationPattern>(navDestination->GetPattern());
+    // The destination node comes from a tree search and may be in an
+    // unload/rebuild window where its pattern is null or of another type.
+    CHECK_NULL_RETURN(navDestinationPattern, false);
     if (navDestinationPattern->OverlayOnBackPressed()) {
         TAG_LOGI(AceLogTag::ACE_NAVIGATION, "navDestination's ovelay consume backPressed event: %{public}s",
             navDestinationPattern->GetName().c_str());
@@ -2294,7 +2304,8 @@ void NavigationGroupNode::FireHideNodeChange(NavDestinationLifecycle lifecycle)
             continue;
         }
         auto pattern = AceType::DynamicCast<NavDestinationPattern>(navDestination->GetPattern());
-        if (!pattern->GetIsOnShow()) {
+        // GetPattern() may be null during node construction/teardown windows.
+        if (!pattern || !pattern->GetIsOnShow()) {
             continue;
         }
         if (lifecycle == NavDestinationLifecycle::ON_WILL_HIDE) {

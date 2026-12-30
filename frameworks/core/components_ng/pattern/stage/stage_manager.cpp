@@ -741,21 +741,26 @@ bool StageManager::CheckPageFocus()
 
 void StageManager::AbortAnimation()
 {
+    // Take a snapshot before iterating: StopAnimation synchronously fires finish
+    // callbacks which call push/popAnimations_.remove(anim) on this member list
+    // (see AddAnimation), invalidating iterators of the list being iterated.
     if (!pushAnimations_.empty()) {
-        for (const auto& animation : pushAnimations_) {
+        auto pushAnimations = std::move(pushAnimations_);
+        pushAnimations_.clear();
+        for (const auto& animation : pushAnimations) {
             if (animation) {
                 AnimationUtils::StopAnimation(animation);
             }
         }
-        pushAnimations_.clear();
     }
     if (!popAnimations_.empty()) {
-        for (const auto& animation : popAnimations_) {
+        auto popAnimations = std::move(popAnimations_);
+        popAnimations_.clear();
+        for (const auto& animation : popAnimations) {
             if (animation) {
                 AnimationUtils::StopAnimation(animation);
             }
         }
-        popAnimations_.clear();
     }
     OnAbortAnimation();
 }

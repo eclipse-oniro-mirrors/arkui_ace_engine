@@ -49,8 +49,17 @@ class HspSilentInstallNapi {
             }
         };
 
+        // Owns nothing: callbackData/callbackWork are released in Send*BackWork.
+        struct SilentInstallAsyncContext {
+            std::string moduleName;
+            CallbackData *callbackData = nullptr;
+            uv_work_t *callbackWork = nullptr;
+        };
+
         static void SendSuccessBackWork(uv_work_t *work, int statusIn);
         static void SendFailBackWork(uv_work_t *work, int statusIn);
+        static void InstallWork(uv_work_t *work);
+        static void InstallDone(uv_work_t *work, int statusIn);
         static napi_value CreateResultMessage(CallbackData *callbackData);
         static napi_value getModuleName(napi_env env, napi_value args, std::string& moduleName);
 };

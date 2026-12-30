@@ -111,7 +111,13 @@ RefPtr<FrameNode> StepperModelStatic::CreateSwiperChild(int32_t id, uint32_t ind
 {
     auto modifier = GetSwiperCustomModifier();
     CHECK_NULL_RETURN(modifier, nullptr);
-    return AceType::Claim(reinterpret_cast<FrameNode*>(modifier->createStepperSwiperNode(id, index)));
+    auto swiperChild = AceType::Claim(reinterpret_cast<FrameNode*>(modifier->createStepperSwiperNode(id, index)));
+    if (swiperChild) {
+        // The C API bridge returns the node with one reference; release it
+        // after Claim takes its own reference, otherwise every call leaks a ref.
+        swiperChild->DecRefCount();
+    }
+    return swiperChild;
 }
 
 void StepperModelStatic::SetOnChangeEvent(FrameNode* frameNode, IndexChangeEvent&& onChangeEvent)

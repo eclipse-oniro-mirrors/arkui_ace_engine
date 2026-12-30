@@ -126,7 +126,11 @@ ArkUITransitionEffectOption* ConvertToEffectOption(ArkUI_TransitionEffect* effec
     if (effectOption->combine) {
         toEffectOption->combine = ConvertToEffectOption(effectOption->combine);
     }
-    effectOption->toEffectOption = toEffectOption;
+    // Note: do NOT store toEffectOption back into effectOption->toEffectOption
+    // here. Doing it for every recursion level made the root and every nested
+    // effect share the same converted subtree, so disposing the nested effect
+    // and then the root would free the shared subtree twice. The caller owns
+    // the returned tree and passes it to OH_ArkUI_TransitionEffect_Dispose.
     return toEffectOption;
 }
 } // namespace OHOS::Ace::TransitionModel

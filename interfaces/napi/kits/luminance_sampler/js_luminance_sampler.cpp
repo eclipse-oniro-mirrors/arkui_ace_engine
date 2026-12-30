@@ -218,7 +218,7 @@ napi_value LuminanceSampler::CreateJSSamplerInstance(napi_env env, SamplerInstan
 {
     napi_value jsSampler = nullptr;
     napi_create_object(env, &jsSampler);
-    napi_wrap_s(
+    napi_status wrapStatus = napi_wrap_s(
         env, jsSampler, samplerInstance,
         [](napi_env env, void* data, void* hint) {
             SamplerInstance* samplerInstance = (SamplerInstance*)data;
@@ -226,6 +226,14 @@ napi_value LuminanceSampler::CreateJSSamplerInstance(napi_env env, SamplerInstan
             samplerInstance->Destroy(env);
         },
         nullptr, &LUMINANCE_SAMPLER_TYPE_TAG, nullptr);
+    if (wrapStatus != napi_ok) {
+        // Without a successful wrap no finalizer will ever run: roll back the
+        // refcount taken by the caller, otherwise SamplerInstance (holding the
+        // target node) leaks permanently.
+        TAG_LOGE(AceLogTag::ACE_VISUAL_EFFECT, "CreateJSSamplerInstance napi_wrap_s failed: %{public}d", wrapStatus);
+        samplerInstance->Destroy(env);
+        return nullptr;
+    }
     napi_property_descriptor resultFuncs[] = {
         DECLARE_NAPI_FUNCTION("setBackgroundLuminanceSamplingConfigs", JSSetBackgroundLuminanceSamplingOptions),
         DECLARE_NAPI_FUNCTION("onBackgroundLuminanceChange", JSOnBackgroundLuminanceChange),

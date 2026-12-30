@@ -46,6 +46,12 @@ Tabs::Tabs()
     auto modifier = NG::NodeModifier::GetTabsCustomModifier();
     CHECK_NULL_VOID(modifier);
     auto aceNode = AceType::Claim(reinterpret_cast<NG::FrameNode*>(modifier->createFrameNode(nodeId)));
+    if (aceNode) {
+        // The C API bridge returns the node with one reference; release it
+        // after Claim takes its own reference, otherwise every Tabs construction
+        // leaks a reference on the frame node.
+        aceNode->DecRefCount();
+    }
     node_ = AceType::MakeRefPtr<FrameNodeImpl>(aceNode);
 }
 

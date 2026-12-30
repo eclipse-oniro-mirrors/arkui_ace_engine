@@ -75,8 +75,12 @@ protected:
             property_->Set(identityValue_);
             return;
         }
-        for (auto it = keyframes_.begin(); it != keyframes_.end(); ++it) {
-            AnimationUtils::AddKeyFrame(it->first, [this, &it]() { property_->Set(it->second); });
+        // Capture the keyframe value by value: capturing the loop iterator by
+        // reference left every async keyframe callback with a dangling &it (all
+        // sharing the same stack slot, which holds end() once the loop exits).
+        for (const auto& keyframe : keyframes_) {
+            AnimationUtils::AddKeyFrame(keyframe.first,
+                [this, value = keyframe.second]() { property_->Set(value); });
         }
         AnimationUtils::AddKeyFrame(1.0f, [this]() { property_->Set(identityValue_); });
     }
@@ -95,8 +99,12 @@ protected:
             return;
         }
         // PLANNING: maybe we need to reverse the keyframes in disappearing animation.
-        for (auto it = keyframes_.begin(); it != keyframes_.end(); ++it) {
-            AnimationUtils::AddKeyFrame(it->first, [this, &it]() { property_->Set(it->second); });
+        // Capture the keyframe value by value: capturing the loop iterator by
+        // reference left every async keyframe callback with a dangling &it (all
+        // sharing the same stack slot, which holds end() once the loop exits).
+        for (const auto& keyframe : keyframes_) {
+            AnimationUtils::AddKeyFrame(keyframe.first,
+                [this, value = keyframe.second]() { property_->Set(value); });
         }
         AnimationUtils::AddKeyFrame(1.0f, [this]() { property_->Set(activeValue_); });
     }

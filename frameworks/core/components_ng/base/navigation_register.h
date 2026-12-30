@@ -28,8 +28,10 @@ public:
         const std::string& tag, int32_t nodeId, const std::function<RefPtr<Pattern>(void)>& patternCreator);
 
 private:
-    // Singleton instance
-    static thread_local NavigationRegister* instance_;
+    // Singleton instance: value-semantics thread-local object, destroyed
+    // automatically on thread exit (the previous bare `new` leaked per exited
+    // thread).
+    static thread_local NavigationRegister instance_;
 
     NavigationRegister() = default;
 

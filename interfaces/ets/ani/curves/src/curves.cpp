@@ -207,6 +207,8 @@ static ani_object CubicBezierCurve(ani_env *env,
 
     ani_object curve_object;
     if (ANI_OK != env->Object_New(cls, ctor, &curve_object, reinterpret_cast<ani_object>(cubicBezierCurve))) {
+        // Ownership is only transferred to the ANI object on success; free here.
+        delete cubicBezierCurve;
         return nullptr;
     }
     return curve_object;
@@ -242,6 +244,8 @@ static ani_object SpringCurve(ani_env* env,
 
     ani_object curve_object;
     if (ANI_OK != env->Object_New(cls, ctor, &curve_object, reinterpret_cast<ani_object>(springCurve))) {
+        // Ownership is only transferred to the ANI object on success; free here.
+        delete springCurve;
         return nullptr;
     }
     return curve_object;
@@ -313,6 +317,8 @@ static ani_object SpringResponsiveMotion(ani_env *env,
     springResponsiveMotion->curve = OHOS::Ace::Framework::CreateCurve(curveString);
     ani_object curve_object;
     if (ANI_OK != env->Object_New(cls, ctor, &curve_object, reinterpret_cast<ani_object>(springResponsiveMotion))) {
+        // Ownership is only transferred to the ANI object on success; free here.
+        delete springResponsiveMotion;
         return nullptr;
     }
 
@@ -337,6 +343,8 @@ static ani_object SpringMotion(ani_env *env,
     springMotion->curve = OHOS::Ace::Framework::CreateCurve(curveString);
     ani_object curve_object;
     if (ANI_OK != env->Object_New(cls, ctor, &curve_object, reinterpret_cast<ani_object>(springMotion))) {
+        // Ownership is only transferred to the ANI object on success; free here.
+        delete springMotion;
         return nullptr;
     }
     return curve_object;
@@ -372,6 +380,8 @@ static ani_object InitCurve(ani_env* env, ani_enum_item enumItem)
 
     ani_object curve_object;
     if (ANI_OK != env->Object_New(cls, ctor, &curve_object, reinterpret_cast<ani_object>(curvesInitInternal))) {
+        // Ownership is only transferred to the ANI object on success; free here.
+        delete curvesInitInternal;
         return nullptr;
     }
     return curve_object;
@@ -409,6 +419,8 @@ static ani_object InterpolatingSpring(ani_env* env,
 
     ani_object curve_object;
     if (ANI_OK != env->Object_New(cls, ctor, &curve_object, reinterpret_cast<ani_object>(interpolatingCurve))) {
+        // Ownership is only transferred to the ANI object on success; free here.
+        delete interpolatingCurve;
         return nullptr;
     }
 
@@ -444,7 +456,11 @@ static ani_object StepsCurve(ani_env* env, ani_int count, ani_boolean end)
     interpolatingCurve->curve = OHOS::Ace::Framework::CreateCurve(curveString);
 
     ani_object curve_object;
-    env->Object_New(cls, ctor, &curve_object, reinterpret_cast<ani_object>(interpolatingCurve));
+    if (ANI_OK != env->Object_New(cls, ctor, &curve_object, reinterpret_cast<ani_object>(interpolatingCurve))) {
+        // Ownership is only transferred to the ANI object on success; free here.
+        delete interpolatingCurve;
+        return nullptr;
+    }
     return curve_object;
 }
 
@@ -559,4 +575,4 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm *vm, uint32_t *result)
 
     *result = ANI_VERSION_1;
     return ANI_OK;
-}
+}

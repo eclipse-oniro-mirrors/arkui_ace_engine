@@ -640,8 +640,10 @@ static napi_value SetOnframe(napi_env env, napi_callback_info info)
     // convert onframe function to reference
     napi_ref onframeRef = animatorResult->GetOnframeRef();
     if (onframeRef) {
-        uint32_t count = 0;
-        napi_reference_unref(env, onframeRef, &count);
+        // Delete the handle as well: only unref'ing kept the old JS object
+        // collectable but leaked the native napi_ref handle on every reset.
+        napi_delete_reference(env, onframeRef);
+        onframeRef = nullptr;
     }
     napi_create_reference(env, onframe, 1, &onframeRef);
     animatorResult->SetOnframeRef(onframeRef);
@@ -715,8 +717,10 @@ static napi_value SetOnfinish(napi_env env, napi_callback_info info)
     // convert onfinish function to reference
     napi_ref onfinishRef = animatorResult->GetOnfinishRef();
     if (onfinishRef) {
-        uint32_t count = 0;
-        napi_reference_unref(env, onfinishRef, &count);
+        // Delete the handle as well: only unref'ing kept the old JS object
+        // collectable but leaked the native napi_ref handle on every reset.
+        napi_delete_reference(env, onfinishRef);
+        onfinishRef = nullptr;
     }
     napi_create_reference(env, onfinish, 1, &onfinishRef);
     animatorResult->SetOnfinishRef(onfinishRef);
@@ -776,8 +780,10 @@ static napi_value SetOncancel(napi_env env, napi_callback_info info)
     // convert oncancel function to reference
     napi_ref oncancelRef = animatorResult->GetOncancelRef();
     if (oncancelRef) {
-        uint32_t count = 0;
-        napi_reference_unref(env, oncancelRef, &count);
+        // Delete the handle as well: only unref'ing kept the old JS object
+        // collectable but leaked the native napi_ref handle on every reset.
+        napi_delete_reference(env, oncancelRef);
+        oncancelRef = nullptr;
     }
     napi_create_reference(env, oncancel, 1, &oncancelRef);
     animatorResult->SetOncancelRef(oncancelRef);
@@ -826,8 +832,10 @@ static napi_value SetOnrepeat(napi_env env, napi_callback_info info)
     // convert onrepeat function to reference
     napi_ref onrepeatRef = animatorResult->GetOnrepeatRef();
     if (onrepeatRef) {
-        uint32_t count = 0;
-        napi_reference_unref(env, onrepeatRef, &count);
+        // Delete the handle as well: only unref'ing kept the old JS object
+        // collectable but leaked the native napi_ref handle on every reset.
+        napi_delete_reference(env, onrepeatRef);
+        onrepeatRef = nullptr;
     }
     napi_create_reference(env, onrepeat, 1, &onrepeatRef);
     animatorResult->SetOnrepeatRef(onrepeatRef);
@@ -867,7 +875,7 @@ static napi_value JSCreate(napi_env env, napi_callback_info info)
     AnimatorResult* animatorResult = new AnimatorResult(animator, option);
     napi_value jsAnimator = nullptr;
     napi_create_object(env, &jsAnimator);
-    napi_wrap_s(
+    napi_status wrapStatus = napi_wrap_s(
         env, jsAnimator, animatorResult,
         [](napi_env env, void* data, void* hint) {
             AnimatorResult* animatorResult = (AnimatorResult*)data;
@@ -876,6 +884,15 @@ static napi_value JSCreate(napi_env env, napi_callback_info info)
             delete animatorResult;
         },
         nullptr, &ANIMATOR_RESULT_TYPE_TAG, nullptr);
+    if (wrapStatus != napi_ok) {
+        // Without a successful wrap no finalizer will ever run: destroy and
+        // delete here, otherwise AnimatorResult and its four napi_ref leak.
+        TAG_LOGE(AceLogTag::ACE_ANIMATION, "JSCreate napi_wrap_s failed: %{public}d", wrapStatus);
+        animatorResult->Destroy(env);
+        delete animatorResult;
+        animatorResult = nullptr;
+        return nullptr;
+    }
     napi_property_descriptor resultFuncs[] = {
         DECLARE_NAPI_FUNCTION("update", JSUpdate),
         DECLARE_NAPI_FUNCTION("reset", JSReset),
@@ -1127,13 +1144,18 @@ static napi_value SimpleOptionsConstructor(napi_env env, napi_callback_info info
     auto me = new JsSimpleAnimatorOption();
     me->SetBegin(begin);
     me->SetEnd(end);
-    napi_wrap_s(
+    napi_status wrapStatus = napi_wrap_s(
         env, thisArg, me,
         [](napi_env env, void* data, void* hint) {
             auto me = reinterpret_cast<JsSimpleAnimatorOption*>(data);
             delete me;
         },
         nullptr, &SIMPLE_ANIMATOR_OPTIONS_TYPE_TAG, nullptr);
+    if (wrapStatus != napi_ok) {
+        // Without a successful wrap no finalizer will ever run: delete here.
+        delete me;
+        return nullptr;
+    }
     return thisArg;
 }
 

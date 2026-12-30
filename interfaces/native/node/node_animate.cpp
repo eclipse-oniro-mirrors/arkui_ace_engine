@@ -172,6 +172,12 @@ void OH_ArkUI_AnimateOption_SetExpectedFrameRateRange(ArkUI_AnimateOption* optio
 {
     CHECK_NULL_VOID(option);
     CHECK_NULL_VOID(value);
+    // Release the previous allocation: repeated setter calls used to overwrite
+    // the old pointer and leak it (Dispose only frees the last one).
+    if (option->expectedFrameRateRange) {
+        delete option->expectedFrameRateRange;
+        option->expectedFrameRateRange = nullptr;
+    }
     option->expectedFrameRateRange = new ArkUI_ExpectedFrameRateRange { value->min, value->max, value->expected };
 }
 
@@ -468,6 +474,12 @@ int32_t OH_ArkUI_AnimatorOption_SetExpectedFrameRateRange(
 {
     CHECK_NULL_RETURN_WITH_MESSAGE(option, OHOS::Ace::ERROR_CODE_PARAM_INVALID, __FUNCTION__, "option is null");
     CHECK_NULL_RETURN_WITH_MESSAGE(value, OHOS::Ace::ERROR_CODE_PARAM_INVALID, __FUNCTION__, "value is null");
+    // Release the previous allocation: repeated setter calls used to overwrite
+    // the old pointer and leak it (Dispose only frees the last one).
+    if (option->expectedFrameRateRange) {
+        delete option->expectedFrameRateRange;
+        option->expectedFrameRateRange = nullptr;
+    }
     option->expectedFrameRateRange = new ArkUI_ExpectedFrameRateRange { value->min, value->max, value->expected };
     return OHOS::Ace::ERROR_CODE_NO_ERROR;
 }
@@ -628,6 +640,12 @@ int32_t OH_ArkUI_KeyframeAnimateOption_SetExpectedFrameRate(
 {
     CHECK_NULL_RETURN_WITH_MESSAGE(option, OHOS::Ace::ERROR_CODE_PARAM_INVALID, __FUNCTION__, "option is null");
     CHECK_NULL_RETURN_WITH_MESSAGE(frameRate, OHOS::Ace::ERROR_CODE_PARAM_INVALID, __FUNCTION__, "frameRate is null");
+    // Release the previous allocation: repeated setter calls used to overwrite
+    // the old pointer and leak it (Dispose only frees the last one).
+    if (option->expectedFrameRateRange) {
+        delete option->expectedFrameRateRange;
+        option->expectedFrameRateRange = nullptr;
+    }
     option->expectedFrameRateRange =
         new ArkUI_ExpectedFrameRateRange { frameRate->min, frameRate->max, frameRate->expected };
     return OHOS::Ace::ERROR_CODE_NO_ERROR;

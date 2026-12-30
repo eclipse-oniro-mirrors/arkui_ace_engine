@@ -226,7 +226,7 @@ void SetNeedResetTitleProperty(const RefPtr<FrameNode>& titleBarNode)
 }
 
 } // namespace
-bool NavigationModelNG::navBarWidthDoubleBind_ = false;
+std::atomic<bool> NavigationModelNG::navBarWidthDoubleBind_ = false;
 
 void NavigationModelNG::Create(bool useHomeDestination)
 {
@@ -711,7 +711,8 @@ void NavigationModelNG::SetTitleHeight(const Dimension& height, const RefPtr<Res
     CHECK_NULL_VOID(navBarNode);
     auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navBarNode->GetTitleBarNode());
     CHECK_NULL_VOID(titleBarNode);
-    auto updateFunc = [this, weak = AceType::WeakClaim(AceType::RawPtr(titleBarNode))](
+    auto updateFunc = [this, weak = AceType::WeakClaim(AceType::RawPtr(titleBarNode)),
+                          weakNavigation = AceType::WeakClaim(frameNode)](
                           const RefPtr<ResourceObject>& resObj) {
         auto titleBarNode = weak.Upgrade();
         CHECK_NULL_VOID(titleBarNode);
@@ -719,7 +720,13 @@ void NavigationModelNG::SetTitleHeight(const Dimension& height, const RefPtr<Res
         CHECK_NULL_VOID(titleBarLayoutProperty);
         CalcDimension height = ParseTitleHeight(titleBarNode, resObj);
         titleBarLayoutProperty->UpdateTitleHeight(height);
-        SetHideBackButton(true);
+        // Use the explicit overload with the captured navigation node: the
+        // stack-top based overload silently no-ops during resource replay
+        // (empty build stack), dropping the hideBackButton flag and the
+        // SetNeedResetTitleProperty side effect.
+        auto navigation = weakNavigation.Upgrade();
+        CHECK_NULL_VOID(navigation);
+        SetHideBackButton(AceType::RawPtr(navigation), true);
         titleBarNode->MarkModifyDone();
         titleBarNode->MarkDirtyNode();
     };
@@ -1542,7 +1549,7 @@ void NavigationModelNG::SetNavBarWidth(const Dimension& value, bool isDoubleBind
     CHECK_NULL_VOID(navigationGroupNode);
     auto navigationPattern = navigationGroupNode->GetPattern<NavigationPattern>();
     CHECK_NULL_VOID(navigationPattern);
-    navBarWidthDoubleBind_ = isDoubleBind;
+    navBarWidthDoubleBind_.store(isDoubleBind, std::memory_order_relaxed);
     if (IsDoubleBindBlock(navigationPattern)) {
         return;
     }
@@ -3296,7 +3303,7 @@ void NavigationModelNG::SetSystemBarStyle(FrameNode* frameNode, const RefPtr<Sys
 
 bool NavigationModelNG::IsDoubleBindBlock(const RefPtr<NavigationPattern>& navigationPattern)
 {
-    return navBarWidthDoubleBind_ && navigationPattern->GetIsInDividerDrag();
+    return navBarWidthDoubleBind_.load(std::memory_order_relaxed) && navigationPattern->GetIsInDividerDrag();
 }
 
 void NavigationModelNG::SetIsCustomTitleBarSize(FrameNode* frameNode, bool isCustom)

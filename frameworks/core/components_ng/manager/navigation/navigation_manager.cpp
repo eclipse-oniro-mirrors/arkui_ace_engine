@@ -486,25 +486,31 @@ bool NavigationManager::AddRecoverableNavigation(std::string id, RefPtr<AceType>
 std::unique_ptr<JsonValue> NavigationManager::GetNavigationJsonInfo()
 {
     auto allNavigationInfo = JsonUtil::CreateArray(true);
-    for (auto iter : recoverableNavigationMap_) {
-        auto node = iter.second.Upgrade();
+    for (auto iter = recoverableNavigationMap_.begin(); iter != recoverableNavigationMap_.end();) {
+        auto node = iter->second.Upgrade();
         if (!node) {
+            // Stale weak reference: drop the entry so the map does not grow
+            // unboundedly across repeated navigation registrations.
+            iter = recoverableNavigationMap_.erase(iter);
             continue;
         }
         auto navigation = AceType::DynamicCast<NavigationGroupNode>(node);
-        if (!navigation->CanRecovery()) {
+        if (!navigation || !navigation->CanRecovery()) {
+            ++iter;
             continue;
         }
         auto navigationPattern = navigation->GetPattern<NavigationPattern>();
         if (!navigationPattern) {
+            ++iter;
             continue;
         }
         auto stack = navigationPattern->GetNavigationStack();
         if (!stack) {
+            ++iter;
             continue;
         }
         auto navigationInfo = JsonUtil::Create(true);
-        navigationInfo->Put("id", iter.first.c_str());
+        navigationInfo->Put("id", iter->first.c_str());
         auto homeDestination =
             AceType::DynamicCast<NavDestinationNodeBase>(navigation->GetNavBarOrHomeDestinationNode());
         if (homeDestination) {
@@ -520,6 +526,7 @@ std::unique_ptr<JsonValue> NavigationManager::GetNavigationJsonInfo()
         }
         navigationInfo->Put("stack", navigationPattern->GetNavdestinationJsonArray());
         allNavigationInfo->Put(navigationInfo);
+        ++iter;
     }
     return allNavigationInfo;
 }

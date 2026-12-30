@@ -126,13 +126,28 @@ ArkUI_TransitionEffect* OH_ArkUI_CreateIdentityTransitionEffect()
     return option;
 }
 
+namespace {
+// ArkUITransitionEffectOption is a plain C struct whose appear/disappear/
+// combine children were recursively allocated by ConvertToEffectOption;
+// disposing only the root leaked the whole subtree (issue: non-asymmetric /
+// combined transitions always leaked).
+void RecycleEffectOptionTree(ArkUITransitionEffectOption* option)
+{
+    if (option == nullptr) {
+        return;
+    }
+    RecycleEffectOptionTree(option->appear);
+    RecycleEffectOptionTree(option->disappear);
+    RecycleEffectOptionTree(option->combine);
+    delete option;
+}
+} // namespace
+
 void OH_ArkUI_TransitionEffect_Dispose(ArkUI_TransitionEffect* option)
 {
     CHECK_NULL_VOID(option);
-    if (option->toEffectOption) {
-        delete option->toEffectOption;
-        option->toEffectOption = nullptr;
-    }
+    RecycleEffectOptionTree(option->toEffectOption);
+    option->toEffectOption = nullptr;
     delete option;
 }
 

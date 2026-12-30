@@ -392,7 +392,10 @@ void RenderTransform::Update(const RefPtr<Component>& component)
     } else {
         transformEffectsDisappearing_.clear();
     }
-    transitionOption_ = context_.Upgrade()->GetExplicitAnimationOption();
+    auto context = context_.Upgrade();
+    if (context) {
+        transitionOption_ = context->GetExplicitAnimationOption();
+    }
     originX_ = transform->GetOriginDimension().GetX();
     originY_ = transform->GetOriginDimension().GetY();
     SetTouchHandle(transform->GetClickSpringEffectType());

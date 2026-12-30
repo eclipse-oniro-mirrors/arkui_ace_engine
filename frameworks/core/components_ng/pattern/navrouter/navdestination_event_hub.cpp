@@ -75,7 +75,11 @@ void NavDestinationEventHub::FireOnSaveState()
         CHECK_NULL_VOID(navDestination);
         auto pattern = navDestination->GetPattern<NavDestinationPattern>();
         CHECK_NULL_VOID(pattern);
-        pattern->CallSavedStateToJS(onSaveState_());
+        // Copy before call: the callback may reset or replace onSaveState_ while
+        // running (e.g. re-entering SetOnSaveState), which would destroy the
+        // std::function currently being invoked.
+        auto callback = onSaveState_;
+        pattern->CallSavedStateToJS(callback());
     }
 }
 

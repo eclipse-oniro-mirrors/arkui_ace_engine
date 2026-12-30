@@ -221,7 +221,11 @@ bool AvoidInfoManager::NeedAvoidContainerModal()
 
 void AvoidInfoManager::OnAvoidInfoChange(const ContainerModalAvoidInfo& info)
 {
-    for (auto& weak : listeners_) {
+    // Iterate over a snapshot: a listener may call RemoveAvoidInfoListener from
+    // inside OnAvoidInfoChange, which would erase from listeners_ while the
+    // range-for is iterating it (iterator invalidation).
+    auto listeners = listeners_;
+    for (auto& weak : listeners) {
         auto listener = weak.Upgrade();
         if (listener) {
             listener->OnAvoidInfoChange(info);

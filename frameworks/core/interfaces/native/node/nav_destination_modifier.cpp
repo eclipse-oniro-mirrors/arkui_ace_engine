@@ -350,36 +350,53 @@ void UpdateNavDestinationMenuItem(FrameNode* frameNode, ArkUIBarItem* items, Ark
 {
     CHECK_NULL_VOID(frameNode);
     RefPtr<ResourceObject> resObj = AceType::MakeRefPtr<ResourceObject>("", "", -1);
-    auto updateFunc = [wekNode = AceType::WeakClaim(frameNode),
-                          items = std::vector<ArkUIBarItem>(items, items + length)](
-                          const RefPtr<ResourceObject>& resObj) mutable {
-        for (uint32_t i = 0; i < items.size(); i++) {
-            items[i].ReloadResources();
+    // Snapshot plain values only. Copying ArkUIBarItem shallow-copied the raw
+    // char* buffers: SetMenus deletes them right after registering this
+    // closure (all of them, string and resource kinds alike), so a later
+    // resource replay would read dangling pointers and even double-free. A
+    // deep string copy keeps the replay data owned by the closure itself.
+    struct ItemSnapshot {
+        std::string text;
+        std::string icon;
+        bool isEnableSet = false;
+        bool isEnabled = false;
+        bool materialColorSet = false;
+        ArkUI_Uint32 materialColor = 0;
+    };
+    std::vector<ItemSnapshot> snapshot;
+    snapshot.reserve(length);
+    for (uint32_t i = 0; i < length; i++) {
+        ItemSnapshot snap;
+        if (items[i].text.isSet && items[i].text.value) {
+            snap.text = items[i].text.value;
         }
+        if (items[i].icon.isSet && items[i].icon.value) {
+            snap.icon = items[i].icon.value;
+        }
+        snap.isEnableSet = items[i].isEnable.isSet;
+        snap.isEnabled = items[i].isEnable.value;
+        snap.materialColorSet = items[i].materialColor.isSet;
+        snap.materialColor = items[i].materialColor.value;
+        snapshot.emplace_back(std::move(snap));
+    }
+    auto updateFunc = [wekNode = AceType::WeakClaim(frameNode), snapshot = std::move(snapshot)](
+                          const RefPtr<ResourceObject>& resObj) mutable {
         std::vector<NG::BarItem> menuItems;
-        for (uint32_t i = 0; i < items.size(); i++) {
+        for (uint32_t i = 0; i < snapshot.size(); i++) {
             NG::BarItem menuItem;
-            if (items[i].text.isSet) {
-                menuItem.text = items[i].text.value;
+            if (!snapshot[i].text.empty()) {
+                menuItem.text = snapshot[i].text;
             }
-            if (items[i].icon.isSet) {
-                menuItem.icon = items[i].icon.value;
+            if (!snapshot[i].icon.empty()) {
+                menuItem.icon = snapshot[i].icon;
             }
-            if (items[i].isEnable.isSet) {
-                menuItem.isEnabled = items[i].isEnable.value;
+            if (snapshot[i].isEnableSet) {
+                menuItem.isEnabled = snapshot[i].isEnabled;
             }
-            if (items[i].materialColor.isSet) {
-                menuItem.materialColor = Color(items[i].materialColor.value);
+            if (snapshot[i].materialColorSet) {
+                menuItem.materialColor = Color(snapshot[i].materialColor);
             }
             menuItems.push_back(menuItem);
-            if (items[i].text.value && !items[i].isStringText) {
-                delete[] items[i].text.value;
-                items[i].text.value = nullptr;
-            }
-            if (items[i].icon.value && !items[i].isStringIcon) {
-                delete[] items[i].icon.value;
-                items[i].icon.value = nullptr;
-            }
         }
         auto frameNode = wekNode.Upgrade();
         CHECK_NULL_VOID(frameNode);
@@ -427,11 +444,15 @@ void SetMenus(ArkUINodeHandle node, ArkUIBarItem* items, ArkUI_Uint32 length)
                 items[i].icon.value = nullptr;
             }
         } else {
-            if (items[i].text.value && !items[i].isStringText) {
+            // The replay closure owns deep string copies now, so release every
+            // buffer here regardless of its kind: previously the pure-string
+            // buffers (!isStringText == false) were never freed by anyone and
+            // leaked on every menus update.
+            if (items[i].text.value) {
                 delete[] items[i].text.value;
                 items[i].text.value = nullptr;
             }
-            if (items[i].icon.value && !items[i].isStringIcon) {
+            if (items[i].icon.value) {
                 delete[] items[i].icon.value;
                 items[i].icon.value = nullptr;
             }

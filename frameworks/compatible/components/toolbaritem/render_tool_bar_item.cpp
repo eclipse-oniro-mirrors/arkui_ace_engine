@@ -95,9 +95,12 @@ void RenderToolBarItem::ShowMenu()
         Offset leftTop = GetOffsetToStage();
         double menuWidth = std::max(NormalizeToPx(menuMinWidth_), GetLayoutSize().Width());
         Size layoutSize = Size(menuWidth, GetLayoutSize().Height());
-        double rootWidth = GetContext().Upgrade()->GetRootWidth();
-        if (leftTop.GetX() + menuWidth > rootWidth) {
-            leftTop.SetX(rootWidth - menuWidth);
+        auto context = GetContext().Upgrade();
+        if (context) {
+            double rootWidth = context->GetRootWidth();
+            if (leftTop.GetX() + menuWidth > rootWidth) {
+                leftTop.SetX(rootWidth - menuWidth);
+            }
         }
         Offset rightBottom = leftTop + layoutSize;
         targetMenuCallBack_(leftTop, rightBottom);

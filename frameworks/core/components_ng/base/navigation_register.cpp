@@ -16,14 +16,14 @@
 #include "core/components_ng/base/navigation_register.h"
  
 namespace OHOS::Ace::NG {
-thread_local NavigationRegister* NavigationRegister::instance_ = nullptr;
- 
+// Value-semantics thread-local instance: destroyed automatically on thread
+// exit. The previous bare `new` pointer was never freed (no delete anywhere),
+// leaking one object per exited thread that created a Navigation.
+thread_local NavigationRegister NavigationRegister::instance_;
+
 NavigationRegister *NavigationRegister::GetInstance()
 {
-    if (NavigationRegister::instance_ == nullptr) {
-        NavigationRegister::instance_ = new NavigationRegister();
-    }
-    return NavigationRegister::instance_;
+    return &NavigationRegister::instance_;
 }
  
 RefPtr<NavigationGroupNode> NavigationRegister::GetOrCreateGroupNode(

@@ -785,16 +785,16 @@ HWTEST_F(SwiperEventHubTestNg, FireSelectedEvent003, TestSize.Level1)
     /**
      * @tc.steps: step2. Add valid event and call FireSelectedEvent.
      */
-    bool callbackCalled = false;
-    int32_t receivedIndex = -1;
-    ChangeEventPtr validEvent = std::make_shared<ChangeEvent>([&callbackCalled, &receivedIndex](int32_t index) {
-        callbackCalled = true;
-        receivedIndex = index;
-    });
+    // Hold the counters in a shared_ptr: a bare reference-capturing lambda
+    // registered on the event hub outlives this test's stack frame and later
+    // fires with dangling references, corrupting the stack of other tests.
+    auto counters = std::make_shared<std::pair<bool, int32_t>>(false, -1);
+    ChangeEventPtr validEvent = std::make_shared<ChangeEvent>(
+        [counters](int32_t index) { counters->first = true; counters->second = index; });
     eventHub->AddOnSlectedEvent(validEvent);
     eventHub->FireSelectedEvent(5);
-    ASSERT_TRUE(callbackCalled);
-    ASSERT_EQ(receivedIndex, 5);
+    ASSERT_TRUE(counters->first);
+    ASSERT_EQ(counters->second, 5);
 }
 
 /**

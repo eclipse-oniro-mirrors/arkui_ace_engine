@@ -146,7 +146,10 @@ void SwiperLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
 
     axis_ = swiperLayoutProperty->GetDirection().value_or(Axis::HORIZONTAL);
     // calculate main size.
-    auto contentConstraint = swiperLayoutProperty->GetContentLayoutConstraint().value();
+    // Defensive: the constraint is injected by the parent layout pass (implicit
+    // contract); fall back to a default instead of UB on a missing value.
+    LayoutConstraintF contentConstraint =
+        swiperLayoutProperty->GetContentLayoutConstraint().value_or(LayoutConstraintF {});
     swiperLayoutProperty->ResetIgnorePrevMarginAndNextMargin();
     auto isSingleCase = SwiperUtils::CheckIsSingleCase(swiperLayoutProperty);
     OptionalSizeF contentIdealSize;
@@ -376,7 +379,9 @@ void SwiperLayoutAlgorithm::MeasureTabsCustomAnimation(LayoutWrapper* layoutWrap
     auto layoutProperty = AceType::DynamicCast<SwiperLayoutProperty>(layoutWrapper->GetLayoutProperty());
     CHECK_NULL_VOID(layoutProperty);
     auto axis = layoutProperty->GetDirection().value_or(Axis::HORIZONTAL);
-    auto contentConstraint = layoutProperty->GetContentLayoutConstraint().value();
+    // Defensive: the constraint is injected by the parent layout pass (implicit
+    // contract); fall back to a default instead of UB on a missing value.
+    LayoutConstraintF contentConstraint = layoutProperty->GetContentLayoutConstraint().value_or(LayoutConstraintF {});
     auto contentIdealSize = CreateIdealSizeByPercentRef(contentConstraint, axis, MeasureType::MATCH_PARENT_MAIN_AXIS);
     auto childLayoutConstraint = SwiperUtils::CreateChildConstraint(layoutProperty, contentIdealSize, false);
     auto childCrossSize = 0.0f;

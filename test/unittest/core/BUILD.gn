@@ -88,6 +88,9 @@ if (is_host_product) {
   ace_root = "//foundation/arkui/ace_engine"
   executable("navigation_controller_test") {
     testonly = true
+    # Keep the output under tests/ so host TDD runners can locate the binary
+    # (the default top-level output path is outside the tests/** glob).
+    output_dir = "$root_out_dir/tests/unittest/ace_engine/C-API-Navigation"
     sources = [
       "$ace_root/interfaces/inner_api/ace/navigation_controller.cpp",
       "$ace_root/interfaces/inner_api/ace/ace_forward_compatibility.cpp",

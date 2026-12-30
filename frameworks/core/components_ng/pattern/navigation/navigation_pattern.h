@@ -186,6 +186,13 @@ public:
 
     const std::vector<std::pair<std::string, RefPtr<UINode>>>& GetAllNavDestinationNodes()
     {
+        // navigationStack_ is set through SetNavigationStack and may still be
+        // null in teardown/test windows; returning a shared empty vector avoids
+        // a null dereference.
+        static const std::vector<std::pair<std::string, RefPtr<UINode>>> emptyNodes;
+        if (!navigationStack_) {
+            return emptyNodes;
+        }
         return navigationStack_->GetAllNavDestinationNodes();
     }
 

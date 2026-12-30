@@ -542,4 +542,59 @@ HWTEST_F(NavigationManagerTestNg, TryFindNewTargetNavigation002, TestSize.Level1
     EXPECT_EQ(navigationManager->existForceSplitNav_.second, navigationNode->GetId());
     EXPECT_TRUE(navigationPattern->GetIsTargetForceSplitNav());
 }
+
+/**
+ * @tc.name: NavigationManagerGetNavigationJsonInfoCleanStaleEntry001
+ * @tc.desc: GetNavigationJsonInfo drops entries whose WeakPtr went stale instead
+ *           of keeping them forever (recoverableNavigationMap_ unbounded growth).
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, NavigationManagerGetNavigationJsonInfoCleanStaleEntry001, TestSize.Level1)
+{
+    auto navigationManager = GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->recoverableNavigationMap_.clear();
+
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    auto staleNode = InitAndCreateNavigation(mockNavPathStack);
+    ASSERT_NE(staleNode, nullptr);
+    navigationManager->recoverableNavigationMap_["stale"] = WeakPtr<AceType>(staleNode);
+    ASSERT_EQ(navigationManager->recoverableNavigationMap_.size(), 1);
+
+    // Release the last strong reference so the recorded WeakPtr is stale.
+    staleNode = nullptr;
+
+    auto json = navigationManager->GetNavigationJsonInfo();
+    ASSERT_NE(json, nullptr);
+    ASSERT_EQ(json->IsArray(), true);
+    // Stale entry must be erased: the map must not accumulate dead keys.
+    EXPECT_EQ(navigationManager->recoverableNavigationMap_.size(), 0);
+    EXPECT_EQ(navigationManager->recoverableNavigationMap_.count("stale"), 0);
+}
+
+/**
+ * @tc.name: NavigationManagerGetNavigationJsonInfoKeepLiveEntry001
+ * @tc.desc: GetNavigationJsonInfo keeps entries whose WeakPtr is still alive.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, NavigationManagerGetNavigationJsonInfoKeepLiveEntry001, TestSize.Level1)
+{
+    auto navigationManager = GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->recoverableNavigationMap_.clear();
+
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    auto liveNode = InitAndCreateNavigation(mockNavPathStack);
+    ASSERT_NE(liveNode, nullptr);
+    navigationManager->recoverableNavigationMap_["live"] = WeakPtr<AceType>(liveNode);
+    ASSERT_EQ(navigationManager->recoverableNavigationMap_.size(), 1);
+
+    auto json = navigationManager->GetNavigationJsonInfo();
+    ASSERT_NE(json, nullptr);
+    // Live entry must be kept.
+    EXPECT_EQ(navigationManager->recoverableNavigationMap_.size(), 1);
+    EXPECT_EQ(navigationManager->recoverableNavigationMap_.count("live"), 1);
+
+    navigationManager->recoverableNavigationMap_.clear();
+}
 } // namespace OHOS::Ace::NG

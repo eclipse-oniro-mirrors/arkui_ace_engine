@@ -46,6 +46,14 @@ SamplerInstance::SamplerInstance()
 
 void SamplerInstance::Destroy(napi_env env)
 {
+    // Unregister the sampling callback and drop the listeners before releasing
+    // the instance: previously Destroy only decremented the refcount, leaving
+    // the RS sampling callback registered on the target node and the listener
+    // list (holding napi refs) alive after the JS object was collected.
+    if (targetNode_.Upgrade()) {
+        NG::LuminanceSamplingHelper::UnRegisterSamplingCallback(targetNode_);
+    }
+    samplingListeners_.clear();
     DecRefCount();
 }
 bool SamplerInstance::SetTargetNode(int32_t targetNodeID)
