@@ -54,6 +54,14 @@ const std::unordered_map<SpanType, std::function<void(RefPtr<RichEditorPattern>)
 };
 int32_t testSpanNodeId = 1;
 int32_t testNumber5 = 5;
+
+constexpr int32_t SYMBOL_RANGE_START = 6;      // length of "hello1"; symbol span starts here
+constexpr int32_t SYMBOL_RANGE_END = 8;        // symbol span content is two spaces
+constexpr int32_t SYMBOL_NODE_INDEX = 1;       // [text][symbol][text]
+constexpr int32_t CARET_IN_LAST_SPAN = 10;     // inside the last text span
+constexpr int32_t SECOND_TEXT_NODE_INDEX = 1; // [text][text]
+constexpr int32_t END_OF_CONTENT = 12;        // end of two "hello1" spans
+const std::u16string INSERT_VALUE_AFTER_DELETE = u"x";
 } // namespace
 
 class RichEditorSpanTest : public RichEditorCommonTestNg {
@@ -1462,6 +1470,134 @@ HWTEST_F(RichEditorSpanTest, InsertSpanByBackData001, TestSize.Level0)
     richEditorPattern->InsertSpanByBackData(spanString);
     EXPECT_EQ(richEditorPattern->operationRecords_.size(), start + 2);
     richEditorPattern->ClearOperationRecords();
+}
+
+/**
+ * @tc.name: RichEditorSpanTestSymbolDeleteThenInsert001
+ * @tc.desc: delete whole symbol span via deleteSpans API, then insert at caret inside the last text span
+ * @tc.type: FUNC
+ */
+// @tc.target: rich_editor_pattern.cpp:3062:0
+// @tc.target: rich_editor_pattern.cpp:8207:0
+HWTEST_F(RichEditorSpanTest, RichEditorSpanTestSymbolDeleteThenInsert001, TestSize.Level0)
+{
+    /**
+     * @tc.steps: step1. init spans [text][symbol][text], spans_ matches children
+     */
+    ASSERT_NE(richEditorNode_, nullptr);
+    auto richEditorPattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(richEditorPattern, nullptr);
+    auto contentNode = richEditorNode_->GetChildAtIndex(0);
+    ASSERT_NE(contentNode, nullptr);
+    InitSpans(SpanType::TEXT, SpanType::SYMBOL, SpanType::TEXT);
+    ASSERT_EQ(richEditorPattern->spans_.size(), 3);
+    ASSERT_EQ(contentNode->GetChildren().size(), 3);
+
+    /**
+     * @tc.steps: step2. delete the whole symbol span via the deleteSpans API
+     */
+    RangeOptions deleteRange;
+    deleteRange.start = SYMBOL_RANGE_START;
+    deleteRange.end = SYMBOL_RANGE_END;
+    richEditorPattern->DeleteSpans(deleteRange);
+    EXPECT_EQ(contentNode->GetChildren().size(), 2);
+    EXPECT_EQ(richEditorPattern->spans_.size(), 2);
+
+    /**
+     * @tc.steps: step3. move caret inside the last text span and insert one char
+     */
+    richEditorPattern->SetCaretOffset(CARET_IN_LAST_SPAN);
+    ASSERT_EQ(richEditorPattern->caretPosition_, CARET_IN_LAST_SPAN);
+    richEditorPattern->InsertValue(INSERT_VALUE_AFTER_DELETE);
+
+    /**
+     * @tc.steps: step4. insert lands in the last text span, spans_ stays aligned with children
+     */
+    EXPECT_EQ(richEditorPattern->spans_.size(), 2);
+    EXPECT_EQ(contentNode->GetChildren().size(), 2);
+    EXPECT_EQ(richEditorPattern->spans_.back()->content, u"hellxo1");
+    ClearSpan();
+}
+
+/**
+ * @tc.name: RichEditorSpanTestDesyncTargetNullGuard001
+ * @tc.desc: when a span node is removed while its item survives, insert must not dereference null
+ * @tc.type: FUNC
+ */
+// @tc.target: rich_editor_pattern.cpp:8207:0
+// @tc.target: rich_editor_pattern.cpp:8234:0
+HWTEST_F(RichEditorSpanTest, RichEditorSpanTestDesyncTargetNullGuard001, TestSize.Level0)
+{
+    /**
+     * @tc.steps: step1. init [text][symbol][text], remove the symbol node but keep its item
+     */
+    ASSERT_NE(richEditorNode_, nullptr);
+    auto richEditorPattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(richEditorPattern, nullptr);
+    auto contentNode = richEditorNode_->GetChildAtIndex(0);
+    ASSERT_NE(contentNode, nullptr);
+    InitSpans(SpanType::TEXT, SpanType::SYMBOL, SpanType::TEXT);
+    auto symbolChild = contentNode->GetChildAtIndex(SYMBOL_NODE_INDEX);
+    ASSERT_NE(symbolChild, nullptr);
+    contentNode->RemoveChild(symbolChild);
+    EXPECT_EQ(contentNode->GetChildren().size(), 2);
+    EXPECT_EQ(richEditorPattern->spans_.size(), 3);
+
+    /**
+     * @tc.steps: step2. move caret inside the last text span and insert
+     */
+    richEditorPattern->SetCaretOffset(CARET_IN_LAST_SPAN);
+    richEditorPattern->InsertValue(INSERT_VALUE_AFTER_DELETE);
+
+    /**
+     * @tc.steps: step3. a new span is appended instead of dereferencing the null target
+     */
+    EXPECT_EQ(contentNode->GetChildren().size(), 3);
+    EXPECT_EQ(richEditorPattern->spans_.size(), 4);
+    auto newSpanNode = AceType::DynamicCast<SpanNode>(contentNode->GetLastChild());
+    ASSERT_NE(newSpanNode, nullptr);
+    EXPECT_EQ(newSpanNode->GetSpanItem()->content, INSERT_VALUE_AFTER_DELETE);
+    ClearSpan();
+}
+
+/**
+ * @tc.name: RichEditorSpanTestDesyncMountIndexClamp001
+ * @tc.desc: when creation mount index exceeds children size, it is clamped into the children list
+ * @tc.type: FUNC
+ */
+// @tc.target: rich_editor_pattern.cpp:8249:0
+HWTEST_F(RichEditorSpanTest, RichEditorSpanTestDesyncMountIndexClamp001, TestSize.Level0)
+{
+    /**
+     * @tc.steps: step1. init [text][text], remove the second node but keep its item
+     */
+    ASSERT_NE(richEditorNode_, nullptr);
+    auto richEditorPattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(richEditorPattern, nullptr);
+    auto contentNode = richEditorNode_->GetChildAtIndex(0);
+    ASSERT_NE(contentNode, nullptr);
+    InitSpans(SpanType::TEXT, SpanType::TEXT);
+    auto secondChild = contentNode->GetChildAtIndex(SECOND_TEXT_NODE_INDEX);
+    ASSERT_NE(secondChild, nullptr);
+    contentNode->RemoveChild(secondChild);
+    EXPECT_EQ(contentNode->GetChildren().size(), 1);
+    EXPECT_EQ(richEditorPattern->spans_.size(), 2);
+
+    /**
+     * @tc.steps: step2. caret at the end of content; spanIndex exceeds children size
+     */
+    richEditorPattern->SetCaretOffset(END_OF_CONTENT);
+    richEditorPattern->InsertValue(INSERT_VALUE_AFTER_DELETE);
+
+    /**
+     * @tc.steps: step3. the new span is mounted inside the children list, not out of range
+     */
+    EXPECT_EQ(contentNode->GetChildren().size(), 2);
+    EXPECT_EQ(richEditorPattern->spans_.size(), 3);
+    auto newSpanNode = AceType::DynamicCast<SpanNode>(contentNode->GetLastChild());
+    ASSERT_NE(newSpanNode, nullptr);
+    EXPECT_EQ(newSpanNode->GetSpanItem()->content, INSERT_VALUE_AFTER_DELETE);
+    ClearSpan();
 }
 
 } // namespace OHOS::Ace::NG
