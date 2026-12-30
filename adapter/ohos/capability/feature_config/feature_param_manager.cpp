@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+#include <utility>
+
 #include "interfaces/inner_api/ace/ui_content.h"
 #include "base/json/json_util.h"
 #include "base/utils/feature_manager.h"
@@ -75,6 +77,28 @@ FeatureParamManager::SmartLayoutFeatureConfig ParseSmartLayoutFeature(
     }
     return config;
 }
+
+bool IsValidJsonObject(const std::unique_ptr<JsonValue>& jsonValue)
+{
+    return jsonValue && jsonValue->IsValid() && jsonValue->IsObject();
+}
+
+// Precondition: jsonValue is a valid json object, which is guaranteed by IsValidJsonObject.
+bool ParseSmartLayoutConfigs(const std::unique_ptr<JsonValue>& jsonValue,
+    FeatureParamManager::SmartLayoutFeatureConfig& pageOverflowFix,
+    FeatureParamManager::SmartLayoutFeatureConfig& widgetSplit)
+{
+    if (!jsonValue->Contains("smartlayout")) {
+        return false;
+    }
+    auto smartlayoutObj = jsonValue->GetObject("smartlayout");
+    if (!IsValidJsonObject(smartlayoutObj)) {
+        return false;
+    }
+    pageOverflowFix = ParseSmartLayoutFeature(smartlayoutObj, "PageOverflowFix");
+    widgetSplit = ParseSmartLayoutFeature(smartlayoutObj, "WidgetSplit");
+    return true;
+}
 } // namespace
 
 #define ADD_PARSER_MODEL(cls)         \
@@ -118,22 +142,29 @@ void FeatureParamManager::ParseUICorrectionStrategyConfig()
         return;
     }
     auto jsonValue = JsonUtil::ParseJsonString(strategyConfig);
-    if (!jsonValue || !jsonValue->IsValid() || !jsonValue->IsObject()) {
+    if (!IsValidJsonObject(jsonValue)) {
         LOGW("FeatureParamManager failed to parse UICorrectionStrategy json string");
         return;
     }
-    strategyPageOverflowEnabled_ = ParseConfigBool(jsonValue, "pageOverflowEnabled");
-    strategyDialogOverflowEnabled_ = ParseConfigBool(jsonValue, "dialogOverflowEnabled");
-    strategyRnOverflowEnabled_ = ParseConfigBool(jsonValue, "RNPageOverflowEnabled");
-    if (!jsonValue->Contains("smartlayout")) {
-        return;
+    // Parse outside the lock: json parsing and whitelist construction may be time-consuming, and the parsed
+    // results are thread-local so they can be safely built before taking the lock.
+    bool pageOverflowEnabled = ParseConfigBool(jsonValue, "pageOverflowEnabled");
+    bool dialogOverflowEnabled = ParseConfigBool(jsonValue, "dialogOverflowEnabled");
+    bool rnOverflowEnabled = ParseConfigBool(jsonValue, "RNPageOverflowEnabled");
+    FeatureParamManager::SmartLayoutFeatureConfig pageOverflowFix;
+    FeatureParamManager::SmartLayoutFeatureConfig widgetSplit;
+    bool hasSmartLayout = ParseSmartLayoutConfigs(jsonValue, pageOverflowFix, widgetSplit);
+    {
+        std::lock_guard<std::mutex> lock(arkui_cloud_config_mutex_);
+        strategyPageOverflowEnabled_ = pageOverflowEnabled;
+        strategyDialogOverflowEnabled_ = dialogOverflowEnabled;
+        strategyRnOverflowEnabled_ = rnOverflowEnabled;
+        if (hasSmartLayout) {
+            // Swap instead of assign so that the previous unordered_set is destroyed after the lock is released.
+            std::swap(smartlayoutPageOverflowFix_, pageOverflowFix);
+            std::swap(smartlayoutWidgetSplit_, widgetSplit);
+        }
     }
-    auto smartlayoutObj = jsonValue->GetObject("smartlayout");
-    if (!smartlayoutObj || !smartlayoutObj->IsObject()) {
-        return;
-    }
-    smartlayoutPageOverflowFix_ = ParseSmartLayoutFeature(smartlayoutObj, "PageOverflowFix");
-    smartlayoutWidgetSplit_ = ParseSmartLayoutFeature(smartlayoutObj, "WidgetSplit");
 }
 
 void FeatureParamManager::MetaDataParseEntry(std::vector<OHOS::AppExecFwk::Metadata>& metaData)
@@ -245,6 +276,7 @@ void FeatureParamManager::SetSmartLayoutEnabled(bool enabled)
 
 bool FeatureParamManager::IsSmartLayoutPageOverflowFixEnabled(const std::string& pathHash) const
 {
+    std::lock_guard<std::mutex> lock(arkui_cloud_config_mutex_);
     if (!smartlayoutPageOverflowFix_.enabled) {
         return false;
     }
@@ -256,6 +288,7 @@ bool FeatureParamManager::IsSmartLayoutPageOverflowFixEnabled(const std::string&
 
 bool FeatureParamManager::IsSmartLayoutWidgetSplitEnabled(const std::string& pageUrl) const
 {
+    std::lock_guard<std::mutex> lock(arkui_cloud_config_mutex_);
     if (!smartlayoutWidgetSplit_.enabled) {
         return false;
     }

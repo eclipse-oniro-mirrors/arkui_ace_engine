@@ -13,6 +13,11 @@
  * limitations under the License.
  */
 
+#include <atomic>
+#include <functional>
+#include <thread>
+#include <vector>
+
 #include "gtest/gtest.h"
 #define private public
 #define protected public
@@ -655,6 +660,51 @@ void ResetStrategyState()
     UIContent::uiCorrectionConfigJson_ = "";
     FeatureManager::GetInstance().ClearFeatureParamForTest();
 }
+
+constexpr int32_t CONCURRENT_LOOP_COUNT = 1000;
+constexpr int32_t CONCURRENT_READER_COUNT = 4;
+
+// The mock feature param map itself is not synchronized against concurrent writes, so the strategy value is
+// installed before the worker threads start and stays unchanged until they are joined.
+void SetSmartLayoutStrategyMock()
+{
+    std::string config = R"({"pageOverflowEnabled":true,"dialogOverflowEnabled":true,)"
+        R"("RNPageOverflowEnabled":false,"smartlayout":)"
+        R"({"PageOverflowFix":{"enabled":true,"values":["hash1","hash2","hash3"]},)"
+        R"("WidgetSplit":{"enabled":true,"values":["url1","url2"]}}})";
+    FeatureManager::GetInstance().SetFeatureParamForTest("UICorrectionStrategy", config);
+}
+
+// Reader threads must not call gtest assertions, so mismatches are only counted and checked after join().
+void RecordMismatch(bool expected, bool actual, std::atomic<int32_t>& mismatchCount)
+{
+    if (expected != actual) {
+        ++mismatchCount;
+    }
+}
+
+void StrategyWriterThread(int32_t loopCount, std::atomic<int32_t>& mismatchCount)
+{
+    auto& mgr = FeatureParamManager::GetInstance();
+    for (int32_t i = 0; i < loopCount; ++i) {
+        mgr.ParseUICorrectionStrategyConfig();
+        RecordMismatch(true, mgr.IsSmartLayoutPageOverflowFixEnabled("hash3"), mismatchCount);
+    }
+}
+
+void StrategyReaderThread(int32_t loopCount, std::atomic<int32_t>& mismatchCount)
+{
+    auto& mgr = FeatureParamManager::GetInstance();
+    for (int32_t i = 0; i < loopCount; ++i) {
+        RecordMismatch(true, mgr.IsSmartLayoutPageOverflowFixEnabled("hash2"), mismatchCount);
+        RecordMismatch(false, mgr.IsSmartLayoutPageOverflowFixEnabled("hash_missing"), mismatchCount);
+        RecordMismatch(true, mgr.IsSmartLayoutWidgetSplitEnabled("url1"), mismatchCount);
+        RecordMismatch(false, mgr.IsSmartLayoutWidgetSplitEnabled("url_missing"), mismatchCount);
+        RecordMismatch(true, mgr.IsPageOverflowEnabled(), mismatchCount);
+        RecordMismatch(true, mgr.IsDialogCorrectionEnabled(), mismatchCount);
+        RecordMismatch(false, mgr.IsRnOverflowEnable(), mismatchCount);
+    }
+}
 } // namespace
 
 /**
@@ -992,5 +1042,120 @@ HWTEST_F(ArkUIFeatureParamManagerTest, FeatureParamForwardWidgetSplitTest001, Te
     mgr.smartlayoutWidgetSplit_.values.insert("pages/index");
     EXPECT_TRUE(FeatureParam::IsSmartLayoutWidgetSplitEnabled("pages/index"));
     EXPECT_FALSE(FeatureParam::IsSmartLayoutWidgetSplitEnabled("pages/other"));
+}
+
+/**
+ * @tc.name: ParseUICorrectionStrategyConfigTest006
+ * @tc.desc: Strategy without smartlayout field updates strategy flags but keeps existing smartlayout configs.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ArkUIFeatureParamManagerTest, ParseUICorrectionStrategyConfigTest006, TestSize.Level1)
+{
+    ResetStrategyState();
+    auto& mgr = FeatureParamManager::GetInstance();
+    // Simulate smartlayout configs installed by a previous parse.
+    mgr.smartlayoutPageOverflowFix_.enabled = true;
+    mgr.smartlayoutPageOverflowFix_.values.insert("hash_pre");
+    mgr.smartlayoutWidgetSplit_.enabled = true;
+    mgr.smartlayoutWidgetSplit_.values.insert("url_pre");
+    FeatureManager::GetInstance().SetFeatureParamForTest(
+        "UICorrectionStrategy", R"({"pageOverflowEnabled":true,"dialogOverflowEnabled":false,)"
+        R"("RNPageOverflowEnabled":true})");
+
+    mgr.ParseUICorrectionStrategyConfig();
+
+    EXPECT_TRUE(mgr.strategyPageOverflowEnabled_);
+    EXPECT_FALSE(mgr.strategyDialogOverflowEnabled_);
+    EXPECT_TRUE(mgr.strategyRnOverflowEnabled_);
+    EXPECT_TRUE(mgr.smartlayoutPageOverflowFix_.enabled);
+    EXPECT_EQ(mgr.smartlayoutPageOverflowFix_.values.size(), 1u);
+    EXPECT_TRUE(mgr.smartlayoutPageOverflowFix_.values.count("hash_pre") > 0);
+    EXPECT_TRUE(mgr.smartlayoutWidgetSplit_.enabled);
+    EXPECT_EQ(mgr.smartlayoutWidgetSplit_.values.size(), 1u);
+    EXPECT_TRUE(mgr.smartlayoutWidgetSplit_.values.count("url_pre") > 0);
+    EXPECT_TRUE(mgr.IsSmartLayoutPageOverflowFixEnabled("hash_pre"));
+    EXPECT_TRUE(mgr.IsSmartLayoutWidgetSplitEnabled("url_pre"));
+    ResetStrategyState();
+}
+
+/**
+ * @tc.name: ParseUICorrectionStrategyConfigTest007
+ * @tc.desc: Repeated ParseUICorrectionStrategyConfig calls replace, keep and finally disable smartlayout configs.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ArkUIFeatureParamManagerTest, ParseUICorrectionStrategyConfigTest007, TestSize.Level1)
+{
+    ResetStrategyState();
+    auto& mgr = FeatureParamManager::GetInstance();
+    auto& featureManager = FeatureManager::GetInstance();
+
+    // 1. First parse installs whitelist A.
+    featureManager.SetFeatureParamForTest("UICorrectionStrategy",
+        R"({"pageOverflowEnabled":true,"smartlayout":{"PageOverflowFix":{"enabled":true,"values":["hash_a"]},)"
+        R"("WidgetSplit":{"enabled":true,"values":["url_a"]}}})");
+    mgr.ParseUICorrectionStrategyConfig();
+    EXPECT_TRUE(mgr.strategyPageOverflowEnabled_);
+    EXPECT_TRUE(mgr.IsSmartLayoutPageOverflowFixEnabled("hash_a"));
+    EXPECT_FALSE(mgr.IsSmartLayoutPageOverflowFixEnabled("hash_b"));
+    EXPECT_TRUE(mgr.IsSmartLayoutWidgetSplitEnabled("url_a"));
+
+    // 2. Second parse replaces whitelist A with whitelist B.
+    featureManager.SetFeatureParamForTest("UICorrectionStrategy",
+        R"({"pageOverflowEnabled":false,"smartlayout":{"PageOverflowFix":{"enabled":true,"values":["hash_b"]},)"
+        R"("WidgetSplit":{"enabled":true,"values":["url_b"]}}})");
+    mgr.ParseUICorrectionStrategyConfig();
+    EXPECT_FALSE(mgr.strategyPageOverflowEnabled_);
+    EXPECT_FALSE(mgr.IsSmartLayoutPageOverflowFixEnabled("hash_a"));
+    EXPECT_TRUE(mgr.IsSmartLayoutPageOverflowFixEnabled("hash_b"));
+    EXPECT_FALSE(mgr.IsSmartLayoutWidgetSplitEnabled("url_a"));
+    EXPECT_TRUE(mgr.IsSmartLayoutWidgetSplitEnabled("url_b"));
+
+    // 3. Third parse without smartlayout field keeps whitelist B.
+    featureManager.SetFeatureParamForTest("UICorrectionStrategy", R"({"pageOverflowEnabled":true})");
+    mgr.ParseUICorrectionStrategyConfig();
+    EXPECT_TRUE(mgr.strategyPageOverflowEnabled_);
+    EXPECT_TRUE(mgr.IsSmartLayoutPageOverflowFixEnabled("hash_b"));
+    EXPECT_TRUE(mgr.IsSmartLayoutWidgetSplitEnabled("url_b"));
+
+    // 4. Fourth parse with smartlayout disabled turns the features off.
+    featureManager.SetFeatureParamForTest("UICorrectionStrategy",
+        R"({"smartlayout":{"PageOverflowFix":{"enabled":false},"WidgetSplit":{"enabled":false}}})");
+    mgr.ParseUICorrectionStrategyConfig();
+    EXPECT_FALSE(mgr.IsSmartLayoutPageOverflowFixEnabled());
+    EXPECT_FALSE(mgr.IsSmartLayoutPageOverflowFixEnabled("hash_b"));
+    EXPECT_FALSE(mgr.IsSmartLayoutWidgetSplitEnabled());
+    EXPECT_FALSE(mgr.IsSmartLayoutWidgetSplitEnabled("url_b"));
+    ResetStrategyState();
+}
+
+/**
+ * @tc.name: ParseUICorrectionStrategyConfigConcurrentTest001
+ * @tc.desc: Concurrent ParseUICorrectionStrategyConfig writer and Is*Enabled readers neither crash nor mismatch.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ArkUIFeatureParamManagerTest, ParseUICorrectionStrategyConfigConcurrentTest001, TestSize.Level1)
+{
+    ResetStrategyState();
+    SetSmartLayoutStrategyMock();
+    auto& mgr = FeatureParamManager::GetInstance();
+    // Prime the state so every reader observes the expected configuration from its very first iteration.
+    mgr.ParseUICorrectionStrategyConfig();
+
+    std::atomic<int32_t> mismatchCount { 0 };
+    std::thread writer(StrategyWriterThread, CONCURRENT_LOOP_COUNT, std::ref(mismatchCount));
+    std::vector<std::thread> readers;
+    for (int32_t i = 0; i < CONCURRENT_READER_COUNT; ++i) {
+        readers.emplace_back(StrategyReaderThread, CONCURRENT_LOOP_COUNT, std::ref(mismatchCount));
+    }
+    writer.join();
+    for (auto& reader : readers) {
+        reader.join();
+    }
+
+    EXPECT_EQ(mismatchCount.load(), 0);
+    // The configuration parsed by the writer is still visible after all threads are joined.
+    EXPECT_TRUE(mgr.IsSmartLayoutPageOverflowFixEnabled("hash1"));
+    EXPECT_TRUE(mgr.IsSmartLayoutWidgetSplitEnabled("url2"));
+    ResetStrategyState();
 }
 } // namespace OHOS::Ace
