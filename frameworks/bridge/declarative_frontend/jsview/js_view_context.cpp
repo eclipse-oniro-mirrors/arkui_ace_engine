@@ -1532,7 +1532,9 @@ void JSViewContext::JSSetImageRawDataCacheSize(const JSCallbackInfo& info)
             auto pipelineContext = pipelineContextWeak.Upgrade();
             if (pipelineContext) {
                 auto imageCache = pipelineContext->GetImageCache();
-                imageCache->SetDataCacheLimit(cacheSize);
+                if (imageCache) {
+                    imageCache->SetDataCacheLimit(cacheSize);
+                }
             }
         },
         OHOS::Ace::TaskExecutor::TaskType::UI, "ArkUISetImageDataCacheSize");
