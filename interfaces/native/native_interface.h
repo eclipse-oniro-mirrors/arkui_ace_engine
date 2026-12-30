@@ -182,7 +182,7 @@ typedef enum {
  * set to one of the following three modes.
  * The default mode depends on the application's build type:
  * For applications compiled in debug mode (Debug build in DevEco Studio, used for development
- * and debugging), the default is {@link OH_ARKUI_NATIVEMODULE_CHECK_MODE_CRASH}.
+ * and debugging), the default is {@link OH_ARKUI_NATIVEMODULE_CHECK_MODE_LOG}.
  * For applications compiled in release mode (Release build in DevEco Studio, used for production
  * release), the default is {@link OH_ARKUI_NATIVEMODULE_CHECK_MODE_DISABLED}.
  *
@@ -221,7 +221,7 @@ typedef enum {
  * The thread check is performed before parameter validation.
  *
  * <b>Default behavior:</b> If this function is not called for a specific check type,
- * debug application builds default to {@link OH_ARKUI_NATIVEMODULE_CHECK_MODE_CRASH},
+ * debug application builds default to {@link OH_ARKUI_NATIVEMODULE_CHECK_MODE_LOG},
  * and release application builds default to {@link OH_ARKUI_NATIVEMODULE_CHECK_MODE_DISABLED}.
  *
  * @param checkType [in] Specifies the runtime check type to configure.

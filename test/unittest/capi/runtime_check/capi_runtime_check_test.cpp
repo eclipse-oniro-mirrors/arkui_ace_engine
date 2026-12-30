@@ -187,12 +187,18 @@ HWTEST_F(RuntimeCheckBehaviorTest, ReleaseDefaultsToDisabled, TestSize.Level1)
     SetThreadSafe(false);
     EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::DISABLED);
     manager_.CheckUIThread("ReleaseDefault");
+    EXPECT_EQ(GetDiagnosticLogCount(), 0);
 }
 
-HWTEST_F(RuntimeCheckBehaviorTest, DebugDefaultsToCrash, TestSize.Level1)
+HWTEST_F(RuntimeCheckBehaviorTest, DebugDefaultsToLogAndContinues, TestSize.Level1)
 {
     AceApplicationInfo::GetInstance().SetDebugForParallel(true);
-    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::CRASH);
+    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::LOG);
+    SetThreadSafe(false);
+    manager_.CheckUIThread("DebugDefault");
+    ASSERT_EQ(GetDiagnosticLogCount(), 1);
+    EXPECT_STREQ(GetLastDiagnosticLog()->checkName, "UI_THREAD");
+    EXPECT_STREQ(GetLastDiagnosticLog()->apiName, "DebugDefault");
 }
 
 HWTEST_F(RuntimeCheckBehaviorTest, DebugIsQueriedUntilInitialization, TestSize.Level1)
@@ -200,7 +206,7 @@ HWTEST_F(RuntimeCheckBehaviorTest, DebugIsQueriedUntilInitialization, TestSize.L
     bridge_.debugReady.store(false);
     EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::DISABLED);
     AceApplicationInfo::GetInstance().SetDebugForParallel(true);
-    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::CRASH);
+    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::LOG);
     AceApplicationInfo::GetInstance().SetDebugForParallel(false);
     EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::DISABLED);
     EXPECT_EQ(bridge_.backendQueries.load(), 3);
@@ -209,7 +215,7 @@ HWTEST_F(RuntimeCheckBehaviorTest, DebugIsQueriedUntilInitialization, TestSize.L
 
     AceApplicationInfo::GetInstance().SetDebugForParallel(true);
     bridge_.debugReady.store(true);
-    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::CRASH);
+    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::LOG);
     EXPECT_EQ(bridge_.readyQueries.load(), 4);
     EXPECT_EQ(bridge_.debugQueries.load(), 4);
 }
@@ -220,7 +226,7 @@ HWTEST_F(RuntimeCheckBehaviorTest, InitializedDefaultsSkipFurtherDebugQueries, T
         RuntimeCheckManager manager;
         bridge_.debugReady.store(true);
         AceApplicationInfo::GetInstance().SetDebugForParallel(debug);
-        const auto expected = debug ? CheckMode::CRASH : CheckMode::DISABLED;
+        const auto expected = debug ? CheckMode::LOG : CheckMode::DISABLED;
         const auto queriesBefore = bridge_.debugQueries.load();
         EXPECT_EQ(manager.GetEffectiveMode(CheckType::UI_THREAD).mode, expected);
         EXPECT_EQ(bridge_.debugQueries.load(), queriesBefore + 1);
@@ -244,8 +250,8 @@ HWTEST_F(RuntimeCheckBehaviorTest, InitializationDuringDebugReadDoesNotCacheEarl
     bridge_.debugReady.store(false);
     bridge_.api.isDebugForParallel = InitializeAfterDebugValueRead;
     EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::DISABLED);
-    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::CRASH);
-    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::CRASH);
+    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::LOG);
+    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::LOG);
     EXPECT_EQ(bridge_.debugQueries.load(), 2);
 }
 
@@ -281,7 +287,7 @@ HWTEST_F(RuntimeCheckBehaviorTest, UnavailableBackendDoesNotFreezeDefault, TestS
 
     AceApplicationInfo::GetInstance().SetDebugForParallel(true);
     bridge_.available.store(true);
-    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::CRASH);
+    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::LOG);
     EXPECT_EQ(bridge_.readyQueries.load(), 1);
     EXPECT_EQ(bridge_.debugQueries.load(), 1);
 }
@@ -297,7 +303,7 @@ HWTEST_F(RuntimeCheckBehaviorTest, MissingDebugGetterDoesNotFreezeDefault, TestS
 
     AceApplicationInfo::GetInstance().SetDebugForParallel(true);
     bridge_.api.isDebugForParallel = RuntimeDebugValue;
-    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::CRASH);
+    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::LOG);
     EXPECT_EQ(bridge_.debugQueries.load(), 1);
 }
 
@@ -306,7 +312,7 @@ HWTEST_F(RuntimeCheckBehaviorTest, MissingReadyGetterKeepsDebugQueriesLive, Test
     bridge_.api.isDebugForParallelSet = nullptr;
     for (bool debug : { false, true, false }) {
         AceApplicationInfo::GetInstance().SetDebugForParallel(debug);
-        EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, debug ? CheckMode::CRASH : CheckMode::DISABLED);
+        EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, debug ? CheckMode::LOG : CheckMode::DISABLED);
     }
     EXPECT_EQ(bridge_.backendQueries.load(), 3);
     EXPECT_EQ(bridge_.readyQueries.load(), 0);
@@ -347,7 +353,7 @@ HWTEST_F(RuntimeCheckBehaviorTest, ExplicitModesOverrideBothDefaults, TestSize.L
     for (bool debug : { false, true }) {
         RuntimeCheckManager manager;
         AceApplicationInfo::GetInstance().SetDebugForParallel(debug);
-        EXPECT_EQ(manager.GetEffectiveMode(CheckType::UI_THREAD).mode, debug ? CheckMode::CRASH : CheckMode::DISABLED);
+        EXPECT_EQ(manager.GetEffectiveMode(CheckType::UI_THREAD).mode, debug ? CheckMode::LOG : CheckMode::DISABLED);
         for (auto mode : { CheckMode::DISABLED, CheckMode::LOG, CheckMode::CRASH }) {
             ASSERT_TRUE(manager.SetRuntimeCheckMode(0, static_cast<int32_t>(mode)));
             EXPECT_EQ(manager.GetEffectiveMode(CheckType::UI_THREAD).mode, mode);
@@ -399,7 +405,7 @@ HWTEST_F(RuntimeCheckBehaviorTest, MultiThreadDefaultFollowsApplicationBuildType
     EXPECT_EQ(manager_.GetEffectiveMode(CheckType::MULTI_THREAD).mode, CheckMode::DISABLED);
     RuntimeCheckManager debugManager;
     AceApplicationInfo::GetInstance().SetDebugForParallel(true);
-    EXPECT_EQ(debugManager.GetEffectiveMode(CheckType::MULTI_THREAD).mode, CheckMode::CRASH);
+    EXPECT_EQ(debugManager.GetEffectiveMode(CheckType::MULTI_THREAD).mode, CheckMode::LOG);
     ASSERT_TRUE(debugManager.SetRuntimeCheckMode(3, 0));
     EXPECT_EQ(debugManager.GetEffectiveMode(CheckType::MULTI_THREAD).mode, CheckMode::DISABLED);
 }
@@ -411,7 +417,7 @@ HWTEST_F(RuntimeCheckBehaviorTest, InvalidConfigurationPreservesDebugDefault, Te
     EXPECT_FALSE(manager_.SetRuntimeCheckMode(static_cast<int32_t>(CheckType::COUNT), 0));
     EXPECT_FALSE(manager_.SetRuntimeCheckMode(0, -1));
     EXPECT_FALSE(manager_.SetRuntimeCheckMode(0, 3));
-    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::CRASH);
+    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::LOG);
 }
 
 HWTEST_F(RuntimeCheckBehaviorTest, InvalidConfigurationPreservesExplicitMode, TestSize.Level1)
@@ -423,7 +429,7 @@ HWTEST_F(RuntimeCheckBehaviorTest, InvalidConfigurationPreservesExplicitMode, Te
     EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::LOG);
 }
 
-HWTEST_F(RuntimeCheckBehaviorTest, ExplicitLogOverridesDebugCrashAndEmitsLog, TestSize.Level1)
+HWTEST_F(RuntimeCheckBehaviorTest, ExplicitLogEmitsDiagnosticInDebug, TestSize.Level1)
 {
     AceApplicationInfo::GetInstance().SetDebugForParallel(true);
     ASSERT_TRUE(manager_.SetRuntimeCheckMode(0, static_cast<int32_t>(CheckMode::LOG)));
@@ -483,7 +489,7 @@ HWTEST_F(RuntimeCheckBehaviorTest, ExplicitConfigurationWinsBeforeDefaultPublica
     const bool blocked = WaitForBlockedQuery();
     bool configured = false;
     if (blocked) {
-        configured = manager_.SetRuntimeCheckMode(0, static_cast<int32_t>(CheckMode::LOG));
+        configured = manager_.SetRuntimeCheckMode(0, static_cast<int32_t>(CheckMode::CRASH));
     }
     ReleaseBlockedQuery();
     reader.join();
@@ -491,8 +497,8 @@ HWTEST_F(RuntimeCheckBehaviorTest, ExplicitConfigurationWinsBeforeDefaultPublica
     ASSERT_TRUE(blocked);
     ASSERT_FALSE(bridge_.waitTimedOut);
     ASSERT_TRUE(configured);
-    EXPECT_EQ(observed, CheckMode::LOG);
-    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::LOG);
+    EXPECT_EQ(observed, CheckMode::CRASH);
+    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::CRASH);
 }
 
 HWTEST_F(RuntimeCheckBehaviorTest, PublishedDefaultSurvivesDelayedReader, TestSize.Level1)
@@ -512,9 +518,9 @@ HWTEST_F(RuntimeCheckBehaviorTest, PublishedDefaultSurvivesDelayedReader, TestSi
 
     ASSERT_TRUE(blocked);
     ASSERT_FALSE(bridge_.waitTimedOut);
-    EXPECT_EQ(published, CheckMode::CRASH);
-    EXPECT_EQ(observed, CheckMode::CRASH);
-    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::CRASH);
+    EXPECT_EQ(published, CheckMode::LOG);
+    EXPECT_EQ(observed, CheckMode::LOG);
+    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::LOG);
 }
 
 HWTEST_F(RuntimeCheckBehaviorTest, PublishedDefaultOverridesUnreadyReader, TestSize.Level1)
@@ -526,8 +532,8 @@ HWTEST_F(RuntimeCheckBehaviorTest, PublishedDefaultOverridesUnreadyReader, TestS
         bridge_.queryBlocked = false;
         bridge_.releaseQuery = false;
         bridge_.blockNextDebugQuery.store(true);
-        auto observed = CheckMode::LOG;
-        auto published = CheckMode::LOG;
+        auto observed = CheckMode::CRASH;
+        auto published = CheckMode::CRASH;
         // Pause after readiness was false and the old debug value was read.
         std::thread reader([&manager, &observed]() { observed = manager.GetEffectiveMode(CheckType::UI_THREAD).mode; });
         const bool blocked = WaitForBlockedQuery();
@@ -541,7 +547,7 @@ HWTEST_F(RuntimeCheckBehaviorTest, PublishedDefaultOverridesUnreadyReader, TestS
 
         ASSERT_TRUE(blocked);
         ASSERT_FALSE(bridge_.waitTimedOut);
-        const auto expected = debug ? CheckMode::CRASH : CheckMode::DISABLED;
+        const auto expected = debug ? CheckMode::LOG : CheckMode::DISABLED;
         EXPECT_EQ(published, expected);
         EXPECT_EQ(observed, expected);
         EXPECT_EQ(manager.GetEffectiveMode(CheckType::UI_THREAD).mode, expected);
@@ -568,11 +574,11 @@ HWTEST_F(RuntimeCheckBehaviorTest, ConcurrentDefaultReadersShareStableMode, Test
         reader.join();
     }
     for (auto mode : observed) {
-        EXPECT_EQ(mode, CheckMode::CRASH);
+        EXPECT_EQ(mode, CheckMode::LOG);
     }
     const auto debugQueries = bridge_.debugQueries.load();
     AceApplicationInfo::GetInstance().SetDebugForParallel(false);
-    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::CRASH);
+    EXPECT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::LOG);
     EXPECT_EQ(bridge_.debugQueries.load(), debugQueries);
 }
 
@@ -620,7 +626,7 @@ HWTEST_F(RuntimeCheckBehaviorTest, CachedDefaultsRetainTheirOrigin, TestSize.Lev
     for (auto type : { CheckType::UI_THREAD, CheckType::NODE_DISPOSED, CheckType::ATTRIBUTE_MATCH }) {
         for (int i = 0; i < 3; ++i) {
             const auto effective = manager_.GetEffectiveMode(type);
-            EXPECT_EQ(effective.mode, CheckMode::CRASH);
+            EXPECT_EQ(effective.mode, CheckMode::LOG);
             EXPECT_TRUE(effective.isDefault);
         }
     }
@@ -631,14 +637,14 @@ HWTEST_F(RuntimeCheckBehaviorTest, CachedDefaultsRetainTheirOrigin, TestSize.Lev
 HWTEST_F(RuntimeCheckBehaviorTest, UserConfigurationOverridesOnlyTheSelectedType, TestSize.Level1)
 {
     AceApplicationInfo::GetInstance().SetDebugForParallel(true);
-    ASSERT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::CRASH);
+    ASSERT_EQ(manager_.GetEffectiveMode(CheckType::UI_THREAD).mode, CheckMode::LOG);
     ASSERT_TRUE(manager_.SetRuntimeCheckMode(
         static_cast<int32_t>(CheckType::NODE_DISPOSED), static_cast<int32_t>(CheckMode::DISABLED)));
     const auto disposedMode = manager_.GetEffectiveMode(CheckType::NODE_DISPOSED);
     EXPECT_EQ(disposedMode.mode, CheckMode::DISABLED);
     EXPECT_FALSE(disposedMode.isDefault);
     const auto threadMode = manager_.GetEffectiveMode(CheckType::UI_THREAD);
-    EXPECT_EQ(threadMode.mode, CheckMode::CRASH);
+    EXPECT_EQ(threadMode.mode, CheckMode::LOG);
     EXPECT_TRUE(threadMode.isDefault);
 
     ASSERT_TRUE(manager_.SetRuntimeCheckMode(
@@ -735,7 +741,7 @@ HWTEST_F(RuntimeCheckBehaviorTest, AttributeDefaultsFollowBuildMode, TestSize.Le
         RuntimeCheckManager manager;
         AceApplicationInfo::GetInstance().SetDebugForParallel(debug);
         const auto effective = manager.GetEffectiveMode(CheckType::ATTRIBUTE_MATCH);
-        EXPECT_EQ(effective.mode, debug ? CheckMode::CRASH : CheckMode::DISABLED);
+        EXPECT_EQ(effective.mode, debug ? CheckMode::LOG : CheckMode::DISABLED);
         EXPECT_TRUE(effective.isDefault);
     }
 }
@@ -746,7 +752,7 @@ HWTEST_F(RuntimeCheckBehaviorTest, AttributeConfigurationPreservesOtherChecks, T
     for (bool debug : { false, true }) {
         RuntimeCheckManager manager;
         AceApplicationInfo::GetInstance().SetDebugForParallel(debug);
-        const auto defaultMode = debug ? CheckMode::CRASH : CheckMode::DISABLED;
+        const auto defaultMode = debug ? CheckMode::LOG : CheckMode::DISABLED;
         for (auto mode : { CheckMode::DISABLED, CheckMode::LOG, CheckMode::CRASH }) {
             ASSERT_TRUE(manager.SetRuntimeCheckMode(attributeType, static_cast<int32_t>(mode)));
             for (auto invalidMode : { -1, 3 }) {

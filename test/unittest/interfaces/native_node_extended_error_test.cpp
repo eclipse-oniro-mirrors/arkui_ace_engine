@@ -889,12 +889,11 @@ HWTEST_F(NativeNodeExtendedErrorTest, TextEditorSelectionMenuOptions_ValidHandle
 
 /**
  * @tc.name: NativeNodeExtendedErrorTest_TextEditorSelectionMenuOptions_ValidHandle_DefaultMode_003
- * @tc.desc: AC-1.3: CRASH mode (simulating debug default) + valid handle → no check fires.
+ * @tc.desc: AC-1.3: Explicit CRASH mode + valid handle → no check fires.
  * @tc.type: FUNC
  */
 HWTEST_F(NativeNodeExtendedErrorTest, TextEditorSelectionMenuOptions_ValidHandle_DefaultMode_003, TestSize.Level1)
 {
-    // Explicitly set CRASH to simulate the debug default mode.
     RuntimeCheckModeGuard guard(static_cast<int32_t>(OH_ARKUI_NATIVEMODULE_CHECK_MODE_CRASH));
 
     ArkUI_Node node;
