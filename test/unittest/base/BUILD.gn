@@ -117,5 +117,6 @@ group("base_unittest") {
     ":shared_image_manager_test",
     ":sparse_field_stats_test",
     ":util_test",
+    "i18n:localization_test",
   ]
 }

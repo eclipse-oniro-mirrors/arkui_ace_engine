@@ -5024,6 +5024,7 @@ test/unittest/adapter/ohos/capability/html_to_spanstring_test.cpp @huawei_g_five
 test/unittest/adapter/ohos/entrance/ui_session/ui_session_window_id_ipc_test.cpp @arkui_framework_xnode
 test/unittest/adapter/ohos/entrance/ui_session/ui_session_window_route_test.cpp @arkui_framework_xnode
 test/unittest/base/ @huawei_g_five
+test/unittest/base/i18n/localization_test.cpp @arkui_framework_xnode
 test/unittest/base/animatable_dimension_test.cpp @arkui_framework_xnode
 test/unittest/base/animatable_matrix4_test.cpp @arkui_framework_xnode
 test/unittest/base/least_square_impl_test.cpp @ArkUI_Event

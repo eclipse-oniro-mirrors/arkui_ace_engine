@@ -19,7 +19,10 @@ config("mock_i18n_config") {
 
 ohos_source_set("mock_i18n") {
   testonly = true
-  sources = [ "$ace_root/test/mock/ohos_mock/i18n/locale_config.cpp" ]
+  sources = [
+    "$ace_root/test/mock/ohos_mock/i18n/locale_config.cpp",
+    "$ace_root/test/mock/ohos_mock/i18n/lunar_calendar.cpp",
+  ]
   configs = [ "$ace_root/test/unittest:ace_unittest_config" ]
   public_configs = [ ":mock_i18n_config" ]
 }
