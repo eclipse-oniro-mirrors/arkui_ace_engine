@@ -221,13 +221,19 @@ export class ParallelNode<T> {
                 AceTrace.begin(`parallelize build`)
                 let scope = new ContextScope(manager, this.uiContext.getInstanceId())
                 scope.enter()
-                this.peerNode = ArkContentSlotPeer.create(undefined) // temp node
-                const result = setNeedCreate(true)
-                builder()
-                this.rootState!.value
-                setNeedCreate(result)
-                scope.leave()
-                AceTrace.end()
+                try {
+                    this.peerNode = ArkContentSlotPeer.create(undefined) // temp node
+                    const result = setNeedCreate(true)
+                    try {
+                        builder()
+                        this.rootState!.value
+                    } finally {
+                        setNeedCreate(result)
+                    }
+                } finally {
+                    scope.leave()
+                    AceTrace.end()
+                }
             },
             () => {
                 AceTrace.begin(`parallelize run complete`)
@@ -254,10 +260,13 @@ export class ParallelNode<T> {
         let scope = new ContextScope(this.manager!, this.uiContext.getInstanceId())
         scope.enter()
         const result = setNeedCreate(true)
-        this.rootState!.forceCompleteRerender()
-        this.rootState!.value
-        setNeedCreate(result)
-        scope.leave()
+        try {
+            this.rootState!.forceCompleteRerender()
+            this.rootState!.value
+        } finally {
+            setNeedCreate(result)
+            scope.leave()
+        }
     }
 
     dispose(): void {

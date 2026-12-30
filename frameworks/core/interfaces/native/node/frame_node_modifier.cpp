@@ -905,13 +905,11 @@ ArkUI_Int32 SetSystemFontStyleChangeEvent(ArkUINodeHandle node, void* userData, 
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
     CHECK_NULL_RETURN(frameNode, 0);
     auto onFontChange = [userData, onFontStyleChange](float fontSize, float fontWeight) {
-        ArkUISystemFontStyleEvent fontStyle = new ArkUI_SystemFontStyleEvent();
-        fontStyle->fontSize = fontSize;
-        fontStyle->fontWeight = fontWeight;
-        using FuncType = float (*)(ArkUISystemFontStyleEvent, void*);
+        ArkUI_SystemFontStyleEvent fontStyle { fontSize, fontWeight };
+        using FuncType = void (*)(ArkUISystemFontStyleEvent, void*);
         FuncType func = reinterpret_cast<FuncType>(onFontStyleChange);
         LOG_CALLBACK("OH_ArkUI_RegisterSystemFontStyleChangeEvent", func);
-        func(fontStyle, userData);
+        func(&fontStyle, userData);
     };
     ViewAbstract::SetSystemFontChangeEvent(frameNode, onFontChange);
     return 1;
@@ -951,11 +949,17 @@ void SetCustomPropertyModiferByKey(ArkUINodeHandle node, void* callback, void* g
 {
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
     CHECK_NULL_VOID(frameNode);
+    CHECK_NULL_VOID(callback);
+    CHECK_NULL_VOID(getCallback);
+    CHECK_NULL_VOID(getCustomPropertyMap);
     std::function<bool()>* func = reinterpret_cast<std::function<bool()>*>(callback);
     std::function<std::string(const std::string&)>* getFunc =
         reinterpret_cast<std::function<std::string(const std::string&)>*>(getCallback);
     std::function<std::string()>* getMapFunc =
         reinterpret_cast<std::function<std::string()>*>(getCustomPropertyMap);
+    CHECK_NULL_VOID(func);
+    CHECK_NULL_VOID(getFunc);
+    CHECK_NULL_VOID(getMapFunc);
     frameNode->SetJSCustomProperty(*func, *getFunc, std::move(*getMapFunc));
 }
 
