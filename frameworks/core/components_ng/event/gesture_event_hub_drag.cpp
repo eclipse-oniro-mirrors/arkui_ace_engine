@@ -1723,7 +1723,7 @@ OnDragCallbackCore GestureEventHub::GetDragCallback(const RefPtr<PipelineBase>& 
     session->gestureHub = AceType::Claim(this);
     manager->SetDragEndSession(session);
     auto callback = [id = pipeline->GetInstanceId(), taskScheduler, weakPipeline = WeakPtr(pipeline),
-                        dragframeNodeInfo = dragframeNodeInfo_, weakSession = std::weak_ptr(session)](
+                        dragframeNodeInfo = dragframeNodeInfo_, weakSession = std::weak_ptr<DragEndSession>(session)](
                         const DragNotifyMsgCore& notifyMessage) {
         ContainerScope scope(id);
         taskScheduler->PostTask(
