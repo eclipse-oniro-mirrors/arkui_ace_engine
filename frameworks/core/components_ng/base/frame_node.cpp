@@ -3364,8 +3364,9 @@ void FrameNode::ThrottledVisibleTask()
     CHECK_NULL_VOID(pipeline);
     double ratio = VISIBLE_RATIO_MIN;
     const auto& renderContext = GetRenderContext();
-    if (!renderContext || !renderContext->HasRenderNode() || renderContext->IsOnRenderTree()
-        || renderContext->CanNodeBeDeletedForVisibleAreaChange(Claim(this))) {
+    auto isOnRenderTree = !renderContext || !renderContext->HasRenderNode() || renderContext->IsOnRenderTree()
+        || renderContext->CanNodeBeDeletedForVisibleAreaChange(Claim(this));
+    if (isOnRenderTree) {
         auto visibleResult = GetCacheVisibleRect(pipeline->GetVsyncTime());
         RectF frameRect = userCallback.measureFromViewport ? visibleResult.innerFrameRect : visibleResult.frameRect;
         RectF visibleRect = userCallback.measureFromViewport ? visibleResult.innerVisibleRect

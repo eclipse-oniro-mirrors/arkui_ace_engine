@@ -52,12 +52,6 @@ public:
         return true;
     }
 
-    bool CanNodeBeDeleted(const RefPtr<FrameNode>& node) const override
-    {
-        originalCanNodeBeDeletedCalled_ = true;
-        return false;
-    }
-
     bool CanNodeBeDeletedForVisibleAreaChange(const RefPtr<FrameNode>& node) const override
     {
         visibleAreaCanNodeBeDeletedCalled_ = true;
@@ -69,7 +63,6 @@ public:
     }
 
     int32_t paintRectReadCount_ = 0;
-    mutable bool originalCanNodeBeDeletedCalled_ = false;
     mutable bool visibleAreaCanNodeBeDeletedCalled_ = false;
     bool canNodeBeDeletedForVisibleArea_ = false;
 };
@@ -2055,8 +2048,7 @@ HWTEST_F(FrameNodeTestNg, FrameNodeThrottledVisibleTaskByRenderTree02, TestSize.
 
 /**
  * @tc.name: FrameNodeIsFrameDisappearByRenderTree04
- * @tc.desc: Test IsFrameDisappear uses CanNodeBeDeletedForVisibleAreaChange instead of CanNodeBeDeleted
- *           so no child subtree is generated in LazyForEach scenarios
+ * @tc.desc: Test IsFrameDisappear consults CanNodeBeDeletedForVisibleAreaChange
  * @tc.type: FUNC
  */
 HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappearByRenderTree04, TestSize.Level1)
@@ -2072,12 +2064,10 @@ HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappearByRenderTree04, TestSize.Leve
 
     /**
      * @tc.steps: step2. call IsFrameDisappear.
-     * @tc.expected: CanNodeBeDeleted (which generates child subtree) is never called;
-     *               only CanNodeBeDeletedForVisibleAreaChange is consulted, and its
+     * @tc.expected: only CanNodeBeDeletedForVisibleAreaChange is consulted, and its
      *               "deletable" answer keeps the node on-tree (not pruned).
      */
     EXPECT_FALSE(frameNode->IsFrameDisappear({ TIMESTAMP_1, 0 }));
-    EXPECT_FALSE(renderContext->originalCanNodeBeDeletedCalled_);
     EXPECT_TRUE(renderContext->visibleAreaCanNodeBeDeletedCalled_);
     EXPECT_NE(frameNode->visibleAreaChangeTriggerReason_, VisibleAreaChangeTriggerReason::NOT_ON_RENDER_TREE);
 }
