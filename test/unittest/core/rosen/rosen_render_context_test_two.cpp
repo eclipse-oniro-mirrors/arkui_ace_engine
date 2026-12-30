@@ -345,7 +345,8 @@ HWTEST_F(RosenRenderContextTest, RosenRenderContextTestTwo010, TestSize.Level1)
 
 /**
  * @tc.name: RosenRenderContextTestTwo011
- * @tc.desc: Setting point light intensity clears the already-active material background point light (AC-6.1).
+ * @tc.desc: A positive point light detaches the material background point light; clearing the point light
+ *   allows the material light shader to be submitted again (AC-6.1).
  * @tc.type: FUNC
  */
 HWTEST_F(RosenRenderContextTest, RosenRenderContextTestTwo011, TestSize.Level1)
@@ -382,14 +383,33 @@ HWTEST_F(RosenRenderContextTest, RosenRenderContextTestTwo011, TestSize.Level1)
     EXPECT_TRUE(NearEqual(shader->Getter<Rosen::PointLightLightIntensityTag>()->Get(), 2.0f));
     EXPECT_EQ(shader->Getter<Rosen::PointLightIlluminatedTypeTag>()->Get(), 3);
 
+    // A zero point light intensity must not detach the existing material background shader.
+    context->UpdateLightIntensity(0.0f);
+    auto shaderAfterZero = getBackgroundShader(context);
+    ASSERT_NE(shaderAfterZero, nullptr);
+    EXPECT_TRUE(NearEqual(shaderAfterZero->Getter<Rosen::PointLightLightIntensityTag>()->Get(), 2.0f));
+    EXPECT_EQ(shaderAfterZero->Getter<Rosen::PointLightIlluminatedTypeTag>()->Get(), 3);
+
     // Setting point light intensity creates the PointLight property group and triggers OnLightIntensityUpdate,
-    // which must clear the active material background point light.
+    // which must detach the active material background point light so it cannot override the point light.
     context->UpdateLightIntensity(3.0f);
 
     EXPECT_TRUE(context->GetPointLight());
-    auto shaderAfterClear = getBackgroundShader(context);
-    ASSERT_NE(shaderAfterClear, nullptr);
-    EXPECT_TRUE(NearEqual(shaderAfterClear->Getter<Rosen::PointLightLightIntensityTag>()->Get(), 0.0f));
-    EXPECT_EQ(shaderAfterClear->Getter<Rosen::PointLightIlluminatedTypeTag>()->Get(), 0);
+    EXPECT_EQ(getBackgroundShader(context), nullptr);
+
+    // Positive intensity with no cached material shader is a no-op; switching back to zero still works.
+    context->UpdateLightIntensity(0.0f);
+    context->UpdateLightIntensity(3.0f);
+    EXPECT_EQ(getBackgroundShader(context), nullptr);
+
+    // Once the point light is off, a new material background light shader can be submitted and restored.
+    context->UpdateLightIntensity(0.0f);
+    context->SetBackgroundLightIlluminated(3);
+    context->SetBackgroundLightIntensity(2.0f);
+    context->SubmitBackgroundPointLight();
+    auto shaderAfterResume = getBackgroundShader(context);
+    ASSERT_NE(shaderAfterResume, nullptr);
+    EXPECT_TRUE(NearEqual(shaderAfterResume->Getter<Rosen::PointLightLightIntensityTag>()->Get(), 2.0f));
+    EXPECT_EQ(shaderAfterResume->Getter<Rosen::PointLightIlluminatedTypeTag>()->Get(), 3);
 }
 } // namespace OHOS::Ace::NG
