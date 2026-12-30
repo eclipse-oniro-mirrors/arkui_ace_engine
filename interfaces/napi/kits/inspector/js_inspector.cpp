@@ -534,7 +534,11 @@ void ComponentObserver::FunctionOff(napi_env& env, napi_value result, const char
 
 void ComponentObserver::NapiSerializer(napi_env& env, napi_value& result)
 {
-    napi_create_object(env, &result);
+    result = nullptr;
+    napi_value object = nullptr;
+    if (napi_create_object(env, &object) != napi_ok || !object) {
+        return;
+    }
     ScopeRAII scope(env);
     if (!scope) {
         return;
@@ -542,14 +546,14 @@ void ComponentObserver::NapiSerializer(napi_env& env, napi_value& result)
 
     napi_value componentIdVal = nullptr;
     napi_create_string_utf8(env, componentId_.c_str(), componentId_.size(), &componentIdVal);
-    napi_set_named_property(env, result, "componentId", componentIdVal);
+    napi_set_named_property(env, object, "componentId", componentIdVal);
 
     napi_value uniqueIdVal = nullptr;
     napi_create_int32(env, uniqueId_, &uniqueIdVal);
-    napi_set_named_property(env, result, "uniqueId", uniqueIdVal);
+    napi_set_named_property(env, object, "uniqueId", uniqueIdVal);
 
-    napi_wrap(
-        env, result, this,
+    auto status = napi_wrap(
+        env, object, this,
         [](napi_env env, void* data, void* hint) {
             ComponentObserver* observer = static_cast<ComponentObserver*>(data);
             observer->Destroy(env);
@@ -558,6 +562,10 @@ void ComponentObserver::NapiSerializer(napi_env& env, napi_value& result)
             }
         },
         nullptr, nullptr);
+    if (status != napi_ok) {
+        return;
+    }
+    result = object;
     napi_type_tag_object(env, result, &COMPONENT_OBSERVER_TYPE_TAG);
 
     FunctionOn(env, result, "on");

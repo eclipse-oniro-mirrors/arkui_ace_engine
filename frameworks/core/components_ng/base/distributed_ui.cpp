@@ -19,6 +19,7 @@
 
 #include "base/json/node_object.h"
 #include "base/ressched/ressched_report.h"
+#include "core/components_ng/base/arkui_node_handle_holder.h"
 #include "core/components_ng/pattern/common_view/common_view_pattern.h"
 #include "core/components_ng/pattern/flex/flex_layout_pattern.h"
 #include "core/components_ng/pattern/image/image_pattern.h"
@@ -505,25 +506,29 @@ RefPtr<UINode> DistributedUI::RestoreNode(const std::unique_ptr<NodeObject>& nod
                 [](const std::string& type, int32_t nodeId) -> RefPtr<UINode> {
                     auto modifier = NodeModifier::GetTabsCustomModifier();
                     CHECK_NULL_RETURN(modifier, nullptr);
-                    return AceType::Claim(reinterpret_cast<UINode*>(modifier->createFrameNode(nodeId)));
+                    ArkUINodeHandleHolder holder = modifier->createFrameNode(nodeId);
+                    return holder.GetRefPtr();
                 } },
             { V2::TAB_BAR_ETS_TAG,
                 [](const std::string& type, int32_t nodeId) -> RefPtr<UINode> {
                     auto modifier = NodeModifier::GetTabsCustomModifier();
                     CHECK_NULL_RETURN(modifier, nullptr);
-                    return AceType::Claim(reinterpret_cast<UINode*>(modifier->createTabBarFrameNode(nodeId)));
+                    ArkUINodeHandleHolder holder = modifier->createTabBarFrameNode(nodeId);
+                    return holder.GetRefPtr();
                 } },
             { V2::SWIPER_ETS_TAG,
                 [](const std::string& type, int32_t nodeId) -> RefPtr<UINode> {
                     auto modifier = NodeModifier::GetSwiperCustomModifier();
                     CHECK_NULL_RETURN(modifier, nullptr);
-                    return AceType::Claim(reinterpret_cast<UINode*>(modifier->createFrameNode(nodeId)));
+                    ArkUINodeHandleHolder holder = modifier->createFrameNode(nodeId);
+                    return holder.GetRefPtr();
                 } },
             { V2::TAB_CONTENT_ITEM_ETS_TAG,
                 [](const std::string& type, int32_t nodeId) -> RefPtr<UINode> {
                     auto modifier = NodeModifier::GetTabContentCustomModifier();
                     CHECK_NULL_RETURN(modifier, nullptr);
-                    return AceType::Claim(reinterpret_cast<UINode*>(modifier->createFrameNode(nodeId)));
+                    ArkUINodeHandleHolder holder = modifier->createFrameNode(nodeId);
+                    return holder.GetRefPtr();
                 } },
             { V2::COMMON_VIEW_ETS_TAG,
                 [](const std::string& type, int32_t nodeId) {

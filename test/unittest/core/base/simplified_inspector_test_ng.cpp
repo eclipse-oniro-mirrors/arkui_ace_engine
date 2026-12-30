@@ -352,6 +352,64 @@ HWTEST_F(SimplifiedInspectorTestNg, SimplifiedInspectorTestNg002, TestSize.Level
 }
 
 /**
+ * @tc.name: BackgroundInspectorUsesCapturedSize
+ * @tc.desc: A resize after tree collection must not change the serialized root dimensions.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SimplifiedInspectorTestNg, BackgroundInspectorUsesCapturedSize, TestSize.Level1)
+{
+    class InspectorTaskExecutor : public MockTaskExecutor {
+    public:
+        bool OnPostTask(Task&& task, TaskType type, uint32_t delayTime, const std::string& name, PriorityType priority,
+            VsyncBarrierOption barrier) const override
+        {
+            if (type == TaskType::BACKGROUND) {
+                pending_ = std::move(task);
+                return true;
+            }
+            return MockTaskExecutor::OnPostTask(std::move(task), type, delayTime, name, priority, barrier);
+        }
+        mutable Task pending_;
+    };
+    auto context = MockPipelineContext::GetCurrent();
+    ASSERT_NE(context, nullptr);
+    auto stage = FrameNode::CreateFrameNode(
+        "stage", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>(), true);
+    auto pageInfo = AceType::MakeRefPtr<PageInfo>(10, "page/Index", "page/Index");
+    stage->AddChild(FrameNode::CreateFrameNode(
+        "page", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<PagePattern>(pageInfo)));
+    auto executor = AceType::MakeRefPtr<InspectorTaskExecutor>();
+    auto oldExecutor = context->GetTaskExecutor();
+    context->SetTaskExecutor(executor);
+    auto oldStage = std::exchange(context->stageManager_, AceType::MakeRefPtr<StageManager>(stage));
+    const auto oldWidth = context->GetRootWidth();
+    const auto oldHeight = context->GetRootHeight();
+    const auto oldScale = context->GetViewScale();
+    context->SetRootSize(320, 480);
+    context->SetViewScale(2.0f);
+    TreeParams params {};
+    params.enableBackground = true;
+    auto inspector = std::make_shared<SimplifiedInspector>(100, params);
+    std::shared_ptr<std::string> result;
+    auto collector = std::make_shared<Recorder::InspectorTreeCollector>(
+        [&result](const std::shared_ptr<std::string> json) { result = json; }, true);
+    inspector->GetInspectorBackgroundAsync(collector);
+    context->SetRootSize(oldWidth, oldHeight);
+    context->SetViewScale(oldScale);
+    context->SetTaskExecutor(oldExecutor);
+    context->stageManager_ = oldStage;
+
+    auto task = std::move(executor->pending_);
+    ASSERT_TRUE(task);
+    task();
+    ASSERT_NE(result, nullptr);
+    auto json = JsonUtil::ParseJsonString(*result);
+    ASSERT_NE(json, nullptr);
+    EXPECT_EQ(json->GetString("width"), std::to_string(640.0));
+    EXPECT_EQ(json->GetString("height"), std::to_string(960.0));
+}
+
+/**
 * @tc.name: SimplifiedInspectorTestNg003
 * @tc.desc: Test the operation of FilterEmptyInitially
 * @tc.type: FUNC

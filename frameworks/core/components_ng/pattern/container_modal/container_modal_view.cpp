@@ -21,6 +21,7 @@
 #include "base/subwindow/subwindow_manager.h"
 #include "core/components/common/layout/constants.h"
 #include "core/components/common/properties/color.h"
+#include "core/components_ng/base/arkui_node_handle_holder.h"
 #include "core/components_ng/gestures/pan_gesture.h"
 #include "core/components_ng/gestures/tap_gesture.h"
 #include "core/components_ng/pattern/container_modal/container_modal_theme.h"
@@ -240,10 +241,11 @@ RefPtr<FrameNode> ContainerModalView::BuildControlButton(
 
     auto* buttonModifier = NodeModifier::GetButtonCustomModifier();
     CHECK_NULL_RETURN(buttonModifier, nullptr);
-    auto buttonHandle = buttonModifier->createFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
-    CHECK_NULL_RETURN(buttonHandle, nullptr);
-    auto buttonNode = AceType::Claim(reinterpret_cast<FrameNode*>(buttonHandle));
+    ArkUINodeHandleHolder holder = buttonModifier->createFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    auto buttonNode = holder.GetRefPtr();
     CHECK_NULL_RETURN(buttonNode, nullptr);
+    // Pass the node held by 'holder' to modifier interfaces without taking an extra reference.
+    auto buttonHandle = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(buttonNode));
     auto buttonFocus = buttonNode->GetFocusHub();
     if (buttonFocus) {
         buttonFocus->SetFocusable(false);

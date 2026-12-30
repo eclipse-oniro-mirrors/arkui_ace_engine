@@ -2725,6 +2725,8 @@ frameworks/core/common/frontend_type.h @huawei_g_five
 frameworks/core/common/platform_res_register.cpp @arkui001
 frameworks/core/components_ng/ @arkui_architecture
 frameworks/core/components_ng/animation/ @arkui_navigation
+frameworks/core/components_ng/base/arkui_node_handle_holder.cpp @arkui_framework_xnode
+frameworks/core/components_ng/base/arkui_node_handle_holder.h @arkui_framework_xnode
 frameworks/core/components_ng/base/BUILD.gn @arkui_framework_xnode
 frameworks/core/components_ng/base/cmp_accessibility_registry.h @arkui_framework_xnode
 frameworks/core/components_ng/base/async_load_config.h @arkui_statemgmt

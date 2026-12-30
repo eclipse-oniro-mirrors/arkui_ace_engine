@@ -578,35 +578,44 @@ void SimplifiedInspector::GetInspectorBackgroundAsync(
 
     CHECK_NULL_VOID(context->GetTaskExecutor());
     collector->SetTaskExecutor(context->GetTaskExecutor());
+    const auto scale = context->GetViewScale();
+    const auto width = context->GetRootWidth() * scale;
+    const auto height = context->GetRootHeight() * scale;
     collector->IncreaseTaskNum();
     context->GetTaskExecutor()->PostTask(
-        [inspector = shared_from_this(), context, pageUrl, pageName, treeNode]() {
-            auto& jsonRoot = inspector->collector_->GetJson();
-            jsonRoot->Put(INSPECTOR_TYPE, INSPECTOR_ROOT);
-            auto scale = context->GetViewScale();
-            auto rootHeight = context->GetRootHeight();
-            auto rootWidth = context->GetRootWidth();
-            inspector->deviceRect_.SetRect(0, 0, rootWidth * scale, rootHeight * scale);
-            jsonRoot->Put(INSPECTOR_WIDTH, std::to_string(rootWidth * scale).c_str());
-            jsonRoot->Put(INSPECTOR_HEIGHT, std::to_string(rootHeight * scale).c_str());
-            jsonRoot->Put(INSPECTOR_RESOLUTION, std::to_string(SystemProperties::GetResolution()).c_str());
-            jsonRoot->Put(INSPECTOR_ABILITY, AceApplicationInfo::GetInstance().GetAbilityName().c_str());
-            jsonRoot->Put(INSPECTOR_BUNDLE, AceApplicationInfo::GetInstance().GetPackageName().c_str());
-            jsonRoot->Put(INSPECTOR_PAGE_URL, pageUrl.c_str());
-            jsonRoot->Put(INSPECTOR_NAV_DST_NAME, pageName.c_str());
-            auto jsonNodeArray = JsonUtil::CreateArray(true);
-            inspector->size_ = 1;
-            for (auto& subTreeNode : treeNode->children) {
-                inspector->GetInspectorChildrenBackground(subTreeNode, jsonNodeArray);
-            }
-            if (jsonNodeArray->GetArraySize()) {
-                jsonRoot->PutRef(INSPECTOR_CHILDREN, std::move(jsonNodeArray));
-            }
-            jsonRoot->Put(INSPECTOR_CHILDREN_COUNT, inspector->size_);
+        [inspector = shared_from_this(), width, height, pageUrl, pageName, treeNode]() {
+            inspector->FillInspectorJsonBackground(treeNode, pageUrl, pageName, width, height);
             inspector->collector_->DecreaseTaskNum();
-        }, TaskExecutor::TaskType::BACKGROUND, "GetSimplifiedInspector");
+        },
+        TaskExecutor::TaskType::BACKGROUND, "GetSimplifiedInspector");
 #endif
 }
+
+#ifndef CROSS_PLATFORM
+void SimplifiedInspector::FillInspectorJsonBackground(const std::shared_ptr<SimplifiedInspectorTree>& treeNode,
+    const std::string& pageUrl, const std::string& pageName, double width, double height)
+{
+    auto& jsonRoot = collector_->GetJson();
+    jsonRoot->Put(INSPECTOR_TYPE, INSPECTOR_ROOT);
+    deviceRect_.SetRect(0, 0, width, height);
+    jsonRoot->Put(INSPECTOR_WIDTH, std::to_string(width).c_str());
+    jsonRoot->Put(INSPECTOR_HEIGHT, std::to_string(height).c_str());
+    jsonRoot->Put(INSPECTOR_RESOLUTION, std::to_string(SystemProperties::GetResolution()).c_str());
+    jsonRoot->Put(INSPECTOR_ABILITY, AceApplicationInfo::GetInstance().GetAbilityName().c_str());
+    jsonRoot->Put(INSPECTOR_BUNDLE, AceApplicationInfo::GetInstance().GetPackageName().c_str());
+    jsonRoot->Put(INSPECTOR_PAGE_URL, pageUrl.c_str());
+    jsonRoot->Put(INSPECTOR_NAV_DST_NAME, pageName.c_str());
+    auto jsonNodeArray = JsonUtil::CreateArray(true);
+    size_ = 1;
+    for (auto& subTreeNode : treeNode->children) {
+        GetInspectorChildrenBackground(subTreeNode, jsonNodeArray);
+    }
+    if (jsonNodeArray->GetArraySize()) {
+        jsonRoot->PutRef(INSPECTOR_CHILDREN, std::move(jsonNodeArray));
+    }
+    jsonRoot->Put(INSPECTOR_CHILDREN_COUNT, size_);
+}
+#endif
 
 void SimplifiedInspector::GetInspectorTreeNode(
     const RefPtr<NG::UINode>& pageRootNode, std::shared_ptr<SimplifiedInspectorTree>& root)

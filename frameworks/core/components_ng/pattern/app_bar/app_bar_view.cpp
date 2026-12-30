@@ -23,6 +23,7 @@
 #include "core/common/app_bar_helper.h"
 #include "core/common/container.h"
 #include "core/common/container_scope.h"
+#include "core/components_ng/base/arkui_node_handle_holder.h"
 #include "core/components_ng/base/view_stack_processor.h"
 #include "core/components_ng/event/focus_hub.h"
 #include "core/components_ng/layout/layout_property.h"
@@ -311,9 +312,11 @@ RefPtr<FrameNode> AppBarView::BuildButton(bool isMenuButton)
 {
     auto* buttonModifier = NodeModifier::GetButtonCustomModifier();
     CHECK_NULL_RETURN(buttonModifier, nullptr);
-    auto buttonHandle = buttonModifier->createFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
-    auto button = AceType::Claim(reinterpret_cast<FrameNode*>(buttonHandle));
+    ArkUINodeHandleHolder holder = buttonModifier->createFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    auto button = holder.GetRefPtr();
     CHECK_NULL_RETURN(button, nullptr);
+    // Pass the node held by 'holder' to modifier interfaces without taking an extra reference.
+    auto buttonHandle = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(button));
     auto renderContext = button->GetRenderContext();
     renderContext->UpdateBackgroundColor(Color::TRANSPARENT);
     auto theme = GetAppBarTheme();
@@ -398,6 +401,7 @@ void AppBarView::BindMenuCallback(const RefPtr<FrameNode>& menuButton)
         auto appbarView = wp.Upgrade();
         CHECK_NULL_VOID(appbarView);
         auto node = appbarView->atomicService_.Upgrade();
+        CHECK_NULL_VOID(node);
         auto pipeline = node->GetContext();
         CHECK_NULL_VOID(pipeline);
         auto theme = pipeline->GetTheme<AppBarTheme>();
