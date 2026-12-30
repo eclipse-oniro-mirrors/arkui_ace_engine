@@ -52,7 +52,31 @@ FormRendererGroup::FormRendererGroup(
 
 FormRendererGroup::~FormRendererGroup()
 {
-    DeleteForm();
+    /*
+    FormRenderer and uiContent must be destroyed on the JS/UI thread, but the last shared_ptr reference of
+    this group may drop on a non-UI thread. Move the renderer out so the group itself only destroys trivial
+    members here, and hand the renderer over to the JS thread via the event handler when needed.
+    */
+    auto renderer = std::move(formRenderer_);
+    formRequests_.clear();
+    if (renderer == nullptr) {
+        return;
+    }
+    auto handler = eventHandler_.lock();
+    auto runner = handler ? handler->GetEventRunner() : nullptr;
+    if (runner == nullptr || runner->IsCurrentRunnerThread()) {
+        // Already on the JS thread, or the event loop is gone (process teardown); destroy in place.
+        renderer->Destroy();
+        return;
+    }
+    // The handler copy keeps the runner alive so the queued task still executes after this group
+    // (and possibly its record) is destroyed. If PostTask fails, the runner can no longer
+    // dispatch: degrade to in-place destroy instead of skipping Destroy().
+    auto task = [renderer, handler]() { renderer->Destroy(); };
+    if (!handler->PostTask(task, "FormRendererGroupRelease")) {
+        HILOG_WARN("PostTask FormRendererGroupRelease failed, destroy renderer in place");
+        renderer->Destroy();
+    }
 }
 
 void FormRendererGroup::AddForm(const OHOS::AAFwk::Want& want, const OHOS::AppExecFwk::FormJsInfo& formJsInfo)

@@ -12,13 +12,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <atomic>
 #include <thread>
 #include <chrono>
 #include "test/mock/interfaces/mock_uicontent.h"
 #include "ui_content.h"
+#define private public
 #include "interfaces/inner_api/form_render/include/form_renderer.h"
 #include "interfaces/inner_api/form_render/include/form_renderer_delegate_impl.h"
-#define private public
 #include "interfaces/inner_api/form_render/include/form_renderer_group.h"
 #undef private
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
@@ -33,8 +34,14 @@ constexpr char FORM_RENDERER_COMP_ID[] = "ohos.extra.param.key.form_comp_id";
 } // namespace
 class FormRenderGroupTest : public testing::Test {
 public:
-    static void SetUpTestCase() {};
-    static void TearDownTestCase() {};
+    static void SetUpTestCase()
+    {
+        NG::MockPipelineContext::SetUp();
+    };
+    static void TearDownTestCase()
+    {
+        NG::MockPipelineContext::TearDown();
+    };
 };
 /**
  * @tc.name: FormRenderGroupTest_001
@@ -775,5 +782,153 @@ HWTEST_F(FormRenderGroupTest, FormRenderGroupTest_DeleteForm_001, TestSize.Level
     EXPECT_EQ(group->formRequests_.size(), 2UL);
     EXPECT_EQ(group->currentCompId_, "200");
     GTEST_LOG_(INFO) << "FormRenderGroupTest_DeleteForm_001 end";
+}
+
+/**
+ * @tc.name: FormRenderGroupDtor_001
+ * @tc.desc: The destructor takes the renderer-null early-return branch after DeleteForm() released the renderer.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRenderGroupTest, FormRenderGroupDtor_001, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "FormRenderGroupDtor_001 start";
+    auto eventRunner = OHOS::AppExecFwk::EventRunner::Create("FormRenderGroupDtor_001");
+    ASSERT_TRUE(eventRunner);
+    auto eventHandler = std::make_shared<OHOS::AppExecFwk::EventHandler>(eventRunner);
+    auto group = FormRendererGroup::Create(nullptr, nullptr, eventHandler);
+    ASSERT_TRUE(group);
+    group->formRenderer_ = std::make_shared<FormRenderer>(nullptr, nullptr, eventHandler);
+    ASSERT_TRUE(group->formRenderer_);
+    group->formRenderer_->uiContent_ = UIContent::Create(nullptr, nullptr);
+    ASSERT_TRUE(group->formRenderer_->uiContent_);
+    FormRequest request;
+    request.compId = "100";
+    group->formRequests_.push_back(request);
+    group->currentCompId_ = "100";
+    std::atomic<bool> destroyed(false);
+    EXPECT_CALL(*((MockUIContent*)(group->formRenderer_->uiContent_.get())), Destroy())
+        .WillOnce([&destroyed]() { destroyed = true; });
+
+    // Given: the renderer has been released by DeleteForm()
+    group->DeleteForm();
+    EXPECT_TRUE(destroyed.load());
+    EXPECT_TRUE(group->formRenderer_ == nullptr);
+    EXPECT_TRUE(group->IsFormRequestsEmpty());
+
+    // When: the group is destroyed, the destructor must take the renderer-null early-return branch
+    group.reset();
+    // Then: the early-return branch has no observable side effect; destruction must complete safely
+    // without re-touching the already released renderer (regression guard for the dtor ordering).
+    GTEST_LOG_(INFO) << "FormRenderGroupDtor_001 end";
+}
+
+/**
+ * @tc.name: FormRenderGroupDtor_002
+ * @tc.desc: The destructor destroys the renderer in place when the event handler is gone (runner is null).
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRenderGroupTest, FormRenderGroupDtor_002, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "FormRenderGroupDtor_002 start";
+    // Given: a group and a renderer whose event handler is an expired weak reference
+    std::weak_ptr<OHOS::AppExecFwk::EventHandler> emptyHandler;
+    auto group = FormRendererGroup::Create(nullptr, nullptr, emptyHandler);
+    ASSERT_TRUE(group);
+    group->formRenderer_ = std::make_shared<FormRenderer>(nullptr, nullptr, emptyHandler);
+    ASSERT_TRUE(group->formRenderer_);
+    group->formRenderer_->uiContent_ = UIContent::Create(nullptr, nullptr);
+    ASSERT_TRUE(group->formRenderer_->uiContent_);
+    std::atomic<bool> destroyed(false);
+    EXPECT_CALL(*((MockUIContent*)(group->formRenderer_->uiContent_.get())), Destroy())
+        .WillOnce([&destroyed]() { destroyed = true; });
+
+    // When: the group is destroyed on the current thread with no live runner
+    group.reset();
+
+    // Then: the renderer is destroyed in place before reset() returns
+    EXPECT_TRUE(destroyed.load());
+    GTEST_LOG_(INFO) << "FormRenderGroupDtor_002 end";
+}
+
+/**
+ * @tc.name: FormRenderGroupDtor_003
+ * @tc.desc: The destructor destroys the renderer in place when it runs on the runner's own thread.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRenderGroupTest, FormRenderGroupDtor_003, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "FormRenderGroupDtor_003 start";
+    // Given: a group bound to a runner that owns its own thread
+    auto eventRunner = OHOS::AppExecFwk::EventRunner::Create(true);
+    ASSERT_TRUE(eventRunner);
+    auto eventHandler = std::make_shared<OHOS::AppExecFwk::EventHandler>(eventRunner);
+    auto group = FormRendererGroup::Create(nullptr, nullptr, eventHandler);
+    ASSERT_TRUE(group);
+    group->formRenderer_ = std::make_shared<FormRenderer>(nullptr, nullptr, eventHandler);
+    ASSERT_TRUE(group->formRenderer_);
+    group->formRenderer_->uiContent_ = UIContent::Create(nullptr, nullptr);
+    ASSERT_TRUE(group->formRenderer_->uiContent_);
+    std::atomic<bool> destroyed(false);
+    std::atomic<bool> destroyedBeforeResetReturned(false);
+    EXPECT_CALL(*((MockUIContent*)(group->formRenderer_->uiContent_.get())), Destroy())
+        .WillOnce([&destroyed]() { destroyed = true; });
+
+    // When: the group is destroyed inside a task on the runner thread
+    eventHandler->PostTask([&group, &destroyed, &destroyedBeforeResetReturned]() {
+        group.reset();
+        // In-place branch: the renderer must already be destroyed before reset() returns
+        destroyedBeforeResetReturned = destroyed.load();
+    }, "FormRenderGroupDtor_003Reset");
+    eventHandler->PostSyncTask([]() {});
+
+    // Then: destroy happened synchronously inside the destructor (no queued release task)
+    EXPECT_TRUE(destroyedBeforeResetReturned.load());
+    EXPECT_TRUE(destroyed.load());
+    GTEST_LOG_(INFO) << "FormRenderGroupDtor_003 end";
+}
+
+/**
+ * @tc.name: FormRenderGroupDtor_004
+ * @tc.desc: The destructor hands the renderer over to the runner thread via PostTask when destroyed on a
+ *           non-JS thread, instead of destroying it in place.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRenderGroupTest, FormRenderGroupDtor_004, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "FormRenderGroupDtor_004 start";
+    // Given: a group bound to a runner that owns its own thread
+    auto eventRunner = OHOS::AppExecFwk::EventRunner::Create(true);
+    ASSERT_TRUE(eventRunner);
+    auto eventHandler = std::make_shared<OHOS::AppExecFwk::EventHandler>(eventRunner);
+    auto group = FormRendererGroup::Create(nullptr, nullptr, eventHandler);
+    ASSERT_TRUE(group);
+    group->formRenderer_ = std::make_shared<FormRenderer>(nullptr, nullptr, eventHandler);
+    ASSERT_TRUE(group->formRenderer_);
+    group->formRenderer_->uiContent_ = UIContent::Create(nullptr, nullptr);
+    ASSERT_TRUE(group->formRenderer_->uiContent_);
+    std::atomic<bool> destroyed(false);
+    EXPECT_CALL(*((MockUIContent*)(group->formRenderer_->uiContent_.get())), Destroy())
+        .WillOnce([&destroyed]() { destroyed = true; });
+    // Block the runner queue so the queued release task cannot run before the in-place check
+    std::atomic<bool> gate(false);
+    eventHandler->PostTask([&gate]() {
+        for (int32_t i = 0; i < 5000; ++i) { // bounded wait: 5s at most, no deadlock
+            if (gate.load()) {
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    }, "FormRenderGroupDtor_004Blocker");
+
+    // When: the group is destroyed on the test (non-JS) thread
+    group.reset();
+
+    // Then: the renderer is NOT destroyed in place; the queued release is still pending
+    EXPECT_FALSE(destroyed.load());
+    gate = true;
+    eventHandler->PostSyncTask([]() {});
+    // Then: FormRendererGroupRelease has run on the runner thread and destroyed the renderer there
+    EXPECT_TRUE(destroyed.load());
+    GTEST_LOG_(INFO) << "FormRenderGroupDtor_004 end";
 }
 }

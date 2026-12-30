@@ -35,6 +35,15 @@ constexpr char TRANSPARENT_COLOR[] = "#00FFFFFF";
 constexpr int32_t DOUBLE = 2;
 // Delay before moving the shared surface so the old host can mount its snapshot first.
 constexpr int64_t SURFACE_HANDOVER_DELAY_TIME = 10;
+void ResetRenderDelegateByWeakPtr(const std::weak_ptr<FormRenderer>& renderer)
+{
+    auto formRender = renderer.lock();
+    if (!formRender) {
+        HILOG_ERROR("formRender is nullptr");
+        return;
+    }
+    formRender->ResetRenderDelegate();
+}
 } // namespace
 
 using EventHandler = OHOS::AppExecFwk::EventHandler;
@@ -545,10 +554,14 @@ void FormRenderer::OnFormLinkInfoUpdate(const std::vector<std::string>& formLink
 
 void FormRenderer::SetRenderDelegate(const sptr<IRemoteObject>& remoteObj)
 {
-    HILOG_INFO("Get renderRemoteObj, add death recipient.");
+    HILOG_INFO("Get renderRemoteObj,add death recipient");
+    if (remoteObj == nullptr || remoteObj->IsObjectDead()) {
+        HILOG_ERROR("remoteObj is null or dead, refuse to set render delegate");
+        return;
+    }
     auto renderRemoteObj = iface_cast<IFormRendererDelegate>(remoteObj);
     if (renderRemoteObj == nullptr) {
-        HILOG_ERROR("renderRemoteObj is nullptr.");
+        HILOG_ERROR("renderRemoteObj is nullptr");
         return;
     }
 
@@ -557,15 +570,28 @@ void FormRenderer::SetRenderDelegate(const sptr<IRemoteObject>& remoteObj)
     } else {
         RemoveFormDeathRecipient();
         auto formRendererDelegate = renderRemoteObj;
-        bool checkFlag = true;
-        formRendererDelegate->OnCheckManagerDelegate(checkFlag);
+        // Safe against silent failure: the proxy leaves checkFlag untouched on every early-return path.
+        bool checkFlag = false;
+        int32_t checkRet = formRendererDelegate->OnCheckManagerDelegate(checkFlag);
+        if (checkRet != ERR_OK) {
+            HILOG_ERROR("EventHandle - SetRenderDelegate OnCheckManagerDelegate failed, ret:%{public}d", checkRet);
+        }
         if (checkFlag) {
             formRendererDelegate_ = renderRemoteObj;
         } else {
-            HILOG_ERROR("EventHandle - SetRenderDelegate error checkFlag is false");
+            HILOG_ERROR("EventHandle - SetRenderDelegate checkFlag is false, keep old delegate"
+                " and re-attach death recipient");
         }
     }
+    AddDeathRecipientToRenderDelegate();
+}
 
+void FormRenderer::AddDeathRecipientToRenderDelegate()
+{
+    if (!formRendererDelegate_) {
+        HILOG_ERROR("formRendererDelegate is nullptr");
+        return;
+    }
     if (renderDelegateDeathRecipient_ == nullptr) {
         renderDelegateDeathRecipient_ = new FormRenderDelegateRecipient(
             [eventHandler = eventHandler_, renderer = weak_from_this()]() {
@@ -575,14 +601,7 @@ void FormRenderer::SetRenderDelegate(const sptr<IRemoteObject>& remoteObj)
                     return;
                 }
 
-                handler->PostTask([weak = renderer]() {
-                    auto formRender = weak.lock();
-                    if (!formRender) {
-                        HILOG_ERROR("formRender is nullptr");
-                        return;
-                    }
-                    formRender->ResetRenderDelegate();
-                });
+                handler->PostTask([weak = renderer]() { ResetRenderDelegateByWeakPtr(weak); });
             });
     }
     auto renderDelegate = formRendererDelegate_->AsObject();

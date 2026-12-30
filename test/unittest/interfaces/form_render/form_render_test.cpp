@@ -1208,4 +1208,204 @@ HWTEST_F(FormRenderTest, FormRenderUpdateForm_IsSupportMoreImages_002, TestSize.
     EXPECT_CALL(*((MockUIContent*)(formRenderer->uiContent_.get())), UpdateFormData(_)).WillOnce(Return());
     formRenderer->UpdateForm(formJsInfo);
 }
+
+namespace {
+// Local remote object stub that always reports itself dead, for SetRenderDelegate liveness guard test.
+class DeadRemoteObject : public OHOS::AppExecFwk::MockFormIRemoteObject {
+public:
+    DeadRemoteObject() = default;
+    ~DeadRemoteObject() override = default;
+    bool IsObjectDead() const override
+    {
+        return true;
+    }
+};
+} // namespace
+
+/**
+ * @tc.name: FormRenderSetRenderDelegate_001
+ * @tc.desc: SetRenderDelegate refuses a null remote object and creates no delegate nor death recipient.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRenderTest, FormRenderSetRenderDelegate_001, TestSize.Level0)
+{
+    // Given: a form renderer without any delegate bound
+    auto formRenderer = CreateFormRenderer("FormRenderSetRenderDelegate_001");
+    ASSERT_TRUE(formRenderer);
+
+    // When: bind with a null remote object
+    formRenderer->SetRenderDelegate(nullptr);
+
+    // Then: fail-closed, delegate and death recipient are both refused
+    EXPECT_TRUE(formRenderer->formRendererDelegate_ == nullptr);
+    EXPECT_TRUE(formRenderer->renderDelegateDeathRecipient_ == nullptr);
+}
+
+/**
+ * @tc.name: FormRenderSetRenderDelegate_002
+ * @tc.desc: SetRenderDelegate refuses a dead remote object (IsObjectDead is true).
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRenderTest, FormRenderSetRenderDelegate_002, TestSize.Level0)
+{
+    // Given: a form renderer and a remote object reporting itself dead
+    auto formRenderer = CreateFormRenderer("FormRenderSetRenderDelegate_002");
+    ASSERT_TRUE(formRenderer);
+    sptr<DeadRemoteObject> deadObj = new DeadRemoteObject();
+
+    // When: bind with the dead remote object
+    formRenderer->SetRenderDelegate(deadObj);
+
+    // Then: fail-closed, delegate and death recipient are both refused
+    EXPECT_TRUE(formRenderer->formRendererDelegate_ == nullptr);
+    EXPECT_TRUE(formRenderer->renderDelegateDeathRecipient_ == nullptr);
+}
+
+/**
+ * @tc.name: FormRenderSetRenderDelegate_003
+ * @tc.desc: SetRenderDelegate keeps the old delegate when iface_cast fails on a foreign-descriptor object.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRenderTest, FormRenderSetRenderDelegate_003, TestSize.Level0)
+{
+    // Given: a renderer whose delegate has already been bound
+    auto formRenderer = CreateFormRenderer("FormRenderSetRenderDelegate_003");
+    ASSERT_TRUE(formRenderer);
+    sptr<MockFormRenderDelegateStub> firstDelegate = new MockFormRenderDelegateStub();
+    formRenderer->SetRenderDelegate(firstDelegate->AsObject());
+    ASSERT_TRUE(formRenderer->formRendererDelegate_ != nullptr);
+    auto recipientBefore = formRenderer->renderDelegateDeathRecipient_;
+    ASSERT_TRUE(recipientBefore != nullptr);
+
+    // When: bind a remote object whose descriptor does not match IFormRendererDelegate
+    sptr<OHOS::AppExecFwk::MockFormIRemoteObject> foreignObj = new OHOS::AppExecFwk::MockFormIRemoteObject();
+    formRenderer->SetRenderDelegate(foreignObj);
+
+    // Then: the old delegate and its death recipient are kept untouched
+    EXPECT_EQ(formRenderer->formRendererDelegate_.GetRefPtr(), firstDelegate.GetRefPtr());
+    EXPECT_EQ(formRenderer->renderDelegateDeathRecipient_.GetRefPtr(), recipientBefore.GetRefPtr());
+}
+
+/**
+ * @tc.name: FormRenderSetRenderDelegate_004
+ * @tc.desc: SetRenderDelegate binds the first valid delegate directly without the manager-delegate check.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRenderTest, FormRenderSetRenderDelegate_004, TestSize.Level0)
+{
+    // Given: a renderer with no delegate and a valid delegate stub
+    auto formRenderer = CreateFormRenderer("FormRenderSetRenderDelegate_004");
+    ASSERT_TRUE(formRenderer);
+    sptr<MockFormRenderDelegateStub> delegate = new MockFormRenderDelegateStub();
+    EXPECT_CALL(*delegate, OnCheckManagerDelegate(_)).Times(0);
+
+    // When: bind the first delegate
+    formRenderer->SetRenderDelegate(delegate->AsObject());
+
+    // Then: the delegate is set and the death recipient is attached; no manager-delegate check is performed
+    EXPECT_EQ(formRenderer->formRendererDelegate_.GetRefPtr(), delegate.GetRefPtr());
+    EXPECT_TRUE(formRenderer->renderDelegateDeathRecipient_ != nullptr);
+}
+
+/**
+ * @tc.name: FormRenderSetRenderDelegate_005
+ * @tc.desc: SetRenderDelegate replaces the old delegate when OnCheckManagerDelegate reports true, reusing the
+ *           same death recipient.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRenderTest, FormRenderSetRenderDelegate_005, TestSize.Level0)
+{
+    // Given: a renderer with an already-bound delegate
+    auto formRenderer = CreateFormRenderer("FormRenderSetRenderDelegate_005");
+    ASSERT_TRUE(formRenderer);
+    sptr<MockFormRenderDelegateStub> firstDelegate = new MockFormRenderDelegateStub();
+    EXPECT_CALL(*firstDelegate, OnCheckManagerDelegate(_)).Times(0);
+    formRenderer->SetRenderDelegate(firstDelegate->AsObject());
+    ASSERT_TRUE(formRenderer->formRendererDelegate_ != nullptr);
+    auto recipientBefore = formRenderer->renderDelegateDeathRecipient_;
+    ASSERT_TRUE(recipientBefore != nullptr);
+
+    // When: a new delegate passes the manager-delegate check
+    sptr<MockFormRenderDelegateStub> secondDelegate = new MockFormRenderDelegateStub();
+    EXPECT_CALL(*secondDelegate, OnCheckManagerDelegate(_)).WillOnce(DoAll(SetArgReferee<0>(true), Return(ERR_OK)));
+    formRenderer->SetRenderDelegate(secondDelegate->AsObject());
+
+    // Then: the delegate is replaced and the same death recipient instance is reused
+    EXPECT_EQ(formRenderer->formRendererDelegate_.GetRefPtr(), secondDelegate.GetRefPtr());
+    EXPECT_EQ(formRenderer->renderDelegateDeathRecipient_.GetRefPtr(), recipientBefore.GetRefPtr());
+}
+
+/**
+ * @tc.name: FormRenderSetRenderDelegate_006
+ * @tc.desc: SetRenderDelegate keeps the old delegate (fail-closed) when OnCheckManagerDelegate succeeds without
+ *           setting checkFlag, and re-attaches the death recipient to the old delegate.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRenderTest, FormRenderSetRenderDelegate_006, TestSize.Level0)
+{
+    // Given: a renderer with an already-bound delegate
+    auto formRenderer = CreateFormRenderer("FormRenderSetRenderDelegate_006");
+    ASSERT_TRUE(formRenderer);
+    sptr<MockFormRenderDelegateStub> firstDelegate = new MockFormRenderDelegateStub();
+    EXPECT_CALL(*firstDelegate, OnCheckManagerDelegate(_)).Times(0);
+    formRenderer->SetRenderDelegate(firstDelegate->AsObject());
+    ASSERT_TRUE(formRenderer->formRendererDelegate_ != nullptr);
+    auto recipientBefore = formRenderer->renderDelegateDeathRecipient_;
+    ASSERT_TRUE(recipientBefore != nullptr);
+
+    // When: the new delegate answers OK but leaves checkFlag untouched (proxy early-return equivalence)
+    sptr<MockFormRenderDelegateStub> secondDelegate = new MockFormRenderDelegateStub();
+    EXPECT_CALL(*secondDelegate, OnCheckManagerDelegate(_)).WillOnce(Return(ERR_OK));
+    formRenderer->SetRenderDelegate(secondDelegate->AsObject());
+
+    // Then: fail-closed, the old delegate survives and the same death recipient is re-attached
+    EXPECT_EQ(formRenderer->formRendererDelegate_.GetRefPtr(), firstDelegate.GetRefPtr());
+    EXPECT_EQ(formRenderer->renderDelegateDeathRecipient_.GetRefPtr(), recipientBefore.GetRefPtr());
+}
+
+/**
+ * @tc.name: FormRenderSetRenderDelegate_007
+ * @tc.desc: SetRenderDelegate follows checkFlag as the authoritative switch even when the check call reports
+ *           an error code, since a real proxy never sets the flag on error paths.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRenderTest, FormRenderSetRenderDelegate_007, TestSize.Level0)
+{
+    // Given: a renderer with an already-bound delegate
+    auto formRenderer = CreateFormRenderer("FormRenderSetRenderDelegate_007");
+    ASSERT_TRUE(formRenderer);
+    sptr<MockFormRenderDelegateStub> firstDelegate = new MockFormRenderDelegateStub();
+    EXPECT_CALL(*firstDelegate, OnCheckManagerDelegate(_)).Times(0);
+    formRenderer->SetRenderDelegate(firstDelegate->AsObject());
+    ASSERT_TRUE(formRenderer->formRendererDelegate_ != nullptr);
+
+    // When: the check call returns an error code but the host-side stub has set checkFlag to true
+    sptr<MockFormRenderDelegateStub> secondDelegate = new MockFormRenderDelegateStub();
+    EXPECT_CALL(*secondDelegate, OnCheckManagerDelegate(_))
+        .WillOnce(DoAll(SetArgReferee<0>(true), Return(ERR_APPEXECFWK_FORM_FORM_NODE_RELEASED)));
+    formRenderer->SetRenderDelegate(secondDelegate->AsObject());
+
+    // Then: the flag is authoritative, the delegate is replaced and the death recipient is re-attached
+    EXPECT_EQ(formRenderer->formRendererDelegate_.GetRefPtr(), secondDelegate.GetRefPtr());
+    EXPECT_TRUE(formRenderer->renderDelegateDeathRecipient_ != nullptr);
+}
+
+/**
+ * @tc.name: FormRenderAddDeathRecipient_001
+ * @tc.desc: AddDeathRecipientToRenderDelegate exits early when no delegate is bound and creates no recipient.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRenderTest, FormRenderAddDeathRecipient_001, TestSize.Level0)
+{
+    // Given: a form renderer whose delegate is null
+    auto formRenderer = CreateFormRenderer("FormRenderAddDeathRecipient_001");
+    ASSERT_TRUE(formRenderer);
+    ASSERT_TRUE(formRenderer->formRendererDelegate_ == nullptr);
+
+    // When: attach a death recipient with no delegate present
+    formRenderer->AddDeathRecipientToRenderDelegate();
+
+    // Then: guard exits early, no death recipient is created
+    EXPECT_TRUE(formRenderer->renderDelegateDeathRecipient_ == nullptr);
+}
 } // namespace OHOS::Ace
