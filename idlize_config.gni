@@ -21,9 +21,10 @@ declare_args() {
   # the idlize runner (--arkts-extension) so arkgen/ohosgen emit .ats files,
   # and it also maps the deployment configuration
   # (generation_config/instructive-config.json) to .ats file names.
-  # "ats" is not enabled yet: the API declaration files are still .d.ets and
-  # the ArkTS build of koala_projects/arkoala-arkts still assumes .ets files.
-  idlize_arkts_extension = "ets"
+  # koala_projects/arkoala-arkts uses .ats sources, so "ats" is enabled;
+  # the deployment configuration (generation_config/instructive-config.json)
+  # lists file names with the same suffix.
+  idlize_arkts_extension = "ats"
 }
 
 assert(idlize_arkts_extension == "ets" || idlize_arkts_extension == "ats",

@@ -43,7 +43,7 @@ bindTips 是 ArkUI 弹窗类属性，通过 `bindTips(message, options)` 通用�
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
 | Dynamic API (属性) | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/common.d.ts` | `bindTips(message, options)` 属性声明；`TipsMessageType`、`TipsOptions` 类型 |
-| Static API (arkoala) | `frameworks/bridge/arkts_frontend/koala_projects/inner_api/arkui/component/common.d.ets` | 静态前端 `bindTipsAttribute` 声明 |
+| Static API (arkoala) | `frameworks/bridge/arkts_frontend/koala_projects/inner_api/arkui/component/common.d.ats` | 静态前端 `bindTipsAttribute` 声明 |
 | CAPI / NDK | 无 | bindTips 未暴露 C API |
 
 API 检索建议：
@@ -69,8 +69,8 @@ bindTips 复用 Bubble Pattern，无独立 Pattern 目录和 Bridge。通过 `Is
 | Bubble 节点 | `frameworks/core/components_ng/pattern/bubble/bubble_view.cpp` | `UpdateIsTips()` 设置 Bubble 为 tips 模式 |
 | 统一 Bridge（动态模块） | `frameworks/core/components_ng/pattern/bubble/bridge/bubble_dynamic_module.cpp` | `BubbleDynamicModule` 派生类，`libarkui_bubble.z.so` 入口（Tips 共用） |
 | Inner Modifier | `frameworks/core/components_ng/pattern/bubble/bridge/inner_modifier/bubble_inner_modifier.cpp` | `setIsTipsAppearing` 回调 |
-| 静态 ArkTS 前端 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated/component/common.ets` | 静态生成 `bindTips` 属性 |
-| 静态 Modifier | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated/CommonMethodModifier.ets` | 静态 Modifier `setBindTipsAttribute` |
+| 静态 ArkTS 前端 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated/component/common.ats` | 静态生成 `bindTips` 属性 |
+| 静态 Modifier | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated/CommonMethodModifier.ats` | 静态 Modifier `setBindTipsAttribute` |
 
 独立 SO：`libarkui_bubble.z.so`（与 bindPopup 共用）。
 

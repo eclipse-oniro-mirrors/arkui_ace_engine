@@ -16,11 +16,11 @@
 
 | 关注点 | 稳定路径 | 说明 |
 |--------|----------|------|
-| 自定义组件基类 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/component/customComponent.ets` | `BaseCustomComponent`/`CustomComponentV2 extends BaseCustomComponent` — `@ComponentV2` 标记基类，`_invokeImpl` memo 入口；无原生 V2 观测（仅标记） |
-| 生命周期回调 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/component/customComponent.ets` | `aboutToAppear`/`aboutToDisappear`/`aboutToReuse`/`aboutToRecycle`/`onAttach`/`onDetach` 等回调接入 |
+| 自定义组件基类 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/component/customComponent.ats` | `BaseCustomComponent`/`CustomComponentV2 extends BaseCustomComponent` — `@ComponentV2` 标记基类，`_invokeImpl` memo 入口；无原生 V2 观测（仅标记） |
+| 生命周期回调 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/component/customComponent.ats` | `aboutToAppear`/`aboutToDisappear`/`aboutToReuse`/`aboutToRecycle`/`onAttach`/`onDetach` 等回调接入 |
 | 复用池装饰变量 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/stateManagement/decoratorImpl/decoratorGlobalReusePool.ts` | `GlobalReusePoolDecoratedVariable implements IGlobalReusePoolVariable` — 框架生成的 `__backing_reusePool` 字段实现 |
 | 复用池实现 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/stateManagement/tools/globalReusePool.ts` | `GlobalReusePool`/`GlobalReusePoolRegistry`/`ReusableInfo` — 实际回收池，含 `preRender` 预渲染 |
-| Builder 参数代理 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/component/interop.ets` `registerMakeBuilderParameterStaticProxy` | Builder 参数在静态侧的状态变量绑定代理 |
+| Builder 参数代理 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/component/interop.ats` `registerMakeBuilderParameterStaticProxy` | Builder 参数在静态侧的状态变量绑定代理 |
 | 组件生命周期 SDK 类型 | `<OH_ROOT>/interface/sdk-js/api/arkui/component/customComponent.static.d.ets` | `CustomComponentLifecycle` 接口（`UIUtils.getLifecycle()` 返回类型） |
 | 复用池 SDK 类型 | `<OH_ROOT>/interface/sdk-js/api/arkui/stateManagement/utils.static.d.ets` | `IReusePool`（`getReusableInfo`/`preRender`）/`IReusableInfo`（`count`/`maxCount`/`reuseId`）/`CustomComponentContext`（`getReusePool`/`registerActiveAndInactiveCallback`） |
 
@@ -28,7 +28,7 @@
 
 | 机制 | 源码位置 |
 |------|----------|
-| `@ComponentV2` 仅是标记 | `component/customComponent.ets` — `CustomComponentV2 extends BaseCustomComponent`，无 V2 观测追踪；状态观测由各 `@Local`/`@Param`/`@Computed` 装饰变量独立安装 |
+| `@ComponentV2` 仅是标记 | `component/customComponent.ats` — `CustomComponentV2 extends BaseCustomComponent`，无 V2 观测追踪；状态观测由各 `@Local`/`@Param`/`@Computed` 装饰变量独立安装 |
 | 复用池字段生成 | `decoratorImpl/decoratorGlobalReusePool.ts` — 框架在 `@Component`/`@ComponentV2` 上生成 `__backing_reusePool` 字段，由 `makeGlobalReusePool(reusePool, poolAccepts, owningView)` 工厂创建 |
 | `preRender` 预渲染 | `tools/globalReusePool.ts` `GlobalReusePool.preRender(builder, times)` — 在组件实际需要前预创建多个实例 |
 | `getReusePool()` 查询 | `utils.static.d.ets` `CustomComponentContext.getReusePool()` — 经 `UIUtils.getCustomComponentContext(component)` 获取 |

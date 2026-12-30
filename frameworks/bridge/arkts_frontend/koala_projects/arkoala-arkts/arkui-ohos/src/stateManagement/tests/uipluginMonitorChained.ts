@@ -15,14 +15,14 @@
 
 
 import { tsuite, tcase, test, eq } from 'stateManagement/utest/lib/testFramework'
-import { StateMgmtFactory } from '../../interface/iStateMgmtFactory.ets'
-import { ILocalDecoratedVariable } from 'stateManagement/interface/iDecorators.ets'
-import { IMonitorFunctionDecorator, IMonitorPathsInfo, MonitorPathLambda, MonitorFunction } from 'stateManagement/interface/iMonitorFunctionDecorator.ets'
-import { IMonitor } from 'stateManagement/sdk/iMonitor.ets'
+import { StateMgmtFactory } from '../../interface/iStateMgmtFactory.ats'
+import { ILocalDecoratedVariable } from 'stateManagement/interface/iDecorators.ats'
+import { IMonitorFunctionDecorator, IMonitorPathsInfo, MonitorPathLambda, MonitorFunction } from 'stateManagement/interface/iMonitorFunctionDecorator.ats'
+import { IMonitor } from 'stateManagement/sdk/iMonitor.ats'
 import { ExtendableComponent } from 'stateManagement/base/extendableComponent'
 
 import { ClassA } from 'stateManagement/utest/uiPlugin/uipluginObservedObject3'
-import { ObserveSingleton } from '../../base/observeSingleton.ets';
+import { ObserveSingleton } from '../../base/observeSingleton.ats';
 
 // UI plugin generate
 interface ParentComponent_init_update_struct {

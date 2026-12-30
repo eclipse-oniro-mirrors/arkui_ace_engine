@@ -22,7 +22,7 @@
 | 具体类 | `frameworks/bridge/declarative_frontend/ark_modifier/src/` | 60+ 组件 Modifier（*_modifier.ts），extends 组件 Ark 基类 implements AttributeModifier<T> |
 | 装配 | `frameworks/bridge/declarative_frontend/ark_modifier/src/modifier_utilities.ts` | ModifierUtils：applyAndMergeModifier/applySetOnChange/applyPeer/putDirtyModifier |
 | 静态类 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-preprocessed/arkui/` | 生成式 *Modifier.ets（applyModifierPatch0 按 flagArray 调 peer setter） |
-| 静态基类边界 | 同上 `CommonMethodModifier.ets` | attributeModifier 占位 throw Not implemented（真实挂接由 hooks/peer） |
+| 静态基类边界 | 同上 `CommonMethodModifier.ats` | attributeModifier 占位 throw Not implemented（真实挂接由 hooks/peer） |
 | C-API setter | `frameworks/core/components_ng/pattern/<comp>/bridge/` | 各组件 *AttributeModifier::SetXxxImpl 每属性 setter |
 | C-API 实现 | `frameworks/core/interfaces/native/implementation/` | GeneratedModifier 原生实现 |
 

@@ -64,7 +64,7 @@ ohos_shared_library("pluginComponent_ani") {
 #构建abc
 generate_static_abc("pluginComponent") {
   base_url = "./ets"
-  files = [ "./ets/@ohos.pluginComponent.ets" ]
+  files = [ "./ets/@ohos.pluginComponent.ats" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/pluginComponent.abc"
 }

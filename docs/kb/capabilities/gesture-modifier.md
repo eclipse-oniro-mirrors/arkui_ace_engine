@@ -19,9 +19,9 @@ Gesture Modifier 是 ArkUI 在组件不变的情况下动态构建、替换和�
 | Dynamic 公共入口 | `frameworks/bridge/declarative_frontend/jsview/js_view_abstract.cpp` | `gestureModifier` 从组件公共属性进入 Dynamic 前端的入口 |
 | Dynamic 前端对象 | `frameworks/bridge/declarative_frontend/ark_component/src/ArkComponent.ts` | UIGestureEvent、Handler 分发、应用、删除和清理的前端实现 |
 | Dynamic Native Bridge | `frameworks/bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_common_bridge.cpp` | 将 Handler 参数转换为 Node Modifier 调用 |
-| Static hook | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/hooks/index.ets` | Static 普通组件的 gestureModifier 应用与清理入口；排查 peer hook 风险的首选位置 |
-| Static UIGestureEvent | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/component/common.ets` | Static 添加、并行添加、按 tag 删除和清理入口 |
-| Static Handler | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/component/gesture.ets` | Static GestureHandler 和 GestureGroupHandler 到 Gesture 对象的转换 |
+| Static hook | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/hooks/index.ats` | Static 普通组件的 gestureModifier 应用与清理入口；用于排查 peer hook 风险 |
+| Static UIGestureEvent | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/component/common.ats` | Static 添加、并行添加、按 tag 删除和清理入口 |
+| Static Handler | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/component/gesture.ats` | Static GestureHandler 和 GestureGroupHandler 到 Gesture 对象的转换 |
 | Static Accessor | `frameworks/core/interfaces/native/implementation/gesture_ops_accessor.cpp` | Static GestureOps 到内部 Gesture Modifier 的访问层 |
 | Node Modifier | `frameworks/core/interfaces/native/node/node_gesture_modifier.cpp` | Gesture 创建、参数设置、节点挂载、按 tag 删除和清理的核心桥接 |
 | 节点手势存储 | `frameworks/core/components_ng/event/gesture_event_hub.cpp` | Modifier Gesture、备份和 recognizer hierarchy 的权威存储与更新 |
@@ -52,7 +52,7 @@ Dynamic 能力从 API 12 开始，后续 Handler 能力按 SDK `@since` 演进�
 | Dynamic 组件属性 | `JSViewAbstract::JsGestureModifier` | 全局 modifier 函数 → ArkComponent → UINativeModule CommonBridge → Node Gesture Modifier |
 | Dynamic Handler | `UIGestureEvent` in `ArkComponent.ts` | Handler 类型分发 → create/add gesture bridge → GestureEventHub |
 | Static 普通组件 | `hookGestureModifier(ArkCommonMethodComponent, ...)` | UIGestureEvent → GestureOps → Static Accessor → Node Gesture Modifier |
-| Static AttributeModifier | 生成的 `CommonMethodModifier.ets` | peer hook → handwritten hooks；用于定位当前实现偏差 |
+| Static AttributeModifier | 生成的 `CommonMethodModifier.ats` | peer hook → handwritten hooks；用于定位当前实现偏差 |
 | Native Public | `ArkUI_NativeGestureAPI_1` | recognizer create → add/remove gesture to node；与 ArkTS Modifier 管理面分开核对 |
 
 ### 测试入口

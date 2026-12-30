@@ -344,4 +344,4 @@ Paint (inherited from TextPattern)
 
 - **Theme**: `frameworks/core/components/hyperlink/hyperlink_theme.h`
 - **Related**: Text component (Hyperlink inherits from TextPattern)
-- **Bridge**: `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated/component/hyperlink.ets`
+- **Bridge**: `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated/component/hyperlink.ats`

@@ -104,7 +104,7 @@ Dialog 基础 Pattern 已完成组件化改造，`bridge/` 目录存在动态模
 | 静态访问器（ActionSheet） | `frameworks/core/components_ng/pattern/dialog/action_sheet/bridge/action_sheet_static_accessor.cpp` | 静态前端 ActionSheet 访问器 |
 | 静态 Peer（CustomDialogController） | `frameworks/core/components_ng/pattern/dialog/custom_dialog/bridge/custom_dialog_controller_static_peer_impl.cpp` | 静态前端 CustomDialogController Peer |
 | 静态 Extender（CustomDialogController） | `frameworks/core/components_ng/pattern/dialog/custom_dialog/bridge/custom_dialog_controller_static_extender_accessor.cpp` | 静态前端 Extender 访问器 |
-| 静态 ArkTS 前端 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/component/customDialogController.ets` | 静态 ArkTS CustomDialogController |
+| 静态 ArkTS 前端 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/component/customDialogController.ats` | 静态 ArkTS CustomDialogController |
 | State Management | `frameworks/bridge/declarative_frontend/state_mgmt/src/lib/common/custom_dialog_controller.ts` | CustomDialogController 状态管理 |
 | node_modifier 委托层 | `frameworks/core/interfaces/native/node/dialog_modifier.cpp` | C++ 属性委托，`GetCustomDialogControllerModel()` |
 | C API Extender | `frameworks/core/interfaces/native/implementation/custom_dialog_controller_extender_accessor.cpp` | C API Extender 访问器 |

@@ -24,8 +24,8 @@ V1 使用 `@Component`/`@State`/`@Prop`/`@Provide` 装饰器；V2 使用 `@Obser
 | V2 源码 | `advanced_ui_component/editabletitlebarv2/source/editabletitlebarv2.ets` | EditableTitleBar V2 组件实现（`@ObservedV2`/`@Trace`） |
 | V2 接口 | `advanced_ui_component/editabletitlebarv2/interfaces/editabletitlebarv2.cpp` | V2 C++ 接口桥接 |
 | V2 JS 接口 | `advanced_ui_component/editabletitlebarv2/interfaces/editabletitlebarv2.js` | V2 JS 接口导出 |
-| 静态 V1 聚合 | `advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.EditableTitleBar.ets` | 静态前端 V1 聚合源码 |
-| 静态 V2 聚合 | `advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.EditableTitleBarV2.ets` | 静态前端 V2 聚合源码 |
+| 静态 V1 聚合 | `advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.EditableTitleBar.ats` | 静态前端 V1 聚合源码 |
+| 静态 V2 聚合 | `advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.EditableTitleBarV2.ats` | 静态前端 V2 聚合源码 |
 | CODEOWNERS | `.gitcode/CODEOWNERS` | `advanced_ui_component/editabletitlebar/ @arkuiadvancedcomponent` |
 
 ### API 入口
@@ -56,8 +56,8 @@ EditableTitleBar 是 ArkTS 应用层高级组件，不涉及底层 Pattern/Bridg
 | 动态前端源码（V2） | `advanced_ui_component/editabletitlebarv2/source/editabletitlebarv2.ets` | ArkTS V2 组件源码（`@ObservedV2`/`@Trace`） |
 | 动态接口桥接（V2） | `advanced_ui_component/editabletitlebarv2/interfaces/editabletitlebarv2.cpp` | V2 NAPI 模块注册 |
 | 动态 JS 接口（V2） | `advanced_ui_component/editabletitlebarv2/interfaces/editabletitlebarv2.js` | V2 JS 接口导出 |
-| 静态前端聚合（V1） | `advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.EditableTitleBar.ets` | 静态前端 V1 聚合组件 |
-| 静态前端聚合（V2） | `advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.EditableTitleBarV2.ets` | 静态前端 V2 聚合组件 |
+| 静态前端聚合（V1） | `advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.EditableTitleBar.ats` | 静态前端 V1 聚合组件 |
+| 静态前端聚合（V2） | `advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.EditableTitleBarV2.ats` | 静态前端 V2 聚合组件 |
 
 ### 关键属性与事件
 

@@ -47,8 +47,8 @@ ohos_shared_library("observer_ani") {
 generate_static_abc("observer") {
   paths_keys = [ "@ohos.arkui.observer" ]
   base_url = "./ets"
-  files = [ "./ets/@ohos.arkui.observer.ets" ]
-  paths_values = [ "./ets/@ohos.arkui.observer.ets" ]
+  files = [ "./ets/@ohos.arkui.observer.ats" ]
+  paths_values = [ "./ets/@ohos.arkui.observer.ats" ]
   dst_file = target_out_dir + "/observer.abc"
   out_puts = [ target_out_dir + "/observer.abc" ]
   is_boot_abc = "True"

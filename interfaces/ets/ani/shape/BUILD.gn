@@ -46,17 +46,17 @@ ohos_shared_library("shape_ani") {
 generate_static_abc("shape_ani_abc") {
   base_url = "./ets"
   files = [
-    "./ets/@ohos.arkui.shape.ets",
-    "./ets/arkui.component.units.ets",
-    "./ets/arkui.component.enums.ets",
+    "./ets/@ohos.arkui.shape.ats",
+    "./ets/arkui.component.units.ats",
+    "./ets/arkui.component.enums.ats",
   ]
   paths_keys = [
     "@ohos.arkui.shape",
     "@ohos.arkui.component.Units",
   ]
   paths_values = [
-    "./ets/@ohos.arkui.shape.ets",
-    "./ets/@ohos.arkui.component.Units.ets",
+    "./ets/@ohos.arkui.shape.ats",
+    "./ets/@ohos.arkui.component.Units.ats",
   ]
   dst_file = target_out_dir + "/shape_ani.abc"
   out_puts = [ target_out_dir + "/shape_ani.abc" ]

@@ -50,7 +50,7 @@ ohos_shared_library("overlayManager_ani") {
 generate_static_abc("overlayManager") {
   base_url = "./ets"
   files = [
-    "./ets/@ohos.overlayManager.ets",
+    "./ets/@ohos.overlayManager.ats",
   ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/overlayManager.abc"

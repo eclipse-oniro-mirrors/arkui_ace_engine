@@ -52,7 +52,7 @@ Row **尚未完成组件化改造**：`pattern/linear_layout/` 下没有 `bridge
 | ArkTS Bridge（动态属性） | `frameworks/bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_row_bridge.cpp` | 解析 Row 属性并调用 Row node modifier |
 | 前端 Modifier（ArkTS 侧） | `frameworks/bridge/declarative_frontend/ark_modifier/src/row_modifier.ts` | Dynamic `RowModifier` 引擎实现入口 |
 | node_modifier 层 | `frameworks/core/interfaces/native/node/row_modifier.cpp` | 间距、对齐和反向属性的 Set/Reset/Get，连接 Bridge、ModelNG 与 Native Node 框架 |
-| Static 前端节点 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/typedNode/ArkRowNode.ets` | Static Row 构造参数和属性进入 peer 的入口 |
+| Static 前端节点 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/typedNode/ArkRowNode.ats` | Static Row 构造参数和属性进入 peer 的入口 |
 | Static generated modifier | `frameworks/core/interfaces/native/implementation/row_modifier.cpp` | Static 类型转换、节点构造和属性委托，落到 `RowModelNG` / `RowModelNGStatic` |
 | C API（通用 Native Node） | `interfaces/native/node/style_modifier.cpp`、`interfaces/native/native_node.h` | Row 没有专属 `row_native_impl.cpp`；公共属性由通用 style modifier 分发到 Row node modifier |
 
@@ -100,7 +100,7 @@ Row 功能域：`specs/05-ui-components/01-layout-components/09-row/`（功能 I
 ## 调试入口
 
 - 节点创建：从 `RowModelNG` 确认节点以横向 `LinearLayoutPattern` 创建，并检查布局属性是否写入。
-- 属性链路：Dynamic 从 `ArkRow.ts` / JSView 或 ArkTS Bridge 向 node modifier 追踪；Static 从 `ArkRowNode.ets` 向 generated modifier 和 Static Model 追踪。
+- 属性链路：Dynamic 从 `ArkRow.ts` / JSView 或 ArkTS Bridge 向 node modifier 追踪；Static 从 `ArkRowNode.ats` 向 generated modifier 和 Static Model 追踪。
 - 布局链路：从 `LinearLayoutPattern`、`LinearLayoutProperty` 进入 `LinearLayoutAlgorithm`，再到共享 `FlexLayoutAlgorithm`。
 - Native Node：按 `NODE_ROW_` 或 `NODE_LINEAR_LAYOUT_` 属性名从 `style_modifier.cpp` 追踪到 `row_modifier.cpp`。
 - 回归验证：优先运行 `test/unittest/core/pattern/linear_layout/`，再补充 Row modifier、Native Node 或组件测试样例。

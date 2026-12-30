@@ -49,8 +49,8 @@ DynamicLayout **已完成组件化改造**，动态模块映射为 `dynamiclayou
 | Dynamic Modifier | `frameworks/core/components_ng/pattern/dynamiclayout/bridge/dynamic_layout_dynamic_modifier.cpp` | 解析结果到 DynamicLayoutModelNG 的创建和更新入口 |
 | Dynamic Module | `frameworks/core/components_ng/pattern/dynamiclayout/bridge/dynamic_layout_dynamic_module.cpp` | DynamicLayout/LazyDynamicLayout 动态模块导出及 Dynamic modifier 接入 |
 | node modifier 委托层 | `frameworks/core/interfaces/native/node/dynamic_layout_modifier.cpp` | 通过 DynamicModuleHelper 取得 DynamicLayout 动态 modifier |
-| Static 前端组件 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.components.ArkDynamicLayout.ets` | Static 组件 peer 和属性入口 |
-| Static handwritten hook | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/hooks/DynamicLayoutHandWritten.ets` | Static LayoutAlgorithm 类型分流及 ANI 调用入口 |
+| Static 前端组件 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.components.ArkDynamicLayout.ats` | Static 组件 peer 和属性入口 |
+| Static handwritten hook | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/hooks/DynamicLayoutHandWritten.ats` | Static LayoutAlgorithm 类型分流及 ANI 调用入口 |
 | Static ANI module | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/ani/native/dynamiclayout/dynamiclayout_module.cpp` | Static 参数、FrameNode 和自定义回调到 native modifier 的转换入口 |
 | Static ANI modifier | `frameworks/core/components_ng/pattern/dynamiclayout/bridge/dynamic_layout_static_ani_modifier.cpp` | Static 节点构造及各类算法参数写入 ModelNG 的入口 |
 

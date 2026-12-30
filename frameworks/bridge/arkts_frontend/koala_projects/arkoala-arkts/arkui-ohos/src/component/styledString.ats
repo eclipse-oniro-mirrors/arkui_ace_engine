@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-// this file will be merged with ../generated/component/styledString.ets at the preprocessor step of abc compilation.
+// this file will be merged with ../generated/component/styledString.ats at the preprocessor step of abc compilation.
 import { CustomSpanNative } from './idlize'
 
 export abstract class CustomSpan {

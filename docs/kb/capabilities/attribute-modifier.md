@@ -10,7 +10,7 @@
 
 ArkTS `AttributeModifier<T>` 的实现在 ark_component TS 层（`ArkComponent.ts` 的 `applyUIAttributes`/`applyUIAttributesInit`）+ 原生模块（`setSupportedUIState`/`getUIState`）。**不在 declarative_frontend C++**（`js_view_abstract.cpp` 仅注册 drawModifier/gestureModifier，无 attributeModifier）。命令式 `CommonModifier`/`XxxModifier` 类是 AttributeModifier 的一种"实现者"，但属 04-05-06 组件Modifier 域，非本主题。
 
-行为事实以 SDK 类型声明（`common.d.ts`/`common.static.d.ets`/`enums.static.d.ets`）、ArkTS 实现（`ArkComponent.ts`/`ArkCommonModifier.ets`）、测试与长期规格为准；本页仅作路由导航，不重复行为矩阵。
+行为事实以 SDK 类型声明（`common.d.ts`/`common.static.d.ets`/`enums.static.d.ets`）、ArkTS 实现（`ArkComponent.ts`/`ArkCommonModifier.ats`）、测试与长期规格为准；本页仅作路由导航，不重复行为矩阵。
 
 ## 快速路由
 
@@ -19,7 +19,7 @@ ArkTS `AttributeModifier<T>` 的实现在 ark_component TS 层（`ArkComponent.t
 | 关注点 | 稳定路径 | 说明 |
 |--------|----------|------|
 | **动态分发（主角）** | `frameworks/bridge/declarative_frontend/ark_component/src/ArkComponent.ts` | `applyUIAttributesInit` 按方法存在性 OR 状态位→`setSupportedUIState`；`applyUIAttributes` getUIState→按位调 6 个 apply |
-| 静态分发 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/typedNode/ArkCommonModifier.ets` | `applyUIAttributes`/`applyUIAttributesUpdate`，UI_STATE_* 常量 |
+| 静态分发 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/typedNode/ArkCommonModifier.ats` | `applyUIAttributes`/`applyUIAttributesUpdate`，UI_STATE_* 常量 |
 | 原生状态机 | `getUINativeModule().setSupportedUIState/getUIState` | 注册/查询 UI 状态位掩码 |
 | C-API 类型 | `frameworks/core/interfaces/native/generated/interface/arkoala_api_generated.h` | `Ark_AttributeModifier` peer、`Ark_AttributeModifierState` 枚举 |
 | C-API 实现 | `frameworks/core/interfaces/native/implementation/*_modifier.cpp` | GeneratedModifier `*AttributeModifier::SetXxxImpl` 每属性 setter |
@@ -40,7 +40,7 @@ ArkTS `AttributeModifier<T>` 的实现在 ark_component TS 层（`ArkComponent.t
 | 动态装配 | `ArkComponent.ts` peer | `.attributeModifier(m)` 绑定到 peer |
 | 动态状态注册 | `ArkComponent.ts` | applyUIAttributesInit 按方法存在性 OR UI_STATE_* → setSupportedUIState |
 | 动态分发 | `ArkComponent.ts` | getUIState → applyNormalAttribute 始终 + 5 状态态按位条件 |
-| 静态分发 | `ArkCommonModifier.ets` | applyUIAttributes(state=monitoredStates) + applyUIAttributesUpdate 状态变化重应用 |
+| 静态分发 | `ArkCommonModifier.ats` | applyUIAttributes(state=monitoredStates) + applyUIAttributesUpdate 状态变化重应用 |
 | C-API 落地 | `implementation/*_modifier.cpp` | *AttributeModifier::SetXxxImpl → ModelStatic::SetXxx |
 
 **关键版本**（详见 Feat 规格风险表）：动态 @since 11/@atomicservice 12、静态 @since 23；`applyHoveredAttribute` 动态/静态 @since 26.0.0（后增）；`ModifierUpdateStage` 不存在（实际为 `AttributeModifierState`，风险 R-2）；动态 attributeModifier 无 undefined 重载（风险 R-3）。

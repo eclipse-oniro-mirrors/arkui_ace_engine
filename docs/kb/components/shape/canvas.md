@@ -25,7 +25,7 @@ Canvas 已完成组件化改造：统一 Bridge、Dynamic/Static modifier 和 Ru
 | 组件化 Bridge | `frameworks/core/components_ng/pattern/canvas/bridge/` | 统一 Bridge、Dynamic/Static modifier、Runtime Bridge 和 Dynamic Module |
 | Dynamic 前端组件 | `frameworks/bridge/declarative_frontend/ark_direct_component/src/arkcanvas.ts` | Canvas 创建、属性和 AttributeModifier 前端入口 |
 | Dynamic 上下文对象 | `frameworks/bridge/declarative_frontend/jsview/canvas/` | `CanvasRenderingContext2D`、`CanvasRenderer`、Path2D、ImageData 等绑定入口 |
-| Static 前端补充实现 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/component/canvas.ets`、`frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/hooks/CanvasOpsHandWritten.ets` | Static Canvas 相关手写类型和 Hook 入口 |
+| Static 前端补充实现 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/component/canvas.ats`、`frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/hooks/CanvasOpsHandWritten.ats` | Static Canvas 相关手写类型和 Hook 入口 |
 | Static 互操作实现 | `frameworks/core/interfaces/native/implementation/canvas_modifier.cpp`、`frameworks/core/interfaces/native/implementation/canvas_rendering_context2d_accessor.cpp`、`frameworks/core/interfaces/native/implementation/canvas_renderer_accessor.cpp` | 生成式 Static modifier/accessor 的本仓实现入口 |
 | 动态模块映射与构建 | `adapter/ohos/osal/dynamic_module_helper.cpp`、`frameworks/core/components_ng/pattern/canvas/BUILD.gn`、`adapter/ohos/build/BUILD.gn` | `canvas` 模块映射、源集、外部依赖和独立 SO 聚合入口 |
 | 图像分析适配 | `frameworks/core/common/ai/image_analyzer_manager.h`、`adapter/ohos/osal/image_analyzer_manager.cpp`、`adapter/ohos/osal/image_analyzer_loader.cpp` | Canvas 图像分析开关、上下文 API 与可选运行时插件的排查入口 |

@@ -34,8 +34,8 @@ ohos_shared_library("focusController_ani") {
 generate_static_abc("focusController") {
   base_url = "./ets"
   files = [
-    "./ets/@ohos.arkui.focusController.ets",
-    "./ets/arkui.component.focus.ets",
+    "./ets/@ohos.arkui.focusController.ats",
+    "./ets/arkui.component.focus.ats",
   ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/focusController.abc"

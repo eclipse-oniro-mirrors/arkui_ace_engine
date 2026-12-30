@@ -16,7 +16,7 @@ import("//build/ohos.gni")
 
 generate_static_abc("download_file_button_ets_abc") {
   base_url = "./"
-  files = [ "./@ohos.arkui.advanced.DownloadFileButton.ets" ]
+  files = [ "./@ohos.arkui.advanced.DownloadFileButton.ats" ]
   ui_enable = "True"
   is_boot_abc = "True"
   device_dst_file = "/system/framework/download_file_button_ets_abc.abc"

@@ -1,10 +1,9 @@
-diff --git a/api/arkui/component/formLink.d.ets b/api/arkui/component/formLink.d.ets
+diff --git a/api/arkui/component/formLink.d.ats b/api/arkui/component/formLink.d.ats
 new file mode 100644
 index 0000000..203ea8f
 --- /dev/null
-+++ b/api/arkui/component/formLink.d.ets
-@@ -0,0 +1,117 @@
-+'use static';
++++ b/api/arkui/component/formLink.d.ats
+@@ -0,0 +1,116 @@
 +/*
 + * Copyright (c) 2023 Huawei Device Co., Ltd.
 + * Licensed under the Apache License, Version 2.0 (the "License");
@@ -118,7 +117,7 @@ index 0000000..203ea8f
 + */
 +@ComponentBuilder
 +export declare function FormLink(
-+    options: FormLinkOptions, 
++    options: FormLinkOptions,
 +    content_?: CustomBuilder,
-+): FormLinkAttribute 
++): FormLinkAttribute
 \ No newline at end of file

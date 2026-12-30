@@ -25,7 +25,7 @@ Stack 是 ArkUI 的基础叠放布局容器，用于让多个子组件共享同�
 | Dynamic ArkTS Bridge | `frameworks/bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_stack_bridge.cpp`、`frameworks/bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_stack_bridge.h` | Stack 专属动态属性解析入口 |
 | ArkTS 前端组件与 Modifier | `frameworks/bridge/declarative_frontend/ark_component/src/ArkStack.ts`、`ark_modifier/src/stack_modifier.ts` | Dynamic AttributeModifier 和属性差量更新入口 |
 | node modifier | `frameworks/core/interfaces/native/node/node_stack_modifier.cpp`、`frameworks/core/interfaces/native/node/node_stack_modifier.h` | Stack C++ Set/Reset/Get 入口 |
-| Static 前端节点 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/typedNode/ArkStackNode.ets` | Static Stack 构造参数和属性进入 native peer 的入口 |
+| Static 前端节点 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/typedNode/ArkStackNode.ats` | Static Stack 构造参数和属性进入 native peer 的入口 |
 | Static native 实现 | `frameworks/core/interfaces/native/implementation/stack_modifier.cpp` | Static 构造、属性转换和 PointLight 写入入口 |
 | Native 节点映射与属性分发 | `interfaces/native/node/node_model.cpp`、`interfaces/native/node/style_modifier.cpp` | `ARKUI_NODE_STACK` 创建和公开属性分发入口 |
 | 组件源集归属 | `frameworks/core/components_ng/pattern/BUILD.gn` | Stack 源码由通用 Pattern 源集聚合 |
@@ -57,7 +57,7 @@ Stack **尚未完成组件化改造**：`pattern/stack/` 下没有组件化 `bri
 | ArkTS Bridge（动态属性） | `frameworks/bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_stack_bridge.cpp` | Stack 专属动态属性经 node modifier 写入 `StackModelNG` |
 | 通用 PointLight（系统 API）路径 | `frameworks/bridge/declarative_frontend/ark_component/src/ArkStack.ts` | PointLight 经通用 native module 写入 RenderContext 相关状态 |
 | node_modifier 层 | `frameworks/core/interfaces/native/node/node_stack_modifier.cpp` | 对齐和子节点加载属性的 Set/Reset/Get 实现 |
-| Static 前端节点 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/typedNode/ArkStackNode.ets` | Static Stack 构造参数和属性下发入口 |
+| Static 前端节点 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/typedNode/ArkStackNode.ats` | Static Stack 构造参数和属性下发入口 |
 | Static native 路径 | `frameworks/core/interfaces/native/implementation/stack_modifier.cpp` | Static 构造、Stack options、属性和 PointLight 实现 |
 | C API（NDK） | `interfaces/native/node/node_model.cpp`、`interfaces/native/node/style_modifier.cpp` | 创建 `ARKUI_NODE_STACK`，按 `NODE_STACK_*` 公开枚举分发属性 |
 | 前端 Modifier（ArkTS 侧） | `frameworks/bridge/declarative_frontend/ark_modifier/src/stack_modifier.ts` | `StackModifier` 的 ArkTS AttributeModifier 入口 |

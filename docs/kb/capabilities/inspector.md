@@ -38,7 +38,7 @@ Inspector 是 ArkUI 引擎的组件树序列化与诊断能力，把运行时 `F
 | Static SDK d.ets | `<OH_ROOT>/interface/sdk-js/api/arkui/component/inspector.static.d.ets` | 静态 ArkTS 声明（路径以 SDK 仓实际为准） |
 | NAPI 模块（动态） | `interfaces/napi/kits/inspector/js_inspector.cpp` | 模块名 `arkui.inspector`；仅导出 `createComponentObserver`（组件观察者/布局回调入口） |
 | ANI 模块（静态） | `interfaces/ets/ani/inspector/src/inspector.cpp` | 富 API：`getInspectorTree`/`getInspectorByKey`/`sendEventByKey`/`getFilteredInspectorTree*` 原生绑定 |
-| ANI ArkTS 定义 | `interfaces/ets/ani/inspector/ets/@ohos.arkui.inspector.ets` | `getInspectorTree`、`createComponentObserver`、`InspectorTreeSerializeTool` 等 ArkTS 定义 |
+| ANI ArkTS 定义 | `interfaces/ets/ani/inspector/ets/@ohos.arkui.inspector.ats` | `getInspectorTree`、`createComponentObserver`、`InspectorTreeSerializeTool` 等 ArkTS 定义 |
 | Inner API（AceKit） | `interfaces/inner_api/ace_kit/include/ui/base/inspector_filter.h` | `InspectorFilter`/`FixedAttrBit`/`TreeKey`/`InspectorConfig` 对外暴露 |
 | C API / NDK | 无 | Inspector 不作为 Node C-API 暴露（区别于 modifier 体系），仅 ArkTS + inner-API |
 

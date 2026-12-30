@@ -92,7 +92,7 @@ role: `symptom_surface` / `trigger` / `root_cause_owner` / `fix_location` / `dep
 
 ANI 路径中 DragController 的 `createDragAction` 有两个特有风险点：
 
-1. **UIContextImpl.ets 手动 Sync/Restore 无 try/finally 保护**：`DragControllerImpl.createDragAction()`（`UIContextImpl.ets`）使用 `_Common_Sync_InstanceId`/`_Common_Restore_InstanceId`，中间代码抛异常时 `Restore_InstanceId` 不会执行，导致实例 ID 栈永久错位。与 JS 前端修复前的问题完全一致。
+1. **UIContextImpl.ats 手动 Sync/Restore 无 try/finally 保护**：`DragControllerImpl.createDragAction()`（`UIContextImpl.ats`）使用 `_Common_Sync_InstanceId`/`_Common_Restore_InstanceId`，中间代码抛异常时 `Restore_InstanceId` 不会执行，导致实例 ID 栈永久错位。与 JS 前端修复前的问题完全一致。
 
 2. **ANI 路径 instanceId 重捕获不一致**：`ANIHandleDragAction()` 在 createDragAction 时设置 `dragAsyncContext->instanceId = Container::CurrentIdSafely()`，但 `ANIHandleDragActionStartDrag()` 在 startDrag 时又用 `Container::CurrentIdSafely()` 重写 instanceId。两个函数均实现于 `frameworks/core/interfaces/native/ani/drag_controller_ani_modifier.cpp`。如果 startDrag 在不同上下文被调用，新值可能覆盖原始值，导致拖拽操作执行在错误的 UI 实例上。NAPI 路径不存在此重捕获行为。
 

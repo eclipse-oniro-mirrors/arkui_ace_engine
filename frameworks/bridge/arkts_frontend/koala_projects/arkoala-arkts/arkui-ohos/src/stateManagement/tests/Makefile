@@ -10,7 +10,7 @@ LAUNCHER       = ${PANDA_ARCH_BIN}/ark
 
 # Config compile and launch flags
 COMPILE_FLAGS  = --arktsconfig=./arktsconfig.json
-COMPILETS_FLAGS  = --arktsconfig=./arktsconfig.json --extension=ets
+COMPILETS_FLAGS  = --arktsconfig=./arktsconfig.json --extension=ats
 LAUNCH_FLAGS   = --load-runtimes=ets --boot-panda-files=${PANDA_SDK}/ets/etsstdlib.abc
 
 # Config target
@@ -135,8 +135,8 @@ OBJSTS           = $(patsubst %.ts,${TARGET_PATH}/%.abc,$(SRCSTS))
 # Special framework build source (exclude test and uiPlugin subdirs)
 FRAMEWORK_SRCS = $(shell find ${SRC_PATH} \
 	\( -path utest \) -prune -o \
-	\( -name '*.ets' -print \))
-FRAMEWORK_OBJS = $(patsubst ${SRC_PATH}/%.ets,${TARGET_PATH}/%.abc,$(FRAMEWORK_SRCS))
+	\( -name '*.ats' -print \))
+FRAMEWORK_OBJS = $(patsubst ${SRC_PATH}/%.ats,${TARGET_PATH}/%.abc,$(FRAMEWORK_SRCS))
 FRAMEWORK_TARGET = ${TARGET_PATH}/framework.abc
 
 # Config entry function of program
@@ -150,8 +150,8 @@ $(TARGET): ${OBJSTS}
 	@echo "    linking $@ ..."
 	@${LINKER} --output=$@ -- ${OBJSTS}
 
-${TARGET_PATH}/%.abc: ${SRC_PATH}/%.ets
-	echo "File  EST -> ABC " $<
+${TARGET_PATH}/%.abc: ${SRC_PATH}/%.ats
+	echo "File  ATS -> ABC " $<
 	@mkdir -p $(dir $@)
 	@echo "    compiling $< ..."
 	@${COMPILER} ${COMPILE_FLAGS} --output=$@ $<

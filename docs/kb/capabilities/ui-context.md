@@ -37,15 +37,15 @@ UIContext 是 ArkUI 引擎的核心上下文入口能力，为 ArkTS 和 C API �
 | 动态版 UIContextHelper | `frameworks/bridge/declarative_frontend/engine/jsi/nativeModule/ui_context_helper.h` | AddUIContext/RemoveUIContext/GetUIContext/HasUIContext，线程安全的 instanceId→JSValue 缓存 |
 | 动态版 UIContextHelper 实现 | `frameworks/bridge/declarative_frontend/engine/jsi/nativeModule/ui_context_helper.cpp` | UIContextHelper 实现；GetUIContext 先查缓存再通过 ArkTSUtils::GetContext 回填 |
 | 静态版前端 UIContext | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.UIContext.ts` | 静态版 UIContext 类定义；导入所有子对象 Impl 类；工厂方法返回 new XxxImpl(instanceId_)；所有 Impl 方法通过 Sync_InstanceId/Restore_InstanceId 守卫路由 |
-| 静态版 UIContextImpl | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ets` | 所有子对象 Impl 类实现（RouterImpl/PromptActionImpl/OverlayManagerImpl/ComponentUtilsImpl/FocusControllerImpl/DragControllerImpl 等）+ DetachedRootEntryManager |
-| 静态版 UIContextUtil | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextUtil.ets` | availableInstanceIds_ 实例可用性集合；isAvailable() 校验；Sync_InstanceId/Restore_InstanceId 路由守卫原语 |
+| 静态版 UIContextImpl | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ats` | 所有子对象 Impl 类实现（RouterImpl/PromptActionImpl/OverlayManagerImpl/ComponentUtilsImpl/FocusControllerImpl/DragControllerImpl 等）+ DetachedRootEntryManager |
+| 静态版 UIContextUtil | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextUtil.ats` | availableInstanceIds_ 实例可用性集合；isAvailable() 校验；Sync_InstanceId/Restore_InstanceId 路由守卫原语 |
 | 静态版 ANI common_module | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/ani/native/common/common_module.cpp` | ANI 原生桥接实现；getWindowWidthBreakpoint/getWindowHeightBreakpoint/isEasySplit/getPageRootNode 等；通过 PipelineContext::GetContextByContainerId(instanceId) 获取上下文 |
 | 静态版 UIContext IDL | `frameworks/bridge/arkts_frontend/arkoala_generator/arkui_extra_idl/arkui-iuicontext.idl` | 静态版 IUIContext IDL 定义 |
 | 静态版 UIContext 文本工具 IDL | `frameworks/bridge/arkts_frontend/arkoala_generator/arkui_extra_idl/arkui-uicontext-text-utils.idl` | 静态版 MeasureUtils/Font 相关 IDL |
 | 静态版 UIContext UIObserver IDL | `frameworks/bridge/arkts_frontend/arkoala_generator/arkui_extra_idl/arkui-uicontext-uiobserver.idl` | 静态版 UIObserver 相关 IDL |
-| 静态版 Generated 桥接 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated/framework/ohos.arkui.UIContext.ets` | IDL 生成的静态桥接胶水代码（自动生成，勿手动修改） |
-| 静态版 ComponentContent Transfer | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/handwritten/transfer/UIContextTransfer.ets` | ComponentContent/PeerNode 转移机制 |
-| 静态版 Inner API 类型 | `frameworks/bridge/arkts_frontend/koala_projects/inner_api/arkui/base/UIContextUtil.d.ets` | UIContextUtil 的 .d.ets 类型声明 |
+| 静态版 Generated 桥接 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated/framework/ohos.arkui.UIContext.ats` | IDL 生成的静态桥接胶水代码（自动生成，勿手动修改） |
+| 静态版 ComponentContent Transfer | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/handwritten/transfer/UIContextTransfer.ats` | ComponentContent/PeerNode 转移机制 |
+| 静态版 Inner API 类型 | `frameworks/bridge/arkts_frontend/koala_projects/inner_api/arkui/base/UIContextUtil.d.ats` | UIContextUtil 的 .d.ats 类型声明 |
 | 静态版 ANI Modifier（通用方法） | `frameworks/core/interfaces/native/ani/common_ani_modifier.cpp` | UIContext 通用方法的 ANI 原生实现（1409 行）；Sync_InstanceId/Restore_InstanceId/isAvailable/IsEasySplit/getWindowWidthBreakpoint/FreezeUINode 等 |
 | 静态版 ANI common_node Modifier | `frameworks/core/interfaces/native/ani/common_node_ani_modifier.cpp` | FrameNode 相关 ANI 原生方法；getFrameNodeById/getAttachedFrameNodeById 等 |
 
@@ -130,12 +130,12 @@ UIContext.vp2px/px2vp → globalThis.vp2px/px2vp（JS 引擎内置）
 |--------|----------|------|
 | IDL 定义 | `frameworks/bridge/arkts_frontend/arkoala_generator/arkui_extra_idl/arkui-iuicontext.idl` | IUIContext IDL；定义 UIContext 接口、getXxx 工厂方法签名、直接方法签名 |
 | IDL 补充 | `arkui-uicontext-text-utils.idl` + `arkui-uicontext-uiobserver.idl`（同目录） | MeasureUtils/Font 和 UIObserver 的 IDL 补充 |
-| Generated 桥接 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated/framework/ohos.arkui.UIContext.ets` | IDL 生成的静态桥接胶水代码；import UIContext + extractors |
+| Generated 桥接 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated/framework/ohos.arkui.UIContext.ats` | IDL 生成的静态桥接胶水代码；import UIContext + extractors |
 | Handwritten 主类 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.UIContext.ts` | 手写 UIContext 类；所有 getXxx 工厂方法 + 直接方法 + isAvailable/setResourceManagerCacheMaxCountForHSP 等 |
-| Impl 子对象 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ets` | 所有子对象 Impl 类；每个方法 Sync_InstanceId + ArkUIAniModule._Xxx_yyy + Restore_InstanceId |
-| UIContextUtil 路由守卫 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextUtil.ets` | availableInstanceIds_ 集合管理；isAvailable()；Sync_InstanceId/Restore_InstanceId 原语 |
-| Inner API 类型 | `frameworks/bridge/arkts_frontend/koala_projects/inner_api/arkui/base/UIContextUtil.d.ets` | UIContextUtil 的 .d.ets 类型声明 |
-| ComponentContent Transfer | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/handwritten/transfer/UIContextTransfer.ets` | ComponentContent/PeerNode 转移机制；用于 openCustomDialog/executeDrag/createFromBuilder 等需要离屏渲染的 API |
+| Impl 子对象 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ats` | 所有子对象 Impl 类；每个方法 Sync_InstanceId + ArkUIAniModule._Xxx_yyy + Restore_InstanceId |
+| UIContextUtil 路由守卫 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextUtil.ats` | availableInstanceIds_ 集合管理；isAvailable()；Sync_InstanceId/Restore_InstanceId 原语 |
+| Inner API 类型 | `frameworks/bridge/arkts_frontend/koala_projects/inner_api/arkui/base/UIContextUtil.d.ats` | UIContextUtil 的 .d.ats 类型声明 |
+| ComponentContent Transfer | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/handwritten/transfer/UIContextTransfer.ats` | ComponentContent/PeerNode 转移机制；用于 openCustomDialog/executeDrag/createFromBuilder 等需要离屏渲染的 API |
 | ANI Modifier（UIContext 通用方法） | `frameworks/core/interfaces/native/ani/common_ani_modifier.cpp` | 静态版 UIContext 通用方法的 ANI 原生实现（1409 行）；Sync_InstanceId/Restore_InstanceId/isAvailable/IsEasySplit/getWindowWidthBreakpoint/getWindowHeightBreakpoint/GetPageRootNode/setKeyboardAvoidMode/getKeyboardAvoidMode/FreezeUINode/EnableSwipeBack 等 |
 | ANI common_node Modifier | `frameworks/core/interfaces/native/ani/common_node_ani_modifier.cpp` | 静态版 FrameNode 相关 ANI 原生方法；getFrameNodeById/getAttachedFrameNodeById 等 |
 | ANI common_module | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/ani/native/common/common_module.cpp` | ANI 模块注册入口；通过 PipelineContext::GetContextByContainerId(instanceId) 获取上下文 |
@@ -167,7 +167,7 @@ PipelineContext::GetContextByContainerId(instanceId) → PipelineContext → C++
 
 **实例可用性校验**：
 - 动态版：`__availableInstanceIds__.has(instanceId_)`（jsUIContext.js）
-- 静态版：`UIContextUtil.availableInstanceIds_.has(instanceId_)`（UIContextUtil.ets）/ `ArkUIAniModule._Common_isAvailable(instanceId)`（ANI）
+- 静态版：`UIContextUtil.availableInstanceIds_.has(instanceId_)`（UIContextUtil.ats）/ `ArkUIAniModule._Common_isAvailable(instanceId)`（ANI）
 - C API 版：`ArkUI_Context.id` 提取 + PipelineContext 查找
 
 ### 外部依赖入口
@@ -235,7 +235,7 @@ UIContext 功能域：`specs/04-common-capability/12-ui-context/`
 - 子工厂挂载断点：UIContextHelper::GetUIContext、NAPI 子模块注册链路
 - 动态版子对象路由断点：jsUIContext.js 的 withInstanceId(instanceId_) 包装、globalThis.requireNapi 模块加载
 - 静态版子对象路由断点：@ohos.arkui.UIContext.ts 的 Sync_InstanceId/Restore_InstanceId、ArkUIAniModule 调用
-- 实例可用性断点：UIContextUtil.ets availableInstanceIds_、UIContextHelper::RemoveUIContext 容器销毁回调
+- 实例可用性断点：UIContextUtil.ats availableInstanceIds_、UIContextHelper::RemoveUIContext 容器销毁回调
 
 ## 相关主题
 

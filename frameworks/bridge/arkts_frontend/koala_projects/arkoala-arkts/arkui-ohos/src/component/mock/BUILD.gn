@@ -16,7 +16,7 @@ import("//build/config/components/ets_frontend/ets2abc_config.gni")
 generate_static_abc("graphics3d_scene_stub") {
   ui_enable = "True"
   base_url = "."
-  files = [ "./graphics3d.Scene.ets" ]
+  files = [ "./graphics3d.Scene.ats" ]
   dst_file = "$target_out_dir/graphics3d_Scene.abc"
   out_puts = [ "$target_out_dir/graphics3d_Scene.abc" ]
 }
@@ -24,7 +24,7 @@ generate_static_abc("graphics3d_scene_stub") {
 generate_static_abc("graphics3d_scene_resources_stub") {
   ui_enable = "True"
   base_url = "."
-  files = [ "./graphics3d.SceneResources.ets" ]
+  files = [ "./graphics3d.SceneResources.ats" ]
   dst_file = "$target_out_dir/graphics3d_SceneResources.abc"
   out_puts = [ "$target_out_dir/graphics3d_SceneResources.abc" ]
 }
@@ -32,7 +32,7 @@ generate_static_abc("graphics3d_scene_resources_stub") {
 generate_static_abc("window_animation_manager_stub") {
   ui_enable = "True"
   base_url = "."
-  files = [ "./@ohos.animation.windowAnimationManager.ets" ]
+  files = [ "./@ohos.animation.windowAnimationManager.ats" ]
   dst_file = "$target_out_dir/ohos_animation_windowAnimationManager.abc"
   out_puts = [ "$target_out_dir/ohos_animation_windowAnimationManager.abc" ]
 }

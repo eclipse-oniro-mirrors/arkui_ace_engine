@@ -33,7 +33,7 @@ TextInput 是单行文本编辑组件，与 TextArea **共享** `TextFieldPatter
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
 | Dynamic | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/text_input.d.ts` | 公共契约 `TextInputAttribute`(~63)、`InputType`(14)/`ContentType`(38)/`EnterKeyType`/`TextInputStyle`/`PasswordIcon`/`UnderlineColor`/`SubmitEvent`/回调类型 |
-| Static | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/typedNode/ArkTextInputNode.ets` | 静态 typed node |
+| Static | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/typedNode/ArkTextInputNode.ats` | 静态 typed node |
 | Modifier Dynamic | `<OH_ROOT>/interface/sdk-js/api/arkui/TextInputModifier.d.ts` | 动态 Modifier |
 | C API | `interfaces/native/native_node.h`（`ARKUI_NODE_TEXT_INPUT=7`；attrs `NODE_TEXT_INPUT_*`；events `NODE_TEXT_INPUT_ON_*`） | NDK 面 |
 | C API 枚举 | `interfaces/native/node_attributes/text_input.h` | `ArkUI_TextInputType`/`ArkUI_CancelButtonStyle`/`ArkUI_TextInputContentType`/`ArkUI_TextInputStyle` |
@@ -45,7 +45,7 @@ TextInput 已完成组件化改造（在 `adapter/ohos/osal/dynamic_module_helpe
 
 | 路径 | 入口文件 | 说明 |
 |------|----------|------|
-| 前端 JS/TS 定义 | `frameworks/bridge/declarative_frontend/ark_direct_component/src/arktextinput.ts`（动态）+ `ArkTextInputNode.ets`（静态） | 前端组件类 |
+| 前端 JS/TS 定义 | `frameworks/bridge/declarative_frontend/ark_direct_component/src/arktextinput.ts`（动态）+ `ArkTextInputNode.ats`（静态） | 前端组件类 |
 | 统一 Bridge | `frameworks/core/components_ng/pattern/text_input/bridge/arkts_native_text_input_bridge.cpp` | `TextInputBridge`，`RegisterTextInputAttributes` |
 | Dynamic Modifier | `frameworks/core/components_ng/pattern/text_input/bridge/text_input_dynamic_modifier.cpp` | `ArkUI_AttributeItem`→`TextFieldModelNG::Set*` 派发 |
 | Static Modifier | `frameworks/core/components_ng/pattern/text_input/bridge/text_input_static_modifier.cpp` | 静态编译路径 |

@@ -22,7 +22,7 @@ Each component follows this structure:
 
 ```
 {component}/
-├── @ohos.arkui.advanced.{ComponentName}.ets   # Main component implementation
+├── @ohos.arkui.advanced.{ComponentName}.ats   # Main component implementation
 ├── BUILD.gn                                    # Build configuration
 ├── ets/                                        # Additional ets files (if any)
 ├── src/                                        # C++ ANI backend (rare, only FormMenu)
@@ -32,7 +32,7 @@ Each component follows this structure:
 ### Bytecode Generation Pipeline
 
 ```
-ArkTS Source (.ets)
+ArkTS Source (.ats)
     ↓
 Ets2ABC Compiler
     ↓
@@ -109,7 +109,7 @@ if (ace_engine_feature_wearable) {
 **Uniqueness**: FormMenu is the **only** component with a C++ ANI backend.
 
 ```
-ArkTS Layer: @ohos.arkui.advanced.FormMenu.ets
+ArkTS Layer: @ohos.arkui.advanced.FormMenu.ats
     ↓ requestPublishFormWithSnapshot()
 C++ Layer: formmenu.cpp
     ↓ FormMgr::GetInstance().RequestPublishFormWithSnapshot()
@@ -117,7 +117,7 @@ System: Form Management Service
 ```
 
 **Key files**:
-- ArkTS: [formmenu/ets/arkui.FormMenu.formMenuItem.ets](formmenu/ets/arkui.FormMenu.formMenuItem.ets)
+- ArkTS: [formmenu/ets/arkui.FormMenu.formMenuItem.ats](formmenu/ets/arkui.FormMenu.formMenuItem.ats)
 - C++: [formmenu/src/formmenu.cpp](formmenu/src/formmenu.cpp:223-240)
 
 **Constraints**:
@@ -215,7 +215,7 @@ if (deviceInfo.deviceType === 'wearable') {
 **Problem**: ANI method signature mismatch between ArkTS and C++
 
 **Check**:
-- ArkTS signature: [formmenu/ets/arkui.FormMenu.formMenuItem.ets](formmenu/ets/arkui.FormMenu.formMenuItem.ets)
+- ArkTS signature: [formmenu/ets/arkui.FormMenu.formMenuItem.ats](formmenu/ets/arkui.FormMenu.formMenuItem.ats)
 - C++ signature: [formmenu/src/formmenu.cpp](formmenu/src/formmenu.cpp)
 - Parameter types and count must match exactly
 
@@ -255,7 +255,7 @@ backgroundColor: $r('sys.color.ohos_id_color_background')
 import("//build/ohos/ace/ace.gni")
 
 ets_abc("componentname_ets_abc") {
-  sources = [ "@ohos.arkui.advanced.ComponentName.ets" ]
+  sources = [ "@ohos.arkui.advanced.ComponentName.ats" ]
 
   deps = [
     "//foundation/arkui/ace_engine/frameworks/bridge/declarative_frontend:bridge_declare",
@@ -331,8 +331,8 @@ Composite components in [assembled_advanced_ui_component/](assembled_advanced_ui
 
 ### Source Files
 
-- Main component: `@ohos.arkui.advanced.{ComponentName}.ets`
-- Additional files: `{descriptive_name}.ets`
+- Main component: `@ohos.arkui.advanced.{ComponentName}.ats`
+- Additional files: `{descriptive_name}.ats`
 
 ### Bytecode Files
 
@@ -357,7 +357,7 @@ Composite components in [assembled_advanced_ui_component/](assembled_advanced_ui
 ArcButton({ options })
     ↓
 DataProcessUtil.calculate() (geometry)
-    ↓ Source: [@ohos.arkui.advanced.ArcButton.ets:280-320](arcbutton/@ohos.arkui.advanced.ArcButton.ets)
+    ↓ Source: [@ohos.arkui.advanced.ArcButton.ats:280-320](arcbutton/@ohos.arkui.advanced.ArcButton.ats)
 findCircleIntersections() (circle-line intersection)
     ↓
 generatePath() (SVG path string)
@@ -400,9 +400,9 @@ Each component should have tests in `test/` subdirectory:
 ```typescript
 // Example test structure
 test/
-├── ArcButton.test.ets
-├── ChipGroup.test.ets
-└── DialogV2.test.ets
+├── ArcButton.test.ats
+├── ChipGroup.test.ats
+└── DialogV2.test.ats
 ```
 
 ### Integration Testing

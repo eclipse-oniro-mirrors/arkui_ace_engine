@@ -43,7 +43,7 @@ ace_engine 前端桥接层（bridge）位于 `frameworks/bridge/`，是 ArkTS/JS
 | 生成器 | `frameworks/bridge/arkts_frontend/arkoala_generator/` | arkoala 代码生成器源码（**编辑此处而非生成产物**） |
 | arkoala 产物 | `frameworks/bridge/arkts_frontend/arkoala/` | 生成产物（禁止直接编辑） |
 | ANI 模块 | `frameworks/bridge/arkts_frontend/ani_context_module.cpp` | ANI 上下文模块 |
-| koala_projects | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/` | ArkTS 静态项目（`@ohos.arkui.*.ets`/`*.ts`） |
+| koala_projects | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/` | ArkTS 静态项目（`@ohos.arkui.*.ats`/`*.ts`） |
 
 ### 共用桥接
 

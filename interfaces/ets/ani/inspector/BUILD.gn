@@ -50,8 +50,8 @@ ohos_shared_library("inspector_ani") {
 generate_static_abc("inspector") {
   base_url = "./ets"
   files = [
-    "./ets/@ohos.arkui.inspector.ets",
-    "./ets/arkui.component.units.ets",
+    "./ets/@ohos.arkui.inspector.ats",
+    "./ets/arkui.component.units.ats",
   ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/inspector.abc"

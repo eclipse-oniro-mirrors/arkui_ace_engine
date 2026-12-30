@@ -19,7 +19,7 @@ MediaQuery 是 ArkUI 提供的 `@ohos.mediaquery` 模块能力，用于创建媒
 | 条件解析与匹配 | `frameworks/bridge/common/media_query/media_queryer.cpp`、`frameworks/bridge/common/media_query/media_queryer.h` | MediaQuery 条件规则、解析和匹配入口 |
 | 媒体特征收集 | `frameworks/bridge/common/media_query/media_query_info.cpp`、`frameworks/bridge/common/media_query/media_query_info.h` | 尺寸、方向、设备和颜色模式等当前媒体信息入口 |
 | Dynamic NAPI 模块 | `interfaces/napi/kits/mediaquery/js_media_query.cpp` | `mediaquery` NAPI 导出、监听对象和回调管理入口 |
-| Static ANI 模块 | `interfaces/ets/ani/mediaquery/src/mediaquery.cpp`、`interfaces/ets/ani/mediaquery/ets/@ohos.mediaquery.ets` | Static ArkTS 模块、ANI 对象和回调绑定入口 |
+| Static ANI 模块 | `interfaces/ets/ani/mediaquery/src/mediaquery.cpp`、`interfaces/ets/ani/mediaquery/ets/@ohos.mediaquery.ats` | Static ArkTS 模块、ANI 对象和回调绑定入口 |
 | Static ArkTS 声明实现 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.mediaquery.ts` | Static 前端类型和模块声明入口 |
 | UIContext Dynamic 入口 | `frameworks/bridge/declarative_frontend/engine/jsUIContext.js` | UIContext 的 MediaQuery 对象创建和 NAPI 模块获取入口 |
 | 前端更新调度 | `frameworks/bridge/declarative_frontend/ng/frontend_delegate_declarative_ng.cpp`、`frameworks/bridge/declarative_frontend/engine/jsi/jsi_declarative_engine.cpp` | 媒体信息更新到前端回调的调度入口 |
@@ -56,7 +56,7 @@ MediaQuery 功能 ID 为 `04-20-01`，规划功能域为 `specs/04-common-capabi
 | 问题 | 优先查看 |
 |------|----------|
 | `@ohos.mediaquery` 模块或 `matchMediaSync` 不可用 | SDK 声明、NAPI BUILD、`js_media_query.cpp` 和 UIContext Dynamic 入口 |
-| Static ArkTS 调用或回调异常 | Static SDK、`@ohos.mediaquery.ets`、ANI 实现、Static 前端声明和 ANI BUILD |
+| Static ArkTS 调用或回调异常 | Static SDK、`@ohos.mediaquery.ats`、ANI 实现、Static 前端声明和 ANI BUILD |
 | 条件匹配结果异常 | `MediaQueryer`、`MediaQueryInfo` 和 media_query 单元测试 |
 | 媒体信息变化后未触发监听 | NAPI/ANI 监听对象、FrontendDelegate 的更新调度和 JSI 回调入口 |
 | UIContext 与模块直调结果不一致 | UIContext API、`jsUIContext.js`、实例作用域和对应 NAPI/ANI 实现 |
