@@ -489,10 +489,6 @@ void ContainerScope::AddLocal(int32_t id)
 void ContainerScope::RemoveLocal(int32_t id)
 {
     localContainerSet_.erase(id);
-    if (localContainerSet_.empty()) {
-        ResetIsolatedThread();
-        return;
-    }
     if (localRecentActiveId_ == id) {
         localRecentActiveId_ = DEFAULT_ID;
     }

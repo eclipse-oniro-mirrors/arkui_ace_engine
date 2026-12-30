@@ -33,9 +33,6 @@ namespace Platform {
 
 void RSWindow::Destroy()
 {
-    if (!vsyncThread_ || !vsyncThread_->joinable()) {
-        return;
-    }
     vsyncRequests_.Push(false);
     vsyncThread_->join();
 }

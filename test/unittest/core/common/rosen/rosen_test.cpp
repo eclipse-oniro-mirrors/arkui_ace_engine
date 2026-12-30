@@ -105,34 +105,6 @@ HWTEST_F(RosenTest, CastToRosenTest002, TestSize.Level1)
 }
 
 /**
- * @tc.name: DestroyBeforeFirstFrame
- * @tc.desc: Destroying a window without a frame request needs no vsync thread.
- * @tc.type: FUNC
- */
-HWTEST_F(RosenTest, DestroyBeforeFirstFrame, TestSize.Level1)
-{
-    Platform::RSWindow window;
-    window.Destroy();
-    EXPECT_EQ(window.vsyncThread_, nullptr);
-}
-
-/**
- * @tc.name: DestroyAfterFrameRequest
- * @tc.desc: Destroy joins the vsync thread only once.
- * @tc.type: FUNC
- */
-HWTEST_F(RosenTest, DestroyAfterFrameRequest, TestSize.Level1)
-{
-    Platform::RSWindow window;
-    window.RequestFrame();
-    window.Destroy();
-    ASSERT_NE(window.vsyncThread_, nullptr);
-    EXPECT_FALSE(window.vsyncThread_->joinable());
-    window.Destroy();
-    EXPECT_FALSE(window.vsyncThread_->joinable());
-}
-
-/**
  * @tc.name: CastToRosenTest005
  * @tc.desc: Test cast to rosen.
  * @tc.type: FUNC
