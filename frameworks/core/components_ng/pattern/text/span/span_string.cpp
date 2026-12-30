@@ -576,7 +576,11 @@ std::vector<RefPtr<SpanBase>> SpanString::GetWholeSpans(int32_t start, int32_t e
         return res;
     }
 
-    auto spans = spansMap_.find(spanType)->second;
+    auto iter = spansMap_.find(spanType);
+    if (iter == spansMap_.end()) {
+        return res;
+    }
+    auto spans = iter->second;
     for (const auto& span : spans) {
         int32_t tempStart = span->GetStartIndex();
         int32_t tempEnd = span->GetEndIndex();

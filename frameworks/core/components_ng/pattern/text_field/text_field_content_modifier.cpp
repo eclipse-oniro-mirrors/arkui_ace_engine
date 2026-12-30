@@ -144,6 +144,7 @@ void TextFieldContentModifier::SetDefaultPropertyValue()
     }
 #endif
     auto textFieldPattern = DynamicCast<TextFieldPattern>(pattern_.Upgrade());
+    CHECK_NULL_VOID(textFieldPattern);
 
     textObscured_ = AceType::MakeRefPtr<PropertyBool>(textFieldPattern->GetTextObscured());
     dragStatus_ = AceType::MakeRefPtr<PropertyBool>(false);

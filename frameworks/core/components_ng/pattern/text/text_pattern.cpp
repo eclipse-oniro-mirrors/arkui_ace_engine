@@ -7313,6 +7313,7 @@ void TextPattern::SelectAIDetect()
     selectDetectorAdapter_->SetTextDetectTypes("");
     auto resultTask = [weak = WeakClaim(this)]() -> void {
         auto textPattern = weak.Upgrade();
+        CHECK_NULL_VOID(textPattern);
         textPattern->isShowAIMenuOption_ = textPattern->PrepareAIMenuOptions(textPattern->aiMenuOptions_);
     };
     selectDetectorAdapter_->SetParseSelectAIResCallBack(std::move(resultTask));

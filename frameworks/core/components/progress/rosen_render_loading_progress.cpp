@@ -27,6 +27,12 @@ constexpr uint8_t RING_BG_BLUR_ALPHA = 150;
 
 } // namespace
 
+RosenRenderLoadingProgress::~RosenRenderLoadingProgress()
+{
+    delete camera_;
+    camera_ = nullptr;
+}
+
 void RosenRenderLoadingProgress::Paint(RenderContext& context, const Offset& offset)
 {
     if (cometParams_.empty()) {

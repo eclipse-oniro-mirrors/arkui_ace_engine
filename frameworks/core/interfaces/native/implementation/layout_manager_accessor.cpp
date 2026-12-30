@@ -261,9 +261,13 @@ Opt_Array_TextRange GetGlyphRangeForCharacterRangeImpl(Ark_LayoutManager peer,
     auto handler = peer->handler.Upgrade();
     CHECK_NULL_RETURN(handler, Converter::ArkValue<Opt_Array_TextRange>(Ark_Empty()));
     auto encodingValue = Converter::OptConvertPtr<TextEncoding>(encoding).value_or(TextEncoding::UTF8);
+    auto startOpt = Converter::OptConvert<int32_t>(charRange->start);
+    auto endOpt = Converter::OptConvert<int32_t>(charRange->end);
+    if (!startOpt.has_value() || !endOpt.has_value()) {
+        return Converter::ArkValue<Opt_Array_TextRange>(Ark_Empty());
+    }
     std::pair<TextRange, TextRange> textRanges =
-        handler->GetGlyphRangeForCharacterRange(Converter::OptConvert<int32_t>(charRange->start).value(),
-            Converter::OptConvert<int32_t>(charRange->end).value(), encodingValue);
+        handler->GetGlyphRangeForCharacterRange(*startOpt, *endOpt, encodingValue);
     std::vector<Ark_TextRange> values;
     auto first = Converter::ArkValue<Ark_TextRange>(textRanges.first);
     values.push_back(first);
@@ -279,9 +283,13 @@ Opt_Array_TextRange GetCharacterRangeForGlyphRangeImpl(Ark_LayoutManager peer,
     auto handler = peer->handler.Upgrade();
     CHECK_NULL_RETURN(handler, Converter::ArkValue<Opt_Array_TextRange>(Ark_Empty()));
     auto encodingValue = Converter::OptConvertPtr<TextEncoding>(encoding).value_or(TextEncoding::UTF8);
+    auto startOpt = Converter::OptConvert<int32_t>(glyphRange->start);
+    auto endOpt = Converter::OptConvert<int32_t>(glyphRange->end);
+    if (!startOpt.has_value() || !endOpt.has_value()) {
+        return Converter::ArkValue<Opt_Array_TextRange>(Ark_Empty());
+    }
     std::pair<TextRange, TextRange> textRanges =
-        handler->GetCharacterRangeForGlyphRange(Converter::OptConvert<int32_t>(glyphRange->start).value(),
-            Converter::OptConvert<int32_t>(glyphRange->end).value(), encodingValue);
+        handler->GetCharacterRangeForGlyphRange(*startOpt, *endOpt, encodingValue);
     std::vector<Ark_TextRange> values;
     auto first = Converter::ArkValue<Ark_TextRange>(textRanges.first);
     values.push_back(first);

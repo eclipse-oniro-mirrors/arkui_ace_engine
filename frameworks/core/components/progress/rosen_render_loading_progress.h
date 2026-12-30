@@ -33,7 +33,7 @@ class RosenRenderLoadingProgress final : public RenderLoadingProgress {
 
 public:
     RosenRenderLoadingProgress() = default;
-    ~RosenRenderLoadingProgress() override = default;
+    ~RosenRenderLoadingProgress() override;
 
     void Paint(RenderContext& context, const Offset& offset) override;
 

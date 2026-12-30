@@ -574,8 +574,10 @@ void RenderText::ShowTextOverlay(const Offset& showOffset, bool isUsingMouse)
         return;
     }
 
+    auto overlayContext = context_.Upgrade();
+    if (!overlayContext) return;
     textOverlay_ =
-        AceType::MakeRefPtr<TextOverlayComponent>(GetThemeManager(), context_.Upgrade()->GetAccessibilityManager());
+        AceType::MakeRefPtr<TextOverlayComponent>(GetThemeManager(), overlayContext->GetAccessibilityManager());
     textOverlay_->SetWeakText(WeakClaim(this));
     textOverlay_->SetLineHeight(selectHeight_);
     Rect paintRect = { Offset::Zero(), GetLayoutParam().GetMaxSize() };

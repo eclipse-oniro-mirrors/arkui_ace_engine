@@ -474,8 +474,10 @@ void TextClockModelNG::CreateWithFontWeightResourceObj(FrameNode* frameNode, con
     const std::string key = "textClockFontWeight";
     pattern->RemoveResObj(key);
     CHECK_NULL_VOID(resObj);
-    auto updateFunc = [pattern, key](const RefPtr<ResourceObject>& obj) {
+    auto updateFunc = [weak = AceType::WeakClaim(AceType::RawPtr(pattern)), key](const RefPtr<ResourceObject>& obj) {
         std::string weightStr;
+        auto pattern = weak.Upgrade();
+        CHECK_NULL_VOID(pattern);
         auto node = pattern->GetHost();
         CHECK_NULL_VOID(node);
         if (ResourceParseUtils::ParseResString(obj, weightStr)) {

@@ -32,6 +32,7 @@ void SetContent(const RefPtr<Component>& component, const std::string& content)
 {
     CHECK_NULL_VOID(component);
     auto pieceComponent = AceType::DynamicCast<PieceComponent>(component);
+    CHECK_NULL_VOID(pieceComponent);
     pieceComponent->SetContent(content);
 }
 
@@ -39,6 +40,7 @@ void SetIcon(const RefPtr<Component>& component, const std::string& icon)
 {
     CHECK_NULL_VOID(component);
     auto pieceComponent = AceType::DynamicCast<PieceComponent>(component);
+    CHECK_NULL_VOID(pieceComponent);
     pieceComponent->SetIcon(icon);
 }
 
@@ -46,6 +48,7 @@ void InitializeStyle(const RefPtr<Component>& component, RefPtr<PieceTheme>& the
 {
     CHECK_NULL_VOID(component);
     auto pieceComponent = AceType::DynamicCast<PieceComponent>(component);
+    CHECK_NULL_VOID(pieceComponent);
     pieceComponent->InitializeStyle(theme);
 }
 
@@ -53,6 +56,7 @@ void SetBorder(const RefPtr<Component>& component, const Border& border)
 {
     CHECK_NULL_VOID(component);
     auto pieceComponent = AceType::DynamicCast<PieceComponent>(component);
+    CHECK_NULL_VOID(pieceComponent);
     pieceComponent->SetBorder(border);
 }
 
@@ -60,6 +64,7 @@ void SetShowDelete(const RefPtr<Component>& component, bool showDelete)
 {
     CHECK_NULL_VOID(component);
     auto pieceComponent = AceType::DynamicCast<PieceComponent>(component);
+    CHECK_NULL_VOID(pieceComponent);
     pieceComponent->SetShowDelete(showDelete);
 }
 
@@ -67,6 +72,7 @@ TextStyle GetTextStyle(const RefPtr<Component>& component)
 {
     CHECK_NULL_RETURN(component, TextStyle());
     auto pieceComponent = AceType::DynamicCast<PieceComponent>(component);
+    CHECK_NULL_RETURN(pieceComponent, TextStyle());
     return pieceComponent->GetTextStyle();
 }
 
@@ -74,6 +80,7 @@ void SetTextStyle(const RefPtr<Component>& component, const TextStyle& textStyle
 {
     CHECK_NULL_VOID(component);
     auto pieceComponent = AceType::DynamicCast<PieceComponent>(component);
+    CHECK_NULL_VOID(pieceComponent);
     pieceComponent->SetTextStyle(textStyle);
 }
 
@@ -81,6 +88,7 @@ void SetOnDelete(const RefPtr<Component>& component, const EventMarker& onDelete
 {
     CHECK_NULL_VOID(component);
     auto pieceComponent = AceType::DynamicCast<PieceComponent>(component);
+    CHECK_NULL_VOID(pieceComponent);
     pieceComponent->SetOnDelete(onDelete);
 }
 

@@ -3901,6 +3901,7 @@ void TextFieldPattern::SelectAIDetect()
     selectDetectorAdapter_->SetTextDetectTypes("");
     auto resultTask = [weak = WeakClaim(this)]() -> void {
         auto pattern = weak.Upgrade();
+        CHECK_NULL_VOID(pattern);
         pattern->isShowAIMenuOption_ = pattern->PrepareAIMenuOptions(pattern->aiMenuOptions_);
     };
     selectDetectorAdapter_->SetParseSelectAIResCallBack(std::move(resultTask));
