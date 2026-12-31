@@ -880,10 +880,17 @@ bool WaterFlowPattern::AdjustOffsetForEdgeEffect(float& delta, int32_t source)
 {
     if (GetScrollEdgeEffect()) {
         // over scroll in drag update from normal to over scroll.
-        float overScroll = layoutInfo_->CalcOverScroll(GetMainContentSize(), delta);
-        if (source == SCROLL_FROM_UPDATE || source == SCROLL_FROM_BAR_OVER_DRAG) {
-            auto friction = CalculateFriction(std::abs(overScroll) / GetMainContentSize());
-            delta *= friction;
+        const float mainContentSize = GetMainContentSize();
+        float overScroll = layoutInfo_->CalcOverScroll(mainContentSize, delta);
+        // safeAreaInset can collapse the content main size to 0. Dividing by that size
+        // yields Inf/NaN and permanently poisons currentOffset_, so skip friction then.
+        if ((source == SCROLL_FROM_UPDATE || source == SCROLL_FROM_BAR_OVER_DRAG) &&
+            std::isfinite(mainContentSize) && GreatNotEqual(mainContentSize, 0.0f) && std::isfinite(overScroll) &&
+            std::isfinite(delta)) {
+            auto friction = CalculateFriction(std::abs(overScroll) / mainContentSize);
+            if (std::isfinite(friction)) {
+                delta *= friction;
+            }
         }
     } else {
         if (layoutInfo_->itemStart_ && Positive(delta)) {

@@ -15,6 +15,8 @@
 
 #include "water_flow_test_ng.h"
 
+#include <cmath>
+
 #include "core/common/container.h"
 
 #define protected public
@@ -2374,5 +2376,53 @@ HWTEST_F(WaterFlowTestNg, WaterFlowReportStartZeroHeightItem002, TestSize.Level1
     UpdateCurrentOffset(MAIN_DELTA); // back to the top
     EXPECT_EQ(pattern_->layoutInfo_->reportStartIndex_, 0)
         << "cached zero-height item at the content top must be reported again after scrolling back";
+}
+
+/**
+ * @tc.name: SpringDragWhenMainSizeZero001
+ * @tc.desc: Spring friction must stay finite when safe-area padding collapses the content main size
+ *           to 0. After the padding is restored, FlowItems should fill the viewport again.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowTestNg, SpringDragWhenMainSizeZero001, TestSize.Level1)
+{
+    WaterFlowModelNG model = CreateWaterFlow();
+    model.SetColumnsTemplate("1fr");
+    model.SetEdgeEffect(EdgeEffect::SPRING, true);
+    CreateWaterFlowItems(TOTAL_LINE_NUMBER * 2);
+    CreateDone();
+    ASSERT_GE(pattern_->layoutInfo_->endIndex_, 0);
+    ASSERT_TRUE(pattern_->GetScrollEdgeEffect());
+
+    PaddingProperty padding;
+    padding.top = CalcLength(WATER_FLOW_HEIGHT / 2.0f);
+    padding.bottom = CalcLength(WATER_FLOW_HEIGHT / 2.0f);
+    layoutProperty_->UpdateSafeAreaPadding(padding);
+    frameNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    FlushUITasks();
+    if (GreatNotEqual(pattern_->GetMainContentSize(), 0.0f)) {
+        frameNode_->GetGeometryNode()->SetFrameSize(SizeF(WATER_FLOW_WIDTH, 0.0f));
+    }
+    ASSERT_FALSE(GreatNotEqual(pattern_->GetMainContentSize(), 0.0f));
+
+    // CalcOverScroll returns 0 when the viewport is neither at start nor at end.
+    pattern_->layoutInfo_->itemStart_ = false;
+    pattern_->layoutInfo_->offsetEnd_ = false;
+    float delta = -24.0f;
+    EXPECT_TRUE(pattern_->AdjustOffsetForEdgeEffect(delta, SCROLL_FROM_UPDATE));
+    EXPECT_TRUE(std::isfinite(delta));
+
+    pattern_->layoutInfo_->itemStart_ = false;
+    pattern_->layoutInfo_->offsetEnd_ = false;
+    pattern_->UpdateCurrentOffset(-24.0f, SCROLL_FROM_UPDATE);
+    EXPECT_TRUE(std::isfinite(pattern_->layoutInfo_->Offset()));
+
+    layoutProperty_->UpdateSafeAreaPadding(PaddingProperty {});
+    frameNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    FlushUITasks();
+    EXPECT_TRUE(std::isfinite(pattern_->layoutInfo_->Offset()));
+    EXPECT_GE(pattern_->layoutInfo_->startIndex_, 0);
+    EXPECT_GE(pattern_->layoutInfo_->endIndex_, pattern_->layoutInfo_->startIndex_);
+    EXPECT_GT(pattern_->GetMainContentSize(), 0.0f);
 }
 } // namespace OHOS::Ace::NG
