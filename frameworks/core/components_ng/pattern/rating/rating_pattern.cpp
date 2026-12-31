@@ -33,6 +33,7 @@
 #include "core/components/rating/rating_theme.h"
 #include "core/components/theme/icon_theme.h"
 #include "core/components_ng/base/inspector_filter.h"
+#include "core/components_ng/base/inspector_id_helper.h"
 #include "core/components_ng/pattern/rating/rating_model_ng.h"
 #include "core/components_ng/pattern/rating/rating_paint_method.h"
 #include "core/components_ng/property/accessibility_property.h"
@@ -44,6 +45,13 @@
 
 namespace OHOS::Ace::NG {
 constexpr int32_t RATING_IMAGE_SUCCESS_CODE = 0b111;
+
+namespace {
+const std::string INSPECTOR_PREFIX = "__RatingField__";
+constexpr int32_t CONTENT_MODIFIER_INDEX = 1;
+const std::vector<std::string> SPECICALIZED_INSPECTOR_INDEXS = { "", "ContentModifier__" };
+} // namespace
+
 constexpr int32_t RATING_IMAGE_SUCCESS_FOCUS_CODE = 0b1111;
 constexpr int32_t DEFAULT_RATING_TOUCH_STAR_NUMBER = 0;
 constexpr int32_t HALF_DIVIDE = 2;
@@ -1042,13 +1050,23 @@ void RatingPattern::OnModifyDone()
     if (IsNeedFocusStyle()) {
         LoadFocusBackground(layoutProperty, ratingTheme, iconTheme);
     }
-    auto callback = [weak = WeakClaim(this)]() {
+    pipeline->AddBuildFinishCallBack([weak = WeakClaim(this)]() {
         auto pattern = weak.Upgrade();
         if (pattern) {
             pattern->InitEvent();
         }
-    };
-    pipeline->AddBuildFinishCallBack(callback);
+    });
+    {
+        const auto hostIdForInspector = host->GetInspectorIdValue("");
+        if (!hostIdForInspector.empty()) {
+            inspectorAutoNumberApplied_ = false;
+            UpdateInspectorId();
+        } else if (!inspectorAutoNumberApplied_) {
+            UpdateInspectorId();
+            InspectorIdHelper::ScheduleUpdateAllInspectorIdsOnBuildFinish(host, "Rating",
+                [](const RefPtr<FrameNode>& rootNode) { UpdateAllRatingInspectorIds(rootNode); });
+        }
+    }
 }
 
 void RatingPattern::InitEvent()
@@ -1215,6 +1233,14 @@ void RatingPattern::FireBuilder()
     host->RemoveChildAndReturnIndex(contentModifierNode_);
     contentModifierNode_ = node;
     CHECK_NULL_VOID(contentModifierNode_);
+
+    std::string key = ExtractKeyFromInspectorId();
+    std::string basePrefix =
+        InspectorIdHelper::BuildComponentBasePrefixFromKey(INSPECTOR_PREFIX, "__RatingField", key);
+    std::string contentModifierId = InspectorIdHelper::ComposeInspectorNodeId(
+        basePrefix, SPECICALIZED_INSPECTOR_INDEXS[CONTENT_MODIFIER_INDEX], key);
+    contentModifierNode_->UpdateInspectorId(contentModifierId);
+
     host->AddChild(contentModifierNode_, 0);
     host->MarkNeedFrameFlushDirty(PROPERTY_UPDATE_MEASURE);
     if (ratingModifier_) {
@@ -1271,6 +1297,61 @@ void RatingPattern::OnColorModeChange(uint32_t colorMode)
     if (IsNeedFocusStyle()) {
         LoadFocusBackground(layoutProperty, ratingTheme, iconTheme);
     }
+}
+
+namespace {
+void UpdateSingleRatingContentModifier(
+    const RefPtr<RatingPattern>& pattern, const std::string& basePrefix, const std::string& callbackKey)
+{
+    if (!pattern) {
+        return;
+    }
+    auto contentModifier = pattern->GetContentModifierNode();
+    if (contentModifier) {
+        std::string contentModifierId = InspectorIdHelper::ComposeInspectorNodeId(
+            basePrefix, SPECICALIZED_INSPECTOR_INDEXS[CONTENT_MODIFIER_INDEX], callbackKey);
+        contentModifier->UpdateInspectorId(contentModifierId);
+    }
+}
+} // namespace
+
+void RatingPattern::UpdateInspectorId()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    InspectorIdHelper::ApplyStandardPatternHostInspectorUpdate(host, INSPECTOR_PREFIX, "__RatingField",
+        [this](const std::string& key) {
+            std::string basePrefix =
+                InspectorIdHelper::BuildComponentBasePrefixFromKey(INSPECTOR_PREFIX, "__RatingField", key);
+            UpdateSingleRatingContentModifier(AceType::Claim(this), basePrefix, key);
+        });
+}
+
+std::string RatingPattern::ExtractKeyFromInspectorId() const
+{
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, "");
+    std::string key = InspectorIdHelper::ExtractKeyFromInspectorId(host, INSPECTOR_PREFIX, "__RatingField");
+    if (!key.empty() && key.find("__RatingField") == 0) {
+        return "";
+    }
+    return key;
+}
+
+void RatingPattern::UpdateAllRatingInspectorIds(const RefPtr<FrameNode>& rootNode)
+{
+    // Tag string matches rating_modifier.h RATING_ETS_TAG ("Rating").
+    InspectorIdHelper::UpdateAllComponentInspectorIds<RatingPattern>(
+        rootNode, "Rating", INSPECTOR_PREFIX, "__RatingField",
+        [](RefPtr<RatingPattern> pattern, const std::string& key) {
+            if (!pattern) {
+                return;
+            }
+            std::string basePrefix =
+                InspectorIdHelper::BuildComponentBasePrefixFromKey(INSPECTOR_PREFIX, "__RatingField", key);
+            UpdateSingleRatingContentModifier(pattern, basePrefix, key);
+                pattern->MarkInspectorAutoNumberApplied();
+        });
 }
 
 void RatingPattern::ReportChangeEvent(const std::string& index)
