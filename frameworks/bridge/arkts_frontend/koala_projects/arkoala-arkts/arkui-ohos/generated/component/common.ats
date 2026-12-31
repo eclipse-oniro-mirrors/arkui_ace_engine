@@ -85,7 +85,8 @@ import { curves_ICurve_serializer } from './../framework/ohos.curves'
 import { Want_serializer } from './../framework/ohos.app.ability.Want'
 import { SymbolGlyphModifier_serializer } from './../framework/SymbolGlyphModifier'
 import { ohos_arkui_UIContext_UIContext_serializer } from './../framework/ohos.arkui.UIContext'
-import { OnScrollFrameBeginCallback } from './scroll'
+import { FocusScrollOptions_serializer, FocusScrollOptions, FocusScrollMode } from './scrollCommon'
+import { ScrollAlign, OnScrollFrameBeginCallback } from './scroll'
 // instructive change start
 import { _animationStart, _animationStop } from "arkui/base/ArkAnimation"
 import { AnimationExtender, TouchEventExtender } from '#generated';
@@ -8492,6 +8493,26 @@ export class ArkScrollableCommonMethodPeer extends ArkCommonMethodPeer {
         ArkUIGeneratedNativeModule._ScrollableCommonMethod_setFadingEdge(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
+    setFocusScrollAlignAttribute(align: ScrollAlign | undefined, options?: FocusScrollOptions): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (align !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const alignTmpValue = (align as ScrollAlign)
+            thisSerializer.writeInt32(alignTmpValue.valueOf())
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        if (options !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const optionsTmpValue = options!
+            FocusScrollOptions_serializer.write(thisSerializer, optionsTmpValue)
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._ScrollableCommonMethod_setFocusScrollAlign(
+            this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
 }
 export interface InputCounterOptions {
     thresholdPercentage?: double;
@@ -13081,6 +13102,21 @@ export interface ScrollableCommonMethod extends CommonMethod {
         }
         throw new Error('Unimplemented method fadingEdge')
     }
+    focusScrollAlign(align: ScrollAlign | undefined, options?: FocusScrollOptions): this {
+        const commonStyle: Array<(instance: CommonMethod) => void> | undefined = this.__get__commonStyles__Internal();
+        if (commonStyle) {
+            (commonStyle as Array<(instance: CommonMethod) => void>).push(
+                (instance: CommonMethod): void => (instance as ScrollableCommonMethod).focusScrollAlign(align, options)
+            );
+            return this;
+        } else {
+            if (this.__is_CustomComponent__Internal()) {
+                throw new Error('ScrollableCommonMethod attribute focusScrollAlign can only be set ' +
+                    'when creating an extendable component.')
+            }
+        }
+        throw new Error('Unimplemented method focusScrollAlign')
+    }
 }
 export type OnWillScrollCallback = (scrollOffset: double, scrollState: ScrollState, scrollSource: ScrollSource) => ScrollResult | undefined;
 export type OnScrollCallback = (scrollOffset: double, scrollState: ScrollState) => void;
@@ -14729,6 +14765,12 @@ export class ArkScrollableCommonMethodComponent extends ArkCommonMethodComponent
     }
     public applyOptionsFinish(traceName: string): void {
         super.applyOptionsFinish(traceName)
+    }
+    public focusScrollAlign(align: ScrollAlign | undefined, options?: FocusScrollOptions): this {
+        const align_casted = align as (ScrollAlign | undefined)
+        const options_casted = options as (FocusScrollOptions | undefined)
+        this.getPeer()?.setFocusScrollAlignAttribute(align_casted, options_casted)
+        return this
     }
 }
 export function $r(value: string, params: Array<RecordData>): global_resource_Resource {

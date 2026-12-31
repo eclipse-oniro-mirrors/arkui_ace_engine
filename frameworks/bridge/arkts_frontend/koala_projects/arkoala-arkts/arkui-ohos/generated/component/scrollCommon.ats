@@ -21,11 +21,42 @@ import { KInt, KPointer, KBoolean, NativeBuffer, KStringPtr, resourceFinalizerRe
 import { memo, memo_stable } from 'arkui.stateManagement.runtime'
 import { ComponentBuilder, Builder } from '@koalaui/builderLambda'
 import { CallbackTransformer } from './../CallbackTransformer'
+export enum FocusScrollMode {
+    WHEN_NEEDED = 0,
+    ALWAYS = 1
+}
+export interface FocusScrollOptions {
+    mode?: FocusScrollMode;
+}
 export type ScrollSnapApproachCallback = (velocity: double, decayOffset: double) => double;
 export type ScrollSnapTargetCallback = (velocity: double) => double;
 export interface ScrollSnapOffsetProviderProxy {
     calculateApproachOffset: ScrollSnapApproachCallback;
     calculateSnapOffset: ScrollSnapTargetCallback;
+}
+export class FocusScrollOptions_serializer {
+    public static write(buffer: SerializerBase, value: FocusScrollOptions): void {
+        let valueSerializer: SerializerBase = buffer
+        const valueHolderForMode = value.mode
+        if (valueHolderForMode !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForModeTmpValue = (valueHolderForMode as FocusScrollMode)
+            valueSerializer.writeInt32(valueHolderForModeTmpValue.valueOf())
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+    }
+    public static read(buffer: DeserializerBase): FocusScrollOptions {
+        let valueDeserializer: DeserializerBase = buffer
+        const modeTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let modeTmpBuf: FocusScrollMode | undefined = undefined
+        if ((modeTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            modeTmpBuf = FocusScrollMode.fromValue(valueDeserializer.readInt32())
+        }
+        const modeTmpResult: FocusScrollMode | undefined = modeTmpBuf
+        let value: FocusScrollOptions = ({mode: modeTmpResult} as FocusScrollOptions)
+        return value
+    }
 }
 export class ScrollSnapOffsetProviderProxy_serializer {
     public static write(buffer: SerializerBase, value: ScrollSnapOffsetProviderProxy): void {

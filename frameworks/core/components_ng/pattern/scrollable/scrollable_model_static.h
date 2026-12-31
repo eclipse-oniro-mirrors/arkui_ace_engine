@@ -27,6 +27,7 @@
 
 namespace OHOS::Ace {
 class ShapeRect;
+enum class ScrollAlign : int;
 }
 
 namespace OHOS::Ace::NG {
@@ -76,6 +77,8 @@ public:
     static void ResetEnableScrollWithMouse(FrameNode* frameNode);
     static void SetEnableScrollWithKeyboard(FrameNode* frameNode, bool enabled);
     static void ResetEnableScrollWithKeyboard(FrameNode* frameNode);
+    static void SetFocusScrollAlign(FrameNode* frameNode, ScrollAlign align, FocusScrollMode mode);
+    static void ResetFocusScrollAlign(FrameNode* frameNode);
     static void SetAutoAdjustScrollBarMargin(FrameNode* frameNode, std::optional<bool> autoAdjust);
 
 #ifdef SUPPORT_DIGITAL_CROWN

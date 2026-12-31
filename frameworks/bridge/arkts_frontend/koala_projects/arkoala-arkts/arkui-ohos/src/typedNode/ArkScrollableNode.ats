@@ -26,6 +26,8 @@ import {
   EdgeEffect,
   EdgeEffectOptions,
   FadingEdgeOptions,
+  FocusScrollOptions,
+  ScrollAlign,
   AttributeModifier,
   CommonMethod,
   ScrollBarMargin,
@@ -189,6 +191,10 @@ export class ArkScrollableNode extends ArkBaseNode implements ScrollableCommonMe
         const options_casted = options as (FadingEdgeOptions | undefined)
         this.getPeer()?.setFadingEdgeAttribute(enabled_casted, options_casted)
         this.markDirty()
+        return this
+    }
+    focusScrollAlign(align: ScrollAlign | undefined, options?: FocusScrollOptions): this {
+        this.getPeer()?.setFocusScrollAlignAttribute(align, options)
         return this
     }
     attributeModifier(value: AttributeModifier<ScrollableCommonMethod> |
