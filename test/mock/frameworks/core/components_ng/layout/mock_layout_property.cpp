@@ -260,9 +260,15 @@ void LayoutProperty::UpdateLayoutGravity(Alignment value) {}
 
 void LayoutProperty::UpdateIsMirrorable(bool value) {}
 
-void LayoutProperty::UpdateMargin(const MarginProperty& value) {}
+void LayoutProperty::UpdateMargin(const MarginProperty& value)
+{
+    margin_ = std::make_unique<MarginProperty>(value);
+}
 
-void LayoutProperty::UpdatePadding(const PaddingProperty& value) {}
+void LayoutProperty::UpdatePadding(const PaddingProperty& value)
+{
+    padding_ = std::make_unique<PaddingProperty>(value);
+}
 
 void LayoutProperty::UpdateSafeAreaPadding(const PaddingProperty& value) {}
 
@@ -327,7 +333,11 @@ LayoutConstraintF LayoutProperty::CreateContentConstraint() const
 
 void LayoutProperty::UpdateLayoutConstraint(const RefPtr<LayoutProperty>& layoutProperty) {}
 
-void LayoutProperty::UpdateVisibility(const VisibleType& value, bool allowTransition, bool isUserSet) {}
+void LayoutProperty::UpdateVisibility(const VisibleType& value, bool allowTransition, bool isUserSet)
+{
+    propVisibility_ = value;
+    isUserSetVisibility_ = isUserSet;
+}
 
 void LayoutProperty::SetOverlayOffset(
     const std::optional<Dimension>& overlayOffsetX, const std::optional<Dimension>& overlayOffsetY)
@@ -424,5 +434,30 @@ std::optional<NG::RectF> LayoutProperty::GetLayoutRect() const
 }
 
 void LayoutProperty::SetLayoutRect(const RectF&) {}
+
+const std::unique_ptr<MarginProperty>& LayoutProperty::GetMarginProperty() const
+{
+    return margin_;
+}
+
+bool LayoutProperty::IsUsingPosition() const
+{
+    return usingPosition_;
+}
+
+const std::unique_ptr<PaddingProperty>& LayoutProperty::GetPaddingProperty() const
+{
+    return padding_;
+}
+
+const std::unique_ptr<SafeAreaExpandOpts>& LayoutProperty::GetSafeAreaExpandOpts() const
+{
+    return safeAreaExpandOpts_;
+}
+
+const std::unique_ptr<BorderWidthProperty>& LayoutProperty::GetBorderWidthProperty() const
+{
+    return borderWidth_;
+}
 
 } // namespace OHOS::Ace::NG

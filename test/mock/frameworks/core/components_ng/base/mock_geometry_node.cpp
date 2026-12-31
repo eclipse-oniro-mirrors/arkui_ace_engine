@@ -59,4 +59,23 @@ void GeometryNode::SetContentOffset(const OffsetF& translate)
     }
     content_->rect_.SetOffset(translate);
 }
+SizeF GeometryNode::GetMarginFrameSize(bool withSafeArea) const
+{
+    auto size = GetFrameSize(withSafeArea);
+    if (margin_) {
+        size.AddWidth(margin_->left.value_or(0) + margin_->right.value_or(0));
+        size.AddHeight(margin_->top.value_or(0) + margin_->bottom.value_or(0));
+    }
+    return size;
+}
+
+OffsetF GeometryNode::GetMarginFrameOffset(bool withSafeArea) const
+{
+    auto offset = GetFrameOffset(withSafeArea);
+    if (margin_) {
+        offset -= OffsetF(margin_->left.value_or(0), margin_->top.value_or(0));
+    }
+    return offset;
+}
+
 } // namespace OHOS::Ace::NG

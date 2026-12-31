@@ -78,7 +78,25 @@ void UINode::DumpTree(int32_t depth, bool hasJson, const std::string& desc)
     (void)desc;
 }
 ColorMode UINode::GetLocalColorMode() const { return ColorMode::LIGHT; }
-void UINode::PostAfterAttachMainTreeTask(std::function<void()>&&) {}
+void UINode::PostAfterAttachMainTreeTask(std::function<void()>&& task)
+{
+    if (isRunningPendingUnsafeTask_ || !IsFree()) {
+        return;
+    }
+    afterAttachMainTreeTasks_.emplace_back(std::move(task));
+}
+
+void UINode::ExecuteAfterAttachMainTreeTasks()
+{
+    isRunningPendingUnsafeTask_ = true;
+    auto tasks = std::move(afterAttachMainTreeTasks_);
+    for (const auto& task : tasks) {
+        if (task) {
+            task();
+        }
+    }
+    isRunningPendingUnsafeTask_ = false;
+}
 } // namespace OHOS::Ace::NG
 
 namespace OHOS::Ace::NG {
@@ -240,7 +258,14 @@ int32_t UINode::FrameCount() const
     return {};
 }
 
-void UINode::GenerateOneDepthVisibleFrameWithTransition(std::vector<RefPtr<FrameNode>>& visibleNode) {}
+void UINode::GenerateOneDepthVisibleFrameWithTransition(std::vector<RefPtr<FrameNode>>& visibleNode)
+{
+    for (const auto& child : GetChildren()) {
+        if (child) {
+            child->OnGenerateOneDepthVisibleFrameWithTransition(visibleNode);
+        }
+    }
+}
 
 RefPtr<UINode> UINode::GetChildAtIndex(int32_t index) const
 {
@@ -267,6 +292,11 @@ int32_t UINode::GetChildIndex(const RefPtr<UINode>& child) const
 RefPtr<PipelineContext> UINode::GetContextRefPtr() const
 {
     return {};
+}
+
+PipelineContext* UINode::GetContextWithCheck()
+{
+    return context_;
 }
 
 PipelineContext* UINode::GetContext() const
@@ -429,7 +459,10 @@ HitTestResult UINode::MouseTest(const PointF& globalPoint, const PointF& parentL
 
 void UINode::OnAttachToMainTree(bool recursive) {}
 
-void UINode::OnGenerateOneDepthVisibleFrameWithTransition(std::vector<RefPtr<FrameNode>>& visibleNode) {}
+void UINode::OnGenerateOneDepthVisibleFrameWithTransition(std::vector<RefPtr<FrameNode>>& visibleNode)
+{
+    GenerateOneDepthVisibleFrameWithTransition(visibleNode);
+}
 
 void UINode::OnSetCacheCount(int32_t cacheCount, const std::optional<LayoutConstraintF>& itemConstraint) {}
 
@@ -473,5 +506,57 @@ void UINode::SetGeometryTransitionInRecursive(bool) {}
 RefPtr<UINode> UINode::GetFirstChild() const { return nullptr; }
 void UINode::MarkForceMeasure() {}
 void UINode::SetHostPageId(int) {}
+
+void UINode::SetInActiveAfterTransitionOut()
+{
+    if (needSetInActiveAfterTransitionOut_) {
+        SetActive(false);
+        needSetInActiveAfterTransitionOut_ = false;
+    }
+}
+
+void UINode::GetBestBreakPoint(RefPtr<UINode>& child, RefPtr<UINode>& parent)
+{
+    while (parent && !child->IsDisappearing()) {
+        child = parent;
+        parent = parent->GetParent();
+    }
+    auto betterChild = child;
+    auto betterParent = parent;
+    while (betterParent && !InstanceOf<FrameNode>(betterParent)) {
+        if (betterChild->IsDisappearing()) {
+            if (!betterChild->RemoveImmediately()) {
+                break;
+            }
+            child = betterChild;
+            parent = betterParent;
+        }
+        betterChild = betterParent;
+        betterParent = betterParent->GetParent();
+    }
+}
+
+bool UINode::RemoveDisappearingChild(const RefPtr<UINode>& child)
+{
+    if (!child || !child->isDisappearing_) {
+        return false;
+    }
+    auto it = std::find_if(disappearingChildren_.begin(), disappearingChildren_.end(),
+        [&child](const auto& entry) { return std::get<0>(entry) == child; });
+    if (it == disappearingChildren_.end()) {
+        return false;
+    }
+    disappearingChildren_.erase(it);
+    child->isDisappearing_ = false;
+    return true;
+}
+
+bool UINode::GreatOrEqualAPITargetVersion(PlatformVersion version) const
+{
+    if (!context_ || context_->GetApiTargetVersion() == 0) {
+        return apiVersion_ >= static_cast<int32_t>(version);
+    }
+    return context_->GreatOrEqualAPITargetVersion(version);
+}
 
 } // namespace OHOS::Ace::NG

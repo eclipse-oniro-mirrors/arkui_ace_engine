@@ -41,6 +41,8 @@ public:
     void PreRotate(float degree, float px, float py) {}
     void PreConcat(const TestingMatrix& other) {}
     void PreTranslate(float dx, float dy) {}
+    void PostRotate(float degree) {}
+    void PostTranslate(float dx, float dy) {}
     void SetScale(float sx, float sy) {}
     void Rotate(float degree, float px, float py) {}
     void Translate(float dx, float dy) {}

@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+#include <algorithm>
+
 #include "core/components_ng/pattern/overlay/overlay_manager.h"
 
 #include "core/components_ng/event/click_event.h"
@@ -163,4 +165,24 @@ bool OverlayManager::IsDescendantOfOverlay(const RefPtr<FrameNode>& node)
     (void)node;
     return false;
 }
+void OverlayManager::PopLevelOrder(int32_t nodeId)
+{
+    auto order = nodeIdOrderMap_.find(nodeId);
+    if (order == nodeIdOrderMap_.end()) {
+        return;
+    }
+    const auto level = order->second;
+    nodeIdOrderMap_.erase(order);
+    auto nodes = orderNodesMap_.find(level);
+    if (nodes == orderNodesMap_.end()) {
+        return;
+    }
+    auto& values = nodes->second;
+    values.erase(std::remove_if(values.begin(), values.end(),
+        [nodeId](const auto& node) { return node->GetId() == nodeId; }), values.end());
+    if (values.empty()) {
+        orderNodesMap_.erase(nodes);
+    }
+}
+
 } // namespace OHOS::Ace::NG

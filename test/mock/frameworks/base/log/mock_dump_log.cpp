@@ -44,4 +44,15 @@ void DumpLog::PrintEndDumpInfoNG(bool isElement)
 {
     (void)isElement;
 }
+void DumpLog::Print(int32_t depth, const std::string& name, int32_t childSize)
+{
+    if (ostream_) {
+        *ostream_ << name << " childSize:" << childSize << '\n';
+        for (const auto& description : description_) {
+            *ostream_ << description;
+        }
+    }
+    description_.clear();
+}
+
 } // namespace OHOS::Ace

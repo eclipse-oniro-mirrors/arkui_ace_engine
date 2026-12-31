@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+#include <any>
+
 #include "core/pipeline_ng/ui_task_scheduler.h"
 #include "core/components_ng/base/frame_node.h"
 #define private public

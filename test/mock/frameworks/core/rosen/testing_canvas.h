@@ -48,6 +48,8 @@ enum class SrcRectConstraint {
 
 class TestingCanvas {
 public:
+    template<typename... Args>
+    void DrawPixelMapRect(Args&&...) {}
     TestingCanvas() = default;
     explicit TestingCanvas(void* rawCanvas) {}
     virtual ~TestingCanvas() = default;
