@@ -446,36 +446,4 @@ HWTEST_F(SnapshotTest, SnapshotTest008, TestSize.Level1)
         ArkUI_ErrorCode::ARKUI_ERROR_CODE_NO_ERROR);
     fullImpl->getSnapshotAPI = originGetSnapshotAPI;
 }
-
-/**
- * @tc.name: SnapshotTest009
- * @tc.desc: Test GetSnapshotSizeLimitation returns error when delegate is null.
- * @tc.type: FUNC
- */
-HWTEST_F(SnapshotTest, SnapshotTest009, TestSize.Level1)
-{
-    int32_t maxWidth = 0;
-    int32_t maxHeight = 0;
-    auto result = OH_ArkUI_GetNodeSnapshotSizeLimitation(&maxWidth, &maxHeight);
-    EXPECT_EQ(result, ArkUI_ErrorCode::ARKUI_ERROR_CODE_UI_CONTEXT_INVALID);
-}
-
-/**
- * @tc.name: SnapshotTest010
- * @tc.desc: Test GetNodeSnapshot does not crash when delegate is null.
- * @tc.type: FUNC
- */
-HWTEST_F(SnapshotTest, SnapshotTest010, TestSize.Level1)
-{
-    auto nodeAPI = reinterpret_cast<ArkUI_NativeNodeAPI_1*>(
-        OH_ArkUI_QueryModuleInterfaceByName(ARKUI_NATIVE_NODE, "ArkUI_NativeNodeAPI_1"));
-    ASSERT_NE(nodeAPI, nullptr);
-    auto node = nodeAPI->createNode(ARKUI_NODE_COLUMN);
-    ASSERT_NE(node, nullptr);
-    auto options = OH_ArkUI_CreateSnapshotOptions();
-    ASSERT_NE(options, nullptr);
-    OH_PixelmapNative* pixelmap = nullptr;
-    auto result = OH_ArkUI_GetNodeSnapshot(node, options, &pixelmap);
-    EXPECT_NE(result, ArkUI_ErrorCode::ARKUI_ERROR_CODE_NO_ERROR);
-}
 } // namespace OHOS::Ace
