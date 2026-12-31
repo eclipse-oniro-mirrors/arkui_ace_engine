@@ -59,6 +59,10 @@ const HIDE_ANIM_SPRING_STIFFNESS = 228;
 const HIDE_ANIM_SPRING_DAMPING = 20;
 const BUOY_ANIM_SPRING_STIFFNESS = 128;
 const BUOY_ANIM_SPRING_DAMPING = 18;
+const TRAIL_OPTIMIZATION = {
+    progressThreshold: 0.95,
+    responseDecayFactor: 0.85
+};
 
 export var ToolBarState;
 (function (ToolBarState) {
@@ -801,7 +805,7 @@ class ToolBarBridgeProvider extends ViewV2 {
                         toolBarList: this.toolBarList,
                         advancedToolBarModifier: this.advancedToolBarModifier,
                     }, undefined, elmtId, () => {
-                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 833, col: 5 });
+                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 838, col: 5 });
                     ViewV2.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -1820,9 +1824,7 @@ export class ToolBarContainer extends ViewV2 {
         this.bridgeReady = [];
         this.configRefs = [];
         this.toolBarListInitialized = false;
-        if (this.containerConfigs?.safeArea) {
-            this.syncMirrorSafeArea(this.containerConfigs.safeArea);
-        }
+        this.syncMirrorSafeArea(this.containerConfigs?.safeArea);
         for (let i = 0; i < count; i++) {
             this.runtimeStates.push(new ToolBarRuntimeState());
             this.bridges.push(new ToolBarContainerBridge());
@@ -2058,6 +2060,9 @@ export class ToolBarContainer extends ViewV2 {
 
     setToolBarHiddenVisibility(index, visibility, slide = false) {
         const rs = this.runtimeStates[index];
+        if (visibility === Visibility.Hidden) {
+            this.closeOverflowMenu(index);
+        }
         if (visibility === rs.hiddenVisibility) {
             if (visibility === Visibility.Visible && rs.displayVisibility !== Visibility.Visible) {
                 this.playToolBarShowAnimation(index, slide);
@@ -2084,7 +2089,8 @@ export class ToolBarContainer extends ViewV2 {
     }
 
     getHiddenAnimCurve() {
-        return curves.interpolatingSpring(0, 1, HIDE_ANIM_SPRING_STIFFNESS, HIDE_ANIM_SPRING_DAMPING);
+        return curves.trailOptimizedInterpolatingSpring(0, 1, HIDE_ANIM_SPRING_STIFFNESS, HIDE_ANIM_SPRING_DAMPING,
+            TRAIL_OPTIMIZATION);
     }
 
     getHiddenPhaseDelay(durationMs) {
@@ -2281,12 +2287,13 @@ export class ToolBarContainer extends ViewV2 {
     }
 
     getBuoySpringCurve() {
-        return curves.interpolatingSpring(0, 1, BUOY_ANIM_SPRING_STIFFNESS, BUOY_ANIM_SPRING_DAMPING);
+        return curves.trailOptimizedInterpolatingSpring(0, 1, BUOY_ANIM_SPRING_STIFFNESS, BUOY_ANIM_SPRING_DAMPING,
+            TRAIL_OPTIMIZATION);
     }
 
     getMoveSpringCurve() {
-        return curves.interpolatingSpring(HANDEDNESS_SPRING_VELOCITY, HANDEDNESS_SPRING_MASS, HANDEDNESS_STIFFNESS,
-            HANDEDNESS_DAMPING);
+        return curves.trailOptimizedInterpolatingSpring(HANDEDNESS_SPRING_VELOCITY, HANDEDNESS_SPRING_MASS,
+            HANDEDNESS_STIFFNESS, HANDEDNESS_DAMPING, TRAIL_OPTIMIZATION);
     }
 
     hasToolBarResizing() {
@@ -2326,9 +2333,8 @@ export class ToolBarContainer extends ViewV2 {
         if (targetArea === currentArea) {
             return;
         }
-        const springCurve =
-            curves.interpolatingSpring(HANDEDNESS_SPRING_VELOCITY, HANDEDNESS_SPRING_MASS, HANDEDNESS_STIFFNESS,
-                HANDEDNESS_DAMPING);
+        const springCurve = curves.trailOptimizedInterpolatingSpring(HANDEDNESS_SPRING_VELOCITY, HANDEDNESS_SPRING_MASS,
+            HANDEDNESS_STIFFNESS, HANDEDNESS_DAMPING, TRAIL_OPTIMIZATION);
         Context.animateTo({
             duration: HANDEDNESS_SCALE_DURATION,
             curve: springCurve
@@ -2711,6 +2717,11 @@ export class ToolBarContainer extends ViewV2 {
         }
     }
 
+    closeOverflowMenu(index) {
+        const bridge = this.bridges[index];
+        bridge?.closeOverflowMenu?.();
+    }
+
     hasAnyResizing() {
         for (let i = 0; i < this.bridges.length; i++) {
             const bridge = this.bridges[i];
@@ -2772,6 +2783,7 @@ export class ToolBarContainer extends ViewV2 {
         }
         this.abortDragSession(index);
         this.abortAnyResizeSession();
+        this.closeOverflowMenu(index);
         this.activeToolBarIndex = index;
         Context.animateTo({
             duration: AnimateUtils.getMoveSpringDuration(),
@@ -2804,6 +2816,7 @@ export class ToolBarContainer extends ViewV2 {
         if (this.isFloating(index)) {
             this.abortDragSession(index);
             this.abortAnyResizeSession();
+            this.closeOverflowMenu(index);
             this.activeToolBarIndex = index;
             this.transitionToState(index, ToolBarState.MINIMIZED);
         }
@@ -2893,6 +2906,10 @@ export class ToolBarContainer extends ViewV2 {
         const rs = this.runtimeStates[index];
         const fromBuoy = rs.state === ToolBarState.MINIMIZED || rs.dragVisualMinimized;
         if (fromBuoy && direction !== undefined) {
+            if (state === ToolBarState.FLOATING && direction !== rs.direction) {
+                const buoySize = this.getBuoySize(index);
+                this.bridges[index]?.setConstraintMaxSize?.(buoySize, buoySize);
+            }
             rs.direction = direction;
             this.bridges[index]?.setDirection?.(direction);
         }
@@ -2984,22 +3001,20 @@ export class ToolBarContainer extends ViewV2 {
     onSafeAreaChange() {
         setTimeout(() => {
             const target = this.containerConfigs?.safeArea;
-            if (!target) {
-                return;
-            }
-            Context.animateTo(
-                { curve: curves.interpolatingSpring(0, 1, SAFE_AREA_SPRING_STIFFNESS, SAFE_AREA_SPRING_DAMPING) },
-                () => {
-                    this.syncMirrorSafeArea(target);
-                });
+            Context.animateTo({
+                curve: curves.trailOptimizedInterpolatingSpring(0, 1, SAFE_AREA_SPRING_STIFFNESS,
+                    SAFE_AREA_SPRING_DAMPING, TRAIL_OPTIMIZATION)
+            }, () => {
+                this.syncMirrorSafeArea(target);
+            });
         }, 0);
     }
 
     syncMirrorSafeArea(target) {
-        this.mirrorSafeArea.top = target.top ?? ToolBarSafeAreaMode.NONE;
-        this.mirrorSafeArea.right = target.right ?? ToolBarSafeAreaMode.NONE;
-        this.mirrorSafeArea.bottom = target.bottom ?? ToolBarSafeAreaMode.NONE;
-        this.mirrorSafeArea.left = target.left ?? ToolBarSafeAreaMode.NONE;
+        this.mirrorSafeArea.top = target?.top ?? ToolBarSafeAreaMode.NONE;
+        this.mirrorSafeArea.right = target?.right ?? ToolBarSafeAreaMode.NONE;
+        this.mirrorSafeArea.bottom = target?.bottom ?? ToolBarSafeAreaMode.NONE;
+        this.mirrorSafeArea.left = target?.left ?? ToolBarSafeAreaMode.NONE;
     }
 
     getEdgeSafeAreaMode(edge) {
@@ -3196,7 +3211,7 @@ export class ToolBarContainer extends ViewV2 {
                         advancedToolBarModifier: this.toolbars[index].advancedToolBarModifier,
                         bridge: this.bridges[index],
                     }, undefined, elmtId, () => {
-                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 2976, col: 7 });
+                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 2995, col: 7 });
                     ViewV2.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -3298,7 +3313,7 @@ export class ToolBarContainer extends ViewV2 {
                                 }, undefined, elmtId, () => {
                                 }, {
                                     page: 'library/src/main/ets/components/ToolBarContainer.ets',
-                                    line: 3034,
+                                    line: 3053,
                                     col: 9
                                 });
                                 ViewV2.create(componentCall);

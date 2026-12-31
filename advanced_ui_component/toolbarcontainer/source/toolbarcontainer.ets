@@ -56,6 +56,10 @@ const HIDE_ANIM_SPRING_STIFFNESS: number = 228;
 const HIDE_ANIM_SPRING_DAMPING: number = 20;
 const BUOY_ANIM_SPRING_STIFFNESS: number = 128;
 const BUOY_ANIM_SPRING_DAMPING: number = 18;
+const TRAIL_OPTIMIZATION: curves.TrailOptimization = {
+  progressThreshold: 0.95,
+  responseDecayFactor: 0.85
+};
 
 //=====枚举=====
 export enum ToolBarState {
@@ -715,6 +719,7 @@ class ToolBarContainerBridge {
   public updateComputedAdvAreaRects?: (mainRef?: number, crossRef?: number) => void; //计算advAreas，并在ToolBarV2侧调用填充函数
   public isResizing?: () => boolean;
   public stopResize?: () => void;
+  public closeOverflowMenu?: () => void;
 
   //-----提供给ToolBarV2用的方法-----
   setAreaRect(placement: number, x: number, y: number, w: number, h: number): void {
@@ -1600,9 +1605,7 @@ export struct ToolBarContainer {
     this.bridgeReady = [];
     this.configRefs = [];
     this.toolBarListInitialized = false;
-    if (this.containerConfigs?.safeArea) {
-      this.syncMirrorSafeArea(this.containerConfigs.safeArea);
-    }
+    this.syncMirrorSafeArea(this.containerConfigs?.safeArea);
     for (let i = 0; i < count; i++) {
       this.runtimeStates.push(new ToolBarRuntimeState());
       this.bridges.push(new ToolBarContainerBridge());
@@ -1852,6 +1855,9 @@ export struct ToolBarContainer {
 
   private setToolBarHiddenVisibility(index: number, visibility: Visibility, slide: boolean = false): void {
     const rs = this.runtimeStates[index];
+    if (visibility === Visibility.Hidden) {
+      this.closeOverflowMenu(index);
+    }
     if (visibility === rs.hiddenVisibility) {
       if (visibility === Visibility.Visible && rs.displayVisibility !== Visibility.Visible) {
         this.playToolBarShowAnimation(index, slide);
@@ -1878,7 +1884,8 @@ export struct ToolBarContainer {
   }
 
   private getHiddenAnimCurve(): ICurve {
-    return curves.interpolatingSpring(0, 1, HIDE_ANIM_SPRING_STIFFNESS, HIDE_ANIM_SPRING_DAMPING);
+    return curves.trailOptimizedInterpolatingSpring(0, 1, HIDE_ANIM_SPRING_STIFFNESS, HIDE_ANIM_SPRING_DAMPING,
+      TRAIL_OPTIMIZATION);
   }
 
   private getHiddenPhaseDelay(durationMs: number): number {
@@ -2082,13 +2089,14 @@ export struct ToolBarContainer {
   }
 
   private getBuoySpringCurve(): ICurve {
-    return curves.interpolatingSpring(0, 1, BUOY_ANIM_SPRING_STIFFNESS, BUOY_ANIM_SPRING_DAMPING);
+    return curves.trailOptimizedInterpolatingSpring(0, 1, BUOY_ANIM_SPRING_STIFFNESS, BUOY_ANIM_SPRING_DAMPING,
+      TRAIL_OPTIMIZATION);
   }
 
   private getMoveSpringCurve(): ICurve {
-    return curves.interpolatingSpring(
+    return curves.trailOptimizedInterpolatingSpring(
       HANDEDNESS_SPRING_VELOCITY, HANDEDNESS_SPRING_MASS,
-      HANDEDNESS_STIFFNESS, HANDEDNESS_DAMPING,
+      HANDEDNESS_STIFFNESS, HANDEDNESS_DAMPING, TRAIL_OPTIMIZATION,
     );
   }
 
@@ -2131,9 +2139,9 @@ export struct ToolBarContainer {
       return;
     }
 
-    const springCurve: ICurve = curves.interpolatingSpring(
+    const springCurve: ICurve = curves.trailOptimizedInterpolatingSpring(
       HANDEDNESS_SPRING_VELOCITY, HANDEDNESS_SPRING_MASS,
-      HANDEDNESS_STIFFNESS, HANDEDNESS_DAMPING
+      HANDEDNESS_STIFFNESS, HANDEDNESS_DAMPING, TRAIL_OPTIMIZATION
     );
 
     animateTo({
@@ -2519,6 +2527,11 @@ export struct ToolBarContainer {
     }
   }
 
+  private closeOverflowMenu(index: number): void {
+    const bridge = this.bridges[index];
+    bridge?.closeOverflowMenu?.();
+  }
+
   private hasAnyResizing(): boolean {
     for (let i = 0; i < this.bridges.length; i++) {
       const bridge = this.bridges[i];
@@ -2580,6 +2593,7 @@ export struct ToolBarContainer {
     }
     this.abortDragSession(index);
     this.abortAnyResizeSession();
+    this.closeOverflowMenu(index);
     this.activeToolBarIndex = index;
 
     animateTo({
@@ -2613,6 +2627,7 @@ export struct ToolBarContainer {
     if (this.isFloating(index)) {
       this.abortDragSession(index);
       this.abortAnyResizeSession();
+      this.closeOverflowMenu(index);
       this.activeToolBarIndex = index;
       this.transitionToState(index, ToolBarState.MINIMIZED);
     }
@@ -2704,6 +2719,10 @@ export struct ToolBarContainer {
     const rs = this.runtimeStates[index];
     const fromBuoy = rs.state === ToolBarState.MINIMIZED || rs.dragVisualMinimized;
     if (fromBuoy && direction !== undefined) { //修复水平拖到垂直时，方向切换跳动的问题
+      if (state === ToolBarState.FLOATING && direction !== rs.direction) {
+        const buoySize = this.getBuoySize(index);
+        this.bridges[index]?.setConstraintMaxSize?.(buoySize, buoySize);
+      }
       rs.direction = direction;
       this.bridges[index]?.setDirection?.(direction);
     }
@@ -2804,22 +2823,22 @@ export struct ToolBarContainer {
   onSafeAreaChange(): void {
     setTimeout(() => {
       const target = this.containerConfigs?.safeArea;
-      if (!target) {
-        return;
-      }
       animateTo(
-        { curve: curves.interpolatingSpring(0, 1, SAFE_AREA_SPRING_STIFFNESS, SAFE_AREA_SPRING_DAMPING) },
+        {
+          curve: curves.trailOptimizedInterpolatingSpring(0, 1, SAFE_AREA_SPRING_STIFFNESS, SAFE_AREA_SPRING_DAMPING,
+            TRAIL_OPTIMIZATION)
+        },
         () => {
           this.syncMirrorSafeArea(target);
         });
     }, 0);
   }
 
-  private syncMirrorSafeArea(target: ToolBarSafeAreaOptions): void {
-    this.mirrorSafeArea.top = target.top ?? ToolBarSafeAreaMode.NONE;
-    this.mirrorSafeArea.right = target.right ?? ToolBarSafeAreaMode.NONE;
-    this.mirrorSafeArea.bottom = target.bottom ?? ToolBarSafeAreaMode.NONE;
-    this.mirrorSafeArea.left = target.left ?? ToolBarSafeAreaMode.NONE;
+  private syncMirrorSafeArea(target?: ToolBarSafeAreaOptions): void {
+    this.mirrorSafeArea.top = target?.top ?? ToolBarSafeAreaMode.NONE;
+    this.mirrorSafeArea.right = target?.right ?? ToolBarSafeAreaMode.NONE;
+    this.mirrorSafeArea.bottom = target?.bottom ?? ToolBarSafeAreaMode.NONE;
+    this.mirrorSafeArea.left = target?.left ?? ToolBarSafeAreaMode.NONE;
   }
 
   private getEdgeSafeAreaMode(edge: 'top' | 'bottom' | 'left' | 'right'): ToolBarSafeAreaMode {
