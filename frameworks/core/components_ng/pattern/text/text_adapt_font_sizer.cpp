@@ -22,7 +22,7 @@ bool TextAdaptFontSizer::AdaptMaxFontSize(TextStyle& textStyle, const std::u16st
     double maxFontSize = 0.0;
     double minFontSize = 0.0;
     GetAdaptMaxMinFontSize(textStyle, maxFontSize, minFontSize, contentConstraint);
-    if (LessNotEqual(maxFontSize, minFontSize) || LessOrEqual(minFontSize, 0.0)) {
+    if (!IsNeedAdaptFontSize(maxFontSize, minFontSize)) {
         // minFontSize or maxFontSize is invalid
         return CreateParagraphAndLayout(textStyle, content, contentConstraint, layoutWrapper, false);
     }
@@ -68,7 +68,7 @@ bool TextAdaptFontSizer::AdaptMinFontSize(TextStyle& textStyle, const std::u16st
     double maxFontSize = 0.0;
     double minFontSize = 0.0;
     GetAdaptMaxMinFontSize(textStyle, maxFontSize, minFontSize, contentConstraint);
-    if (LessNotEqual(maxFontSize, minFontSize) || LessOrEqual(minFontSize, 0.0)) {
+    if (!IsNeedAdaptFontSize(maxFontSize, minFontSize)) {
         return CreateParagraphAndLayout(textStyle, content, contentConstraint, layoutWrapper, false);
     }
     double stepSize = 0.0;
@@ -138,10 +138,9 @@ bool TextAdaptFontSizer::IsAdaptExceedLimit(const SizeF& maxSize)
 
 bool TextAdaptFontSizer::IsNeedAdaptFontSize(const double& maxFontSize, const double& minFontSize)
 {
-    if (LessNotEqual(maxFontSize, minFontSize) || LessOrEqual(minFontSize, 0.0)) {
-        return false;
-    }
-    return true;
+    // Unbounded sizes cannot be stepped through reliably or used to lay out a paragraph.
+    return maxFontSize < LayoutInfinity<double>() && !LessOrEqual(minFontSize, 0.0) &&
+           GreatOrEqual(maxFontSize, minFontSize);
 }
 
 bool TextAdaptFontSizer::IsNeedAdaptFontSize(const TextStyle& textStyle, const LayoutConstraintF& contentConstraint)

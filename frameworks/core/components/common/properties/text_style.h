@@ -22,6 +22,8 @@
 #include "ui/base/utils/utils.h"
 
 #include <bitset>
+#include <cmath>
+#include <limits>
 
 #include "base/geometry/dimension.h"
 #include "core/components/common/properties/color.h"
@@ -928,9 +930,7 @@ public:
     // Must use with SetAdaptMaxFontSize.
     void SetAdaptMinFontSize(const Dimension& adaptMinFontSize)
     {
-        auto actualValue = adaptMinFontSize.ConvertToPxDistributeWithEnv(
-            GetMinFontScale(), GetMaxFontScale(), IsAllowScale(), GetEnvFontScale());
-        auto newValue = DimensionWithActual(adaptMinFontSize, static_cast<float>(actualValue));
+        auto newValue = ResolveAdaptFontSize(adaptMinFontSize);
         if (NearEqual(newValue, adaptMinFontSize_)) {
             return;
         }
@@ -941,9 +941,7 @@ public:
     // Must use with SetAdaptMinFontSize.
     void SetAdaptMaxFontSize(const Dimension& adaptMaxFontSize)
     {
-        auto actualValue = adaptMaxFontSize.ConvertToPxDistributeWithEnv(
-            GetMinFontScale(), GetMaxFontScale(), IsAllowScale(), GetEnvFontScale());
-        auto newValue = DimensionWithActual(adaptMaxFontSize, static_cast<float>(actualValue));
+        auto newValue = ResolveAdaptFontSize(adaptMaxFontSize);
         if (NearEqual(newValue, adaptMaxFontSize_)) {
             return;
         }
@@ -1113,6 +1111,17 @@ public:
     }
 
 private:
+    DimensionWithActual ResolveAdaptFontSize(const Dimension& fontSize) const
+    {
+        auto pixels = fontSize.ConvertToPxDistributeWithEnv(
+            GetMinFontScale(), GetMaxFontScale(), IsAllowScale(), GetEnvFontScale());
+        // Clear an invalid bound before it reaches the float animation properties.
+        if (!std::isfinite(pixels) || std::abs(pixels) > std::numeric_limits<float>::max()) {
+            return {};
+        }
+        return DimensionWithActual(fontSize, static_cast<float>(pixels));
+    }
+
     ACE_DEFINE_SYMBOL_TEXT_STYLE_OPTIONAL_TYPE(InnerSymbolEffectOptions, NG::SymbolEffectOptions);
     ACE_DEFINE_SYMBOL_TEXT_STYLE_OPTIONAL_TYPE(InnerSymbolShadowProp, SymbolShadow);
     std::bitset<static_cast<size_t>(TextStyleAttribute::MAX_TEXT_STYLE)> reLayoutTextStyleBitmap_;
