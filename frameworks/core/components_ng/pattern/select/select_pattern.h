@@ -106,6 +106,32 @@ public:
         return DynamicCast<FrameNode>(menuWrapper_->GetChildAtIndex(0));
     }
 
+    RefPtr<FrameNode> GetRowNode() const
+    {
+        auto host = GetHost();
+        CHECK_NULL_RETURN(host, nullptr);
+        if (!rowId_.has_value()) {
+            return nullptr;
+        }
+        auto childIndex = host->GetChildIndexById(rowId_.value());
+        if (childIndex < 0 || childIndex >= host->TotalChildCount()) {
+            return nullptr;
+        }
+        auto child = host->GetChildAtIndex(childIndex);
+        return AceType::DynamicCast<FrameNode>(child);
+    }
+
+    void UpdateInspectorId();
+    void MarkInspectorAutoNumberApplied()
+    {
+        inspectorAutoNumberApplied_ = true;
+    }
+
+    bool inspectorAutoNumberApplied_ = false;
+    std::string ExtractKeyFromInspectorId() const;
+    static void UpdateAllSelectInspectorIds(const RefPtr<FrameNode>& rootNode);
+
+
     void SetSelectSize(const SizeF& selectSize)
     {
         selectSize_ = selectSize;
@@ -336,6 +362,7 @@ public:
     void SetSelectedOptionFontColorByUser(const RefPtr<SelectTheme>& theme, const RefPtr<SelectPaintProperty>& props);
 
 private:
+    void UpdateChildNodesInspectorId(const std::string& key);
     void OnAttachToFrameNode() override;
     void OnModifyDone() override;
     void OnAfterModifyDone() override;
