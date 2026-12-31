@@ -21,6 +21,6 @@ Frontend::~Frontend() {}
 
 bool Frontend::MaybeRelease()
 {
-    return false;
+    return Referenced::MaybeRelease();
 }
 } // namespace OHOS::Ace

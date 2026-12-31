@@ -92,14 +92,6 @@ void SetCanvasRenderingContext2DCallbacks(
     bridge->setCanvasRenderingContext2DCallbacks(context, std::move(onAttach), std::move(onDetach));
 }
 
-void SetCanvasRenderingContext2DPatternInstanceId(const RefPtr<RenderingContext2DModel>& context, int32_t instanceId)
-{
-    auto* bridge = NG::GetCanvasRuntimeBridgeFromModule();
-    CHECK_NULL_VOID(bridge);
-    CHECK_NULL_VOID(bridge->setCanvasRenderingContext2DPatternInstanceId);
-    bridge->setCanvasRenderingContext2DPatternInstanceId(context, instanceId);
-}
-
 int32_t GetCanvasRenderingContext2DId(const RefPtr<RenderingContext2DModel>& context)
 {
     auto* bridge = NG::GetCanvasRuntimeBridgeFromModule();
@@ -193,7 +185,6 @@ JSRenderingContext::JSRenderingContext()
     }
 #endif
     CHECK_NULL_VOID(renderingContext2DModel_);
-    SetCanvasRenderingContext2DPatternInstanceId(renderingContext2DModel_, GetInstanceId());
 }
 
 void JSRenderingContext::JSBind(BindingTarget globalObj)

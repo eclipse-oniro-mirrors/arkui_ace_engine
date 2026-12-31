@@ -1852,7 +1852,7 @@ bool PipelineBase::Animate(const AnimationOption& option, const RefPtr<Curve>& c
 void PipelineBase::Destroy() {}
 bool PipelineBase::MaybeRelease()
 {
-    return AceType::MaybeRelease();
+    return Referenced::MaybeRelease();
 }
 
 double PipelineBase::ConvertPxToVp(const Dimension& dimension) const

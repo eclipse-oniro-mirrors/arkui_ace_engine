@@ -180,7 +180,6 @@
 #include "core/components_ng/pattern/scrollable/scrollable_pattern.h"
 #include "core/interfaces/native/node/node_swiper_modifier.h"
 #include "core/components_ng/pattern/custom/custom_measure_layout_node.h"
-#include "core/components_ng/pattern/canvas/canvas_pattern.h"
 #include "core/components_ng/syntax/repeat_virtual_scroll_node.h"
 #include "core/components_ng/pattern/stage/stage_manager.h"
 #include "core/components_ng/base/mount_policy.h"

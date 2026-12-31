@@ -50,11 +50,10 @@ void SetCanvasRenderingContext2DCallbacksImpl(
     model->SetOnDetach(std::move(onDetach));
 }
 
+// Retain a callable no-op for runtime bridge compatibility.
 void SetCanvasRenderingContext2DPatternInstanceIdImpl(
-    const RefPtr<RenderingContext2DModel>& context, int32_t instanceId)
+    const RefPtr<RenderingContext2DModel>& /* context */, int32_t /* instanceId */)
 {
-    CHECK_NULL_VOID(context);
-    context->SetPatternInstanceId(instanceId);
 }
 
 int32_t GetCanvasRenderingContext2DIdImpl(const RefPtr<RenderingContext2DModel>& context)
