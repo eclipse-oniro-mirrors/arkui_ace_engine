@@ -3262,4 +3262,246 @@ HWTEST_F(NavigationGroupNodeTestNg, TransitionWithDialogPopOverlay001, TestSize.
     NavigationGroupNodeTestNg::TearDownTestCase();
 }
 
+/*
+ * @tc.name: DialogOcclusionMarkNearestStandard001
+ * @tc.desc: animated dialog push marks the nearest standard page below the top.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, DialogOcclusionMarkNearestStandard001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    auto navigationStack = AceType::MakeRefPtr<MockNavigationStack>();
+    navigationModel.SetNavigationStack(navigationStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto navigationPattern = navigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->SetNavigationMode(NavigationMode::STACK);
+
+    auto standardDest = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto dialogDest1 = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto dialogDest2 = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(standardDest, nullptr);
+    ASSERT_NE(dialogDest1, nullptr);
+    ASSERT_NE(dialogDest2, nullptr);
+    standardDest->SetNavDestinationMode(NavDestinationMode::STANDARD);
+    dialogDest1->SetNavDestinationMode(NavDestinationMode::DIALOG);
+    dialogDest2->SetNavDestinationMode(NavDestinationMode::DIALOG);
+    navigationStack->navPathList_.emplace_back("standard", standardDest);
+    navigationStack->navPathList_.emplace_back("dialog1", dialogDest1);
+    navigationStack->navPathList_.emplace_back("dialog2", dialogDest2);
+    navigation->lastStandardIndex_ = 0;
+    navigation->StartDialogtransition(dialogDest1, dialogDest2, true);
+
+    auto context = MockPipelineContext::GetCurrent();
+    ASSERT_NE(context, nullptr);
+    EXPECT_TRUE(context->keyOcclusionNodes_[standardDest->GetId()]);
+    EXPECT_FALSE(context->keyOcclusionNodes_[dialogDest1->GetId()]);
+    EXPECT_FALSE(context->keyOcclusionNodes_[dialogDest2->GetId()]);
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: DialogOcclusionMarkNavBar002
+ * @tc.desc: single-column dialog push without standard page marks NavBar.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, DialogOcclusionMarkNavBar002, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    auto navigationStack = AceType::MakeRefPtr<MockNavigationStack>();
+    navigationModel.SetNavigationStack(navigationStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto navigationPattern = navigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->SetNavigationMode(NavigationMode::STACK);
+    auto navBarNode = NavBarNode::GetOrCreateNavBarNode(V2::NAVBAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    ASSERT_NE(navBarNode, nullptr);
+    navigation->SetNavBarNode(navBarNode);
+
+    auto dialogDest1 = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto dialogDest2 = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(dialogDest1, nullptr);
+    ASSERT_NE(dialogDest2, nullptr);
+    dialogDest1->SetNavDestinationMode(NavDestinationMode::DIALOG);
+    dialogDest2->SetNavDestinationMode(NavDestinationMode::DIALOG);
+    navigationStack->navPathList_.emplace_back("dialog1", dialogDest1);
+    navigationStack->navPathList_.emplace_back("dialog2", dialogDest2);
+    navigation->StartDialogtransition(dialogDest1, dialogDest2, true);
+
+    auto context = MockPipelineContext::GetCurrent();
+    ASSERT_NE(context, nullptr);
+    EXPECT_TRUE(context->keyOcclusionNodes_[navBarNode->GetId()]);
+    EXPECT_FALSE(context->keyOcclusionNodes_[dialogDest1->GetId()]);
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: DialogOcclusionSplitNoNavBar003
+ * @tc.desc: split mode does not mark NavBar when no standard page exists.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, DialogOcclusionSplitNoNavBar003, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    auto navigationStack = AceType::MakeRefPtr<MockNavigationStack>();
+    navigationModel.SetNavigationStack(navigationStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto navigationPattern = navigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->SetNavigationMode(NavigationMode::SPLIT);
+    auto navBarNode = NavBarNode::GetOrCreateNavBarNode(V2::NAVBAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    ASSERT_NE(navBarNode, nullptr);
+    navigation->SetNavBarNode(navBarNode);
+
+    auto dialogDest1 = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto dialogDest2 = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(dialogDest1, nullptr);
+    ASSERT_NE(dialogDest2, nullptr);
+    dialogDest1->SetNavDestinationMode(NavDestinationMode::DIALOG);
+    dialogDest2->SetNavDestinationMode(NavDestinationMode::DIALOG);
+    navigationStack->navPathList_.emplace_back("dialog1", dialogDest1);
+    navigationStack->navPathList_.emplace_back("dialog2", dialogDest2);
+    navigation->StartDialogtransition(dialogDest1, dialogDest2, true);
+
+    auto context = MockPipelineContext::GetCurrent();
+    ASSERT_NE(context, nullptr);
+    EXPECT_FALSE(context->keyOcclusionNodes_[navBarNode->GetId()]);
+    EXPECT_FALSE(context->keyOcclusionNodes_[dialogDest1->GetId()]);
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: DialogOcclusionClearStandard004
+ * @tc.desc: stack top change to standard page clears the standard page mark.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, DialogOcclusionClearStandard004, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    auto navigationStack = AceType::MakeRefPtr<MockNavigationStack>();
+    navigationModel.SetNavigationStack(navigationStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto navigationPattern = navigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->SetNavigationMode(NavigationMode::STACK);
+
+    auto standardDest = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto poppedDialog = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(standardDest, nullptr);
+    ASSERT_NE(poppedDialog, nullptr);
+    standardDest->SetNavDestinationMode(NavDestinationMode::STANDARD);
+    poppedDialog->SetNavDestinationMode(NavDestinationMode::DIALOG);
+    navigationStack->navPathList_.emplace_back("standard", standardDest);
+    standardDest->AddToOcclusionMap(true);
+    std::optional<std::pair<std::string, RefPtr<UINode>>> preTopPath =
+        std::pair<std::string, RefPtr<UINode>>("dialog", poppedDialog);
+    std::optional<std::pair<std::string, RefPtr<UINode>>> newTopPath =
+        std::pair<std::string, RefPtr<UINode>>("standard", standardDest);
+    navigationPattern->CheckTopNavPathChange(preTopPath, newTopPath);
+
+    auto context = MockPipelineContext::GetCurrent();
+    ASSERT_NE(context, nullptr);
+    EXPECT_FALSE(context->keyOcclusionNodes_[standardDest->GetId()]);
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: DialogOcclusionCustomFinishMark005
+ * @tc.desc: custom animation marks the nearest standard page in finish callback.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, DialogOcclusionCustomFinishMark005, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    auto navigationStack = AceType::MakeRefPtr<MockNavigationStack>();
+    navigationModel.SetNavigationStack(navigationStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto navigationPattern = navigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->SetNavigationMode(NavigationMode::STACK);
+    auto standardDest = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto dialogDest = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(standardDest, nullptr);
+    ASSERT_NE(dialogDest, nullptr);
+    standardDest->SetNavDestinationMode(NavDestinationMode::STANDARD);
+    dialogDest->SetNavDestinationMode(NavDestinationMode::DIALOG);
+    navigationStack->navPathList_.emplace_back("standard", standardDest);
+    navigationStack->navPathList_.emplace_back("dialog", dialogDest);
+    navigation->lastStandardIndex_ = 0;
+    navigationPattern->isCustomAnimation_ = true;
+    navigationPattern->onTransition_ =
+        [](RefPtr<NavDestinationContext> /* fromContext */, RefPtr<NavDestinationContext> /* toContext */,
+            NavigationOperation /* operation */) {
+            NavigationTransition transition;
+            transition.transition = [](const RefPtr<NavigationTransitionProxy>& proxy) { proxy->FireFinishCallback(); };
+            return transition;
+        };
+    navigationPattern->TransitionWithAnimation(standardDest, dialogDest, false, false);
+
+    auto context = MockPipelineContext::GetCurrent();
+    ASSERT_NE(context, nullptr);
+    EXPECT_TRUE(context->keyOcclusionNodes_[standardDest->GetId()]);
+    EXPECT_FALSE(context->keyOcclusionNodes_[dialogDest->GetId()]);
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: DialogOcclusionSwitchToSplitClearNavBar006
+ * @tc.desc: switching Navigation to split mode clears the NavBar occlusion mark.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, DialogOcclusionSwitchToSplitClearNavBar006, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    auto navigationStack = AceType::MakeRefPtr<MockNavigationStack>();
+    navigationModel.SetNavigationStack(navigationStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto navigationPattern = navigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->SetNavigationMode(NavigationMode::STACK);
+    auto navBarNode = NavBarNode::GetOrCreateNavBarNode(V2::NAVBAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    ASSERT_NE(navBarNode, nullptr);
+    navigation->SetNavBarNode(navBarNode);
+
+    navBarNode->AddToOcclusionMap(true);
+    auto context = MockPipelineContext::GetCurrent();
+    ASSERT_NE(context, nullptr);
+    EXPECT_TRUE(context->keyOcclusionNodes_[navBarNode->GetId()]);
+    navigationPattern->SetNavigationMode(NavigationMode::SPLIT);
+    EXPECT_FALSE(context->keyOcclusionNodes_[navBarNode->GetId()]);
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
 } // namespace OHOS::Ace::NG

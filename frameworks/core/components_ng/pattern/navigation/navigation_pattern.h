@@ -123,7 +123,17 @@ public:
 
     void SetNavigationMode(NavigationMode navigationMode)
     {
+        bool isSwitchToSplit = navigationMode_ != NavigationMode::SPLIT &&
+            navigationMode == NavigationMode::SPLIT;
         navigationMode_ = navigationMode;
+        if (isSwitchToSplit) {
+            auto hostNode = AceType::DynamicCast<NavigationGroupNode>(GetHost());
+            CHECK_NULL_VOID(hostNode);
+            auto navBarNode = AceType::DynamicCast<FrameNode>(hostNode->GetNavBarOrHomeDestinationNode());
+            if (navBarNode) {
+                navBarNode->AddToOcclusionMap(false);
+            }
+        }
     }
 
     void SetNavigationConfiguration(const NavigationConfiguration& config);
@@ -559,6 +569,7 @@ public:
     bool IsPageLevelConfigEnabled(bool considerSize = true);
     void OnStartOneTransitionAnimation();
     void OnFinishOneTransitionAnimation();
+    void AddOcclusionMarkOnDialogTop(const RefPtr<FrameNode>& topNode);
     bool HandleIntent(bool needTransition);
 
     void InitToolBarManager();

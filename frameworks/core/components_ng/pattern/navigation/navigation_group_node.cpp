@@ -2625,6 +2625,8 @@ void NavigationGroupNode::TransitionWithDialogPush(const RefPtr<FrameNode>& preN
     std::vector<WeakPtr<FrameNode>> prevNavList;
     InitPushPreList(preNode, prevNavList, curNavList, isNavbarNeedAnimation, overlayPush);
 
+    navigationPattern->AddOcclusionMarkOnDialogTop(curNode);
+
     std::function<void()> onFinish =
         [weakNavigation = WeakClaim(this), prevNavList, curNavList, weakCurNode = WeakPtr(curNode)] {
             for (auto iter : prevNavList) {
@@ -2766,6 +2768,7 @@ void NavigationGroupNode::DialogTransitionPushAnimation(const RefPtr<FrameNode>&
             curNavList.emplace_back(WeakPtr<NavDestinationGroupNode>(navDestination));
         }
     }
+    navigationPattern->AddOcclusionMarkOnDialogTop(curNode);
     CleanPushAnimations();
     std::function<void()> onFinish = [weakNavigation = WeakClaim(this), weakCurNode = WeakPtr<FrameNode>(curNode),
                                       weakPreNode = WeakPtr<FrameNode>(preNode)] {

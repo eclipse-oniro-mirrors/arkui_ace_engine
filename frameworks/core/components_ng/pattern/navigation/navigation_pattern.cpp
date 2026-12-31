@@ -2363,6 +2363,16 @@ void NavigationPattern::CheckTopNavPathChange(
             navBarOrHomeDestFocusView->FocusViewShow();
         }
     }
+    if (newTopNavDestination) {
+        if (newTopNavDestination->GetNavDestinationMode() != NavDestinationMode::DIALOG) {
+            newTopNavDestination->AddToOcclusionMap(false);
+        }
+    } else if (navigationMode_ != NavigationMode::SPLIT) {
+        auto navBarNode = AceType::DynamicCast<FrameNode>(hostNode->GetNavBarOrHomeDestinationNode());
+        if (navBarNode) {
+            navBarNode->AddToOcclusionMap(false);
+        }
+    }
     bool isShow = false;
     bool isDialog =
         (preTopNavDestination && preTopNavDestination->GetNavDestinationMode() == NavDestinationMode::DIALOG) ||
@@ -4482,6 +4492,9 @@ bool NavigationPattern::TriggerCustomAnimation(RefPtr<NavDestinationGroupNode> p
     if (!navigationTransition.isValid) {
         TAG_LOGI(AceLogTag::ACE_NAVIGATION, "invalid transition, do default anim");
         return false;
+    }
+    if (!isPopPage) {
+        AddOcclusionMarkOnDialogTop(newTopNavDestination);
     }
     ExecuteAddAnimation(preTopNavDestination, newTopNavDestination, isPopPage, proxy, navigationTransition);
     if (preTopNavDestination) {
@@ -7024,6 +7037,35 @@ bool NavigationPattern::IsPageLevelConfigEnabled(bool considerSize)
     }
 
     return container->IsMainWindow() && manager->IsFullScreenWindow();
+}
+
+void NavigationPattern::AddOcclusionMarkOnDialogTop(const RefPtr<FrameNode>& topNode)
+{
+    if (isReplace_ || !navigationStack_ || navigationStack_->GetReplaceValue() != 0) {
+        return;
+    }
+    auto topDestination = AceType::DynamicCast<NavDestinationGroupNode>(topNode);
+    if (!topDestination || topDestination->GetNavDestinationMode() != NavDestinationMode::DIALOG) {
+        return;
+    }
+    auto hostNode = AceType::DynamicCast<NavigationGroupNode>(GetHost());
+    CHECK_NULL_VOID(hostNode);
+    RefPtr<FrameNode> targetNode = nullptr;
+    int32_t lastStandardIndex = hostNode->GetLastStandardIndex();
+    const auto& navDestinationNodes = navigationStack_->GetAllNavDestinationNodes();
+    if (lastStandardIndex >= 0 && lastStandardIndex < static_cast<int32_t>(navDestinationNodes.size())) {
+        auto destination = AceType::DynamicCast<NavDestinationGroupNode>(
+            NavigationGroupNode::GetNavDestinationNode(navDestinationNodes[lastStandardIndex].second));
+        if (destination) {
+            targetNode = destination;
+        }
+    }
+    if (!targetNode && GetNavigationMode() != NavigationMode::SPLIT) {
+        targetNode = AceType::DynamicCast<FrameNode>(hostNode->GetNavBarOrHomeDestinationNode());
+    }
+    if (targetNode) {
+        targetNode->AddToOcclusionMap(true);
+    }
 }
 
 void NavigationPattern::OnStartOneTransitionAnimation()
