@@ -44,7 +44,6 @@ public:
     }
 
 protected:
-
     virtual RSPropertyType GetInnerPropertyType() const
     {
         return RSPropertyType::CUSTOM;

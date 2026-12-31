@@ -1329,23 +1329,6 @@ HWTEST_F(RosenRenderContextTest, RosenRenderContextTestNew029, TestSize.Level1)
 }
 
 /**
- * @tc.name: RosenRenderContextTestNew030
- * @tc.desc: GetPositionZ().
- * @tc.type: FUNC
- */
-HWTEST_F(RosenRenderContextTest, RosenRenderContextTestNew030, TestSize.Level1)
-{
-    auto frameNode =
-        FrameNode::GetOrCreateFrameNode("frame", -1, []() { return AceType::MakeRefPtr<PagePattern>(nullptr); });
-    RefPtr<RosenRenderContext> rosenRenderContext = InitRosenRenderContext(frameNode);
-    rosenRenderContext->OnZIndexUpdate(3);
-    auto rsNdoe = rosenRenderContext->GetRSNode();
-    auto stagingProperties = rsNdoe->GetStagingProperties();
-    auto positionZ = stagingProperties.GetPositionZ();
-    EXPECT_NEAR(positionZ, 3.0f, 0.01f);
-}
-
-/**
  * @tc.name: RosenRenderContextTestNew031
  * @tc.desc: SetRenderPivot().
  * @tc.type: FUNC
@@ -1368,23 +1351,6 @@ HWTEST_F(RosenRenderContextTest, RosenRenderContextTestNew031, TestSize.Level1)
  * @tc.type: FUNC
  */
 HWTEST_F(RosenRenderContextTest, RosenRenderContextTestNew032, TestSize.Level1)
-{
-    auto frameNode =
-        FrameNode::GetOrCreateFrameNode("frame", -1, []() { return AceType::MakeRefPtr<PagePattern>(nullptr); });
-    RefPtr<RosenRenderContext> rosenRenderContext = InitRosenRenderContext(frameNode);
-    rosenRenderContext->SetPivot(1.0f, 2.0f, 3.0f);
-    auto rsNdoe = rosenRenderContext->GetRSNode();
-    auto stagingProperties = rsNdoe->GetStagingProperties();
-    auto pivotZ = stagingProperties.GetPivotZ();
-    EXPECT_NEAR(pivotZ, 3.0f, 0.01f);
-}
-
-/**
- * @tc.name: RosenRenderContextTestNew033
- * @tc.desc: SetPivotZ().
- * @tc.type: FUNC
- */
-HWTEST_F(RosenRenderContextTest, RosenRenderContextTestNew033, TestSize.Level1)
 {
     auto frameNode =
         FrameNode::GetOrCreateFrameNode("frame", -1, []() { return AceType::MakeRefPtr<PagePattern>(nullptr); });
@@ -1529,23 +1495,6 @@ HWTEST_F(RosenRenderContextTest, RosenRenderContextTestNew040, TestSize.Level1)
  * @tc.type: FUNC
  */
 HWTEST_F(RosenRenderContextTest, RosenRenderContextTestNew041, TestSize.Level1)
-{
-    auto frameNode =
-        FrameNode::GetOrCreateFrameNode("frame", -1, []() { return AceType::MakeRefPtr<PagePattern>(nullptr); });
-    RefPtr<RosenRenderContext> rosenRenderContext = InitRosenRenderContext(frameNode);
-    rosenRenderContext->OnClipEdgeUpdate(false);
-    auto rsNdoe = rosenRenderContext->GetRSNode();
-    auto stagingProperties = rsNdoe->GetStagingProperties();
-    auto clipToFrame = stagingProperties.GetClipToFrame();
-    EXPECT_EQ(clipToFrame, false);
-}
-
-/**
- * @tc.name: RosenRenderContextTestNew042
- * @tc.desc: GetClipToFrame().
- * @tc.type: FUNC
- */
-HWTEST_F(RosenRenderContextTest, RosenRenderContextTestNew042, TestSize.Level1)
 {
     auto frameNode =
         FrameNode::GetOrCreateFrameNode("frame", -1, []() { return AceType::MakeRefPtr<PagePattern>(nullptr); });

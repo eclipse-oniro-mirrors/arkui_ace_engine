@@ -21,6 +21,10 @@
 namespace OHOS::Rosen::ModifierNG {
 class RSContentStyleModifier : public RSCustomModifier {
 public:
+    template<typename... Args>
+    void SetContentTransitionParam(Args&&...)
+    {}
+    void FlushContentModifierImmediately() {}
     RSContentStyleModifier() = default;
     ~RSContentStyleModifier() override = default;
 

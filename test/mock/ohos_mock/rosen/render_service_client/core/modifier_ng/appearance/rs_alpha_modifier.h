@@ -13,11 +13,38 @@
  * limitations under the License.
  */
 
-#ifndef RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_APPEARANCE_RS_ALPHA_MODIFIER_H
-#define RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_APPEARANCE_RS_ALPHA_MODIFIER_H
-
+#ifndef FOUNDATION_ACE_TEST_MOCK_OHOS_MOCK_RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_APPEARANCE_RS_ALPHA_MODIFIER_H
+#define FOUNDATION_ACE_TEST_MOCK_OHOS_MOCK_RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_APPEARANCE_RS_ALPHA_MODIFIER_H
+#include "modifier_ng/rs_modifier_ng.h"
+#include "ui/rs_render_context_types.h"
 namespace OHOS::Rosen::ModifierNG {
-class RSAlphaModifier;
+class RSAlphaModifier : public RSModifier {
+public:
+    RSModifierType GetType() const override
+    {
+        return RSModifierType::ALPHA;
+    }
+    void SetAlpha(float alpha)
+    {
+        alpha_ = alpha;
+        properties_[RSPropertyType::ALPHA] = std::make_shared<RSAnimatableProperty<float>>(alpha);
+    }
+    float GetAlpha() const
+    {
+        return alpha_;
+    }
+    void SetAlphaOffscreen(bool alphaOffscreen)
+    {
+        alphaOffscreen_ = alphaOffscreen;
+        properties_[RSPropertyType::ALPHA_OFFSCREEN] = std::make_shared<RSAnimatableProperty<bool>>(alphaOffscreen);
+    }
+    bool GetAlphaOffscreen() const
+    {
+        return alphaOffscreen_;
+    }
+    float alpha_ { 1 };
+    bool alphaOffscreen_ {};
+};
 } // namespace OHOS::Rosen::ModifierNG
 
-#endif // RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_APPEARANCE_RS_ALPHA_MODIFIER_H
+#endif // FOUNDATION_ACE_TEST_MOCK_OHOS_MOCK_RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_APPEARANCE_RS_ALPHA_MODIFIER_H

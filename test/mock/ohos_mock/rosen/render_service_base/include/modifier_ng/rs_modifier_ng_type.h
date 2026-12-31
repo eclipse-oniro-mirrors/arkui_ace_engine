@@ -65,6 +65,7 @@ enum class RSModifierType : uint16_t {
     BACKGROUND_NG_SHADER = 34,
     FOREGROUND_SHADER = 35,
 
+    MATERIAL_FILTER,
     CHILDREN, // PLACEHOLDER, no such modifier, but we need a dirty flag
 
     MAX = CHILDREN + 1,
@@ -72,7 +73,7 @@ enum class RSModifierType : uint16_t {
 
 enum class RSPropertyType : uint16_t {
 #define X(name) name,
-#include "rs_property_ng_type.in"
+#include "modifier_ng/rs_property_ng_type.in"
 #undef X
 };
 } // namespace OHOS::Rosen::ModifierNG
