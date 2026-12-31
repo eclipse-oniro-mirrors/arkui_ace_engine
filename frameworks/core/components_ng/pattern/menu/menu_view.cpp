@@ -57,6 +57,8 @@
 #include "core/components/theme/shadow_theme.h"
 #include "interfaces/inner_api/ace_kit/include/ui/view/theme/token_colors.h"
 #include "core/components_ng/token_theme/token_theme_storage.h"
+#include "core/components_ng/base/inspector_id_helper.h"
+
 
 namespace OHOS::Ace::NG {
 /**
@@ -70,6 +72,73 @@ namespace OHOS::Ace::NG {
  */
 
 namespace {
+
+const std::string BIND_MENU_INSPECTOR_PREFIX = "__BindMenuField__";
+const std::string BIND_MENU_WRAPPER_PREFIX = "MenuWrapper__";
+const std::string BIND_MENU_NODE_PREFIX = "Menu__";
+const std::string BIND_MENU_SCROLL_PREFIX = "Scroll__";
+const std::string BIND_MENU_COLUMN_PREFIX = "Column__";
+const std::string BIND_MENU_OPTION_PREFIX = "Option";
+const std::string BIND_MENU_TITLE_PREFIX = "Title__";
+const std::string BIND_MENU_CUSTOM_PREFIX = "CustomFrameNode__";
+const std::string BIND_MENU_PREVIEW_PREFIX = "MenuPreview__";
+
+std::string GetBindMenuInspectorKey(int32_t targetId, const std::string& targetTag)
+{
+    auto targetNode = FrameNode::GetFrameNode(targetTag, targetId);
+    return InspectorIdHelper::GetInspectorKeyOrNodeId(targetNode, targetTag);
+}
+
+void UpdateBindMenuInspectorId(
+    const RefPtr<FrameNode>& node, const std::string& prefix, const std::string& inspectorKey)
+{
+    CHECK_NULL_VOID(node);
+    if (inspectorKey.empty()) {
+        return;
+    }
+    InspectorIdHelper::UpdateInspectorIdIfEmptyWithSuffix(
+        node, BIND_MENU_INSPECTOR_PREFIX, BIND_MENU_INSPECTOR_PREFIX, prefix, inspectorKey);
+}
+
+void UpdateBindMenuOptionInspectorId(
+    const RefPtr<FrameNode>& node, int32_t index, const std::string& inspectorKey)
+{
+    CHECK_NULL_VOID(node);
+    if (inspectorKey.empty()) {
+        return;
+    }
+    InspectorIdHelper::UpdateInspectorIdWithSuffixIfChanged(node, BIND_MENU_INSPECTOR_PREFIX, BIND_MENU_INSPECTOR_PREFIX,
+        BIND_MENU_OPTION_PREFIX + std::to_string(index) + "__", inspectorKey);
+}
+
+void UpdateBindMenuTitleInspectorId(const RefPtr<FrameNode>& column, const std::string& inspectorKey)
+{
+    CHECK_NULL_VOID(column);
+    if (inspectorKey.empty() || column->GetChildren().empty()) {
+        return;
+    }
+    auto titleNode = AceType::DynamicCast<FrameNode>(column->GetChildAtIndex(0));
+    CHECK_NULL_VOID(titleNode);
+    if (titleNode->GetTag() != TEXT_ETS_TAG) {
+        return;
+    }
+    UpdateBindMenuInspectorId(titleNode, BIND_MENU_TITLE_PREFIX, inspectorKey);
+}
+
+void UpdateBindMenuOptionsInspectorId(const RefPtr<FrameNode>& menuNode, const std::string& inspectorKey)
+{
+    CHECK_NULL_VOID(menuNode);
+    if (inspectorKey.empty()) {
+        return;
+    }
+    auto menuPattern = menuNode->GetPattern<MenuPattern>();
+    CHECK_NULL_VOID(menuPattern);
+    const auto& options = menuPattern->GetOptions();
+    for (size_t i = 0; i < options.size(); ++i) {
+        UpdateBindMenuOptionInspectorId(options[i], static_cast<int32_t>(i), inspectorKey);
+    }
+}
+
 constexpr float PAN_MAX_VELOCITY = 2000.0f;
 constexpr float HALF_DIVIDE = 2.0f;
 constexpr float PREVIEW_ORIGIN_SCALE = 1.0f;
@@ -1629,6 +1698,17 @@ RefPtr<FrameNode> MenuView::Create(std::vector<OptionParam>&& params, int32_t ta
         auto targetNode = FrameNode::GetFrameNode(targetTag, targetId);
         SetFilter(targetNode, wrapperNode);
     }
+    auto inspectorKey = GetBindMenuInspectorKey(targetId, targetTag);
+    UpdateBindMenuInspectorId(wrapperNode, BIND_MENU_WRAPPER_PREFIX, inspectorKey);
+    UpdateBindMenuInspectorId(menuNode, BIND_MENU_NODE_PREFIX, inspectorKey);
+    UpdateBindMenuInspectorId(scroll, BIND_MENU_SCROLL_PREFIX, inspectorKey);
+    if (column) {
+        UpdateBindMenuInspectorId(column, BIND_MENU_COLUMN_PREFIX, inspectorKey);
+        if (!menuParam.title.empty()) {
+            UpdateBindMenuTitleInspectorId(column, inspectorKey);
+        }
+    }
+    UpdateBindMenuOptionsInspectorId(menuNode, inspectorKey);
     return wrapperNode;
 }
 
@@ -1721,6 +1801,15 @@ RefPtr<FrameNode> MenuView::Create(std::vector<OptionParam>&& params, int32_t ta
         auto targetNode = FrameNode::GetFrameNode(targetTag, targetId);
         SetFilter(targetNode, wrapperNode);
     }
+    auto inspectorKey = GetBindMenuInspectorKey(targetId, targetTag);
+    UpdateBindMenuInspectorId(wrapperNode, BIND_MENU_WRAPPER_PREFIX, inspectorKey);
+    UpdateBindMenuInspectorId(menuNode, BIND_MENU_NODE_PREFIX, inspectorKey);
+    UpdateBindMenuInspectorId(scroll, BIND_MENU_SCROLL_PREFIX, inspectorKey);
+    UpdateBindMenuInspectorId(column, BIND_MENU_COLUMN_PREFIX, inspectorKey);
+    if (!menuParam.title.empty()) {
+        UpdateBindMenuTitleInspectorId(column, inspectorKey);
+    }
+    UpdateBindMenuOptionsInspectorId(menuNode, inspectorKey);
     return wrapperNode;
 }
 
@@ -1877,6 +1966,13 @@ RefPtr<FrameNode> MenuView::Create(const RefPtr<UINode>& customNode, int32_t tar
     MountScrollToMenu(contentNode, scroll, menuNode);
     UpdateMenuProperties(wrapperNode, menuNode, menuParam, type);
     UpdateMenuScrollBarAndMaxHeight(menuNode, menuParam);
+    auto inspectorKey = GetBindMenuInspectorKey(targetId, targetTag);
+    UpdateBindMenuInspectorId(wrapperNode, BIND_MENU_WRAPPER_PREFIX, inspectorKey);
+    UpdateBindMenuInspectorId(menuNode, BIND_MENU_NODE_PREFIX, inspectorKey);
+    UpdateBindMenuInspectorId(scroll, BIND_MENU_SCROLL_PREFIX, inspectorKey);
+    auto customFrameNode = AceType::DynamicCast<FrameNode>(contentNode);
+    UpdateBindMenuInspectorId(customFrameNode, BIND_MENU_CUSTOM_PREFIX, inspectorKey);
+    UpdateBindMenuInspectorId(previewNode, BIND_MENU_PREVIEW_PREFIX, inspectorKey);
     if (type == MenuType::SUB_MENU || type == MenuType::SELECT_OVERLAY_SUB_MENU || !withWrapper) {
         wrapperNode->RemoveChild(menuNode);
         wrapperNode.Reset();
@@ -2104,6 +2200,12 @@ RefPtr<FrameNode> MenuView::Create(
     scroll->MarkModifyDone();
     menuPattern->SetIsSelectMenu(true);
     menuNode->MarkModifyDone();
+    auto inspectorKey = GetBindMenuInspectorKey(targetId, targetTag);
+    UpdateBindMenuInspectorId(wrapperNode, BIND_MENU_WRAPPER_PREFIX, inspectorKey);
+    UpdateBindMenuInspectorId(menuNode, BIND_MENU_NODE_PREFIX, inspectorKey);
+    UpdateBindMenuInspectorId(scroll, BIND_MENU_SCROLL_PREFIX, inspectorKey);
+    UpdateBindMenuInspectorId(column, BIND_MENU_COLUMN_PREFIX, inspectorKey);
+    UpdateBindMenuOptionsInspectorId(menuNode, inspectorKey);
     return wrapperNode;
 }
 
