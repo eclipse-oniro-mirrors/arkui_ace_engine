@@ -16,12 +16,13 @@
 #include "test/unittest/core/event/mock_touch_event_target.h"
 
 #include "base/geometry/calc_dimension_rect.h"
-#include "core/event/touch_event.h"
+#include "core/common/event_manager.h"
 #include "core/common/recorder/exposure_processor.h"
 #include "core/common/resource/resource_parse_utils.h"
 #include "core/components/common/properties/border_image.h"
 #include "core/components_ng/pattern/stage/page_pattern.h"
 #include "core/components_ng/pattern/text_field/text_field_pattern.h"
+#include "core/event/touch_event.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -1620,6 +1621,87 @@ HWTEST_F(FrameNodeTestNg, FrameNodeNotifyColorModeChange01, TestSize.Level1)
 }
 
 /**
+ * @tc.name: AddNodeToRegisterTouchTest001
+ * @tc.desc: Verify add node to register touch test 001 behavior.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FrameNodeTestNg, AddNodeToRegisterTouchTest001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise add node to register touch test 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
+    auto frameNode = FrameNode::CreateFrameNode("frameNode", 1, AceType::MakeRefPtr<TextFieldPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto context = frameNode->GetContext();
+    ASSERT_NE(context, nullptr);
+    auto eventMgr = context->GetEventManager();
+    auto gestureHub = frameNode->GetOrCreateGestureEventHub();
+    frameNode->AddNodeToRegisterTouchTest();
+    EXPECT_TRUE(eventMgr->onTouchTestDoneFrameNodeList_.empty());
+
+    auto touchTestDoneFunc = [](const std::shared_ptr<BaseGestureEvent>& event,
+                                 const std::list<WeakPtr<NGGestureRecognizer>>& recognizer) {};
+    auto touchTestDoneForInnerFunc = [](const std::shared_ptr<BaseGestureEvent>& event,
+                                         const std::list<WeakPtr<NGGestureRecognizer>>& recognizer) {};
+    gestureHub->SetOnTouchTestDoneCallback(std::move(touchTestDoneFunc));
+    gestureHub->SetOnTouchTestDoneCallbackForInner(std::move(touchTestDoneForInnerFunc));
+    frameNode->AddNodeToRegisterTouchTest();
+    EXPECT_FALSE(eventMgr->onTouchTestDoneFrameNodeList_.empty());
+}
+
+/**
+ * @tc.name: AddNodeToRegisterTouchTest002
+ * @tc.desc: Verify add node to register touch test 002 behavior.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FrameNodeTestNg, AddNodeToRegisterTouchTest002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise add node to register touch test 002 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
+    auto frameNode = FrameNode::CreateFrameNode("frameNode", 1, AceType::MakeRefPtr<TextFieldPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto context = frameNode->GetContext();
+    ASSERT_NE(context, nullptr);
+    auto eventMgr = context->GetEventManager();
+    auto gestureHub = frameNode->GetOrCreateGestureEventHub();
+    auto touchTestDoneFunc = [](const std::shared_ptr<BaseGestureEvent>& event,
+                                 const std::list<WeakPtr<NGGestureRecognizer>>& recognizer) {};
+    gestureHub->SetOnTouchTestDoneCallback(std::move(touchTestDoneFunc));
+    frameNode->AddNodeToRegisterTouchTest();
+    EXPECT_FALSE(eventMgr->onTouchTestDoneFrameNodeList_.empty());
+}
+
+/**
+ * @tc.name: AddNodeToRegisterTouchTest003
+ * @tc.desc: Verify add node to register touch test 003 behavior.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FrameNodeTestNg, AddNodeToRegisterTouchTest003, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise add node to register touch test 003 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
+    auto frameNode = FrameNode::CreateFrameNode("frameNode", 1, AceType::MakeRefPtr<TextFieldPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto context = frameNode->GetContext();
+    ASSERT_NE(context, nullptr);
+    auto eventMgr = context->GetEventManager();
+    auto gestureHub = frameNode->GetOrCreateGestureEventHub();
+    auto touchTestDoneForInnerFunc = [](const std::shared_ptr<BaseGestureEvent>& event,
+                                         const std::list<WeakPtr<NGGestureRecognizer>>& recognizer) {};
+    gestureHub->SetOnTouchTestDoneCallbackForInner(std::move(touchTestDoneForInnerFunc));
+    frameNode->AddNodeToRegisterTouchTest();
+    EXPECT_FALSE(eventMgr->onTouchTestDoneFrameNodeList_.empty());
+}
+
+/**
  * @tc.name: FrameNodeNotifyColorModeChange02
  * @tc.desc: Test the function NotifyColorModeChange
  * @tc.type: FUNC
@@ -2562,5 +2644,57 @@ HWTEST_F(FrameNodeTestNg, FrameNodeUpdateBackground005, TestSize.Level1)
         frameNode->UpdateBackground();
         EXPECT_EQ(frameNode->isNeedRefreshBackgroundBuilder_, testCase.expectedIsNeedRefreshAfterCall);
     }
+}
+
+
+/**
+ * @tc.name: AddTouchEventAllFingersInfoWithPostEventTest001
+ * @tc.desc: Verify add touch event all fingers info with post event test 001 behavior.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FrameNodeTestNg, AddTouchEventAllFingersInfoWithPostEventTest001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise add touch event all fingers info with post event test 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
+    auto frameNode = FrameNode::CreateFrameNode("framenode", 1, AceType::MakeRefPtr<Pattern>(), true);
+    TouchEventInfo touchEventInfo("touch");
+    TouchEvent touchEvent;
+    touchEvent.passThrough = true;
+    touchEvent.postEventNodeId = 1;
+    TouchPoint touchPoint;
+    touchPoint.x = 100.0f;
+    touchPoint.y = 200.0f;
+    touchEvent.pointers.emplace_back(touchPoint);
+    frameNode->AddTouchEventAllFingersInfo(touchEventInfo, touchEvent);
+    EXPECT_EQ(touchEventInfo.touches_.size(), 1);
+}
+
+/**
+ * @tc.name: TriggerOnTouchInterceptWithPostEventTest001
+ * @tc.desc: Verify trigger on touch intercept with post event test 001 behavior.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FrameNodeTestNg, TriggerOnTouchInterceptWithPostEventTest001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise trigger on touch intercept with post event test 001 and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
+    auto frameNode = FrameNode::CreateFrameNode("framenode", 1, AceType::MakeRefPtr<Pattern>(), true);
+    auto gestureHub = frameNode->GetEventHub<EventHub>()->GetOrCreateGestureEventHub();
+    TouchInterceptFunc touchInterceptFunc = [](TouchEventInfo& touchEventInfo) {
+        return HitTestMode::HTMBLOCK;
+    };
+    gestureHub->SetOnTouchIntercept(std::move(touchInterceptFunc));
+    TouchEvent touchEvent;
+    touchEvent.x = 100.0f;
+    touchEvent.y = 200.0f;
+    touchEvent.passThrough = true;
+    touchEvent.postEventNodeId = 1;
+    EXPECT_EQ(frameNode->TriggerOnTouchIntercept(touchEvent), HitTestMode::HTMBLOCK);
 }
 } // namespace OHOS::Ace::NG

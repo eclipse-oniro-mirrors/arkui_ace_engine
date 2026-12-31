@@ -323,6 +323,36 @@ HWTEST_F(FrameNodeTestNg, FrameNodeProcessOffscreenNode01, TestSize.Level1)
 }
 
 /**
+ * @tc.name: FrameNodeProcessOffscreenNode02
+ * @tc.desc: Verify frame node process offscreen node02 behavior.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FrameNodeTestNg, FrameNodeProcessOffscreenNode02, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create frameNode and childNode.
+     * @tc.expected: All assertions pass as expected.
+     */
+    auto frameNode = FrameNode::CreateFrameNode("framenode", 1, AceType::MakeRefPtr<Pattern>(), true);
+    auto node = FrameNode::CreateFrameNode("main", 1, AceType::MakeRefPtr<Pattern>(), true);
+    auto childNodeOne =
+        FrameNode::CreateFrameNode("main", 2, AceType::MakeRefPtr<Pattern>(), true); // 2 is id of childNodeOne
+    RefPtr<FrameNode> childNodeTwo;
+
+    /**
+     * @tc.steps: step2. add childnode to the predictLayoutNode list
+     */
+    node->AddPredictLayoutNode(childNodeOne);
+    node->AddPredictLayoutNode(childNodeTwo);
+
+    /**
+     * @tc.steps: step3. call the function ProcessOffscreenNode.
+     */
+    frameNode->ProcessOffscreenNode(node, false);
+    EXPECT_NE(frameNode, nullptr);
+}
+
+/**
  * @tc.name: FrameNodeDumpAlignRulesInfo01
  * @tc.desc: Test the function DumpAlignRulesInfo
  * @tc.type: FUNC
@@ -614,6 +644,30 @@ HWTEST_F(FrameNodeTestNg, FrameNodeTouchToJsonValue02, TestSize.Level1)
     InspectorFilter testFilter;
     auto jsonValue = std::make_unique<JsonValue>();
     frameNode->TouchToJsonValue(jsonValue, testFilter);
+    EXPECT_FALSE(jsonValue->GetBool("enabled", false));
+}
+
+/**
+ * @tc.name: FrameNodeGeometryNodeToJsonValue01
+ * @tc.desc: Verify frame node geometry node to json value01 behavior.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FrameNodeTestNg, FrameNodeGeometryNodeToJsonValue01, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create frameNode.
+     * @tc.expected: All assertions pass as expected.
+     */
+    auto frameNode = FrameNode::CreateFrameNode("framenode", 1, AceType::MakeRefPtr<Pattern>(), true);
+    EXPECT_NE(frameNode->pattern_, nullptr);
+
+    /**
+     * @tc.steps: step2. call the function GeometryNodeToJsonValue.
+     */
+    InspectorFilter testFilter;
+    auto jsonValue = std::make_unique<JsonValue>();
+    testFilter.AddFilterAttr("focusable");
+    frameNode->GeometryNodeToJsonValue(jsonValue, testFilter);
     EXPECT_FALSE(jsonValue->GetBool("enabled", false));
 }
 

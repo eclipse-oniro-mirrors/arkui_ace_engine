@@ -12,7 +12,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
- 
+
 #include "gtest/gtest.h"
 #define private public
 #define protected public
@@ -35,7 +35,7 @@ public:
     void SetUp() {};
     void TearDown() {};
 };
- 
+
 /**
  * @tc.name: IsTooLateTest
  * @tc.desc: IsTooLate test
@@ -43,9 +43,14 @@ public:
  */
 HWTEST_F(UINodeGCTestNg, IsTooLateTest, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise is too late test and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto ret = UiNodeGc::IsTooLate(-1);
     EXPECT_EQ(ret, false);
- 
+
     ret = UiNodeGc::IsTooLate(0);
     EXPECT_EQ(ret, true);
 }
@@ -75,22 +80,27 @@ HWTEST_F(UINodeGCTestNg, ReleaseInnerTest, TestSize.Level1)
  */
 HWTEST_F(UINodeGCTestNg, JudgeGCLevelTest, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise judge gc level test and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto ret = UiNodeGc::JudgeGCLevel(10, -1);
     EXPECT_EQ(ret, PriorityType::IDLE);
- 
+
     ret = UiNodeGc::JudgeGCLevel(10, 0);
     EXPECT_EQ(ret, PriorityType::LOW);
- 
+
     ret = UiNodeGc::JudgeGCLevel(80, 0);
     EXPECT_EQ(ret, PriorityType::HIGH);
- 
+
     ret = UiNodeGc::JudgeGCLevel(300, 0);
     EXPECT_EQ(ret, PriorityType::IMMEDIATE);
- 
+
     ret = UiNodeGc::JudgeGCLevel(600, 0);
     EXPECT_EQ(ret, PriorityType::VIP);
 }
- 
+
 /**
  * @tc.name: ReleaseNodeRawBucketTest
  * @tc.desc: ReleaseNodeRawBucket test
@@ -98,30 +108,35 @@ HWTEST_F(UINodeGCTestNg, JudgeGCLevelTest, TestSize.Level1)
  */
 HWTEST_F(UINodeGCTestNg, ReleaseNodeRawBucketTest, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise release node raw bucket test and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto& nodeRawBucket = UiNodeGc::MockGetNodeRawBucket();
     UiNodeGc::ReleaseNodeRawBucket();
     EXPECT_EQ(nodeRawBucket.size(), 0);
- 
+
     RefPtr<Pattern> pattern;
     auto frameNode1 = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG,
                 ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(true));
     frameNode1->uiNodeGcEnable_ = true;
     frameNode1 = nullptr;
     EXPECT_EQ(nodeRawBucket.size(), 1);
- 
+
     auto frameNode2 = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG,
                 ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(true));
     frameNode2->uiNodeGcEnable_ = true;
     frameNode2 = nullptr;
     EXPECT_EQ(nodeRawBucket.size(), 1);
- 
+
     auto& bucket = nodeRawBucket.back();
     EXPECT_EQ(bucket.size(), 2);
- 
+
     UiNodeGc::ReleaseNodeRawBucket();
     EXPECT_EQ(nodeRawBucket.size(), 0);
 }
- 
+
 /**
  * @tc.name: ReleaseNodeRawMemoryInnerTest
  * @tc.desc: ReleaseNodeRawMemoryInner test
@@ -129,9 +144,14 @@ HWTEST_F(UINodeGCTestNg, ReleaseNodeRawBucketTest, TestSize.Level1)
  */
 HWTEST_F(UINodeGCTestNg, ReleaseNodeRawMemoryInnerTest, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise release node raw memory inner test and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
     auto& nodeRawBucket = UiNodeGc::MockGetNodeRawBucket();
     UiNodeGc::ReleaseNodeRawMemoryInner(nullptr);
- 
+
     RefPtr<Pattern> pattern;
     auto frameNode1 = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG,
                 ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(true));
@@ -141,6 +161,50 @@ HWTEST_F(UINodeGCTestNg, ReleaseNodeRawMemoryInnerTest, TestSize.Level1)
     UiNodeGc::ReleaseNodeRawMemory(1, nullptr);
     EXPECT_EQ(nodeRawBucket.size(), 1);
 
+    UiNodeGc::ReleaseNodeRawMemory(-1, nullptr);
+    EXPECT_EQ(nodeRawBucket.size(), 0);
+}
+
+/**
+ * @tc.name: UINode_BUCKET_MAX_SIZE
+ * @tc.desc: Verify ui node bucket max size behavior.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UINodeGCTestNg, UINode_BUCKET_MAX_SIZE, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Prepare the test environment and inputs.
+     * @tc.steps: step2. Exercise size and verify the result.
+     * @tc.expected: All assertions pass as expected.
+     */
+    constexpr size_t TEST_PER_BUCKET_SIZE = 10;
+    constexpr size_t TEST_BUCKET_MAX_SIZE = 1000;
+    constexpr size_t TEST_EXTRA_BUCKETS = 5;
+    auto& nodeRawBucket = UiNodeGc::MockGetNodeRawBucket();
+
+    // Step1: Create (1000 + 5) * 10 = 10050 nodes. ReleaseInner holds 10 nodes per bucket and
+    // OnReleaseFunc stops adding buckets once the queue already has more than BUCKET_MAX_SIZE buckets.
+    for (size_t i = 0; i < (TEST_BUCKET_MAX_SIZE + TEST_EXTRA_BUCKETS) * TEST_PER_BUCKET_SIZE; i++) {
+        auto tmpNode = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(true));
+        tmpNode->uiNodeGcEnable_ = true;
+    }
+    EXPECT_EQ(nodeRawBucket.size(), TEST_BUCKET_MAX_SIZE + 1);
+
+    // Step2: Release one bucket, leaving the cap-sized queue.
+    UiNodeGc::ReleaseNodeRawBucket();
+    EXPECT_EQ(nodeRawBucket.size(), TEST_BUCKET_MAX_SIZE);
+
+    // Step3: Add 10 more nodes; the partially filled tail bucket absorbs 9 nodes and the last node
+    // opens one new bucket, while further nodes would be dropped by the bucket cap.
+    for (size_t i = 0; i < TEST_PER_BUCKET_SIZE; i++) {
+        auto tmpNode = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(true));
+        tmpNode->uiNodeGcEnable_ = true;
+    }
+    EXPECT_EQ(nodeRawBucket.size(), TEST_BUCKET_MAX_SIZE + 1);
+
+    // Step4: Release all remaining nodes from bucket queue.
     UiNodeGc::ReleaseNodeRawMemory(-1, nullptr);
     EXPECT_EQ(nodeRawBucket.size(), 0);
 }
@@ -225,7 +289,6 @@ HWTEST_F(UINodeGCTestNg, UINode_OnDelete_OnMainTree_True_NodeStatus_True, TestSi
     // actually released in ReleaseNodeRawMemory
     UiNodeGc::ReleaseNodeRawMemory(-1, nullptr);
 }
-
 
 /**
  * @tc.name: UINode_OnDelete_OnMainTree_False
