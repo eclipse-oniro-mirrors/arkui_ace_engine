@@ -16,20 +16,12 @@
 #ifndef RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_CUSTOM_RS_CUSTOM_MODIFIER_H
 #define RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_CUSTOM_RS_CUSTOM_MODIFIER_H
 
-#ifdef ACE_UNITTEST
-#include "core/components_ng/render/drawing.h"
-#else
 #include "draw/canvas.h"
-#endif
 #include "render_service_client/core/modifier_ng/rs_modifier_ng.h"
 namespace OHOS::Rosen {
 namespace ModifierNG {
 struct RSDrawingContext {
-#ifdef ACE_UNITTEST
-    Ace::RSCanvas* canvas;
-#else
     Drawing::Canvas* canvas;
-#endif
     float width;
     float height;
 };
