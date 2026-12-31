@@ -52,9 +52,18 @@
 #include "core/components_v2/inspector/inspector_constants.h"
 #include "core/pipeline/pipeline_base.h"
 #include "core/pipeline_ng/pipeline_context.h"
+#include "core/components_ng/base/inspector_id_helper.h"
 
 namespace OHOS::Ace::NG {
 namespace {
+const std::string INSPECTOR_PREFIX = "__SliderField__";
+constexpr int32_t IMAGE_INDEX = 1;
+constexpr int32_t PREFIX_STACK_INDEX = 2;
+constexpr int32_t SUFFIX_STACK_INDEX = 3;
+constexpr int32_t CONTENT_MODIFIER_INDEX = 4;
+const std::vector<std::string> SPECICALIZED_INSPECTOR_INDEXS = { "", "Image__", "PrefixStack__",
+    "SuffixStack__", "ContentModifier__" };
+
 std::string MaterialTypeToString(int32_t type)
 {
     static const std::string MaterialTypeStyles[] = { "MaterialType.NONE", "MaterialType.SEMI_TRANSPARENT",
@@ -426,14 +435,25 @@ void SliderPattern::OnModifyDone()
     AccessibilityVirtualNodeRenderTask();
     InitSliderAccessibilityEnabledRegister();
     InitOrRefreshSlipFactor();
-    auto context = host->GetContext();
-    CHECK_NULL_VOID(context);
-    auto callback = [weak = WeakClaim(this)]() {
-        auto pattern = weak.Upgrade();
-        CHECK_NULL_VOID(pattern);
-        pattern->InitEvent();
-    };
-    context->AddBuildFinishCallBack(callback);
+    {
+        const auto hostIdForInspector = host->GetInspectorIdValue("");
+        auto context = host->GetContext();
+        CHECK_NULL_VOID(context);
+        context->AddBuildFinishCallBack([weak = WeakClaim(this)]() {
+            auto pattern = weak.Upgrade();
+            if (pattern) {
+                pattern->InitEvent();
+            }
+        });
+        if (!hostIdForInspector.empty()) {
+            inspectorAutoNumberApplied_ = false;
+            UpdateInspectorId();
+        } else if (!inspectorAutoNumberApplied_) {
+            UpdateInspectorId();
+            InspectorIdHelper::ScheduleUpdateAllInspectorIdsOnBuildFinish(host, "Slider",
+                [](const RefPtr<FrameNode>& rootNode) { UpdateAllSliderInspectorIds(rootNode); });
+        }
+    }
     ResetHostMaterialEffects();
 }
 
@@ -4616,4 +4636,112 @@ bool SliderPattern::IsSelectedTrackNode(const RefPtr<FrameNode>& node)
     CHECK_NULL_RETURN(node, false);
     return node == selectedTrackFrameNode_;
 }
+
+namespace {
+void UpdateSingleSliderChildNodes(
+    const RefPtr<SliderPattern>& pattern, const std::string& basePrefix, const std::string& callbackKey)
+{
+    if (!pattern) {
+        return;
+    }
+    auto imageNode = pattern->GetImageFrameNode();
+    if (imageNode) {
+        std::string imageNodeId = InspectorIdHelper::ComposeInspectorNodeId(
+            basePrefix, SPECICALIZED_INSPECTOR_INDEXS[IMAGE_INDEX], callbackKey);
+        imageNode->UpdateInspectorId(imageNodeId);
+    }
+    auto prefixStack = pattern->GetPrefixNodeStack();
+    if (prefixStack) {
+        std::string prefixStackId = InspectorIdHelper::ComposeInspectorNodeId(
+            basePrefix, SPECICALIZED_INSPECTOR_INDEXS[PREFIX_STACK_INDEX], callbackKey);
+        prefixStack->UpdateInspectorId(prefixStackId);
+    }
+    auto suffixStack = pattern->GetSuffixNodeStack();
+    if (suffixStack) {
+        std::string suffixStackId = InspectorIdHelper::ComposeInspectorNodeId(
+            basePrefix, SPECICALIZED_INSPECTOR_INDEXS[SUFFIX_STACK_INDEX], callbackKey);
+        suffixStack->UpdateInspectorId(suffixStackId);
+    }
+    auto contentModifier = pattern->GetContentModifierNode();
+    if (contentModifier) {
+        std::string contentModifierId = InspectorIdHelper::ComposeInspectorNodeId(
+            basePrefix, SPECICALIZED_INSPECTOR_INDEXS[CONTENT_MODIFIER_INDEX], callbackKey);
+        contentModifier->UpdateInspectorId(contentModifierId);
+    }
+}
+} // namespace
+
+void SliderPattern::UpdateInspectorId()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    InspectorIdHelper::ApplyStandardPatternHostInspectorUpdate(host, INSPECTOR_PREFIX, "__SliderField",
+        [this](const std::string& key) {
+            std::string basePrefix =
+                InspectorIdHelper::BuildComponentBasePrefixFromKey(INSPECTOR_PREFIX, "__SliderField", key);
+            UpdateSingleSliderChildNodes(AceType::Claim(this), basePrefix, key);
+        });
+}
+
+std::string SliderPattern::ExtractKeyFromInspectorId() const
+{
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, "");
+    return InspectorIdHelper::ExtractKeyFromInspectorId(host, INSPECTOR_PREFIX, "__SliderField");
+}
+
+std::string SliderPattern::GenerateUniqueInspectorId() const
+{
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, INSPECTOR_PREFIX);
+    auto parent = host->GetParent();
+    if (!parent) {
+        return INSPECTOR_PREFIX;
+    }
+    std::vector<int32_t> sliderNodeIds;
+    int32_t currentNodeId = host->GetId();
+    auto children = parent->GetChildren();
+    for (const auto& child : children) {
+        auto frameNode = AceType::DynamicCast<FrameNode>(child);
+        if (!frameNode) {
+            continue;
+        }
+        if (frameNode->GetTag() == "Slider") {
+            sliderNodeIds.push_back(frameNode->GetId());
+        }
+    }
+    if (sliderNodeIds.empty()) {
+        return INSPECTOR_PREFIX;
+    }
+    std::sort(sliderNodeIds.begin(), sliderNodeIds.end());
+    auto it = std::find(sliderNodeIds.begin(), sliderNodeIds.end(), currentNodeId);
+    if (it == sliderNodeIds.end()) {
+        return INSPECTOR_PREFIX;
+    }
+    int32_t index = static_cast<int32_t>(std::distance(sliderNodeIds.begin(), it)) + 1;
+    if (sliderNodeIds.size() == 1) {
+        return INSPECTOR_PREFIX;
+    }
+    std::string numberedId = InspectorIdHelper::GenerateNumberedInspectorId(index, "__SliderField");
+    if (numberedId.empty()) {
+        return INSPECTOR_PREFIX;
+    }
+    return numberedId;
+}
+
+void SliderPattern::UpdateAllSliderInspectorIds(const RefPtr<FrameNode>& rootNode)
+{
+    InspectorIdHelper::UpdateAllComponentInspectorIds<SliderPattern>(rootNode, "Slider", INSPECTOR_PREFIX,
+        "__SliderField",
+        [](RefPtr<SliderPattern> pattern, const std::string& key) {
+            if (!pattern) {
+                return;
+            }
+            std::string basePrefix =
+                InspectorIdHelper::BuildComponentBasePrefixFromKey(INSPECTOR_PREFIX, "__SliderField", key);
+            UpdateSingleSliderChildNodes(pattern, basePrefix, key);
+                pattern->MarkInspectorAutoNumberApplied();
+        });
+}
+
 } // namespace OHOS::Ace::NG
