@@ -116,6 +116,11 @@ const Dimension TITLE_BAR_ROW_HEIGHT =
     COLLAPSE_BUTTON_SIZE + COLLAPSE_BUTTON_HORIZONTAL_PADDING + COLLAPSE_BUTTON_HORIZONTAL_PADDING;
 const Dimension TITLE_BAR_ICON_TEXT_PADDING = 12.0_vp;
 const Dimension TITLE_BAR_RIGHT_PADDING_NO_BUTTON = 8.0_vp;
+// Symmetric paddings that center the titlebar icon at the 96vp collapse point:
+// the row spans (96 - 2 * 16)vp = 64vp, so (64 - 24) / 2 = 20vp of padding on
+// each side of the 24vp icon puts it on the sidebar's center line; main-axis
+// CENTER keeps it centered at any other row width.
+const Dimension TITLE_BAR_ICON_CENTER_PADDING = 20.0_vp;
 const Dimension TITLE_BAR_BUTTON_AREA_WIDTH = COLLAPSE_BUTTON_SIZE + COLLAPSE_BUTTON_HORIZONTAL_PADDING;
 
 // Collapse icon geometry derived from the design assets close_sidebar.svg /
@@ -222,10 +227,9 @@ constexpr CollapseIconPoint COLLAPSE_ICON_TRIANGLE_RING_OPEN[] = {
     { 3.439f, 0.036f },
     { 3.287f, 0.121f },
 };
-// Sidebar width breakpoints.
-// 96vp: tab items switch Row→Column; text-only titlebar hides text.
-// 116vp: icon+text / icon-only titlebar hides icon and text (wider than 96vp so
-//        icon+text disappears before the vertical-tab layout kicks in).
+// Sidebar width breakpoints: 96vp — tab item Row→Column, titlebar text hide /
+// icon center; 116vp — control-button titlebar hides icon+text (without a
+// button the icon never hides).
 const Dimension TAB_SIDEBAR_COLLAPSE_BREAKPOINT = 96.0_vp;
 const Dimension TAB_SIDEBAR_TITLEBAR_ICON_HIDE_BREAKPOINT = 116.0_vp;
 
@@ -1686,6 +1690,9 @@ void TabsSideBarPattern::UpdateTitleBarContent()
                 auto iconProp = titleBarIconNode_->GetLayoutProperty();
                 if (iconProp) {
                     MarginProperty iconMargin;
+                    // Reset start to clear any leftover collapsed centering
+                    // margin; the ≤96vp re-apply below restores it when needed.
+                    iconMargin.start = CalcLength(0.0_vp);
                     iconMargin.end = CalcLength(TITLE_BAR_ICON_TEXT_PADDING);
                     iconProp->UpdateMargin(iconMargin);
                 }
@@ -1731,8 +1738,8 @@ void TabsSideBarPattern::UpdateLayoutModeByWidth()
     float collapseBreakpointPx = static_cast<float>(TAB_SIDEBAR_COLLAPSE_BREAKPOINT.ConvertToPx());
     float iconHideBreakpointPx =
         static_cast<float>(TAB_SIDEBAR_TITLEBAR_ICON_HIDE_BREAKPOINT.ConvertToPx());
-    // Two independent breakpoints: 96vp (tab item Row→Column + text-only titlebar hide text)
-    // and 116vp (icon+text / icon-only titlebar hide icon and text).
+    // Two independent breakpoints: 96vp (tab item Row→Column + text-only titlebar
+    // hide text) and 116vp (icon+text / icon-only titlebar hide icon and text).
     bool shouldCollapse = sidebarResizable && LessOrEqual(widthPx, collapseBreakpointPx);
     bool shouldHideTitleBarContent = sidebarResizable && LessOrEqual(widthPx, iconHideBreakpointPx);
     bool collapseChanged = shouldCollapse != isCollapsedLayoutMode_;
@@ -1741,6 +1748,9 @@ void TabsSideBarPattern::UpdateLayoutModeByWidth()
     isTitleBarContentHidden_ = shouldHideTitleBarContent;
     // Titlebar reacts to either breakpoint transition.
     if (collapseChanged || titleBarChanged) {
+        if (collapseChanged) {
+            PlayTitleBarIconPositionAnimation();
+        }
         UpdateTitleBarByWidth(shouldCollapse, shouldHideTitleBarContent);
     }
     // Tab list reacts only to the 96vp breakpoint transition.
@@ -1808,6 +1818,25 @@ void TabsSideBarPattern::PlayCollapseButtonPositionAnimation()
     PlayNodePositionSpringAnimation(collapseButtonNode_, lastCollapseButtonOffset_.value());
 }
 
+void TabsSideBarPattern::PlayTitleBarIconPositionAnimation()
+{
+    if (showControlButton_ || !titleBarIconNode_) {
+        return;
+    }
+    auto geo = titleBarIconNode_->GetGeometryNode();
+    CHECK_NULL_VOID(geo);
+    // Capture old offset before the padding change triggers re-layout.
+    OffsetF oldOffset = geo->GetMarginFrameOffset();
+    auto weakNode = WeakPtr<FrameNode>(titleBarIconNode_);
+    auto pipeline = titleBarIconNode_->GetContextRefPtr();
+    CHECK_NULL_VOID(pipeline);
+    pipeline->AddAfterLayoutTask([weakNode, oldOffset]() {
+        auto node = weakNode.Upgrade();
+        CHECK_NULL_VOID(node);
+        TabsSideBarPattern::PlayNodePositionSpringAnimation(node, oldOffset);
+    });
+}
+
 void TabsSideBarPattern::UpdateTitleBarByWidth(bool isCollapsedLayout, bool hideTitleBarContent)
 {
     CHECK_NULL_VOID(titleBarRowNode_);
@@ -1815,41 +1844,90 @@ void TabsSideBarPattern::UpdateTitleBarByWidth(bool isCollapsedLayout, bool hide
                    !titleBarOptions_.icon->empty();
     bool hasText = !titleBarOptions_.isNull && titleBarOptions_.text.has_value() &&
                    !titleBarOptions_.text->empty();
-    bool hideContent = false;
-    if (hasIcon) {
-        hideContent = hideTitleBarContent;
-    } else if (hasText) {
-        hideContent = isCollapsedLayout;
+    if (showControlButton_) {
+        // With the control button: unchanged behavior — hide icon+text at
+        // ≤116vp, text-only at ≤96vp.
+        bool hideContent = false;
+        if (hasIcon) {
+            hideContent = hideTitleBarContent;
+        } else if (hasText) {
+            hideContent = isCollapsedLayout;
+        }
+        if (titleBarIconNode_) {
+            auto iconProp = titleBarIconNode_->GetLayoutProperty();
+            if (iconProp) {
+                iconProp->UpdateVisibility(hideContent ? VisibleType::GONE : VisibleType::VISIBLE);
+            }
+            titleBarIconNode_->MarkModifyDone();
+            titleBarIconNode_->MarkNeedSyncRenderTree();
+            titleBarIconNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        }
+        if (titleBarTextNode_) {
+            auto textProp = titleBarTextNode_->GetLayoutProperty();
+            if (textProp) {
+                textProp->UpdateVisibility(hideContent ? VisibleType::GONE : VisibleType::VISIBLE);
+            }
+            titleBarTextNode_->MarkModifyDone();
+            titleBarTextNode_->MarkNeedSyncRenderTree();
+            titleBarTextNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        }
+        auto rowProp = titleBarRowNode_->GetLayoutProperty();
+        if (rowProp) {
+            rowProp->UpdateVisibility(VisibleType::VISIBLE);
+        }
+        titleBarRowNode_->MarkModifyDone();
+        titleBarRowNode_->MarkNeedSyncRenderTree();
+        titleBarRowNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        return;
     }
+    // No control button: the icon never hides; the text hides at the same
+    // ≤116vp breakpoint as the with-control-button arm. At ≤96vp the icon
+    // additionally centers: the row carries symmetric
+    // TITLE_BAR_ICON_CENTER_PADDING (20vp) paddings, putting the 24vp icon on
+    // the sidebar's center line regardless of the alignment.
+    bool hideText = hasIcon && hideTitleBarContent;
     if (titleBarIconNode_) {
         auto iconProp = titleBarIconNode_->GetLayoutProperty();
         if (iconProp) {
-            iconProp->UpdateVisibility(hideContent ? VisibleType::GONE : VisibleType::VISIBLE);
+            // Clear the icon-text gap while collapsed (the row paddings do the
+            // centering); restore the gap on expand.
+            MarginProperty iconMargin;
+            iconMargin.start = CalcLength(0.0_vp);
+            iconMargin.end = CalcLength((hasText && !isCollapsedLayout)
+                ? TITLE_BAR_ICON_TEXT_PADDING : 0.0_vp);
+            iconProp->UpdateMargin(iconMargin);
         }
+        titleBarIconNode_->MarkModifyDone();
         titleBarIconNode_->MarkNeedSyncRenderTree();
         titleBarIconNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
     }
     if (titleBarTextNode_) {
         auto textProp = titleBarTextNode_->GetLayoutProperty();
         if (textProp) {
-            textProp->UpdateVisibility(hideContent ? VisibleType::GONE : VisibleType::VISIBLE);
+            textProp->UpdateVisibility(hideText ? VisibleType::GONE : VisibleType::VISIBLE);
         }
+        titleBarTextNode_->MarkModifyDone();
         titleBarTextNode_->MarkNeedSyncRenderTree();
         titleBarTextNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
     }
-    // When content is hidden, keep the row visible only if the collapse button
-    // is present; otherwise hide the entire row to reclaim space.
-    if (!showControlButton_ && hideContent) {
-        auto rowProp = titleBarRowNode_->GetLayoutProperty();
-        if (rowProp) {
-            rowProp->UpdateVisibility(VisibleType::GONE);
+    auto rowProp = titleBarRowNode_->GetLayoutProperty<LinearLayoutProperty>();
+    if (rowProp) {
+        if (hasIcon) {
+            PaddingProperty padding;
+            if (isCollapsedLayout) {
+                // Symmetric paddings center the icon in the row.
+                padding.start = CalcLength(TITLE_BAR_ICON_CENTER_PADDING);
+                padding.end = CalcLength(TITLE_BAR_ICON_CENTER_PADDING);
+            } else {
+                padding.start = CalcLength(COLLAPSE_BUTTON_HORIZONTAL_PADDING);
+                padding.end = CalcLength(TITLE_BAR_RIGHT_PADDING_NO_BUTTON);
+            }
+            rowProp->UpdatePadding(padding);
         }
-    } else if (showControlButton_) {
-        auto rowProp = titleBarRowNode_->GetLayoutProperty();
-        if (rowProp) {
-            rowProp->UpdateVisibility(VisibleType::VISIBLE);
-        }
+        rowProp->UpdateMainAxisAlign(
+            (isCollapsedLayout && hasIcon) ? FlexAlign::CENTER : FlexAlign::FLEX_START);
     }
+    titleBarRowNode_->MarkModifyDone();
     titleBarRowNode_->MarkNeedSyncRenderTree();
     titleBarRowNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
 }

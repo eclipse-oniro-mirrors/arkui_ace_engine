@@ -1296,4 +1296,58 @@ HWTEST_F(TabsSidebarTestNg, SidebarTitleBarTest001, TestSize.Level1)
     EXPECT_FLOAT_EQ(margin->end->GetDimension().Value(), 12.0f);
     EXPECT_EQ(margin->end->GetDimension().Unit(), DimensionUnit::VP);
 }
+
+/**
+ * @tc.name: SidebarTabItemClickFiresOnTabBarClick001
+ * @tc.desc: In sidebar mode, clicking a sidebar tab item fires onTabBarClick with the item index
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsSidebarTestNg, SidebarTabItemClickFiresOnTabBarClick001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create Tabs in sidebar mode; tab items are registered with bound
+     *            click events during sidebar creation
+     */
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    model.SetBarLayoutStyle(TabBarLayoutStyle::SIDEBAR);
+    CreateTabsDone(model);
+
+    /**
+     * @tc.steps: step2. Register the onTabBarClick callback on the Tabs pattern
+     */
+    int32_t clickIndex = -1;
+    auto event = [&clickIndex](const BaseEventInfo* info) {
+        const auto* tabInfo = TypeInfoHelper::DynamicCast<TabContentChangeEvent>(info);
+        if (tabInfo != nullptr) {
+            clickIndex = tabInfo->GetIndex();
+        }
+    };
+    pattern_->SetOnTabBarClickEvent(std::move(event));
+
+    /**
+     * @tc.steps: step3. Trigger the bound click event on the last sidebar tab item
+     */
+    auto sideBarNode = pattern_->GetSideBarNode();
+    ASSERT_NE(sideBarNode, nullptr);
+    auto sideBarPattern = sideBarNode->GetPattern<TabsSideBarPattern>();
+    ASSERT_NE(sideBarPattern, nullptr);
+    auto tabListNode = sideBarPattern->GetTabListNode();
+    ASSERT_NE(tabListNode, nullptr);
+    auto tabListPattern = tabListNode->GetPattern<TabsSideBarTabListPattern>();
+    ASSERT_NE(tabListPattern, nullptr);
+    auto tabItemContainer = tabListPattern->GetTabItemContainerNode();
+    ASSERT_NE(tabItemContainer, nullptr);
+    ASSERT_EQ(tabItemContainer->GetChildren().size(), static_cast<size_t>(TABCONTENT_NUMBER));
+    auto tabItemNode = AceType::DynamicCast<FrameNode>(tabItemContainer->GetChildren().back());
+    ASSERT_NE(tabItemNode, nullptr);
+    auto gestureHub = tabItemNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureHub, nullptr);
+    EXPECT_TRUE(gestureHub->ActClick());
+
+    /**
+     * @tc.expected: onTabBarClick fired with the clicked item's swiper index
+     */
+    EXPECT_EQ(clickIndex, TABCONTENT_NUMBER - 1);
+}
 } // namespace OHOS::Ace::NG

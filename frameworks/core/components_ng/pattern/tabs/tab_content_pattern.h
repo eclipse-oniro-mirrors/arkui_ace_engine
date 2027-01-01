@@ -658,8 +658,39 @@ public:
         }
     }
     void MarkSafeAreaPaddingAppliedByTabs() { safeAreaPaddingAppliedByTabs_ = true; }
-    void ResetSafeAreaPaddingAppliedByTabs() { safeAreaPaddingAppliedByTabs_ = false; }
+    void ResetSafeAreaPaddingAppliedByTabs()
+    {
+        safeAreaPaddingAppliedByTabs_ = false;
+        appliedSafeAreaEdgesByTabs_ = SAFE_AREA_EDGE_NONE;
+        appliedSafeAreaValueByTabs_.reset();
+    }
     bool IsSafeAreaPaddingAppliedByTabs() const { return safeAreaPaddingAppliedByTabs_; }
+    void SaveAppliedSafeAreaEdgesByTabs(uint32_t edges) { appliedSafeAreaEdgesByTabs_ = edges; }
+    uint32_t GetAppliedSafeAreaEdgesByTabs() const { return appliedSafeAreaEdgesByTabs_; }
+    void SaveAppliedSafeAreaValueByTabs(const CalcLength& value) { appliedSafeAreaValueByTabs_ = value; }
+    const std::optional<CalcLength>& GetAppliedSafeAreaValueByTabs() const { return appliedSafeAreaValueByTabs_; }
+    // Refresh the saved user value of one edge when the user dynamically updated
+    // that edge while Tabs owned it, so a later direction switch / reset restores
+    // the user's LATEST value instead of the stale first-application snapshot.
+    // Bitwise tests keep this correct even for combined edge flags.
+    void RefreshSavedSafeAreaEdgeValue(uint32_t edge, const CalcLength& value)
+    {
+        if (!savedSafeAreaPadding_.has_value()) {
+            savedSafeAreaPadding_ = PaddingProperty();
+        }
+        if (edge & SAFE_AREA_EDGE_TOP) {
+            savedSafeAreaPadding_->top = value;
+        }
+        if (edge & SAFE_AREA_EDGE_BOTTOM) {
+            savedSafeAreaPadding_->bottom = value;
+        }
+        if (edge & SAFE_AREA_EDGE_START) {
+            savedSafeAreaPadding_->left = value;
+        }
+        if (edge & SAFE_AREA_EDGE_END) {
+            savedSafeAreaPadding_->right = value;
+        }
+    }
     const std::optional<PaddingProperty>& GetSavedSafeAreaPadding() const { return savedSafeAreaPadding_; }
     const std::optional<SafeAreaExpandOpts>& GetSavedSafeAreaExpandOpts() const { return savedSafeAreaExpandOpts_; }
 
@@ -711,6 +742,14 @@ private:
     std::optional<PaddingProperty> savedSafeAreaPadding_;
     std::optional<SafeAreaExpandOpts> savedSafeAreaExpandOpts_;
     bool safeAreaPaddingAppliedByTabs_ = false;
+    // Edge(s) whose safeAreaPadding Tabs currently owns, so a direction change
+    // (barPosition/axis switch) can restore exactly those edges to the user's
+    // original values instead of leaking stale padding from the old direction.
+    uint32_t appliedSafeAreaEdgesByTabs_ = SAFE_AREA_EDGE_NONE;
+    // The exact value Tabs last wrote on the edge(s) above, used to tell whether
+    // the user has dynamically updated a Tabs-owned edge in between (the current
+    // property differs from it) — such updates refresh the saved snapshot.
+    std::optional<CalcLength> appliedSafeAreaValueByTabs_;
 
     ACE_DISALLOW_COPY_AND_MOVE(TabContentPattern);
 };

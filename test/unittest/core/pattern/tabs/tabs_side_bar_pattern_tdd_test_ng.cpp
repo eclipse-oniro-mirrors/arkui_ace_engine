@@ -204,6 +204,8 @@ HWTEST_F(TabsSideBarPatternTddTestNg, TitleBarContentVariants002, TestSize.Level
     EXPECT_EQ(sb->titleBarTextNode_, nullptr);
 
     // Collapsed layout mode tail: the breakpoint state is re-applied to the nodes.
+    // No-button collapsed: the icon stays visible; the text hides; the row
+    // carries the symmetric 20vp centering paddings.
     pattern_->realSideBarWidthPx_ = CollapseBreakpointPx() * 0.5f;
     sb->isCollapsedLayoutMode_ = true;
     // 48px is below the 116vp icon-hide breakpoint too, so both flags are set
@@ -212,7 +214,14 @@ HWTEST_F(TabsSideBarPatternTddTestNg, TitleBarContentVariants002, TestSize.Level
     sb->SetSidebarTitleBarOptions(both);
     sb->UpdateTitleBarContent();
     EXPECT_EQ(sb->titleBarIconNode_->GetLayoutProperty()->GetVisibility(),
+        std::optional(VisibleType::VISIBLE));
+    EXPECT_EQ(sb->titleBarTextNode_->GetLayoutProperty()->GetVisibility(),
         std::optional(VisibleType::GONE));
+    auto tailRowProp = sb->titleBarRowNode_->GetLayoutProperty<LinearLayoutProperty>();
+    ASSERT_NE(tailRowProp, nullptr);
+    ASSERT_NE(tailRowProp->GetPaddingProperty(), nullptr);
+    EXPECT_EQ(tailRowProp->GetPaddingProperty()->start, std::optional(CalcLength(20.0_vp)));
+    EXPECT_EQ(tailRowProp->GetPaddingProperty()->end, std::optional(CalcLength(20.0_vp)));
 
     // Missing header container: CreateTitleBarRowIfNeeded keeps the existing row.
     auto headerContainer = sb->headerContainerNode_;
@@ -602,21 +611,18 @@ HWTEST_F(TabsSideBarPatternTddTestNg, TitleBarByWidthVariantArms012, TestSize.Le
     ASSERT_NE(sb, nullptr);
     ASSERT_NE(sb->headerContainerNode_, nullptr);
 
-    // Text-only options: hasIcon is false and the hide rule follows the collapsed layout.
+    // Text-only options without a control button: no breakpoint handling — the
+    // text stays visible and simply truncates.
     TabsSidebarTitleBarOptions textOnly;
     textOnly.isNull = false;
     textOnly.text = "title";
     sb->SetSidebarTitleBarOptions(textOnly);
     sb->UpdateTitleBarContent();
     ASSERT_NE(sb->titleBarTextNode_, nullptr);
-    sb->UpdateTitleBarByWidth(true, false);
-    EXPECT_EQ(sb->titleBarTextNode_->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::GONE));
+    sb->UpdateTitleBarByWidth(true, true);
+    EXPECT_EQ(sb->titleBarTextNode_->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::VISIBLE));
     sb->UpdateTitleBarByWidth(false, false);
     EXPECT_EQ(sb->titleBarTextNode_->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::VISIBLE));
-    // Text-only: the icon-hide flag alone does not drive the text rule.
-    sb->UpdateTitleBarByWidth(true, true);
-    EXPECT_EQ(sb->titleBarTextNode_->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::GONE));
-    sb->UpdateTitleBarByWidth(false, true);
     EXPECT_EQ(sb->titleBarTextNode_->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::VISIBLE));
 
     // Node-less pass: both icon and text nodes are absent.
@@ -629,17 +635,30 @@ HWTEST_F(TabsSideBarPatternTddTestNg, TitleBarByWidthVariantArms012, TestSize.Le
     sb->SetSidebarTitleBarOptions(empty);
     sb->UpdateTitleBarByWidth(true, true);
 
-    // Icon options with control button hidden: the whole row is gone when content hides.
+    // Icon-only options without a control button: nothing hides at any width —
+    // even ≤116vp — and at the collapsed breakpoint the row's symmetric
+    // paddings center the icon (the sidebar layout algorithm insets the row
+    // symmetrically, so a padding-centered icon is centered in the sidebar).
     TabsSidebarTitleBarOptions iconOnly;
     iconOnly.isNull = false;
     iconOnly.icon = "icon.png";
     sb->SetSidebarTitleBarOptions(iconOnly);
     sb->SetShowSidebarControlButton(false);
-    sb->UpdateTitleBarByWidth(false, true);
-    EXPECT_EQ(sb->titleBarRowNode_->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::GONE));
-    // No control button and no hidden content: neither branch touches the row.
+    sb->UpdateTitleBarByWidth(true, true);
+    EXPECT_EQ(sb->titleBarRowNode_->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::VISIBLE));
+    auto rowProp = sb->titleBarRowNode_->GetLayoutProperty<LinearLayoutProperty>();
+    ASSERT_NE(rowProp, nullptr);
+    // Collapsed: 20vp symmetric row paddings plus main-axis CENTER center the icon.
+    ASSERT_NE(rowProp->GetPaddingProperty(), nullptr);
+    EXPECT_EQ(rowProp->GetPaddingProperty()->start, std::optional(CalcLength(20.0_vp)));
+    EXPECT_EQ(rowProp->GetPaddingProperty()->end, std::optional(CalcLength(20.0_vp)));
+    EXPECT_EQ(rowProp->GetMainAxisAlign(), std::optional(FlexAlign::CENTER));
+    // Expanded: regular paddings and creation-default alignment restored.
     sb->UpdateTitleBarByWidth(false, false);
-    EXPECT_EQ(sb->titleBarRowNode_->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::GONE));
+    EXPECT_EQ(sb->titleBarRowNode_->GetLayoutProperty()->GetVisibility(), std::optional(VisibleType::VISIBLE));
+    EXPECT_EQ(rowProp->GetPaddingProperty()->start, std::optional(CalcLength(8.0_vp)));
+    EXPECT_EQ(rowProp->GetPaddingProperty()->end, std::optional(CalcLength(8.0_vp)));
+    EXPECT_EQ(rowProp->GetMainAxisAlign(), std::optional(FlexAlign::FLEX_START));
 
     // Control button shown: the row stays visible even when the content hides.
     sb->SetShowSidebarControlButton(true);
@@ -750,6 +769,96 @@ HWTEST_F(TabsSideBarPatternTddTestNg, MiscGuardArms013, TestSize.Level1)
     sb->isTitleBarContentHidden_ = true;
     pattern_->realSideBarWidthPx_.reset();
     sb->UpdateTitleBarContent();
+}
+
+/**
+ * @tc.name: TitleBarNoControlButtonBreakpoints014
+ * @tc.desc: Without a control button the titlebar icon never hides; the text
+ *           hides at ≤116vp; at ≤96vp the icon centers (symmetric row
+ *           paddings); text-only keeps the text visible at all widths
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsSideBarPatternTddTestNg, TitleBarNoControlButtonBreakpoints014, TestSize.Level1)
+{
+    auto sb = CreateRealSideBar();
+    ASSERT_NE(sb, nullptr);
+    ASSERT_NE(layoutProperty_, nullptr);
+    ASSERT_NE(pattern_, nullptr);
+    layoutProperty_->UpdateSidebarResizable(true);
+
+    // icon+text titlebar WITHOUT the control button.
+    TabsSidebarTitleBarOptions both;
+    both.isNull = false;
+    both.icon = "icon.png";
+    both.text = "title";
+    sb->SetSidebarTitleBarOptions(both);
+    sb->SetShowSidebarControlButton(false);
+    sb->UpdateTitleBarContent();
+    ASSERT_NE(sb->titleBarRowNode_, nullptr);
+    ASSERT_NE(sb->titleBarIconNode_, nullptr);
+    ASSERT_NE(sb->titleBarTextNode_, nullptr);
+
+    auto nodeVisibility = [](const RefPtr<FrameNode>& node) {
+        return node->GetLayoutProperty()->GetVisibility();
+    };
+    auto rowProp = sb->titleBarRowNode_->GetLayoutProperty<LinearLayoutProperty>();
+    ASSERT_NE(rowProp, nullptr);
+    auto iconMarginStart = [sb]() -> std::optional<CalcLength> {
+        const auto& margin = sb->titleBarIconNode_->GetLayoutProperty()->GetMarginProperty();
+        return margin ? margin->start : std::nullopt;
+    };
+    auto iconMarginEnd = [sb]() -> std::optional<CalcLength> {
+        const auto& margin = sb->titleBarIconNode_->GetLayoutProperty()->GetMarginProperty();
+        return margin ? margin->end : std::nullopt;
+    };
+
+    // Expanded start: icon and text visible.
+    pattern_->realSideBarWidthPx_ = IconHideBreakpointPx() * 2.0f;
+    sb->UpdateLayoutModeByWidth();
+    EXPECT_EQ(nodeVisibility(sb->titleBarIconNode_), std::optional(VisibleType::VISIBLE));
+
+    // Below 116vp but above 96vp: without a control button the text hides at
+    // the same 116vp breakpoint; the icon stays visible, no centering yet.
+    pattern_->realSideBarWidthPx_ = (CollapseBreakpointPx() + IconHideBreakpointPx()) / 2.0f;
+    sb->UpdateLayoutModeByWidth();
+    EXPECT_EQ(nodeVisibility(sb->titleBarIconNode_), std::optional(VisibleType::VISIBLE));
+    EXPECT_EQ(nodeVisibility(sb->titleBarTextNode_), std::optional(VisibleType::GONE));
+
+    // At ≤96vp: icon centers via the row's symmetric 20vp paddings (icon
+    // margins cleared); text hidden.
+    pattern_->realSideBarWidthPx_ = CollapseBreakpointPx() * 0.9f;
+    sb->UpdateLayoutModeByWidth();
+    EXPECT_EQ(nodeVisibility(sb->titleBarIconNode_), std::optional(VisibleType::VISIBLE));
+    EXPECT_EQ(nodeVisibility(sb->titleBarTextNode_), std::optional(VisibleType::GONE));
+    ASSERT_NE(rowProp->GetPaddingProperty(), nullptr);
+    EXPECT_EQ(rowProp->GetPaddingProperty()->start, std::optional(CalcLength(20.0_vp)));
+    EXPECT_EQ(rowProp->GetPaddingProperty()->end, std::optional(CalcLength(20.0_vp)));
+    EXPECT_EQ(rowProp->GetMainAxisAlign(), std::optional(FlexAlign::CENTER));
+    EXPECT_EQ(iconMarginStart(), std::optional(CalcLength(0.0_vp)));
+    EXPECT_EQ(iconMarginEnd(), std::optional(CalcLength(0.0_vp)));
+
+    // Back above 96vp: text restored, regular paddings, creation-default
+    // alignment and icon-text gap back.
+    pattern_->realSideBarWidthPx_ = CollapseBreakpointPx() * 2.0f;
+    sb->UpdateLayoutModeByWidth();
+    EXPECT_EQ(nodeVisibility(sb->titleBarIconNode_), std::optional(VisibleType::VISIBLE));
+    EXPECT_EQ(nodeVisibility(sb->titleBarTextNode_), std::optional(VisibleType::VISIBLE));
+    EXPECT_EQ(rowProp->GetPaddingProperty()->start, std::optional(CalcLength(8.0_vp)));
+    EXPECT_EQ(rowProp->GetPaddingProperty()->end, std::optional(CalcLength(8.0_vp)));
+    EXPECT_EQ(rowProp->GetMainAxisAlign(), std::optional(FlexAlign::FLEX_START));
+    EXPECT_EQ(iconMarginStart(), std::optional(CalcLength(0.0_vp)));
+    EXPECT_EQ(iconMarginEnd(), std::optional(CalcLength(12.0_vp)));
+
+    // Text-only titlebar: no breakpoint handling — the text never hides.
+    TabsSidebarTitleBarOptions textOnly;
+    textOnly.isNull = false;
+    textOnly.text = "title";
+    sb->SetSidebarTitleBarOptions(textOnly);
+    sb->UpdateTitleBarContent();
+    ASSERT_NE(sb->titleBarTextNode_, nullptr);
+    pattern_->realSideBarWidthPx_ = CollapseBreakpointPx() * 0.5f;
+    sb->UpdateLayoutModeByWidth();
+    EXPECT_EQ(nodeVisibility(sb->titleBarTextNode_), std::optional(VisibleType::VISIBLE));
 }
 
 /**

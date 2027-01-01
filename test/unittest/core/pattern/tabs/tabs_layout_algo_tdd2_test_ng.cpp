@@ -351,6 +351,11 @@ HWTEST_F(TabsLayoutAlgoTdd2TestNg, ApplySafeAreaPaddingForTabBarHorizontal001, T
     ASSERT_TRUE(padding->bottom.has_value());
     EXPECT_FLOAT_EQ(padding->bottom->GetDimension().Value(), 58.0f);
     EXPECT_EQ(expandOpts->edges, SAFE_AREA_EDGE_BOTTOM);
+    // Direction switch (START -> END): the old-direction edge is removed (user had
+    // no top value) instead of leaking, and the user's own edges survive.
+    EXPECT_FALSE(padding->top.has_value());
+    ASSERT_TRUE(padding->left.has_value());
+    EXPECT_FLOAT_EQ(padding->left->GetDimension().Value(), 5.0f);
 }
 
 /**
@@ -376,5 +381,229 @@ HWTEST_F(TabsLayoutAlgoTdd2TestNg, ApplySafeAreaPaddingForTabBarVertical001, Tes
         swiperWrapper, SizeF(50.0f, TABS_HEIGHT_DEFAULT), 2.0f, Axis::VERTICAL, BarPosition::END, 0.0f);
     ASSERT_TRUE(padding->right.has_value());
     EXPECT_FLOAT_EQ(padding->right->GetDimension().Value(), 52.0f);
+    // Direction switch (START -> END): the old-direction edge is removed instead
+    // of leaking.
+    EXPECT_FALSE(padding->left.has_value());
+}
+
+/**
+ * @tc.name: ApplySafeAreaPaddingForTabBarDirectionChange001
+ * @tc.desc: After a barPosition switch the old-direction edge is restored to the
+ *           user's original value (not zero, not removed) while the new-direction
+ *           edge gets the tab bar padding; edges the user never set are removed.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsLayoutAlgoTdd2TestNg, ApplySafeAreaPaddingForTabBarDirectionChange001, TestSize.Level1)
+{
+    SwiperTabContentTree tree;
+    tree.Build();
+    // User's original padding: top and right are set, everything else is not.
+    PaddingProperty original;
+    original.top = CalcLength(Dimension(3.0f, DimensionUnit::VP));
+    original.right = CalcLength(Dimension(7.0f, DimensionUnit::VP));
+    tree.tabContentNodes[0]->GetLayoutProperty()->UpdateSafeAreaPadding(original);
+    auto algo = AceType::MakeRefPtr<TabsLayoutAlgorithm>();
+    RefPtr<LayoutWrapper> swiperWrapper = tree.swiperWrapper;
+
+    // Bar on top (HORIZONTAL + START): Tabs owns the top edge, user value is hidden.
+    algo->ApplySafeAreaPaddingForTabBar(
+        swiperWrapper, SizeF(TABS_WIDTH_DEFAULT, TAB_BAR_HEIGHT), 2.0f, Axis::HORIZONTAL, BarPosition::START, 0.0f);
+    auto firstProp = tree.tabContentNodes[0]->GetLayoutProperty();
+    const auto& padding = firstProp->GetSafeAreaPaddingProperty();
+    ASSERT_NE(padding, nullptr);
+    ASSERT_TRUE(padding->top.has_value());
+    EXPECT_FLOAT_EQ(padding->top->GetDimension().Value(), 58.0f);
+    auto firstPattern = tree.tabContentNodes[0]->GetPattern<TabContentPattern>();
+    ASSERT_TRUE(firstPattern->IsSafeAreaPaddingAppliedByTabs());
+    EXPECT_EQ(firstPattern->GetAppliedSafeAreaEdgesByTabs(), SAFE_AREA_EDGE_TOP);
+
+    // Direction switch to bottom (HORIZONTAL + END): top must be restored to the
+    // user's original 3vp (not zero, not the Tabs-written 58vp), bottom becomes the
+    // tab bar padding, and the untouched user edge (right = 7vp) survives.
+    algo->ApplySafeAreaPaddingForTabBar(
+        swiperWrapper, SizeF(TABS_WIDTH_DEFAULT, TAB_BAR_HEIGHT), 2.0f, Axis::HORIZONTAL, BarPosition::END, 0.0f);
+    ASSERT_TRUE(padding->top.has_value());
+    EXPECT_FLOAT_EQ(padding->top->GetDimension().Value(), 3.0f);
+    ASSERT_TRUE(padding->bottom.has_value());
+    EXPECT_FLOAT_EQ(padding->bottom->GetDimension().Value(), 58.0f);
+    ASSERT_TRUE(padding->right.has_value());
+    EXPECT_FLOAT_EQ(padding->right->GetDimension().Value(), 7.0f);
+    EXPECT_FALSE(padding->left.has_value());
+    EXPECT_EQ(firstPattern->GetAppliedSafeAreaEdgesByTabs(), SAFE_AREA_EDGE_BOTTOM);
+}
+
+/**
+ * @tc.name: ApplySafeAreaPaddingForTabBarAxisChange001
+ * @tc.desc: After an axis switch (HORIZONTAL -> VERTICAL) the old-direction edge is
+ *           removed and the new cross-axis edge gets the tab bar padding.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsLayoutAlgoTdd2TestNg, ApplySafeAreaPaddingForTabBarAxisChange001, TestSize.Level1)
+{
+    SwiperTabContentTree tree;
+    tree.Build();
+    auto algo = AceType::MakeRefPtr<TabsLayoutAlgorithm>();
+    RefPtr<LayoutWrapper> swiperWrapper = tree.swiperWrapper;
+
+    // Horizontal, bar at bottom: Tabs owns the bottom edge.
+    algo->ApplySafeAreaPaddingForTabBar(
+        swiperWrapper, SizeF(TABS_WIDTH_DEFAULT, TAB_BAR_HEIGHT), 2.0f, Axis::HORIZONTAL, BarPosition::END, 0.0f);
+    auto firstProp = tree.tabContentNodes[0]->GetLayoutProperty();
+    const auto& padding = firstProp->GetSafeAreaPaddingProperty();
+    ASSERT_NE(padding, nullptr);
+    ASSERT_TRUE(padding->bottom.has_value());
+    EXPECT_FLOAT_EQ(padding->bottom->GetDimension().Value(), 58.0f);
+
+    // Axis switch to vertical, bar at end: bottom must be removed (user had none),
+    // right becomes the tab bar padding.
+    algo->ApplySafeAreaPaddingForTabBar(
+        swiperWrapper, SizeF(50.0f, TABS_HEIGHT_DEFAULT), 2.0f, Axis::VERTICAL, BarPosition::END, 0.0f);
+    EXPECT_FALSE(padding->bottom.has_value());
+    ASSERT_TRUE(padding->right.has_value());
+    EXPECT_FLOAT_EQ(padding->right->GetDimension().Value(), 52.0f);
+    auto firstPattern = tree.tabContentNodes[0]->GetPattern<TabContentPattern>();
+    EXPECT_EQ(firstPattern->GetAppliedSafeAreaEdgesByTabs(), SAFE_AREA_EDGE_END);
+}
+
+/**
+ * @tc.name: ResetSafeAreaPaddingForTabBarAfterDirectionChange001
+ * @tc.desc: Reset after a direction switch restores the user's full original
+ *           padding/expand values and clears the Tabs-owned edge record.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsLayoutAlgoTdd2TestNg, ResetSafeAreaPaddingForTabBarAfterDirectionChange001, TestSize.Level1)
+{
+    SwiperTabContentTree tree;
+    tree.Build();
+    PaddingProperty original;
+    original.top = CalcLength(Dimension(3.0f, DimensionUnit::VP));
+    original.right = CalcLength(Dimension(7.0f, DimensionUnit::VP));
+    SafeAreaExpandOpts originalExpand = { .type = SAFE_AREA_TYPE_SYSTEM, .edges = SAFE_AREA_EDGE_TOP };
+    tree.tabContentNodes[0]->GetLayoutProperty()->UpdateSafeAreaPadding(original);
+    tree.tabContentNodes[0]->GetLayoutProperty()->UpdateSafeAreaExpandOpts(originalExpand);
+    auto algo = AceType::MakeRefPtr<TabsLayoutAlgorithm>();
+    RefPtr<LayoutWrapper> swiperWrapper = tree.swiperWrapper;
+
+    // Apply in one direction, then switch direction.
+    algo->ApplySafeAreaPaddingForTabBar(
+        swiperWrapper, SizeF(TABS_WIDTH_DEFAULT, TAB_BAR_HEIGHT), 2.0f, Axis::HORIZONTAL, BarPosition::START, 0.0f);
+    algo->ApplySafeAreaPaddingForTabBar(
+        swiperWrapper, SizeF(TABS_WIDTH_DEFAULT, TAB_BAR_HEIGHT), 2.0f, Axis::HORIZONTAL, BarPosition::END, 0.0f);
+
+    algo->ResetSafeAreaPaddingForTabBar(swiperWrapper, Axis::HORIZONTAL, BarPosition::END);
+    auto firstProp = tree.tabContentNodes[0]->GetLayoutProperty();
+    const auto& padding = firstProp->GetSafeAreaPaddingProperty();
+    ASSERT_NE(padding, nullptr);
+    ASSERT_TRUE(padding->top.has_value());
+    EXPECT_FLOAT_EQ(padding->top->GetDimension().Value(), 3.0f);
+    ASSERT_TRUE(padding->right.has_value());
+    EXPECT_FLOAT_EQ(padding->right->GetDimension().Value(), 7.0f);
+    EXPECT_FALSE(padding->bottom.has_value());
+    const auto& expandOpts = firstProp->GetSafeAreaExpandOpts();
+    ASSERT_NE(expandOpts, nullptr);
+    EXPECT_EQ(expandOpts->edges, SAFE_AREA_EDGE_TOP);
+    EXPECT_EQ(expandOpts->type, SAFE_AREA_TYPE_SYSTEM);
+    auto firstPattern = tree.tabContentNodes[0]->GetPattern<TabContentPattern>();
+    EXPECT_FALSE(firstPattern->IsSafeAreaPaddingAppliedByTabs());
+    EXPECT_EQ(firstPattern->GetAppliedSafeAreaEdgesByTabs(), SAFE_AREA_EDGE_NONE);
+    EXPECT_FALSE(firstPattern->GetAppliedSafeAreaValueByTabs().has_value());
+}
+
+/**
+ * @tc.name: ApplySafeAreaPaddingForTabBarUserUpdateOnOwnedEdge001
+ * @tc.desc: When the user dynamically updates the padding on the Tabs-owned edge,
+ *           the bar-direction padding still takes effect (Tabs keeps managing the
+ *           edge), but the saved snapshot is refreshed with the user's LATEST
+ *           value, so a later direction switch restores that value.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsLayoutAlgoTdd2TestNg, ApplySafeAreaPaddingForTabBarUserUpdateOnOwnedEdge001, TestSize.Level1)
+{
+    SwiperTabContentTree tree;
+    tree.Build();
+    // User's original bottom padding, before Tabs first applies.
+    PaddingProperty original;
+    original.bottom = CalcLength(Dimension(5.0f, DimensionUnit::VP));
+    tree.tabContentNodes[0]->GetLayoutProperty()->UpdateSafeAreaPadding(original);
+    auto algo = AceType::MakeRefPtr<TabsLayoutAlgorithm>();
+    RefPtr<LayoutWrapper> swiperWrapper = tree.swiperWrapper;
+    auto firstProp = tree.tabContentNodes[0]->GetLayoutProperty();
+    auto firstPattern = tree.tabContentNodes[0]->GetPattern<TabContentPattern>();
+    const auto& padding = firstProp->GetSafeAreaPaddingProperty();
+
+    // Bar at bottom (END): Tabs owns the bottom edge.
+    algo->ApplySafeAreaPaddingForTabBar(
+        swiperWrapper, SizeF(TABS_WIDTH_DEFAULT, TAB_BAR_HEIGHT), 2.0f, Axis::HORIZONTAL, BarPosition::END, 0.0f);
+    ASSERT_NE(padding, nullptr);
+    ASSERT_TRUE(padding->bottom.has_value());
+    EXPECT_FLOAT_EQ(padding->bottom->GetDimension().Value(), 58.0f);
+    ASSERT_TRUE(firstPattern->GetSavedSafeAreaPadding().has_value());
+    EXPECT_FLOAT_EQ(firstPattern->GetSavedSafeAreaPadding()->bottom->GetDimension().Value(), 5.0f);
+
+    // User dynamically updates the Tabs-owned edge.
+    PaddingProperty userUpdate;
+    userUpdate.bottom = CalcLength(Dimension(99.0f, DimensionUnit::VP));
+    firstProp->UpdateSafeAreaPadding(userUpdate);
+
+    // Same-direction re-apply: Tabs still manages the edge (bar padding wins),
+    // but the saved snapshot is refreshed with the user's latest value.
+    algo->ApplySafeAreaPaddingForTabBar(
+        swiperWrapper, SizeF(TABS_WIDTH_DEFAULT, TAB_BAR_HEIGHT), 2.0f, Axis::HORIZONTAL, BarPosition::END, 0.0f);
+    ASSERT_TRUE(padding->bottom.has_value());
+    EXPECT_FLOAT_EQ(padding->bottom->GetDimension().Value(), 58.0f);
+    ASSERT_TRUE(firstPattern->GetSavedSafeAreaPadding().has_value());
+    EXPECT_FLOAT_EQ(firstPattern->GetSavedSafeAreaPadding()->bottom->GetDimension().Value(), 99.0f);
+
+    // Direction switch to top (START): bottom is restored to the user's LATEST
+    // value (99vp), not the stale first-application snapshot (5vp).
+    algo->ApplySafeAreaPaddingForTabBar(
+        swiperWrapper, SizeF(TABS_WIDTH_DEFAULT, TAB_BAR_HEIGHT), 2.0f, Axis::HORIZONTAL, BarPosition::START, 0.0f);
+    ASSERT_TRUE(padding->bottom.has_value());
+    EXPECT_FLOAT_EQ(padding->bottom->GetDimension().Value(), 99.0f);
+    ASSERT_TRUE(padding->top.has_value());
+    EXPECT_FLOAT_EQ(padding->top->GetDimension().Value(), 58.0f);
+}
+
+/**
+ * @tc.name: ApplySafeAreaPaddingForTabBarUserUpdateAfterApply001
+ * @tc.desc: When the user first sets the Tabs-owned edge padding only AFTER Tabs
+ *           already applied (saved snapshot is empty), a direction switch restores
+ *           the user's value instead of removing the edge.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsLayoutAlgoTdd2TestNg, ApplySafeAreaPaddingForTabBarUserUpdateAfterApply001, TestSize.Level1)
+{
+    SwiperTabContentTree tree;
+    tree.Build();
+    auto algo = AceType::MakeRefPtr<TabsLayoutAlgorithm>();
+    RefPtr<LayoutWrapper> swiperWrapper = tree.swiperWrapper;
+    auto firstProp = tree.tabContentNodes[0]->GetLayoutProperty();
+    auto firstPattern = tree.tabContentNodes[0]->GetPattern<TabContentPattern>();
+    const auto& padding = firstProp->GetSafeAreaPaddingProperty();
+
+    // Bar at bottom (END): no pre-existing user padding, saved snapshot stays empty.
+    algo->ApplySafeAreaPaddingForTabBar(
+        swiperWrapper, SizeF(TABS_WIDTH_DEFAULT, TAB_BAR_HEIGHT), 2.0f, Axis::HORIZONTAL, BarPosition::END, 0.0f);
+    ASSERT_NE(padding, nullptr);
+    ASSERT_TRUE(padding->bottom.has_value());
+    EXPECT_FLOAT_EQ(padding->bottom->GetDimension().Value(), 58.0f);
+    EXPECT_FALSE(firstPattern->GetSavedSafeAreaPadding().has_value());
+
+    // User sets the Tabs-owned edge for the first time after the apply.
+    PaddingProperty userUpdate;
+    userUpdate.bottom = CalcLength(Dimension(99.0f, DimensionUnit::VP));
+    firstProp->UpdateSafeAreaPadding(userUpdate);
+
+    // Direction switch to top (START): bottom is restored to the user's value
+    // (snapshot gets created with it) instead of being removed.
+    algo->ApplySafeAreaPaddingForTabBar(
+        swiperWrapper, SizeF(TABS_WIDTH_DEFAULT, TAB_BAR_HEIGHT), 2.0f, Axis::HORIZONTAL, BarPosition::START, 0.0f);
+    ASSERT_TRUE(padding->bottom.has_value());
+    EXPECT_FLOAT_EQ(padding->bottom->GetDimension().Value(), 99.0f);
+    ASSERT_TRUE(padding->top.has_value());
+    EXPECT_FLOAT_EQ(padding->top->GetDimension().Value(), 58.0f);
+    ASSERT_TRUE(firstPattern->GetSavedSafeAreaPadding().has_value());
+    ASSERT_TRUE(firstPattern->GetSavedSafeAreaPadding()->bottom.has_value());
+    EXPECT_FLOAT_EQ(firstPattern->GetSavedSafeAreaPadding()->bottom->GetDimension().Value(), 99.0f);
 }
 } // namespace OHOS::Ace::NG

@@ -111,6 +111,11 @@ public:
         return onTabBarClickEvent_;
     }
 
+    // Fire the onTabBarClick event with the swiper-side bookkeeping (tabsId sync
+    // and component change reporting). Shared by the bottom/top TabBar click
+    // path (TabBarPattern::TabBarClickEvent) and the sidebar tab item click path.
+    void FireTabBarClickEvent(int32_t index);
+
     void OnModifyDone() override;
 
     std::string ProvideRestoreInfo() override;
@@ -636,6 +641,9 @@ public:
     //     that re-parses all section titles and refreshes the sidebar tab list.
     //   - no resourceTitleObject → remove the callback to avoid stale triggers.
     void RegisterCustomizationSectionResObj();
+
+    static int32_t ResolveInitialIndex(const RefPtr<TabsNode>& tabsNode, const RefPtr<FrameNode>& swiperNode,
+        int32_t defaultIndex = 0);
 
 private:
     void OnAttachToFrameNode() override;

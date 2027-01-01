@@ -271,7 +271,8 @@ private:
     // Sidebar width breakpoint response — only acts on isCollapsedLayoutMode_
     // transitions to avoid redundant work each OnModifyDone frame.
     void UpdateLayoutModeByWidth();
-    // Titlebar breakpoint: hide icon+text at ≤116vp; hide text-only at ≤96vp.
+    // Titlebar width response: with the control button, hide icon+text at ≤116vp
+    // and text-only at ≤96vp; without it, keep the icon visible and center it at ≤96vp.
     void UpdateTitleBarByWidth(bool isCollapsedLayout, bool hideTitleBarContent);
     // Tab list breakpoint: switch Row(左右) ↔ Column(上下) at 96vp.
     void UpdateTabListLayoutByWidth(bool isCollapsedLayout);
@@ -279,6 +280,8 @@ private:
     void UpdateSearchNodeByWidth(bool isCollapsedLayout);
     // Spring-animate collapse button position (InterpolatingSpring 228/24).
     void PlayCollapseButtonPositionAnimation();
+    // Spring-animate title bar icon position (no control button case).
+    void PlayTitleBarIconPositionAnimation();
     // Shared helper: hold at old position, then spring-slide to the new one.
     static void PlayNodePositionSpringAnimation(const RefPtr<FrameNode>& node, const OffsetF& oldOffset);
 
@@ -317,8 +320,7 @@ private:
 
     // True when sidebar width ≤ 96vp collapse breakpoint.
     bool isCollapsedLayoutMode_ = false;
-    // True when sidebar width ≤ 116vp — icon+text titlebar hides at a wider
-    // breakpoint than the tab-item vertical switch.
+    // True when sidebar width ≤ 116vp (control-button titlebar hide breakpoint).
     bool isTitleBarContentHidden_ = false;
 
     // Source position for the spring position animation on 96vp transitions.

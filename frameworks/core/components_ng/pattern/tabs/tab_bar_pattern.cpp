@@ -3989,19 +3989,9 @@ void TabBarPattern::TabBarClickEvent(int32_t index) const
     CHECK_NULL_VOID(host);
     auto tabsNode = AceType::DynamicCast<TabsNode>(host->GetParent());
     CHECK_NULL_VOID(tabsNode);
-    auto tabsId = tabsNode->GetId();
-    auto swiperNode = AceType::DynamicCast<FrameNode>(tabsNode->GetTabs());
-    CHECK_NULL_VOID(swiperNode);
-    auto eventHub = swiperNode->GetEventHub<SwiperEventHub>();
-    CHECK_NULL_VOID(eventHub);
-    eventHub->SetTabsId(tabsId);
-    eventHub->ReportComponentChangeEvent("onTabBarClick", index);
     auto tabsPattern = tabsNode->GetPattern<TabsPattern>();
     CHECK_NULL_VOID(tabsPattern);
-    auto tabBarClickEvent = tabsPattern->GetTabBarClickEvent();
-    CHECK_NULL_VOID(tabBarClickEvent);
-    auto event = *tabBarClickEvent;
-    event(index);
+    tabsPattern->FireTabBarClickEvent(index);
 }
 
 
