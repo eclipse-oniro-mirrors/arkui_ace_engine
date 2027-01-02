@@ -184,6 +184,7 @@ bool AddSupportedUIState(ArkUINodeHandle node, ArkUI_Int64 state, void* callback
     CHECK_NULL_RETURN(frameNode, false);
     auto eventHub = frameNode->GetEventHub<EventHub>();
     CHECK_NULL_RETURN(eventHub, false);
+    CHECK_NULL_RETURN(callback, false);
     std::function<void(uint64_t)>* func = reinterpret_cast<std::function<void(uint64_t)>*>(callback);
     auto result = eventHub->AddSupportedUIStateWithCallback(static_cast<uint64_t>(state), *func, false, isExcludeInner);
     func = nullptr;
@@ -228,34 +229,37 @@ const CJUIStateModifier* GetCJUIStateModifier()
 
 namespace NodeEvent {
 
-static EventReceiver globalEventReceiver = nullptr;
+static std::atomic<EventReceiver> globalEventReceiver = nullptr;
 
 void SendArkUISyncEvent(ArkUINodeEvent* event)
 {
-    if (globalEventReceiver) {
-        globalEventReceiver(event);
+    auto eventReceiver = globalEventReceiver.load(std::memory_order_acquire);
+    if (eventReceiver) {
+        eventReceiver(event);
     }
 }
 } // namespace NodeEvent
 
 namespace CustomNodeEvent {
 
-void (*g_fliter)(ArkUICustomNodeEvent* event) = nullptr;
+static std::atomic<void (*)(ArkUICustomNodeEvent* event)> g_fliter = nullptr;
 void SendArkUISyncEvent(ArkUICustomNodeEvent* event)
 {
-    if (g_fliter) {
-        g_fliter(event);
+    auto eventReceiver = g_fliter.load(std::memory_order_acquire);
+    if (eventReceiver) {
+        eventReceiver(event);
     }
 }
 } // namespace CustomNodeEvent
 
 namespace NodeCommonEvent {
 
-static EventReceiver globalCommonEventReceiver = nullptr;
+static std::atomic<EventReceiver> globalCommonEventReceiver = nullptr;
 void SendArkUISyncCommonEvent(ArkUINodeEvent* event)
 {
-    if (globalCommonEventReceiver) {
-        globalCommonEventReceiver(event);
+    auto eventReceiver = globalCommonEventReceiver.load(std::memory_order_acquire);
+    if (eventReceiver) {
+        eventReceiver(event);
     }
 }
 } // namespace NodeCommonEvent
@@ -364,6 +368,7 @@ void SetOnNodeDestroyCallback(ArkUINodeHandle node, void (*onDestroy)(ArkUINodeH
 {
     auto* uiNode = reinterpret_cast<UINode*>(node);
     CHECK_NULL_VOID(uiNode);
+    CHECK_NULL_VOID(onDestroy);
     auto onDestroyCallback = [node, onDestroy](int32_t nodeId) {
         onDestroy(node);
     };
@@ -1647,12 +1652,12 @@ void NotifyResetComponentAsyncEvent(ArkUINodeHandle node, ArkUIEventSubKind kind
 
 void RegisterNodeAsyncEventReceiver(EventReceiver eventReceiver)
 {
-    NodeEvent::globalEventReceiver = eventReceiver;
+    NodeEvent::globalEventReceiver.store(eventReceiver, std::memory_order_release);
 }
 
 void UnregisterNodeAsyncEventReceiver()
 {
-    NodeEvent::globalEventReceiver = nullptr;
+    NodeEvent::globalEventReceiver.store(nullptr, std::memory_order_release);
 }
 
 void ApplyModifierFinish(ArkUINodeHandle nodePtr)
@@ -1804,7 +1809,7 @@ ArkUI_Int32 UnregisterCustomNodeEvent(ArkUINodeHandle node, ArkUI_Int32 eventTyp
 
 void RegisterCustomNodeEventReceiver(void (*eventReceiver)(ArkUICustomNodeEvent* event))
 {
-    CustomNodeEvent::g_fliter = eventReceiver;
+    CustomNodeEvent::g_fliter.store(eventReceiver, std::memory_order_release);
 }
 
 void SetMeasureWidth(ArkUINodeHandle node, ArkUI_Int32 value)
@@ -2097,6 +2102,7 @@ int32_t GetContextByNode(ArkUINodeHandle node)
 ArkUI_Int32 PostFrameCallback(ArkUI_Int32 instanceId, void* userData,
     void (*callback)(uint64_t nanoTimestamp, uint32_t frameCount, void* userData))
 {
+    CHECK_NULL_RETURN(callback, ARKUI_ERROR_CODE_CALLBACK_INVALID);
     auto pipeline = PipelineContext::GetContextByContainerId(instanceId);
     if (pipeline == nullptr) {
         LOGW("Cannot find pipeline context by contextHandle ID");
@@ -2120,6 +2126,7 @@ ArkUI_Int32 PostFrameCallback(ArkUI_Int32 instanceId, void* userData,
 ArkUI_Int32 PostIdleCallback(ArkUI_Int32 instanceId, void* userData,
     void (*callback)(uint64_t nanoTimeLeft, uint32_t frameCount, void* userData))
 {
+    CHECK_NULL_RETURN(callback, ARKUI_ERROR_CODE_CALLBACK_INVALID);
     auto pipeline = PipelineContext::GetContextByContainerId(instanceId);
     if (pipeline == nullptr) {
         LOGW("Cannot find pipeline context by contextHandle ID");
@@ -2174,12 +2181,12 @@ ArkUI_Int32 GreatOrEqualTargetAPIVersion(ArkUI_Int32 version)
 
 void RegisterNodeAsyncCommonEventReceiver(EventReceiver eventReceiver)
 {
-    NodeCommonEvent::globalCommonEventReceiver = eventReceiver;
+    NodeCommonEvent::globalCommonEventReceiver.store(eventReceiver, std::memory_order_release);
 }
 
 void UnRegisterNodeAsyncCommonEventReceiver()
 {
-    NodeCommonEvent::globalCommonEventReceiver = nullptr;
+    NodeCommonEvent::globalCommonEventReceiver.store(nullptr, std::memory_order_release);
 }
 
 ArkUI_Int32 CheckUIContextInvalid(ArkUI_Int32 instanceId)
@@ -2697,6 +2704,7 @@ ArkUI_Int32 GetNodeSnapshot(ArkUINodeHandle node, ArkUISnapshotOptions* snapshot
     auto frameNode =
         OHOS::Ace::AceType::Claim<OHOS::Ace::NG::FrameNode>(reinterpret_cast<OHOS::Ace::NG::FrameNode*>(node));
     auto delegate = EngineHelper::GetCurrentDelegateSafely();
+    CHECK_NULL_RETURN(delegate, ARKUI_ERROR_CODE_UI_CONTEXT_INVALID);
     NG::SnapshotOptions options;
     options.scale = snapshotOptions != nullptr ? snapshotOptions->scale : 1.0f;
     options.colorSpaceModeOptions.colorSpaceMode = snapshotOptions != nullptr
@@ -2718,6 +2726,7 @@ ArkUI_Int32 GetNodeSnapshot(ArkUINodeHandle node, ArkUISnapshotOptions* snapshot
 ArkUI_Int32 GetSnapshotSizeLimitation(ArkUI_Int32* maxWidth, ArkUI_Int32* maxHeight)
 {
     auto delegate = EngineHelper::GetCurrentDelegateSafely();
+    CHECK_NULL_RETURN(delegate, ARKUI_ERROR_CODE_UI_CONTEXT_INVALID);
     auto limitation = delegate->GetSizeLimitation();
     *maxWidth = limitation.maxWidth;
     *maxHeight = limitation.maxHeight;
